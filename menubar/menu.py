@@ -158,6 +158,7 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     menu.addItem_(hide_parent)
     # General app settings.
     menu.addItem_(NSMenuItem.separatorItem())
+    menu.addItem_(build_language_menu(app))
     menu.addItem_(
         build_menu_item(
             app.language,
@@ -265,6 +266,37 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     # cleanup. The floating window survives the menu, so the same call would
     # read as "cancelling the menu threw my panel away".
     app._resync_popover_after_menu()
+
+
+def build_language_menu(app: Any) -> Any:
+    """Language submenu: follow the system, or pin one of the shipped languages."""
+    from usage_common.usage_lang import LANGUAGE_CHOICES, saved_lang
+
+    chosen = saved_lang()
+    submenu = NSMenu.alloc().initWithTitle_(_t(app.language, "language_menu"))
+    auto_item = build_menu_item(
+        app.language,
+        "language_auto",
+        "selectLanguage:",
+        target=app,
+        represented="auto",
+        state=chosen is None,
+    )
+    submenu.addItem_(auto_item)
+    submenu.addItem_(NSMenuItem.separatorItem())
+    for code in LANGUAGE_CHOICES:
+        item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            _t(app.language, f"language_name_{code}"), "selectLanguage:", ""
+        )
+        item.setTarget_(app)
+        item.setRepresentedObject_(code)
+        item.setState_(1 if chosen == code else 0)
+        submenu.addItem_(item)
+    parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+        _t(app.language, "language_menu"), "", ""
+    )
+    parent.setSubmenu_(submenu)
+    return parent
 
 
 def build_quota_notifications_menu(app: Any) -> Any:

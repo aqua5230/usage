@@ -726,9 +726,14 @@ def test_switch_panel_menu_contains_update_items(
     _FakeMenu.instances = []
     menubar.AppDelegate.switchPanel_(delegate, object())
 
-    main_menu, panel_submenu, hide_submenu, notification_submenu, claude_submenu = (
-        _FakeMenu.instances
-    )
+    (
+        main_menu,
+        panel_submenu,
+        hide_submenu,
+        language_submenu,
+        notification_submenu,
+        claude_submenu,
+    ) = _FakeMenu.instances
     main_titles = [item.title for item in main_menu.items]
 
     # The auto-update row is gone — update checks just stay on by default.
@@ -748,6 +753,9 @@ def test_switch_panel_menu_contains_update_items(
     # Provider hide toggles are collapsed into one "Hide Sections" submenu, with
     # the checkmark reflecting the stored preference.
     assert "Hide Sections" in main_titles
+    assert [item.title for item in language_submenu.items][:1] == ["Follow System"]
+    assert "---" in [item.title for item in language_submenu.items]
+    assert [item.title for item in language_submenu.items][-1] == "한국어"
     assert [item.title for item in hide_submenu.items] == [
         "Claude Code",
         "Codex",

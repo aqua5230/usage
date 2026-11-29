@@ -136,6 +136,9 @@ if __name__ == "__main__":
             "CFBundleShortVersionString": version,
             "CFBundleVersion": version,
             "LSUIElement": True,
+            # Declares the UI languages so macOS lists usage under System Settings >
+            # Language & Region > Applications and NSLocale honours the per-app choice.
+            "CFBundleLocalizations": ["en", "zh-Hant", "zh-Hans", "ja", "ko"],
             "LSMinimumSystemVersion": "12.0",
             "NSHumanReadableCopyright": (
                 "Copyright © 2025-2026 lollapalooza. Licensed under AGPL-3.0-only."

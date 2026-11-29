@@ -1586,6 +1586,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "separator",
         "switch_panel",
         "hide_sections_menu",
+        "language_menu",
         "tray_provider_menu",
         "quota_label_menu",
         "separator",
@@ -1604,13 +1605,13 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[5]["checked"] is False
-    assert menu[7]["checked"] is True
-    assert menu[8]["checked"] is False
-    assert menu[9]["checked"] is True
+    assert menu[6]["checked"] is False
+    assert menu[8]["checked"] is True
+    assert menu[9]["checked"] is False
     assert menu[10]["checked"] is True
-    assert menu[11]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[12]["children"])
+    assert menu[11]["checked"] is True
+    assert menu[12]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[13]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1671,6 +1672,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
         for entry in tray_model
     ]
     assert model_keys(tray_model) == [
+        "language_menu",
         "tray_provider_menu",
         "quota_label_menu",
         "quota_notifications_menu",
@@ -2660,7 +2662,12 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
     menu = wintray._menu(controller)
-    providers = tuple(next(item.submenu for item in menu if item.submenu is not None))
+    # The Language submenu also has radio items; the tray provider one has exactly two.
+    providers = next(
+        group
+        for group in (tuple(item.submenu) for item in menu if item.submenu is not None)
+        if len(group) == 2
+    )
     assert [item.checked for item in providers] == [True, False]
     assert all(item.radio for item in providers)
     providers[1](None)
@@ -3523,6 +3530,7 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         quota_label_enabled=False,
         toggle_quota_label=lambda: None,
         set_tray_provider=lambda provider: None,
+        set_language=lambda language: None,
         switch_panel=lambda panel_id: None,
         show_panel=lambda: None,
         reset_panel_position=lambda: None,
