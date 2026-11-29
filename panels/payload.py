@@ -142,6 +142,7 @@ def _state_payload(
         "claude": {
             "session": _row_payload(state.claude_session),
             "weekly": _row_payload(state.claude_weekly),
+            "context": state.claude_context,
         },
         "codex": {
             **codex_rows,
