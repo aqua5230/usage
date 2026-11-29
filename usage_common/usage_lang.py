@@ -87,20 +87,32 @@ def _detect_windows_lang() -> str:
         return "en"
 
 
-def detect_lang(env: Mapping[str, str] | None = None) -> str:
-    source = os.environ if env is None else env
-    # Windows 上的 LANG 多半是 Git Bash / MSYS 帶進來的，不代表使用者的系統語言。
-    keys = (
-        ("USAGE_LANG", "TT_LANG") if sys.platform == "win32" else ("USAGE_LANG", "TT_LANG", "LANG")
-    )
+def _env_lang(source: Mapping[str, str], keys: tuple[str, ...]) -> str | None:
     for key in keys:
         value = source.get(key, "").strip()
-        if value:
+        # "C" / "POSIX" name no language; py2app launchers export LANG=C.UTF-8, which
+        # must not mask the menu choice or the system language.
+        if value and value.split(".")[0].upper() not in {"C", "POSIX"}:
             return _normalize_lang(value)
+    return None
+
+
+def detect_lang(env: Mapping[str, str] | None = None) -> str:
+    """Pick the UI language: USAGE_LANG, then the menu choice, then LANG, then the system."""
+    source = os.environ if env is None else env
+    explicit = _env_lang(source, ("USAGE_LANG", "TT_LANG"))
+    if explicit is not None:
+        return explicit
     if env is None:
         chosen = saved_lang()
         if chosen is not None:
             return chosen
+    # Windows 上的 LANG 多半是 Git Bash / MSYS 帶進來的，不代表使用者的系統語言。
+    if sys.platform != "win32":
+        from_locale = _env_lang(source, ("LANG",))
+        if from_locale is not None:
+            return from_locale
+    if env is None:
         if sys.platform == "win32":
             return _detect_windows_lang()
         return _detect_macos_lang()

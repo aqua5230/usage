@@ -57,3 +57,17 @@ def test_unknown_saved_value_is_ignored() -> None:
 @pytest.mark.parametrize("code", ["zh-Hant-TW", "zh-Hans-CN", "ja-JP", "ko-KR", "en-TW"])
 def test_system_codes_with_region_normalize(code: str) -> None:
     assert usage_lang._normalize_lang(code) in usage_lang.LANGUAGE_CHOICES
+
+
+def test_posix_locale_does_not_mask_choice_or_system(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("sys.platform", "darwin")
+    monkeypatch.setenv("LANG", "C.UTF-8")
+    assert usage_lang.detect_lang() == "ko"
+    usage_lang.save_lang("zh-TW")
+    assert usage_lang.detect_lang() == "zh-TW"
+
+
+def test_saved_choice_beats_real_lang_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    usage_lang.save_lang("ja")
+    assert usage_lang.detect_lang() == "ja"
