@@ -49,10 +49,28 @@ def _light_taskbar() -> bool:
         return False
 
 
-def draw_label(text: str, color: tuple[int, int, int, int], scale: float = 1.0) -> Image:
+# 8 pt: small enough that two rows fit the default 48 px taskbar.
+LABEL_FONT_POINTS = 8
+type LabelCell = tuple[str, tuple[int, int, int, int]]
+
+
+def label_grid(count: int) -> tuple[int, int]:
+    """(columns, rows) for one to four cells: a single line, a stack of two, or 2x2."""
+    if count <= 1:
+        return 1, 1
+    if count == 2:
+        return 1, 2
+    return 2, 2
+
+
+def draw_label(
+    text: str, color: tuple[int, int, int, int], scale: float = 1.0, *more: LabelCell
+) -> Image:
+    """Draw the label. Extra cells fill the grid column by column."""
     from PIL import Image, ImageDraw, ImageFont
 
-    font_size = max(1, round(10 * 96 / 72 * scale))  # 10 pt, scaled to physical pixels.
+    # Points scaled to physical pixels.
+    font_size = max(1, round(LABEL_FONT_POINTS * 96 / 72 * scale))
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont
     try:
         font = ImageFont.truetype(
@@ -60,23 +78,41 @@ def draw_label(text: str, color: tuple[int, int, int, int], scale: float = 1.0) 
         )
     except OSError:
         font = ImageFont.load_default(size=font_size)
-    bounds = font.getbbox(text)
+    cells: list[LabelCell] = [(text, color), *more]
+    columns, rows = label_grid(len(cells))
     padding = round(6 * scale)
-    height = max(round(32 * scale), round(bounds[3] - bounds[1]) + padding * 2)
-    width = round(bounds[2] - bounds[0]) + padding * 2
+    gap = round(10 * scale)
+    # One line height for every row keeps the baselines even whatever the glyphs.
+    ascent, descent = font.getbbox("Ag%")[1], font.getbbox("Ag%")[3]
+    line = round(descent - ascent)
+    row_gap = round(2 * scale) if rows > 1 else 0
+    widths = [0] * columns
+    for index, (cell_text, _) in enumerate(cells):
+        bounds = font.getbbox(cell_text)
+        column = index // rows
+        widths[column] = max(widths[column], round(bounds[2] - bounds[0]))
+    content_height = line * rows + row_gap * (rows - 1)
+    # Two rows trade some vertical padding to stay within the single-line height.
+    v_padding = padding if rows == 1 else round(4 * scale)
+    height = max(round(32 * scale), content_height + v_padding * 2)
+    width = sum(widths) + gap * (columns - 1) + padding * 2
     # Alpha 1 makes the whole label clickable, like the reference WPF surface.
     image = Image.new("RGBA", (width, height), (0, 0, 0, 1))
-    ImageDraw.Draw(image).text(
-        (padding - bounds[0], (height - bounds[3] + bounds[1]) // 2 - bounds[1]),
-        text,
-        font=font,
-        fill=color,
-    )
+    draw = ImageDraw.Draw(image)
+    top = (height - content_height) // 2
+    for index, (cell_text, cell_color) in enumerate(cells):
+        column, row = divmod(index, rows)
+        bounds = font.getbbox(cell_text)
+        x = padding + sum(widths[:column]) + gap * column - bounds[0]
+        y = top + row * (line + row_gap) - ascent
+        draw.text((x, y), cell_text, font=font, fill=cell_color)
     return image
 
 
 class TaskbarQuotaLabel:
     """Construct/update on the UI thread; close may be called from the tray thread."""
+
+    _more: tuple[tuple[str, float | None], ...] = ()
 
     def __init__(self, open_panel: Callable[[], None], open_menu: Callable[[], None]) -> None:
         self.forms = importlib.import_module("System.Windows.Forms")
@@ -97,7 +133,7 @@ class TaskbarQuotaLabel:
         self.native = TaskbarOverlay()
         self.hwnd = int(self.form.Handle.ToInt64())
         self.obstacles = TaskbarObstacles()
-        self._last: tuple[str, tuple[int, int, int, int], float] | None = None
+        self._last: tuple[object, ...] | None = None
         self._image: Image | None = None
         self._text = ""
         self._used: float | None = None
@@ -134,8 +170,15 @@ class TaskbarQuotaLabel:
         finally:
             self._action_lock.release()
 
-    def update(self, text: str, used_percent: float | None, tooltip: str) -> None:
-        self._text, self._used = text, used_percent
+    def update(
+        self,
+        text: str,
+        used_percent: float | None,
+        tooltip: str,
+        *more: tuple[str, float | None],
+    ) -> None:
+        """Show ``text``, plus up to three more ``(text, used percent)`` cells."""
+        self._text, self._used, self._more = text, used_percent, more
         self.tooltip.SetToolTip(self.form, tooltip)
         self.form.Text = "usage — " + text
         self._tick()
@@ -162,10 +205,19 @@ class TaskbarQuotaLabel:
         # Read shell widgets on every tick, including after Explorer recreates
         # the taskbar or the user toggles News and interests.
         occupied += self.native.widget_rects(layout.hwnd)
-        signature = (self._text, taskbar_text_color(self._used, _light_taskbar()), layout.scale)
+        light = _light_taskbar()
+        more = tuple((text, taskbar_text_color(used, light)) for text, used in self._more)
+        signature = (
+            self._text,
+            taskbar_text_color(self._used, light),
+            layout.scale,
+            *more,
+        )
         changed = signature != self._last
         if changed:
-            self._image = draw_label(*signature)
+            self._image = draw_label(
+                self._text, taskbar_text_color(self._used, light), layout.scale, *more
+            )
         assert self._image is not None
         position = label_position(
             layout.rect,
