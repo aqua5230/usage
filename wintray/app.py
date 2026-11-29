@@ -72,7 +72,7 @@ from usage_common.i18n import _t
 from usage_common.prefs import _load_preferences, _save_preferences
 from usage_common.pricing import calculate_cost
 from usage_common.site_links import blog_url
-from usage_common.usage_lang import detect_lang
+from usage_common.usage_lang import LANGUAGE_CHOICES, detect_lang, save_lang, saved_lang
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
 from wintray.prefs import TrayProvider, load_tray_provider, save_tray_provider
@@ -282,7 +282,8 @@ window.webkit.messageHandlers.usage = {
     row.addEventListener('click', function() {
       var extra = item.panelId ? { panel_id: item.panelId } :
         item.preferenceKey ? { preference_key: item.preferenceKey } :
-        item.provider ? { provider: item.provider } : undefined;
+        item.provider ? { provider: item.provider } :
+        item.language ? { language: item.language } : undefined;
       post(item.action, extra);
       closeMenu();
     });
@@ -2006,6 +2007,17 @@ class _WindowsTrayController:
         if self.icon is not None:
             self.icon.update_menu()
 
+    def set_language(self, choice: object) -> None:
+        if choice != "auto" and choice not in LANGUAGE_CHOICES:
+            return
+        save_lang(None if choice == "auto" else str(choice))
+        self.language = detect_lang()
+        self.latest_state.language = self.language
+        self.inject_state(force=True)
+        self.refresh()
+        if self.icon is not None:
+            self.icon.update_menu()
+
     def select_quota_threshold(self, percent: int) -> None:
         if toggle_quota_threshold(percent, self._quota_notifier) and self.icon is not None:
             self.icon.update_menu()
@@ -2442,6 +2454,8 @@ class _WindowsTrayController:
                 panel_id = payload.get("panel_id")
                 if isinstance(panel_id, str):
                     self._schedule_panel_switch(panel_id)
+            elif action == "set_language":
+                self.set_language(payload.get("language"))
             elif action == "set_tray_provider":
                 self.set_tray_provider(payload.get("provider"))
             elif action == "toggle_quota_label":
@@ -2608,6 +2622,7 @@ def _menu_checked(
     checks = {
         "active_panel": lambda: controller.active_panel_id == argument,
         "tray_provider": lambda: controller.tray_provider == argument,
+        "language": lambda: (saved_lang() or "auto") == argument,
         "quota_label": lambda: controller.quota_label_enabled,
         "hide_claude": _hide_claude_enabled,
         "hide_codex": _hide_codex_enabled,

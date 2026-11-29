@@ -33,6 +33,31 @@ def _normalize_lang(code: str | None) -> str:
     return "en"
 
 
+# Languages the UI ships; "auto" (no saved choice) follows the system.
+LANGUAGE_CHOICES: tuple[str, ...] = ("zh-TW", "zh-CN", "en", "ja", "ko")
+LANGUAGE_PREF_KEY = "language"
+
+
+def saved_lang() -> str | None:
+    """Return the language picked in the menu, or None when it follows the system."""
+    from usage_common.prefs import _load_preferences
+
+    value = _load_preferences().get(LANGUAGE_PREF_KEY)
+    return value if isinstance(value, str) and value in LANGUAGE_CHOICES else None
+
+
+def save_lang(code: str | None) -> None:
+    """Persist the menu choice; None or an unknown code goes back to following the system."""
+    from usage_common.prefs import _load_preferences, _save_preferences
+
+    prefs = _load_preferences()
+    if code in LANGUAGE_CHOICES:
+        prefs[LANGUAGE_PREF_KEY] = code
+    else:
+        prefs.pop(LANGUAGE_PREF_KEY, None)
+    _save_preferences(prefs)
+
+
 def _detect_macos_lang() -> str:
     try:
         from Foundation import NSLocale
@@ -73,6 +98,9 @@ def detect_lang(env: Mapping[str, str] | None = None) -> str:
         if value:
             return _normalize_lang(value)
     if env is None:
+        chosen = saved_lang()
+        if chosen is not None:
+            return chosen
         if sys.platform == "win32":
             return _detect_windows_lang()
         return _detect_macos_lang()

@@ -9,11 +9,13 @@ from dataclasses import dataclass
 from typing import Literal
 
 from menubar.prefs import QUOTA_THRESHOLD_PRESETS
+from usage_common.usage_lang import LANGUAGE_CHOICES
 
 type MenuSurface = Literal["panel", "tray"]
 type CheckKey = Literal[
     "active_panel",
     "tray_provider",
+    "language",
     "quota_label",
     "hide_claude",
     "hide_codex",
@@ -130,11 +132,24 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             argument_value="hide_muse_section",
         ),
     )
+    language_choices: tuple[MenuEntry, ...] = tuple(
+        MenuCommand(
+            "language_auto" if code == "auto" else f"language_name_{code}",
+            "set_language",
+            surfaces=_BOTH,
+            checked_by="language",
+            argument_name="language",
+            argument_value=code,
+            radio=True,
+        )
+        for code in ("auto", *LANGUAGE_CHOICES)
+    )
     return (
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),
         MenuGroup("switch_panel", panel_choices),
         MenuGroup("hide_sections_menu", hidden_sections),
+        MenuGroup("language_menu", language_choices, surfaces=_BOTH),
         MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
         MenuCommand(
             "quota_label_menu", "toggle_quota_label", surfaces=_BOTH, checked_by="quota_label"

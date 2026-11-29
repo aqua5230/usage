@@ -1586,6 +1586,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "separator",
         "switch_panel",
         "hide_sections_menu",
+        "language_menu",
         "tray_provider_menu",
         "quota_label_menu",
         "separator",
@@ -1604,13 +1605,13 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[5]["checked"] is False
-    assert menu[7]["checked"] is True
-    assert menu[8]["checked"] is False
-    assert menu[9]["checked"] is True
+    assert menu[6]["checked"] is False
+    assert menu[8]["checked"] is True
+    assert menu[9]["checked"] is False
     assert menu[10]["checked"] is True
-    assert menu[11]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[12]["children"])
+    assert menu[11]["checked"] is True
+    assert menu[12]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[13]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1671,6 +1672,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
         for entry in tray_model
     ]
     assert model_keys(tray_model) == [
+        "language_menu",
         "tray_provider_menu",
         "quota_label_menu",
         "quota_notifications_menu",
