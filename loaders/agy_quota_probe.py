@@ -38,8 +38,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from loaders.cache_quarantine import quarantine
-from usage_common.cli_lookup import cli_env, resolve_cli
+from usage_common.cli_lookup import resolve_cli
 from usage_common.network import google_auth_reachable
+from usage_common.no_browser import no_browser_cli_env
 from usage_common.subprocess_utils import hidden_console_kwargs
 
 CACHE_PATH = Path(os.path.expanduser("~/.usage/agy_quota_cache.json"))
@@ -293,7 +294,7 @@ def _run_usage_command(agy: str, timeout: float, before: str | None) -> AgyQuota
             capture_output=True,
             timeout=timeout,
             stdin=subprocess.DEVNULL,
-            env=cli_env(agy),
+            env=no_browser_cli_env(agy),
             **hidden_console_kwargs(),
         )
     except subprocess.TimeoutExpired as exc:

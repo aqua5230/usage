@@ -19,6 +19,7 @@ from loaders.agy_quota_probe import AgyQuotaGroup, AgyQuotaResult, AgyQuotaWindo
 from menubar import agy as menubar_agy
 from menubar.state import AgyStaleState, QuotaRowState
 from quota import keeper_outcome
+from usage_common import no_browser
 
 
 class _SyncThread:
@@ -378,5 +379,6 @@ def test_ping_passes_cli_bin_in_env(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     agy_window_keeper._run_agy_ping(str(binary))
     env = captured["env"]
     assert isinstance(env, dict)
-    assert env["PATH"] == str(binary.parent) + os.pathsep + "/usr/bin:/bin"
+    shim_dir = str(no_browser.NO_BROWSER_DIR)
+    assert env["PATH"] == os.pathsep.join([shim_dir, str(binary.parent), "/usr/bin:/bin"])
     assert env["KEEP"] == "value"
