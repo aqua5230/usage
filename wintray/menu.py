@@ -14,6 +14,7 @@ type MenuSurface = Literal["panel", "tray"]
 type CheckKey = Literal[
     "active_panel",
     "tray_provider",
+    "tray_value_mode",
     "quota_label",
     "hide_claude",
     "hide_codex",
@@ -82,6 +83,18 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         )
         for provider in ("claude", "codex")
     )
+    tray_value_modes: tuple[MenuEntry, ...] = tuple(
+        MenuCommand(
+            f"tray_value_{mode}",
+            "set_tray_value_mode",
+            surfaces=_BOTH,
+            checked_by="tray_value_mode",
+            argument_name="mode",
+            argument_value=mode,
+            radio=True,
+        )
+        for mode in ("left", "used")
+    )
     panel_choices: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
             i18n_key,
@@ -136,6 +149,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         MenuGroup("switch_panel", panel_choices),
         MenuGroup("hide_sections_menu", hidden_sections),
         MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
+        MenuGroup("tray_value_menu", tray_value_modes, surfaces=_BOTH),
         MenuCommand(
             "quota_label_menu", "toggle_quota_label", surfaces=_BOTH, checked_by="quota_label"
         ),
