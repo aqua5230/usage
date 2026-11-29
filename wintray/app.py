@@ -54,7 +54,6 @@ from menubar.prefs import (
     toggle_quota_threshold,
     visible_notification_events,
 )
-from menubar.quota_countdown import _quota_countdown
 from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
@@ -75,6 +74,12 @@ from usage_common.site_links import blog_url
 from usage_common.usage_lang import detect_lang
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
+from wintray.label_providers import (
+    load_label_providers,
+    provider_countdown,
+    provider_percent,
+    toggle_label_provider,
+)
 from wintray.prefs import (
     TrayProvider,
     TrayValueMode,
@@ -1804,28 +1809,26 @@ class _WindowsTrayController:
         return await self.usage_client.fetch_once()
 
     def _tray_percent(self) -> float | None:
-        row = (
-            self.latest_state.codex_session
-            if self.tray_provider == "codex"
-            else self.latest_state.claude_session
-        )
-        # Codex can expose only a weekly window. A blank session title means
-        # that window is absent, rather than temporarily missing its quota.
-        if self.tray_provider == "codex" and not row.title and row.percent is None:
-            row = self.latest_state.codex_weekly
-        # Weekly-only Claude plans have no 5-hour window, as the macOS menu bar handles.
-        elif self.tray_provider == "claude" and row.percent is None:
-            row = self.latest_state.claude_weekly
-        return row.display_percent if row.available else None
+        return provider_percent(self.latest_state, self.tray_provider)
 
     def _tray_countdown(self) -> str | None:
-        state = self.latest_state
-        rows = (
-            (state.codex_session, state.codex_weekly)
-            if self.tray_provider == "codex"
-            else (state.claude_session, state.claude_weekly)
+        return provider_countdown(self.latest_state, self.tray_provider, time.time())
+
+    def _label_cell(self, provider: str) -> tuple[str, float | None]:
+        percent = provider_percent(self.latest_state, provider)
+        text, _color = tray_icon_style(percent, self.tray_value_mode)
+        key = (
+            "quota_label_unknown"
+            if percent is None
+            else "quota_label_used_format"
+            if self.tray_value_mode == "used"
+            else "quota_label_format"
         )
-        return _quota_countdown(rows, time.time())
+        countdown = provider_countdown(self.latest_state, provider, time.time())
+        if countdown is not None:
+            text, percent, key = countdown, 100.0, "quota_label_countdown"
+        name = _t(self.language, f"{provider}_name")
+        return _t(self.language, key, provider=name, value=text), percent
 
     def _update_tray(self) -> None:
         percent = self._tray_percent()
@@ -1857,27 +1860,11 @@ class _WindowsTrayController:
             return
         if self.quota_label is None:
             self.quota_label = TaskbarQuotaLabel(self.show_panel, self.show_tray_menu)
-        percent = self._tray_percent()
-        text, _color = tray_icon_style(percent, self.tray_value_mode)
-        key = (
-            "quota_label_unknown"
-            if percent is None
-            else "quota_label_used_format"
-            if self.tray_value_mode == "used"
-            else "quota_label_format"
-        )
-        countdown = self._tray_countdown()
-        if countdown is not None:
-            text, percent, key = countdown, 100.0, "quota_label_countdown"
+        # With no saved selection the label follows Tray Display Source, as before.
+        providers = load_label_providers(self.tray_provider)
+        first, *more = (self._label_cell(provider) for provider in providers)
         self.quota_label.update(
-            _t(
-                self.language,
-                key,
-                provider=_t(self.language, f"{self.tray_provider}_name"),
-                value=text,
-            ),
-            percent,
-            build_tooltip(self.latest_state, self.tray_provider),
+            first[0], first[1], build_tooltip(self.latest_state, self.tray_provider), *more
         )
 
     def show_tray_menu(self) -> None:
@@ -2025,6 +2012,13 @@ class _WindowsTrayController:
             return
         self.tray_provider = load_tray_provider()
         self._update_tray()
+        if self.icon is not None:
+            self.icon.update_menu()
+
+    def toggle_label_provider(self, provider: object) -> None:
+        if not toggle_label_provider(provider, self.tray_provider):
+            return
+        self._sync_quota_label()
         if self.icon is not None:
             self.icon.update_menu()
 
@@ -2477,6 +2471,8 @@ class _WindowsTrayController:
                     self._schedule_panel_switch(panel_id)
             elif action == "set_tray_provider":
                 self.set_tray_provider(payload.get("provider"))
+            elif action == "toggle_label_provider":
+                self.toggle_label_provider(payload.get("provider"))
             elif action == "set_tray_value_mode":
                 self.set_tray_value_mode(payload.get("mode"))
             elif action == "toggle_quota_label":
@@ -2644,6 +2640,7 @@ def _menu_checked(
         "active_panel": lambda: controller.active_panel_id == argument,
         "tray_provider": lambda: controller.tray_provider == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
+        "label_provider": lambda: argument in load_label_providers(controller.tray_provider),
         "quota_label": lambda: controller.quota_label_enabled,
         "hide_claude": _hide_claude_enabled,
         "hide_codex": _hide_codex_enabled,
