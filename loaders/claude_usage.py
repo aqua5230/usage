@@ -60,6 +60,11 @@ class UsageSnapshot:
     is_stale: bool = False
     data_source: str = "hook"
     account_uuid: str | None = None
+    # Context fill of the session that last ran the status-line hook. Only the
+    # hook payload carries it, so every other data source leaves these None.
+    context_percent: float | None = None
+    context_window_size: int | None = None
+    context_observed_at: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,7 +445,22 @@ def _build_snapshot(data: dict[str, Any], *, data_source: str = "hook") -> Usage
         is_stale=(now - polled_at) > STALE_SECONDS,
         data_source=data_source,
         account_uuid=_account_uuid(data.get("_rate_limits_account_uuid")),
+        **_context_fields(data),
     )
+
+
+def _context_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """The hook payload's context_window, as UsageSnapshot keyword arguments."""
+    ctx = _as_dict(data.get("context_window"))
+    percent = _as_finite_float(ctx.get("used_percentage"))
+    if percent is None:
+        return {}
+    size = _as_finite_float(ctx.get("context_window_size"))
+    return {
+        "context_percent": max(0.0, min(100.0, percent)),
+        "context_window_size": int(size) if size is not None and size > 0 else None,
+        "context_observed_at": _as_finite_float(data.get("_received_at_ts")),
+    }
 
 
 def read_quota_fallback(config: _ClaudeJson | None = None) -> UsageSnapshot | None:

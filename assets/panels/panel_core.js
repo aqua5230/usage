@@ -967,6 +967,26 @@
         : t("codex_credits", { balance: credits.balance || "--" });
     }
 
+    // Reuses the codex-credits class so every theme styles the line without
+    // its own CSS; claude-context-warn lets a theme tint the heavy state.
+    function renderClaudeContext(context) {
+      const card = document.querySelector('[data-card="claude"]');
+      if (!card) return;
+      const existing = card.querySelector('[data-claude-context]');
+      if (!context) {
+        if (existing) existing.remove();
+        return;
+      }
+      const el = existing || document.createElement("div");
+      if (!existing) {
+        el.className = "codex-credits claude-context";
+        el.dataset.claudeContext = "";
+        card.appendChild(el);
+      }
+      el.classList.toggle("claude-context-warn", !!context.warning);
+      el.textContent = context.warning ? `⚠ ${context.text}` : context.text;
+    }
+
     // In compact mode a card with one quota row lets that row span the card.
     function markSingleRowCards() {
       const compact = root.classList.contains("compact-cards");
@@ -1162,6 +1182,7 @@
       currentLanguage = I18N[state.language] ? state.language : currentLanguage;
       applyStaticText();
       applyCard("claude", state.claude);
+      renderClaudeContext(state.claude && state.claude.context);
       applyCard("codex", state.codex);
       renderCodexStale(state.codex && state.codex.stale);
       renderCodexCredits(state.codex && state.codex.credits);

@@ -30,6 +30,7 @@ from quota.burn_rate import (
     BurnRateTracker,
     assess_weekly_quota,
 )
+from quota.context_fill import ClaudeContextState, context_state
 from quota.usage_rate import GROUP_NAMES
 from usage_common.i18n import _t
 from usage_common.pricing import calculate_cost
@@ -200,6 +201,7 @@ class PopoverState:
     service_operational_cards: tuple[str, ...] = ()
     totals_ready: bool = True
     claude_account: str = ""
+    claude_context: ClaudeContextState | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -933,9 +935,17 @@ def build_popover_state(
     )
 
     claude_account = ""
+    claude_context: ClaudeContextState | None = None
     if outcome.state == PollState.SUCCESS and outcome.snapshot is not None:
         snapshot = outcome.snapshot
         claude_account = snapshot.account_uuid or ""
+        claude_context = context_state(
+            snapshot.context_percent,
+            snapshot.context_window_size,
+            snapshot.context_observed_at,
+            now,
+            language,
+        )
         if snapshot.current_percent is not None:
             burn_rate_trackers["claude_session"].record(
                 snapshot.polled_at,
@@ -1037,6 +1047,7 @@ def build_popover_state(
         claude_session=claude_session,
         claude_weekly=claude_weekly,
         claude_account=claude_account,
+        claude_context=claude_context,
         codex_session=codex_rows[0],
         codex_weekly=codex_rows[1],
         agy_session=agy_rows[0],
