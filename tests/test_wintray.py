@@ -4279,7 +4279,8 @@ def test_taskbar_label_weekly_full_countdown(
 
     assert updates == [
         (
-            f"{'Claude Code' if provider == 'claude' else 'Codex'}: {expected_text}",
+            f"{'Claude Code' if provider == 'claude' else 'Codex'}: {expected_text}"
+            + (" left" if expected_text.endswith("%") else ""),
             expected_percent,
             wintray.build_tooltip(controller.latest_state, provider),
         )

@@ -409,18 +409,18 @@ def test_label_follows_provider_quota_and_persisted_toggle(monkeypatch: pytest.M
         codex_weekly=replace(_state().codex_weekly, percent=8),
     )
     controller.on_loaded()
-    assert str(updates[-1][0]) == "Codex: 92%"
+    assert str(updates[-1][0]) == "Codex: 92% left"
     assert updates[-1][1] == 8
     assert str(updates[-1][2]).startswith("Codex Weekly: 8%")
     controller.set_tray_provider("claude")
-    assert str(updates[-1][0]) == "Claude Code: 75%"
+    assert str(updates[-1][0]) == "Claude Code: 75% left"
     controller.toggle_quota_label()
     assert closes == [True]
     assert controller.quota_label is None
     assert prefs._load_preferences()["quota_label_enabled"] is False
     assert prefs._load_preferences()["tray_provider"] == "claude"
     controller.toggle_quota_label()
-    assert str(updates[-1][0]) == "Claude Code: 75%"
+    assert str(updates[-1][0]) == "Claude Code: 75% left"
     assert prefs._load_preferences()["quota_label_enabled"] is True
 
 
@@ -456,7 +456,8 @@ def test_label_formats_remaining_and_unknown_quota_in_every_language(
         state, claude_session=row, claude_weekly=weekly, codex_session=row
     )
     controller._update_quota_label_on_ui_thread()
-    assert updates[-1][0] == f"{name}: {expected}"
+    key = "quota_label_unknown" if expected == "--" else "quota_label_format"
+    assert updates[-1][0] == i18n._t(language, key, provider=name, value=expected.removesuffix("%"))
     assert updates[-1][1] == (used if available else None)
 
 
@@ -507,7 +508,7 @@ def test_selected_label_and_tray_show_full_remaining_quota_after_reset(
     controller.latest_state = replace(_state(), claude_session=row, codex_session=row)
     controller._update_quota_label_on_ui_thread()
     assert controller._tray_percent() == 0
-    assert str(updates[-1][0]).endswith(": 100%")
+    assert str(updates[-1][0]).endswith(": 100% left")
     assert row.percent == 85  # Notifications retain the actual observation.
 
 
