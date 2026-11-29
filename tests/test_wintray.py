@@ -1729,6 +1729,7 @@ def test_tray_quit_label_removes_the_power_glyph() -> None:
     [
         ({"action": "open_blog"}, "open_blog", ()),
         ({"action": "set_tray_provider", "provider": "codex"}, "set_tray_provider", ("codex",)),
+        ({"action": "set_tray_value_mode", "mode": "used"}, "set_tray_value_mode", ("used",)),
         ({"action": "toggle_quota_label"}, "toggle_quota_label", ()),
         ({"action": "reset_panel_position"}, "reset_panel_position", ()),
         ({"action": "switch_panel", "panel_id": "matrix"}, "_schedule_panel_switch", ("matrix",)),
@@ -3533,6 +3534,7 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         quota_label_enabled=False,
         toggle_quota_label=lambda: None,
         set_tray_provider=lambda provider: None,
+        set_tray_value_mode=lambda mode: None,
         switch_panel=lambda panel_id: None,
         show_panel=lambda: None,
         reset_panel_position=lambda: None,
