@@ -75,7 +75,14 @@ from usage_common.site_links import blog_url
 from usage_common.usage_lang import detect_lang
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
-from wintray.prefs import TrayProvider, load_tray_provider, save_tray_provider
+from wintray.prefs import (
+    TrayProvider,
+    TrayValueMode,
+    load_tray_provider,
+    load_tray_value_mode,
+    save_tray_provider,
+    save_tray_value_mode,
+)
 from wintray.quota_label import TaskbarQuotaLabel, label_enabled, request_tray_menu
 from wintray.taskbar_menu import install_tray_menu
 from wintray.watch import (
@@ -483,7 +490,11 @@ def _system_accent_color() -> str | None:
     return f"#{value & 0xFF:02x}{value >> 8 & 0xFF:02x}{value >> 16 & 0xFF:02x}"
 
 
-def tray_icon_style(used_percent: float | None) -> tuple[str, tuple[int, int, int, int]]:
+def tray_icon_style(
+    used_percent: float | None, mode: TrayValueMode = "left"
+) -> tuple[str, tuple[int, int, int, int]]:
+    """The tray number and its color. The color always follows quota left, so
+    showing "used" never changes what red means."""
     if used_percent is None:
         return ("--", TRAY_UNKNOWN_COLOR)
     remaining = max(0, min(100, round(100.0 - used_percent)))
@@ -493,7 +504,7 @@ def tray_icon_style(used_percent: float | None) -> tuple[str, tuple[int, int, in
         color = TRAY_PAUSED_COLOR
     else:
         color = TRAY_NORMAL_COLOR
-    return (str(remaining), color)
+    return (str(100 - remaining if mode == "used" else remaining), color)
 
 
 def taskbar_progress_state(used_percent: float | None) -> TaskbarProgressState:
@@ -667,10 +678,10 @@ def draw_app_icon() -> Image:
         return image.convert("RGBA").resize((64, 64))
 
 
-def draw_tray_icon(used_percent: float | None) -> Image:
+def draw_tray_icon(used_percent: float | None, mode: TrayValueMode = "left") -> Image:
     from PIL import Image, ImageDraw, ImageFont
 
-    text, color = tray_icon_style(used_percent)
+    text, color = tray_icon_style(used_percent, mode)
     image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((2, 2, 62, 62), radius=14, fill=color)
@@ -786,6 +797,7 @@ class _WindowsTrayController:
         self.language = detect_lang()
         self.active_panel_id = _active_panel_id()
         self.tray_provider = load_tray_provider()
+        self.tray_value_mode: TrayValueMode = load_tray_value_mode()
         self.quota_label_enabled = label_enabled()
         self.quota_label: TaskbarQuotaLabel | None = None
         self._native_ready = False
@@ -1824,7 +1836,11 @@ class _WindowsTrayController:
         tooltip = build_tooltip(self.latest_state, self.tray_provider)
         if percent == self._last_tray_percent and tooltip == self._last_tray_tooltip:
             return
-        self.icon.icon = draw_app_icon() if self.quota_label_enabled else draw_tray_icon(percent)
+        self.icon.icon = (
+            draw_app_icon()
+            if self.quota_label_enabled
+            else draw_tray_icon(percent, self.tray_value_mode)
+        )
         self.icon.title = tooltip
         self._last_tray_percent = percent
         self._last_tray_tooltip = tooltip
@@ -1842,8 +1858,14 @@ class _WindowsTrayController:
         if self.quota_label is None:
             self.quota_label = TaskbarQuotaLabel(self.show_panel, self.show_tray_menu)
         percent = self._tray_percent()
-        text, _color = tray_icon_style(percent)
-        key = "quota_label_format" if percent is not None else "quota_label_unknown"
+        text, _color = tray_icon_style(percent, self.tray_value_mode)
+        key = (
+            "quota_label_unknown"
+            if percent is None
+            else "quota_label_used_format"
+            if self.tray_value_mode == "used"
+            else "quota_label_format"
+        )
         countdown = self._tray_countdown()
         if countdown is not None:
             text, percent, key = countdown, 100.0, "quota_label_countdown"
@@ -2002,6 +2024,17 @@ class _WindowsTrayController:
         if not save_tray_provider(provider):
             return
         self.tray_provider = load_tray_provider()
+        self._update_tray()
+        if self.icon is not None:
+            self.icon.update_menu()
+
+    def set_tray_value_mode(self, mode: object) -> None:
+        if not save_tray_value_mode(mode):
+            return
+        self.tray_value_mode = load_tray_value_mode()
+        # The percent itself is unchanged, so force the icon to redraw.
+        self._last_tray_percent = None
+        self._last_tray_tooltip = None
         self._update_tray()
         if self.icon is not None:
             self.icon.update_menu()
@@ -2444,6 +2477,8 @@ class _WindowsTrayController:
                     self._schedule_panel_switch(panel_id)
             elif action == "set_tray_provider":
                 self.set_tray_provider(payload.get("provider"))
+            elif action == "set_tray_value_mode":
+                self.set_tray_value_mode(payload.get("mode"))
             elif action == "toggle_quota_label":
                 self.toggle_quota_label()
             elif action == "toggle_hide_section":
@@ -2608,6 +2643,7 @@ def _menu_checked(
     checks = {
         "active_panel": lambda: controller.active_panel_id == argument,
         "tray_provider": lambda: controller.tray_provider == argument,
+        "tray_value_mode": lambda: controller.tray_value_mode == argument,
         "quota_label": lambda: controller.quota_label_enabled,
         "hide_claude": _hide_claude_enabled,
         "hide_codex": _hide_codex_enabled,

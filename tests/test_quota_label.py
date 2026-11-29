@@ -520,7 +520,7 @@ def test_taskbar_label_replaces_numeric_icon_and_toggle_restores_it(
     controller.icon = SimpleNamespace(icon=None, title=None, update_menu=lambda: None)
     plain_icon = object()
     monkeypatch.setattr(app, "draw_app_icon", lambda: plain_icon)
-    monkeypatch.setattr(app, "draw_tray_icon", lambda percent: "numeric")
+    monkeypatch.setattr(app, "draw_tray_icon", lambda percent, mode="left": "numeric")
     controller._update_tray()
     assert controller.icon.icon is plain_icon
     controller.toggle_quota_label()
