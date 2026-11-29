@@ -2662,7 +2662,12 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
     menu = wintray._menu(controller)
-    providers = tuple(next(item.submenu for item in menu if item.submenu is not None))
+    # The Language submenu also has radio items; the tray provider one has exactly two.
+    providers = next(
+        group
+        for group in (tuple(item.submenu) for item in menu if item.submenu is not None)
+        if len(group) == 2
+    )
     assert [item.checked for item in providers] == [True, False]
     assert all(item.radio for item in providers)
     providers[1](None)
@@ -3525,6 +3530,7 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         quota_label_enabled=False,
         toggle_quota_label=lambda: None,
         set_tray_provider=lambda provider: None,
+        set_language=lambda language: None,
         switch_panel=lambda panel_id: None,
         show_panel=lambda: None,
         reset_panel_position=lambda: None,
