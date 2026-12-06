@@ -51,6 +51,8 @@ def _light_taskbar() -> bool:
 
 # 8 pt: small enough that two rows fit the default 48 px taskbar.
 LABEL_FONT_POINTS = 8
+# A single service keeps the original size; only the multi-service grid shrinks.
+SINGLE_LABEL_FONT_POINTS = 10
 type LabelCell = tuple[str, tuple[int, int, int, int]]
 
 
@@ -70,7 +72,8 @@ def draw_label(
     from PIL import Image, ImageDraw, ImageFont
 
     # Points scaled to physical pixels.
-    font_size = max(1, round(LABEL_FONT_POINTS * 96 / 72 * scale))
+    font_points = LABEL_FONT_POINTS if more else SINGLE_LABEL_FONT_POINTS
+    font_size = max(1, round(font_points * 96 / 72 * scale))
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont
     try:
         font = ImageFont.truetype(

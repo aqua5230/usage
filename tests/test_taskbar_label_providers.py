@@ -15,8 +15,6 @@ from wintray import label_providers as lp
 from wintray import menu as wintray_menu
 from wintray.quota_label import LABEL_FONT_POINTS, label_grid
 
-pytest.importorskip("PIL")
-
 
 @pytest.fixture(autouse=True)
 def _isolated_prefs(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -93,6 +91,7 @@ def test_font_is_eighty_percent_of_the_old_ten_points() -> None:
 
 
 def test_grid_label_is_two_columns_and_fits_the_taskbar() -> None:
+    pytest.importorskip("PIL", reason="Pillow is a Windows-only extra")
     from wintray.quota_label import draw_label
 
     white = (255, 255, 255, 255)
@@ -108,7 +107,7 @@ def test_grid_label_is_two_columns_and_fits_the_taskbar() -> None:
     )
     # Two rows still fit the default 32 px label height at 100% scale.
     assert single.size[1] == stacked.size[1] == grid.size[1] == 32
-    assert stacked.size[0] == single.size[0]
+    assert stacked.size[0] < single.size[0]
     assert grid.size[0] > single.size[0]
 
 
@@ -135,6 +134,23 @@ def test_panel_message_toggles_a_service() -> None:
     controller = app._WindowsTrayController(mock=True, interval=60)
     controller.handle_panel_message({"action": "toggle_label_provider", "provider": "grok"})
     assert lp.load_label_providers(controller.tray_provider) == ("claude", "grok")
+
+
+def test_hidden_poll_is_fast_for_a_second_selected_service(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("wintray.app.time.time", lambda: 1000.0)
+    prefs._save_preferences({"quota_label_enabled": True, lp.PREFERENCE_KEY: ["claude", "codex"]})
+    controller = app._WindowsTrayController(mock=True, interval=60)
+    controller.tray_provider = "claude"
+    state = _state()
+    controller.latest_state = replace(
+        state, codex_weekly=replace(state.codex_weekly, percent=100, resets_at=11500.0)
+    )
+
+    assert controller._poll_fast()
+    assert lp.toggle_label_provider("codex", "claude")
+    assert not controller._poll_fast()
 
 
 def test_menu_lists_every_service_as_checkboxes() -> None:

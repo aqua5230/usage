@@ -1500,7 +1500,16 @@ class _WindowsTrayController:
                 self._poll_thread = None
 
     def _poll_fast(self) -> bool:
-        return self.visible or (self.quota_label_enabled and self._tray_countdown() is not None)
+        if self.visible:
+            return True
+        if not self.quota_label_enabled:
+            return False
+        now = time.time()
+        state = self.latest_state
+        return any(
+            provider_countdown(state, provider, now) is not None
+            for provider in load_label_providers(self.tray_provider)
+        )
 
     def _ensure_windows_watcher(self) -> None:
         if self.mock or self.stopping.is_set():
@@ -1812,9 +1821,6 @@ class _WindowsTrayController:
 
     def _tray_percent(self) -> float | None:
         return provider_percent(self.latest_state, self.tray_provider)
-
-    def _tray_countdown(self) -> str | None:
-        return provider_countdown(self.latest_state, self.tray_provider, time.time())
 
     def _label_cell(self, provider: str) -> tuple[str, float | None]:
         percent = provider_percent(self.latest_state, provider)

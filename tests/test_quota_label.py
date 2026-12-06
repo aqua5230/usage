@@ -4,6 +4,7 @@ import importlib
 import sys
 import threading
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -312,6 +313,16 @@ def test_label_image_has_transparent_background_without_a_dark_outline() -> None
     assert scaled.height == image.height * 2
     # Font hinting rounds individual glyph widths differently at each size.
     assert scaled.width == pytest.approx(image.width * 2, rel=0.05)
+
+
+def test_single_label_has_opaque_ink_with_pillows_default_font(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pytest.importorskip("PIL", reason="Pillow is a Windows-only extra")
+    monkeypatch.setenv("WINDIR", str(tmp_path))
+    ink = (245, 247, 250, 255)
+    image = draw_label("Codex: 92%", ink)
+    assert ink in {color for _count, color in image.getcolors(image.width * image.height) or []}
 
 
 def test_fullscreen_detection_distinguishes_maximized_and_other_monitors() -> None:
