@@ -31,6 +31,7 @@ from menubar import agy as menubar_agy
 from menubar import app as menubar
 from menubar import chrome as menubar_chrome
 from menubar import grok as menubar_grok
+from menubar import language as menubar_language
 from menubar import menu as menubar_menu
 from menubar import muse as menubar_muse
 from menubar import popover as menubar_popover
@@ -43,8 +44,10 @@ from panels import panel_window_state
 from quota.burn_rate import BurnRateTracker
 from updates.checker import ReleaseInfo
 from updates.gate import AutoCheckSchedule
+from usage_common import prefs
 from usage_common.i18n import _t
 from usage_common.service_status import ServiceStatus
+from usage_common.usage_lang import save_lang, saved_lang
 
 
 @pytest.fixture(autouse=True)
@@ -700,10 +703,35 @@ def test_empty_state() -> None:
     assert state.service_known_cards == ()
 
 
+def test_language_override_disables_macos_language_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
+    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
+    save_lang("ko")
+    app = SimpleNamespace(
+        language="en",
+        latest_state=SimpleNamespace(language="en"),
+        _inject_web_language=lambda _language: None,
+        _refresh=lambda **_kwargs: None,
+    )
+
+    item = menubar_menu.build_language_menu(app)
+    assert item.enabled is False
+    assert item.submenu is None
+
+    menubar_language.apply_choice(app, "ja")
+    assert saved_lang() == "ko"
+
+
 @pytest.mark.parametrize("quota_enabled", [True, False])
 def test_switch_panel_menu_contains_update_items(
     monkeypatch: pytest.MonkeyPatch, quota_enabled: bool
 ) -> None:
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.delenv("TT_LANG", raising=False)
     delegate = menubar.AppDelegate.alloc().initWithMock_interval_(True, 60)
     delegate.language = "en"
     delegate.active_panel = SimpleNamespace(id="classic")

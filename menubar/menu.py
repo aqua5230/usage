@@ -270,10 +270,16 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
 
 def build_language_menu(app: Any) -> Any:
     """Language submenu: follow the system, or pin one of the shipped languages."""
-    from usage_common.usage_lang import LANGUAGE_CHOICES, saved_lang
+    from usage_common.usage_lang import LANGUAGE_CHOICES, language_override, saved_lang
+
+    title = _t(app.language, "language_menu")
+    parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, "", "")
+    if language_override() is not None:
+        parent.setEnabled_(False)
+        return parent
 
     chosen = saved_lang()
-    submenu = NSMenu.alloc().initWithTitle_(_t(app.language, "language_menu"))
+    submenu = NSMenu.alloc().initWithTitle_(title)
     auto_item = build_menu_item(
         app.language,
         "language_auto",
@@ -292,9 +298,6 @@ def build_language_menu(app: Any) -> Any:
         item.setRepresentedObject_(code)
         item.setState_(1 if chosen == code else 0)
         submenu.addItem_(item)
-    parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-        _t(app.language, "language_menu"), "", ""
-    )
     parent.setSubmenu_(submenu)
     return parent
 

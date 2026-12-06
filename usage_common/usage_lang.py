@@ -97,10 +97,15 @@ def _env_lang(source: Mapping[str, str], keys: tuple[str, ...]) -> str | None:
     return None
 
 
+def language_override(env: Mapping[str, str] | None = None) -> str | None:
+    """Return the language forced by USAGE_LANG or the legacy TT_LANG."""
+    return _env_lang(os.environ if env is None else env, ("USAGE_LANG", "TT_LANG"))
+
+
 def detect_lang(env: Mapping[str, str] | None = None) -> str:
     """Pick the UI language: USAGE_LANG, then the menu choice, then LANG, then the system."""
     source = os.environ if env is None else env
-    explicit = _env_lang(source, ("USAGE_LANG", "TT_LANG"))
+    explicit = language_override(source)
     if explicit is not None:
         return explicit
     if env is None:

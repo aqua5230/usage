@@ -72,7 +72,13 @@ from usage_common.i18n import _t
 from usage_common.prefs import _load_preferences, _save_preferences
 from usage_common.pricing import calculate_cost
 from usage_common.site_links import blog_url
-from usage_common.usage_lang import LANGUAGE_CHOICES, detect_lang, save_lang, saved_lang
+from usage_common.usage_lang import (
+    LANGUAGE_CHOICES,
+    detect_lang,
+    language_override,
+    save_lang,
+    saved_lang,
+)
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
 from wintray.prefs import TrayProvider, load_tray_provider, save_tray_provider
@@ -256,6 +262,7 @@ window.webkit.messageHandlers.usage = {
       row.className = 'usage-panel-menu-item usage-panel-menu-parent';
       row.setAttribute('role', 'menuitem');
       row.setAttribute('aria-expanded', 'false');
+      row.disabled = !!item.disabled;
       row.textContent = item.label + '  ›';
       var submenu = document.createElement('div');
       submenu.className = 'usage-panel-menu-submenu';
@@ -412,7 +419,11 @@ document.addEventListener('DOMContentLoaded', function() {
   white-space: nowrap;
   cursor: pointer;
 }
-.usage-panel-menu-item:hover, .usage-panel-menu-item:focus {
+.usage-panel-menu-item:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.usage-panel-menu-item:enabled:hover, .usage-panel-menu-item:focus {
   background: rgba(120, 160, 255, .32);
   outline: none;
 }
@@ -2008,7 +2019,7 @@ class _WindowsTrayController:
             self.icon.update_menu()
 
     def set_language(self, choice: object) -> None:
-        if choice != "auto" and choice not in LANGUAGE_CHOICES:
+        if language_override() is not None or (choice != "auto" and choice not in LANGUAGE_CHOICES):
             return
         save_lang(None if choice == "auto" else str(choice))
         self.language = detect_lang()
@@ -2016,7 +2027,7 @@ class _WindowsTrayController:
         self.inject_state(force=True)
         self.refresh()
         if self.icon is not None:
-            self.icon.update_menu()
+            self.icon.menu = _menu(self)
 
     def select_quota_threshold(self, percent: int) -> None:
         if toggle_quota_threshold(percent, self._quota_notifier) and self.icon is not None:
@@ -2668,6 +2679,8 @@ def _panel_menu_entry(
     if isinstance(entry, wintray_menu.MenuGroup):
         data["action"] = ""
         data["children"] = [_panel_menu_entry(controller, child) for child in entry.children]
+        if entry.i18n_key == "language_menu" and language_override() is not None:
+            data["disabled"] = True
         return data
     data["action"] = entry.action
     if entry.radio:
@@ -2691,6 +2704,7 @@ def _tray_menu_entry(
         return pystray.MenuItem(
             _without_power_glyph(_t(controller.language, entry.i18n_key)),
             pystray.Menu(*children),
+            enabled=entry.i18n_key != "language_menu" or language_override() is None,
             checked=(lambda _item: _menu_checked(controller, entry))
             if entry.checked_by is not None
             else None,

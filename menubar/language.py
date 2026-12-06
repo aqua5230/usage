@@ -10,11 +10,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from usage_common.usage_lang import detect_lang, save_lang
+from usage_common.usage_lang import detect_lang, language_override, save_lang
 
 
 def apply_choice(app: Any, choice: str) -> None:
     """Save ``choice`` ("auto" follows the system) and re-render in that language."""
+    if language_override() is not None:
+        return
     save_lang(None if choice == "auto" else choice)
     app.language = detect_lang()
     app.latest_state.language = app.language
