@@ -2884,9 +2884,7 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
     menu = wintray._menu(controller)
     tray_taskbar = next(
-        item.submenu
-        for item in menu
-        if item.text == _t(controller.language, "tray_taskbar_menu")
+        item.submenu for item in menu if item.text == _t(controller.language, "tray_taskbar_menu")
     )
     providers = tuple(
         next(
@@ -2901,9 +2899,7 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     assert controller.tray_provider == "codex"
     assert [item.checked for item in providers] == [False, True]
     tray_taskbar_group = next(
-        item
-        for item in controller._panel_menu_data()
-        if item.get("i18nKey") == "tray_taskbar_menu"
+        item for item in controller._panel_menu_data() if item.get("i18nKey") == "tray_taskbar_menu"
     )
     group = next(
         item

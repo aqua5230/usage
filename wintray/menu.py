@@ -114,9 +114,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         for provider in ("claude", "codex", "agy", "grok", "muse")
     )
     label_providers += (
-        MenuCommand(
-            "quota_label_providers_hint", "", surfaces=_BOTH, enabled=False, hint=True
-        ),
+        MenuCommand("quota_label_providers_hint", "", surfaces=_BOTH, enabled=False, hint=True),
     )
     panel_choices: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
