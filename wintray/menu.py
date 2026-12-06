@@ -175,12 +175,22 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         MenuGroup("switch_panel", panel_choices),
         MenuGroup("hide_sections_menu", hidden_sections),
         MenuGroup("language_menu", language_choices, surfaces=_BOTH),
-        MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
-        MenuGroup("tray_value_menu", tray_value_modes, surfaces=_BOTH),
-        MenuCommand(
-            "quota_label_menu", "toggle_quota_label", surfaces=_BOTH, checked_by="quota_label"
+        MenuGroup(
+            "tray_taskbar_menu",
+            (
+                MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
+                MenuGroup("tray_value_menu", tray_value_modes, surfaces=_BOTH),
+                MenuSeparator(_BOTH),
+                MenuCommand(
+                    "quota_label_menu",
+                    "toggle_quota_label",
+                    surfaces=_BOTH,
+                    checked_by="quota_label",
+                ),
+                MenuGroup("quota_label_providers_menu", label_providers, surfaces=_BOTH),
+            ),
+            surfaces=_BOTH,
         ),
-        MenuGroup("quota_label_providers_menu", label_providers, surfaces=_BOTH),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("launch_at_login", "toggle_login", checked_by="launch_at_login"),
         MenuCommand(

@@ -1631,10 +1631,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "switch_panel",
         "hide_sections_menu",
         "language_menu",
-        "tray_provider_menu",
-        "tray_value_menu",
-        "quota_label_menu",
-        "quota_label_providers_menu",
+        "tray_taskbar_menu",
         "separator",
         "launch_at_login",
         "quota_notifications_menu",
@@ -1651,13 +1648,14 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[7]["checked"] is False
+    tray_taskbar = cast(list[dict[str, object]], menu[5]["children"])
+    assert tray_taskbar[3]["checked"] is False
+    assert menu[7]["checked"] is True
+    assert menu[8]["checked"] is False
+    assert menu[9]["checked"] is True
     assert menu[10]["checked"] is True
     assert menu[11]["checked"] is False
-    assert menu[12]["checked"] is True
-    assert menu[13]["checked"] is True
-    assert menu[14]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[15]["children"])
+    claude_code = cast(list[dict[str, object]], menu[12]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1666,6 +1664,25 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     ]
     assert claude_code[0]["action"] == "toggle_statusline"
     assert [item["checked"] for item in claude_code[1:]] == [True, False, True]
+
+
+def test_tray_taskbar_menu_contains_panel_entries_in_order() -> None:
+    panel_model = wintray_menu.entries_for_surface(wintray._menu_model(), wintray_menu.PANEL)
+    group = next(
+        entry
+        for entry in panel_model
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    assert [
+        "separator" if isinstance(entry, wintray_menu.MenuSeparator) else entry.i18n_key
+        for entry in wintray_menu.entries_for_surface(group.children, wintray_menu.PANEL)
+    ] == [
+        "tray_provider_menu",
+        "tray_value_menu",
+        "separator",
+        "quota_label_menu",
+        "quota_label_providers_menu",
+    ]
 
 
 def test_panel_and_tray_menus_render_the_shared_model(
@@ -1719,10 +1736,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
     ]
     assert model_keys(tray_model) == [
         "language_menu",
-        "tray_provider_menu",
-        "tray_value_menu",
-        "quota_label_menu",
-        "quota_label_providers_menu",
+        "tray_taskbar_menu",
         "quota_notifications_menu",
         "report_issue",
         "reset_panel_position",
@@ -2719,20 +2733,31 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
     menu = wintray._menu(controller)
-    # The Language submenu also has radio items; the tray provider one has exactly two.
-    providers = next(
-        group
-        for group in (tuple(item.submenu) for item in menu if item.submenu is not None)
-        if len(group) == 2
+    tray_taskbar = next(
+        item.submenu
+        for item in menu
+        if item.text == _t(controller.language, "tray_taskbar_menu")
+    )
+    providers = tuple(
+        next(
+            item.submenu
+            for item in tray_taskbar
+            if item.text == _t(controller.language, "tray_provider_menu")
+        )
     )
     assert [item.checked for item in providers] == [True, False]
     assert all(item.radio for item in providers)
     providers[1](None)
     assert controller.tray_provider == "codex"
     assert [item.checked for item in providers] == [False, True]
-    group = next(
+    tray_taskbar_group = next(
         item
         for item in controller._panel_menu_data()
+        if item.get("i18nKey") == "tray_taskbar_menu"
+    )
+    group = next(
+        item
+        for item in cast(list[dict[str, object]], tray_taskbar_group["children"])
         if item.get("i18nKey") == "tray_provider_menu"
     )
     choices = cast(list[dict[str, object]], group["children"])

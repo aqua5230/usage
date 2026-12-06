@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **The Windows menus group the tray and taskbar settings under one submenu.** Tray Display Source, Tray Number, Show Taskbar Quota and Taskbar Services now sit under **Tray & Taskbar** in the panel menu and the tray menu, so the top level is shorter. The settings themselves are unchanged.
+
 ## [0.35.5] - 2026-12-06
 
 ### Added
