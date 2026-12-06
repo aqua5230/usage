@@ -289,7 +289,8 @@ window.webkit.messageHandlers.usage = {
     row.addEventListener('click', function() {
       var extra = item.panelId ? { panel_id: item.panelId } :
         item.preferenceKey ? { preference_key: item.preferenceKey } :
-        item.provider ? { provider: item.provider } : undefined;
+        item.provider ? { provider: item.provider } :
+        item.mode ? { mode: item.mode } : undefined;
       post(item.action, extra);
       closeMenu();
     });
@@ -504,7 +505,8 @@ def tray_icon_style(
         color = TRAY_PAUSED_COLOR
     else:
         color = TRAY_NORMAL_COLOR
-    return (str(100 - remaining if mode == "used" else remaining), color)
+    value = math.floor(max(0, min(100, used_percent))) if mode == "used" else remaining
+    return (str(value), color)
 
 
 def taskbar_progress_state(used_percent: float | None) -> TaskbarProgressState:
