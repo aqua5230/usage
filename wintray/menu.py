@@ -53,6 +53,7 @@ class MenuCommand:
     radio: bool = False
     threshold: int | None = None
     enabled: bool = True
+    keep_menu_open: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +105,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "toggle_label_provider",
             surfaces=_BOTH,
             checked_by="label_provider",
+            keep_menu_open=True,
             argument_name="provider",
             argument_value=provider,
         )
@@ -125,6 +127,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "claude_name",
             "toggle_hide_section",
             checked_by="hide_claude",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_claude_section",
         ),
@@ -132,6 +135,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "codex_name",
             "toggle_hide_section",
             checked_by="hide_codex",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_codex_section",
         ),
@@ -139,6 +143,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "agy_name",
             "toggle_hide_section",
             checked_by="hide_agy",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_agy_section",
         ),
@@ -146,6 +151,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "grok_name",
             "toggle_hide_section",
             checked_by="hide_grok",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_grok_section",
         ),
@@ -153,6 +159,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "muse_name",
             "toggle_hide_section",
             checked_by="hide_muse",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_muse_section",
         ),

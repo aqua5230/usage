@@ -244,6 +244,7 @@ window.webkit.messageHandlers.usage = {
 // built-in switch button and provide the equivalent of the native menu here.
 (function() {
   var menuRoot;
+  var expandedGroups = {};
 
   function closeMenu() {
     if (menuRoot) {
@@ -273,20 +274,23 @@ window.webkit.messageHandlers.usage = {
       row.type = 'button';
       row.className = 'usage-panel-menu-item usage-panel-menu-parent';
       row.setAttribute('role', 'menuitem');
-      row.setAttribute('aria-expanded', 'false');
+      var expanded = !!expandedGroups[item.i18nKey];
+      row.setAttribute('aria-expanded', String(expanded));
       row.disabled = !!item.disabled;
-      row.textContent = item.label + '  ›';
+      row.textContent = item.label + (expanded ? '  ˅' : '  ›');
       var submenu = document.createElement('div');
       submenu.className = 'usage-panel-menu-submenu';
       submenu.setAttribute('role', 'menu');
       item.children.forEach(function(child) { submenu.appendChild(menuItem(child)); });
       row.addEventListener('click', function() {
         var expanded = row.getAttribute('aria-expanded') === 'true';
+        if (expanded) delete expandedGroups[item.i18nKey];
+        else expandedGroups[item.i18nKey] = true;
         row.setAttribute('aria-expanded', String(!expanded));
         row.textContent = item.label + (!expanded ? '  ˅' : '  ›');
         submenu.hidden = expanded;
       });
-      submenu.hidden = true;
+      submenu.hidden = !expanded;
       group.appendChild(row);
       group.appendChild(submenu);
       return group;
@@ -304,8 +308,22 @@ window.webkit.messageHandlers.usage = {
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
         item.mode ? { mode: item.mode } : undefined;
-      post(item.action, extra);
-      closeMenu();
+      if (item.keepOpen) {
+        post(item.action, extra).then(function() {
+          return post('open_menu');
+        }).then(function(items) {
+          if (menuRoot && Array.isArray(items)) {
+            var menu = menuRoot.querySelector('.usage-panel-menu');
+            var scrollTop = menu.scrollTop;
+            menu.textContent = '';
+            items.forEach(function(item) { menu.appendChild(menuItem(item)); });
+            menu.scrollTop = scrollTop;
+          }
+        });
+      } else {
+        post(item.action, extra);
+        closeMenu();
+      }
     });
     return row;
   }
@@ -331,6 +349,7 @@ window.webkit.messageHandlers.usage = {
     if (!button) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    expandedGroups = {};
     post('open_menu').then(function(items) {
       if (Array.isArray(items)) showMenu(items);
     });
@@ -2727,6 +2746,8 @@ def _panel_menu_entry(
             data["disabled"] = True
         return data
     data["action"] = entry.action
+    if entry.keep_menu_open:
+        data["keepOpen"] = True
     if entry.radio:
         data["radio"] = True
     if entry.checked_by is not None:

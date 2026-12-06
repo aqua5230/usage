@@ -1602,6 +1602,64 @@ def test_selected_panel_switch_waits_for_bridge_promise_and_debounces(
     assert switched_to == ["matrix"]
 
 
+def test_only_multiselect_menu_commands_keep_menu_open() -> None:
+    commands: list[wintray_menu.MenuCommand] = []
+
+    def walk(entries: tuple[wintray_menu.MenuEntry, ...]) -> None:
+        for entry in entries:
+            if isinstance(entry, wintray_menu.MenuGroup):
+                walk(entry.children)
+            elif isinstance(entry, wintray_menu.MenuCommand):
+                commands.append(entry)
+
+    walk(wintray._menu_model())
+    actions = {"toggle_label_provider", "toggle_hide_section"}
+    assert sum(command.action == "toggle_label_provider" for command in commands) == 5
+    assert sum(command.action == "toggle_hide_section" for command in commands) == 5
+    for command in commands:
+        assert command.keep_menu_open is (command.action in actions)
+
+
+def test_panel_menu_only_multiselect_commands_have_keep_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    commands: list[dict[str, object]] = []
+
+    def walk(entries: list[dict[str, object]]) -> None:
+        for entry in entries:
+            if "children" in entry:
+                walk(cast(list[dict[str, object]], entry["children"]))
+            elif "action" in entry:
+                commands.append(entry)
+
+    walk(controller._panel_menu_data())
+    for action in ("toggle_label_provider", "toggle_hide_section"):
+        items = [item for item in commands if item["action"] == action]
+        assert len(items) == 5
+        assert all(item["keepOpen"] is True for item in items)
+    for item in commands:
+        if item["action"] not in {"toggle_label_provider", "toggle_hide_section"}:
+            assert "keepOpen" not in item
+    assert any(item["action"] == "set_tray_value_mode" for item in commands)
+    assert any(item["action"] == "toggle_quota_label" for item in commands)
+
+
+def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
+    html = wintray.panel_html("classic.html")
+
+    assert "if (item.keepOpen) {" in html
+    assert "post(item.action, extra).then(function() {\n          return post('open_menu');" in html
+    assert "if (menuRoot && Array.isArray(items))" in html
+    assert "var scrollTop = menu.scrollTop;" in html
+    assert "menu.scrollTop = scrollTop;" in html
+    assert "var expanded = !!expandedGroups[item.i18nKey];" in html
+    assert "submenu.hidden = !expanded;" in html
+    assert "expandedGroups = {};\n    post('open_menu')" in html
+    assert "} else {\n        post(item.action, extra);\n        closeMenu();" in html
+
+
 def test_panel_menu_data_is_localized_and_reads_current_checks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
