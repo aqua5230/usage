@@ -537,20 +537,20 @@ wheels = [
 
 [[package]]
 name = "pyobjc-framework-usernotifications"
-version = "13.0"
+version = "13.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "pyobjc-core" },
     { name = "pyobjc-framework-cocoa" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/b6/7be965213588af173bba5cb9d93554f3c268fa0845057a5d40dcf0d8c957/pyobjc_framework_usernotifications-13.0.tar.gz", hash = "sha256:b2e7574043889c11bff555f2203c4e79bcff9a4de513afb6f1f1f13b0aca35e8", size = 33585, upload-time = "2026-10-30T10:47:50.311Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/c7/b0e1505be0ee6a73b8d84cf2fe0320ae4f3caaa69712f6fff9df6fcd31a4/pyobjc_framework_usernotifications-13.1.tar.gz", hash = "sha256:defbc3094358d48c471f47aded1d7df1946e99c6da843340bbab1c67ca4bca1f", size = 33996, upload-time = "2026-11-24T20:26:45.191Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/e5/67/e44a5c5eea0de0686d741697c9609f712feb4aae79c379eb701291529fb6/pyobjc_framework_usernotifications-13.0-cp313-cp313-macosx_10_13_universal2.whl", hash = "sha256:a61cbc728984e00aff282ae36c2d255e74182039714e8cc186e7aadc637ee2b4", size = 10205, upload-time = "2026-10-30T10:45:01.931Z" },
-    { url = "https://files.pythonhosted.org/packages/9b/9b/d92332e13720557347d89f59f12243391ccbe91a9358691a507a78d44bfb/pyobjc_framework_usernotifications-13.0-cp313-cp313t-macosx_10_13_universal2.whl", hash = "sha256:b7f3138d1aadf3b8881308dc65dd8b095489222c6f8c9579b01295033bc7cfe8", size = 10365, upload-time = "2026-10-30T10:45:02.805Z" },
-    { url = "https://files.pythonhosted.org/packages/2a/e4/897dd1eaf5fddcadd887da7430aeaa5da3b3c190158de5a8ba4425def2d2/pyobjc_framework_usernotifications-13.0-cp314-cp314-macosx_10_15_universal2.whl", hash = "sha256:583a3c618e6d175d25185e038a69067de943fabbaae2a2ad045c14f83f518c61", size = 10259, upload-time = "2026-10-30T10:45:03.727Z" },
-    { url = "https://files.pythonhosted.org/packages/41/37/90e23542f1c7ed12fc861db9ba1c86fc1f206f0cd969e39e95eef628d5a8/pyobjc_framework_usernotifications-13.0-cp314-cp314t-macosx_10_15_universal2.whl", hash = "sha256:ba516c53a5eadbd88d998b2ea692d2576ae5639776a3fecbf0743782780f9396", size = 10420, upload-time = "2026-10-30T10:45:04.802Z" },
-    { url = "https://files.pythonhosted.org/packages/57/db/64fcdf9d6af2cd2c615a5005ed85ada12de1f2a3f3ebcc3dbf2b21e78250/pyobjc_framework_usernotifications-13.0-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:c5d494042c54b5be7f02b3fea1008b81f24c92bc3a46f090604eee5e6753a3e9", size = 10255, upload-time = "2026-10-30T10:45:05.539Z" },
-    { url = "https://files.pythonhosted.org/packages/55/0c/70e66507338b1e4b82649f9572f4a8a7b164ef1483389d5bc72964046ebe/pyobjc_framework_usernotifications-13.0-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:a2bf29202d7e50bbff6ce77cba1505a546b973439e8af86e3d4543a72ed46726", size = 10424, upload-time = "2026-10-30T10:45:06.334Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/2a/0e41651d3a890c114d5262988e18f884ac59033a215b287c2f4b813f6a0d/pyobjc_framework_usernotifications-13.1-cp313-cp313-macosx_10_13_universal2.whl", hash = "sha256:a7d5d9e6d40c283443e7c3da3c05487c7bc6633e010b9c3aa17ed5962b6f6558", size = 10204, upload-time = "2026-11-24T20:24:05.253Z" },
+    { url = "https://files.pythonhosted.org/packages/f4/bf/c10acda42f502370ddfbe2c07afb389aac910dc9f1fb9bd036d7b8c2bc42/pyobjc_framework_usernotifications-13.1-cp313-cp313t-macosx_10_13_universal2.whl", hash = "sha256:b8e0273715b23950fdeaa197c2f19b08175d4a7eb74be24fed3d9b78ce95f122", size = 10360, upload-time = "2026-11-24T20:24:05.941Z" },
+    { url = "https://files.pythonhosted.org/packages/e8/59/bf756b44d31a2f41630710710980b3578c51b899bf119c7a01abef0c9977/pyobjc_framework_usernotifications-13.1-cp314-cp314-macosx_10_15_universal2.whl", hash = "sha256:b94562b8e905375d96eff497c0aea42b9590a166639be14b7a97e88981fecdee", size = 10259, upload-time = "2026-11-24T20:24:06.871Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/ba/18a9e21eca68335744742885a170e3bdd790bcd4c354c32059d6c30b2d94/pyobjc_framework_usernotifications-13.1-cp314-cp314t-macosx_10_15_universal2.whl", hash = "sha256:86409a356a2c64d8a058e595f67e5b2ddcac4bd3fea1fd706cd464318d2d7b11", size = 10413, upload-time = "2026-11-24T20:24:07.545Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/cb/056ff9e96996c8423045b91ee17d3f4886e5a7c6179d6f5404b6bc71bf45/pyobjc_framework_usernotifications-13.1-cp315-cp315-macosx_10_15_universal2.whl", hash = "sha256:a71a9bee7c015dfcf20e2e165a752646d0c410f907d46b9e960b0c5c42c80a58", size = 10247, upload-time = "2026-11-24T20:24:08.227Z" },
+    { url = "https://files.pythonhosted.org/packages/1e/be/8a81e570def5d21be9475e040008fb64dc2651518dafbff9369c999ccbbe/pyobjc_framework_usernotifications-13.1-cp315-cp315t-macosx_10_15_universal2.whl", hash = "sha256:ddef38f2057fe522e9125b73d414312d94627419cf8c4c0d905abecd80a58f20", size = 10417, upload-time = "2026-11-24T20:24:08.915Z" },
 ]
 
 [[package]]
