@@ -49,6 +49,14 @@ def _isolate_google_reachability(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _isolate_no_browser_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Keep agy env tests from writing shims into the real ~/.usage/no-browser."""
+    import usage_common.no_browser as no_browser
+
+    monkeypatch.setattr(no_browser, "NO_BROWSER_DIR", tmp_path / "no-browser")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_log_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Keep every test out of the real ~/Library/Logs/usage directory.
 

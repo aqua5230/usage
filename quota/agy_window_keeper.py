@@ -19,8 +19,9 @@ from loaders import agy_quota_probe
 from menubar.agy import AgyRefreshResult
 from menubar.prefs import _agy_window_keeper_enabled
 from quota import keeper_outcome
-from usage_common.cli_lookup import cli_env, resolve_cli
+from usage_common.cli_lookup import resolve_cli
 from usage_common.network import google_auth_reachable
+from usage_common.no_browser import no_browser_cli_env
 from usage_common.subprocess_utils import hidden_console_kwargs
 
 logger = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ def _run_agy_ping(agy_bin: str) -> subprocess.CompletedProcess[str]:
                 timeout=PING_TIMEOUT_SECONDS,
                 cwd=os.path.expanduser("~"),
                 check=False,
-                env=cli_env(agy_bin),
+                env=no_browser_cli_env(agy_bin),
                 **hidden_console_kwargs(),
             )
         except subprocess.TimeoutExpired as exc:
