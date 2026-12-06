@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.5] - 2026-12-06
+
 ### Added
 - **You can now pick usage's interface language.** A new "Language" submenu in the menu bar (and the Windows panel and taskbar menus) switches between the supported languages right away. On macOS, System Settings can also set a language for usage alone. The order is: the `USAGE_LANG` environment variable, then your menu choice, then the system language. `LANG=C` and `LANG=POSIX` are ignored, so they no longer override your choice or the system language.
 - **The Windows taskbar label can show up to four services at once.** **Taskbar Services** in the tray menu and the panel menu lists Claude, Codex, Antigravity, Grok and Muse as checkboxes; pick one to four. Two stack in one column and three or four sit in two columns of two rows, each in its own warning color. With nothing picked the label still follows Tray Display Source. With two or more services the text shrinks from 10 pt to 8 pt so two rows fit the taskbar; a single service keeps 10 pt.
