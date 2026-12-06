@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.21"
+__version__ = "1.22"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -738,17 +738,31 @@ def progress_bar(
     value: Any,
     bar_width: int = 8,
     color_func: Callable[[float], str] = color_by_pct,
+    *,
+    marker: Optional[float] = None,
 ) -> str:
     filled_char = "■"
     empty_char = "□"
     if value is None:
         return f"{C['grey']}{empty_char * bar_width}{C['reset']} n/a"
     pct = max(0.0, min(100.0, float(value)))
+    if marker is not None:
+        bar_width -= 1
     filled = round(pct / 100 * bar_width)
+    color = color_func(pct)
+    filled_cells = filled_char * filled
+    empty_cells = empty_char * (bar_width - filled)
+    if marker is not None:
+        index = round(marker * bar_width)
+        if index < filled:
+            filled_cells = f"{filled_cells[:index]}{C['grey']}┃{color}{filled_cells[index:]}"
+        else:
+            index -= filled
+            empty_cells = f"{empty_cells[:index]}┃{empty_cells[index:]}"
     return (
-        f"{color_func(pct)}{filled_char * filled}{C['reset']}"
-        f"{C['grey']}{empty_char * (bar_width - filled)}{C['reset']} "
-        f"{color_func(pct)}{pct:.0f}%{C['reset']}"
+        f"{color}{filled_cells}{C['reset']}"
+        f"{C['grey']}{empty_cells}{C['reset']} "
+        f"{color}{pct:.0f}%{C['reset']}"
     )
 
 
@@ -885,19 +899,13 @@ def _context_burn_threshold(percent: float, now_ts: float) -> float:
     return max(CONTEXT_BURN_THRESHOLD_FLOOR_PERCENT, threshold)
 
 
-def _heavy_warning(data: Dict[str, Any], now_ts: Optional[float] = None) -> Optional[str]:
+def _heavy_warning(pct: float, window_pct: float, now_ts: float) -> Optional[str]:
     """A /clear or /compact nudge once the context window gets heavy enough
     that quality starts to slip (see HEAVY_CONTEXT_PERCENT)."""
-    pct = _as_float(_as_dict(data.get("context_window")).get("used_percentage"))
-    if pct is None:
-        return None
-    threshold = _context_burn_threshold(
-        pct,
-        datetime.now(timezone.utc).timestamp() if now_ts is None else now_ts,
-    )
+    threshold = _context_burn_threshold(pct, now_ts)
     if pct < threshold:
         return None
-    detail = f"{_t('context')} {pct:.0f}%"
+    detail = f"{_t('context')} {window_pct:.0f}%"
     return f"\033[38;5;160m⚠ {detail} · {_t('warn_clear')}{C['reset']}"
 
 
@@ -1111,23 +1119,36 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
     ctx_parts: List[str] = []
     ctx_label_part = ""
     ctx_pct = _as_float(ctx.get("used_percentage"))
-    if ctx_pct is not None:
-        size = ctx.get("context_window_size", 0)
-        # total_input_tokens was a session-wide sum in older Claude Code builds;
-        # percent x window always matches the figure on screen.
-        window_size = _as_float(size)
-        tokens = ctx_pct / 100 * window_size if window_size is not None else None
+    size = ctx.get("context_window_size", 0)
+    window_size = _as_float(size)
+    current_usage = ctx.get("current_usage")
+    window_pct = ctx_pct
+    tokens = None
+    marker = None
+    if isinstance(current_usage, dict):
+        tokens = sum(
+            _as_float(current_usage.get(key)) or 0.0
+            for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
+        if window_size is not None and window_size > 0:
+            window_pct = max(0.0, min(100.0, tokens / window_size * 100))
+            if ctx_pct is not None and ctx_pct >= 5:
+                compact_at = tokens * 100 / ctx_pct
+                if 0 < compact_at < window_size * 0.95:
+                    marker = compact_at / window_size
+    elif ctx_pct is not None and window_size is not None:
+        # Older Claude Code builds reported session-wide total_input_tokens.
+        tokens = ctx_pct / 100 * window_size
+
+    if window_pct is not None:
+        color = context_color(ctx_pct or 0.0, tokens)
         ctx_parts = [
             f"{C['blue']}{_t('context')}:{C['reset']}"
-            f"{progress_bar(ctx_pct, bar_w, color_func=lambda pct: context_color(pct, tokens))} "
+            f"{progress_bar(window_pct, bar_w, color_func=lambda _: color, marker=marker)} "
             f"{C['dim']}/ {fmt_tokens(size)}{C['reset']}",
-            f"{C['blue']}{_t('context')}:{C['reset']}{ctx_pct:.0f}%",
+            f"{C['blue']}{_t('context')}:{C['reset']}{window_pct:.0f}%",
         ]
-        if (
-            mix is not None
-            and mix["complete"]
-            and context_color(ctx_pct, tokens) != context_color(0)
-        ):
+        if mix is not None and mix["complete"] and color != context_color(0):
             parts = []
             if mix["images"] >= 1:
                 parts.append(_t("mix_images").format(n=mix["images"]))
@@ -1226,9 +1247,10 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
         )
 
     output = [SEP.join(line) for line in (line1, line3) if line]
-    warning = _heavy_warning(data, now.timestamp())
-    if warning:
-        output.append(warning)
+    if ctx_pct is not None and window_pct is not None:
+        warning = _heavy_warning(ctx_pct, window_pct, now.timestamp())
+        if warning:
+            output.append(warning)
     return "\n".join(output) if output else "usage"
 
 

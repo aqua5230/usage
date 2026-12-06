@@ -10,6 +10,7 @@ import errno
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -1387,6 +1388,106 @@ def test_context_color_uses_worse_threshold_without_changing_quota(
     output = usage_statusline.render(payload, datetime(2026, 1, 1, tzinfo=UTC))
     assert f"Context:{usage_statusline.C['reset']}\033[38;5;{color}m" in output
     assert f"5h:{usage_statusline.C['reset']}\033[38;5;42m" in output
+
+
+@pytest.mark.parametrize("width,bar", [(116, "■□□┃□□□□"), (80, "■□┃□□□"), (50, "■┃□□")])
+def test_render_marks_compaction_without_widening_the_context_bar(
+    monkeypatch: pytest.MonkeyPatch,
+    width: int,
+    bar: str,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: width)
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    context = {
+        "context_window_size": 1_000_000,
+        "total_input_tokens": 172_620,
+        "current_usage": {
+            "input_tokens": 2,
+            "output_tokens": 3,
+            "cache_creation_input_tokens": 739,
+            "cache_read_input_tokens": 171_879,
+        },
+    }
+
+    def render(used_percentage: int) -> str:
+        return usage_statusline.render(
+            {"context_window": {**context, "used_percentage": used_percentage}}, now
+        )
+
+    early_compaction = render(43)
+    full_window = render(17)
+    legacy = usage_statusline.render(
+        {
+            "context_window": {
+                "context_window_size": 1_000_000,
+                "used_percentage": 17,
+                "total_input_tokens": 900_000,
+            }
+        },
+        now,
+    )
+
+    assert f"{usage_statusline.C['grey']}{bar[1:]}" in early_compaction
+    assert "\033[38;5;42m17%" in early_compaction
+    assert re.sub(r"\x1b\[[0-9;]*m", "", early_compaction) == f"Context:{bar} 17% / 1.0M"
+    assert usage_statusline.vlen(early_compaction) == usage_statusline.vlen(full_window)
+    assert "┃" not in full_window
+    assert full_window == legacy
+
+
+@pytest.mark.parametrize(
+    ("used_percentage", "tokens", "displayed_percentage"), [(4, 16_000, 2), (10, 95_000, 10)]
+)
+def test_render_omits_compaction_marker_when_estimate_is_low_or_near_full_window(
+    monkeypatch: pytest.MonkeyPatch,
+    used_percentage: int,
+    tokens: int,
+    displayed_percentage: int,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    output = usage_statusline.render(
+        {
+            "context_window": {
+                "context_window_size": 1_000_000,
+                "used_percentage": used_percentage,
+                "current_usage": {"input_tokens": tokens},
+            },
+        },
+        datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+    assert "┃" not in output
+    assert f"{displayed_percentage}%" in output
+
+
+def test_render_context_color_and_warning_follow_compaction_percentage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    monkeypatch.setattr(
+        usage_statusline,
+        "read_mix",
+        lambda _: {"complete": True, "images": 0, "toolTokens": 80_000},
+    )
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    context = {
+        "context_window_size": 1_000_000,
+        "current_usage": {"input_tokens": 160_000},
+    }
+
+    amber = usage_statusline.render({"context_window": {**context, "used_percentage": 50}}, now)
+    assert "\033[38;5;214m16%" in amber
+    assert "Files & commands 50%" in amber
+    assert "/clear" not in amber
+
+    red = usage_statusline.render({"context_window": {**context, "used_percentage": 80}}, now)
+    bar, warning = red.splitlines()
+    assert "\033[38;5;160m16%" in bar
+    assert "Context 16%" in warning
+    assert "/clear" in warning
 
 
 def _mix_record(*blocks: dict[str, Any], **fields: Any) -> bytes:
