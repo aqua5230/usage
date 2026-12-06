@@ -1602,6 +1602,64 @@ def test_selected_panel_switch_waits_for_bridge_promise_and_debounces(
     assert switched_to == ["matrix"]
 
 
+def test_only_multiselect_menu_commands_keep_menu_open() -> None:
+    commands: list[wintray_menu.MenuCommand] = []
+
+    def walk(entries: tuple[wintray_menu.MenuEntry, ...]) -> None:
+        for entry in entries:
+            if isinstance(entry, wintray_menu.MenuGroup):
+                walk(entry.children)
+            elif isinstance(entry, wintray_menu.MenuCommand):
+                commands.append(entry)
+
+    walk(wintray._menu_model())
+    actions = {"toggle_label_provider", "toggle_hide_section"}
+    assert sum(command.action == "toggle_label_provider" for command in commands) == 5
+    assert sum(command.action == "toggle_hide_section" for command in commands) == 5
+    for command in commands:
+        assert command.keep_menu_open is (command.action in actions)
+
+
+def test_panel_menu_only_multiselect_commands_have_keep_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    commands: list[dict[str, object]] = []
+
+    def walk(entries: list[dict[str, object]]) -> None:
+        for entry in entries:
+            if "children" in entry:
+                walk(cast(list[dict[str, object]], entry["children"]))
+            elif "action" in entry:
+                commands.append(entry)
+
+    walk(controller._panel_menu_data())
+    for action in ("toggle_label_provider", "toggle_hide_section"):
+        items = [item for item in commands if item["action"] == action]
+        assert len(items) == 5
+        assert all(item["keepOpen"] is True for item in items)
+    for item in commands:
+        if item["action"] not in {"toggle_label_provider", "toggle_hide_section"}:
+            assert "keepOpen" not in item
+    assert any(item["action"] == "set_tray_value_mode" for item in commands)
+    assert any(item["action"] == "toggle_quota_label" for item in commands)
+
+
+def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
+    html = wintray.panel_html("classic.html")
+
+    assert "if (item.keepOpen) {" in html
+    assert "post(item.action, extra).then(function() {\n          return post('open_menu');" in html
+    assert "if (menuRoot && Array.isArray(items))" in html
+    assert "var scrollTop = menu.scrollTop;" in html
+    assert "menu.scrollTop = scrollTop;" in html
+    assert "var expanded = !!expandedGroups[item.i18nKey];" in html
+    assert "submenu.hidden = !expanded;" in html
+    assert "expandedGroups = {};\n    post('open_menu')" in html
+    assert "} else {\n        post(item.action, extra);\n        closeMenu();" in html
+
+
 def test_panel_menu_data_is_localized_and_reads_current_checks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1631,10 +1689,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "switch_panel",
         "hide_sections_menu",
         "language_menu",
-        "tray_provider_menu",
-        "tray_value_menu",
-        "quota_label_menu",
-        "quota_label_providers_menu",
+        "tray_taskbar_menu",
         "separator",
         "launch_at_login",
         "quota_notifications_menu",
@@ -1651,13 +1706,14 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[7]["checked"] is False
+    tray_taskbar = cast(list[dict[str, object]], menu[5]["children"])
+    assert tray_taskbar[3]["checked"] is False
+    assert menu[7]["checked"] is True
+    assert menu[8]["checked"] is False
+    assert menu[9]["checked"] is True
     assert menu[10]["checked"] is True
     assert menu[11]["checked"] is False
-    assert menu[12]["checked"] is True
-    assert menu[13]["checked"] is True
-    assert menu[14]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[15]["children"])
+    claude_code = cast(list[dict[str, object]], menu[12]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1666,6 +1722,117 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     ]
     assert claude_code[0]["action"] == "toggle_statusline"
     assert [item["checked"] for item in claude_code[1:]] == [True, False, True]
+
+
+def test_tray_taskbar_menu_contains_panel_entries_in_order() -> None:
+    panel_model = wintray_menu.entries_for_surface(wintray._menu_model(), wintray_menu.PANEL)
+    group = next(
+        entry
+        for entry in panel_model
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    assert [
+        "separator" if isinstance(entry, wintray_menu.MenuSeparator) else entry.i18n_key
+        for entry in wintray_menu.entries_for_surface(group.children, wintray_menu.PANEL)
+    ] == [
+        "tray_provider_menu",
+        "tray_value_menu",
+        "separator",
+        "quota_label_menu",
+        "quota_label_providers_menu",
+    ]
+
+
+def test_taskbar_services_hint_and_enabled_state() -> None:
+    taskbar_group = next(
+        entry
+        for entry in wintray._menu_model()
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    services = next(
+        entry
+        for entry in taskbar_group.children
+        if isinstance(entry, wintray_menu.MenuGroup)
+        and entry.i18n_key == "quota_label_providers_menu"
+    )
+    assert services.enabled_by == "quota_label"
+    hint = services.children[-1]
+    assert isinstance(hint, wintray_menu.MenuCommand)
+    assert hint.i18n_key == "quota_label_providers_hint"
+    assert hint.enabled is False
+    assert hint.hint is True
+    assert hint.action == ""
+    assert hint.surfaces == frozenset({wintray_menu.PANEL, wintray_menu.TRAY})
+    for surface in (wintray_menu.PANEL, wintray_menu.TRAY):
+        assert wintray_menu.entries_for_surface(services.children, surface)[-1] is hint
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    pystray = SimpleNamespace(Menu=lambda *items: items, MenuItem=lambda *_args, **kw: kw)
+    tray_item = wintray._tray_menu_entry(pystray, controller, services)
+    for enabled in (False, True, False):
+        controller.quota_label_enabled = enabled
+        panel_item = wintray._panel_menu_entry(controller, services)
+        if enabled:
+            assert "disabled" not in panel_item
+        else:
+            assert panel_item["disabled"] is True
+        assert tray_item["enabled"](None) is enabled
+    assert wintray._panel_menu_entry(controller, hint) == {
+        "i18nKey": "quota_label_providers_hint",
+        "label": "Pick 1 to 4",
+        "hint": True,
+    }
+    assert wintray._tray_menu_entry(pystray, controller, hint)["enabled"] is False
+
+
+def test_native_taskbar_services_enabled_updates_live() -> None:
+    pystray = pytest.importorskip("pystray", reason="pystray is a Windows-only extra")
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    taskbar_group = next(
+        entry
+        for entry in wintray._menu_model()
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    services = next(
+        entry
+        for entry in taskbar_group.children
+        if isinstance(entry, wintray_menu.MenuGroup)
+        and entry.i18n_key == "quota_label_providers_menu"
+    )
+    item = wintray._tray_menu_entry(pystray, controller, services)
+    for enabled in (False, True, False):
+        controller.quota_label_enabled = enabled
+        assert item.enabled is enabled
+    hint = tuple(item.submenu)[-1]
+    assert hint.text == "Pick 1 to 4"
+    assert hint.enabled is False
+
+
+def test_panel_menu_rows_use_aligned_dom_labels_and_noninteractive_hints() -> None:
+    html = wintray.panel_html("classic.html")
+    script = html.split("  function menuItem(item) {", 1)[1].split("  function showMenu", 1)[0]
+    assert "innerHTML" not in script
+    assert "check.className = 'usage-panel-menu-check';" in script
+    assert "check.textContent = !item.children && item.checked ? '✓' : '';" in script
+    assert "label.className = 'usage-panel-menu-label';" in script
+    assert script.count("row.appendChild(check);") == 2
+    assert script.count("row.appendChild(label);") == 2
+    assert "row.textContent" not in script
+    hint_script = script.split("    if (item.hint) {", 1)[1].split("    if (item.children)", 1)[0]
+    assert "document.createElement('div')" in hint_script
+    assert "hint.className = 'usage-panel-menu-hint';" in hint_script
+    assert "hint.appendChild(check);" in hint_script
+    assert "hint.appendChild(label);" in hint_script
+    assert "return hint;" in hint_script
+    assert "addEventListener" not in hint_script
+    assert "tabIndex" not in hint_script
+    assert "row.disabled = !!item.disabled;" in script
+    assert "label.textContent = item.label + (!expanded ? '  ˅' : '  ›');" in script
+    assert "width: 1.3em;" in html
+    assert "margin-left: 14px;" in html
+    assert "border-left: 1px solid rgba(180, 180, 180, .28);" in html
 
 
 def test_panel_and_tray_menus_render_the_shared_model(
@@ -1719,10 +1886,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
     ]
     assert model_keys(tray_model) == [
         "language_menu",
-        "tray_provider_menu",
-        "tray_value_menu",
-        "quota_label_menu",
-        "quota_label_providers_menu",
+        "tray_taskbar_menu",
         "quota_notifications_menu",
         "report_issue",
         "reset_panel_position",
@@ -2719,20 +2883,27 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
     menu = wintray._menu(controller)
-    # The Language submenu also has radio items; the tray provider one has exactly two.
-    providers = next(
-        group
-        for group in (tuple(item.submenu) for item in menu if item.submenu is not None)
-        if len(group) == 2
+    tray_taskbar = next(
+        item.submenu for item in menu if item.text == _t(controller.language, "tray_taskbar_menu")
+    )
+    providers = tuple(
+        next(
+            item.submenu
+            for item in tray_taskbar
+            if item.text == _t(controller.language, "tray_provider_menu")
+        )
     )
     assert [item.checked for item in providers] == [True, False]
     assert all(item.radio for item in providers)
     providers[1](None)
     assert controller.tray_provider == "codex"
     assert [item.checked for item in providers] == [False, True]
+    tray_taskbar_group = next(
+        item for item in controller._panel_menu_data() if item.get("i18nKey") == "tray_taskbar_menu"
+    )
     group = next(
         item
-        for item in controller._panel_menu_data()
+        for item in cast(list[dict[str, object]], tray_taskbar_group["children"])
         if item.get("i18nKey") == "tray_provider_menu"
     )
     choices = cast(list[dict[str, object]], group["children"])

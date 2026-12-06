@@ -6,6 +6,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -58,9 +59,14 @@ def test_mode_round_trips_and_rejects_junk() -> None:
 
 
 def test_menu_offers_both_modes_on_both_surfaces() -> None:
-    group = next(
+    tray_taskbar = next(
         entry
         for entry in wintray_menu.windows_menu_model(())
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    group = next(
+        entry
+        for entry in tray_taskbar.children
         if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_value_menu"
     )
     values = [
@@ -94,7 +100,12 @@ def test_panel_menu_click_sends_used_mode_through_shim(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     menu = controller.handle_panel_message('{"action":"open_menu"}')
     assert menu is not None
-    group = next(item for item in menu if item.get("i18nKey") == "tray_value_menu")
+    tray_taskbar = next(item for item in menu if item.get("i18nKey") == "tray_taskbar_menu")
+    group = next(
+        item
+        for item in cast(list[dict[str, object]], tray_taskbar["children"])
+        if item.get("i18nKey") == "tray_value_menu"
+    )
 
     shim = wintray.JS_SHIM.split("<script>", 1)[1].split("</script>", 1)[0]
     script = """

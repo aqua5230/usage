@@ -53,6 +53,8 @@ class MenuCommand:
     radio: bool = False
     threshold: int | None = None
     enabled: bool = True
+    keep_menu_open: bool = False
+    hint: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +63,7 @@ class MenuGroup:
     children: tuple[MenuEntry, ...]
     surfaces: frozenset[MenuSurface] = _PANEL_ONLY
     checked_by: CheckKey | None = None
+    enabled_by: CheckKey | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,10 +107,14 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "toggle_label_provider",
             surfaces=_BOTH,
             checked_by="label_provider",
+            keep_menu_open=True,
             argument_name="provider",
             argument_value=provider,
         )
         for provider in ("claude", "codex", "agy", "grok", "muse")
+    )
+    label_providers += (
+        MenuCommand("quota_label_providers_hint", "", surfaces=_BOTH, enabled=False, hint=True),
     )
     panel_choices: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
@@ -125,6 +132,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "claude_name",
             "toggle_hide_section",
             checked_by="hide_claude",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_claude_section",
         ),
@@ -132,6 +140,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "codex_name",
             "toggle_hide_section",
             checked_by="hide_codex",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_codex_section",
         ),
@@ -139,6 +148,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "agy_name",
             "toggle_hide_section",
             checked_by="hide_agy",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_agy_section",
         ),
@@ -146,6 +156,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "grok_name",
             "toggle_hide_section",
             checked_by="hide_grok",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_grok_section",
         ),
@@ -153,6 +164,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "muse_name",
             "toggle_hide_section",
             checked_by="hide_muse",
+            keep_menu_open=True,
             argument_name="preferenceKey",
             argument_value="hide_muse_section",
         ),
@@ -175,12 +187,27 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         MenuGroup("switch_panel", panel_choices),
         MenuGroup("hide_sections_menu", hidden_sections),
         MenuGroup("language_menu", language_choices, surfaces=_BOTH),
-        MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
-        MenuGroup("tray_value_menu", tray_value_modes, surfaces=_BOTH),
-        MenuCommand(
-            "quota_label_menu", "toggle_quota_label", surfaces=_BOTH, checked_by="quota_label"
+        MenuGroup(
+            "tray_taskbar_menu",
+            (
+                MenuGroup("tray_provider_menu", tray_providers, surfaces=_BOTH),
+                MenuGroup("tray_value_menu", tray_value_modes, surfaces=_BOTH),
+                MenuSeparator(_BOTH),
+                MenuCommand(
+                    "quota_label_menu",
+                    "toggle_quota_label",
+                    surfaces=_BOTH,
+                    checked_by="quota_label",
+                ),
+                MenuGroup(
+                    "quota_label_providers_menu",
+                    label_providers,
+                    surfaces=_BOTH,
+                    enabled_by="quota_label",
+                ),
+            ),
+            surfaces=_BOTH,
         ),
-        MenuGroup("quota_label_providers_menu", label_providers, surfaces=_BOTH),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("launch_at_login", "toggle_login", checked_by="launch_at_login"),
         MenuCommand(

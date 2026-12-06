@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **The Windows menus group the tray and taskbar settings under one submenu.** Tray Display Source, Tray Number, Show Taskbar Quota and Taskbar Services now sit under **Tray & Taskbar** in the panel menu and the tray menu, so the top level is shorter. They are renamed to say what they do: **Tray Icon Shows**, **Show Numbers As** (it changes the taskbar label too), **Show Quota on Taskbar** and **Taskbar Services**. Taskbar Services notes that you can pick 1 to 4 and is greyed out while Show Quota on Taskbar is off. In the panel menu, labels line up whether or not they have a check mark, and each submenu has a guide line on its left. The settings themselves are unchanged.
+- **Picking several services in the Windows panel menu no longer closes the menu after each one.** In **Taskbar Services** and **Hide Sections**, each click updates the check mark and leaves the menu open with the same submenus expanded, so you can tick several in a row. Other items still close the menu.
+
 ## [0.35.5] - 2026-12-06
 
 ### Added

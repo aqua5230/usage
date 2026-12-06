@@ -154,12 +154,22 @@ def test_hidden_poll_is_fast_for_a_second_selected_service(
 
 
 def test_menu_lists_every_service_as_checkboxes() -> None:
-    group = next(
+    tray_taskbar = next(
         entry
         for entry in wintray_menu.windows_menu_model(())
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    group = next(
+        entry
+        for entry in tray_taskbar.children
         if isinstance(entry, wintray_menu.MenuGroup)
         and entry.i18n_key == "quota_label_providers_menu"
     )
-    commands = [c for c in group.children if isinstance(c, wintray_menu.MenuCommand)]
+    assert len(group.children) == len(lp.LABEL_PROVIDERS) + 1
+    hint = group.children[-1]
+    assert isinstance(hint, wintray_menu.MenuCommand)
+    assert hint.i18n_key == "quota_label_providers_hint"
+    assert hint.hint and not hint.enabled and hint.action == ""
+    commands = [c for c in group.children[:-1] if isinstance(c, wintray_menu.MenuCommand)]
     assert [c.argument_value for c in commands] == list(lp.LABEL_PROVIDERS)
     assert all(not c.radio and c.action == "toggle_label_provider" for c in commands)
