@@ -1589,7 +1589,9 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "hide_sections_menu",
         "language_menu",
         "tray_provider_menu",
+        "tray_value_menu",
         "quota_label_menu",
+        "quota_label_providers_menu",
         "separator",
         "launch_at_login",
         "quota_notifications_menu",
@@ -1606,13 +1608,13 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[6]["checked"] is False
-    assert menu[8]["checked"] is True
-    assert menu[9]["checked"] is False
+    assert menu[7]["checked"] is False
     assert menu[10]["checked"] is True
-    assert menu[11]["checked"] is True
-    assert menu[12]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[13]["children"])
+    assert menu[11]["checked"] is False
+    assert menu[12]["checked"] is True
+    assert menu[13]["checked"] is True
+    assert menu[14]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[15]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1675,7 +1677,9 @@ def test_panel_and_tray_menus_render_the_shared_model(
     assert model_keys(tray_model) == [
         "language_menu",
         "tray_provider_menu",
+        "tray_value_menu",
         "quota_label_menu",
+        "quota_label_providers_menu",
         "quota_notifications_menu",
         "report_issue",
         "reset_panel_position",
@@ -1730,6 +1734,7 @@ def test_tray_quit_label_removes_the_power_glyph() -> None:
     [
         ({"action": "open_blog"}, "open_blog", ()),
         ({"action": "set_tray_provider", "provider": "codex"}, "set_tray_provider", ("codex",)),
+        ({"action": "set_tray_value_mode", "mode": "used"}, "set_tray_value_mode", ("used",)),
         ({"action": "toggle_quota_label"}, "toggle_quota_label", ()),
         ({"action": "reset_panel_position"}, "reset_panel_position", ()),
         ({"action": "switch_panel", "panel_id": "matrix"}, "_schedule_panel_switch", ("matrix",)),
@@ -1853,7 +1858,7 @@ def test_run_app_wires_pystray_and_pywebview(
     )
     monkeypatch.setitem(sys.modules, "pystray", fake_pystray)
     monkeypatch.setitem(sys.modules, "webview", fake_webview)
-    monkeypatch.setattr(wintray, "draw_tray_icon", lambda value: object())
+    monkeypatch.setattr(wintray, "draw_tray_icon", lambda value, mode="left": object())
     monkeypatch.setattr(wintray, "_system_background_color", lambda: "#eef2f7")
     monkeypatch.setattr(wintray, "install_tray_menu", lambda icon: events.append("tray_menu"))
     monkeypatch.setattr(wintray._WindowsTrayController, "attach", lambda self, icon, view: None)
@@ -2544,7 +2549,9 @@ def test_tray_provider_switch_updates_immediately_and_survives_restart(
     controller.icon = SimpleNamespace(
         icon=None, title=None, update_menu=lambda: menu_updates.append(True)
     )
-    monkeypatch.setattr(wintray, "draw_tray_icon", images.append)
+    monkeypatch.setattr(
+        wintray, "draw_tray_icon", lambda percent, mode="left": images.append(percent)
+    )
     monkeypatch.setattr(controller, "_update_taskbar_progress", progress.append)
 
     controller._update_tray()
@@ -2574,7 +2581,9 @@ def test_selected_codex_without_quota_never_falls_back_to_claude(
     )
     drawn: list[float | None] = []
     controller.icon = SimpleNamespace(icon=None, title=None, update_menu=lambda: None)
-    monkeypatch.setattr(wintray, "draw_tray_icon", drawn.append)
+    monkeypatch.setattr(
+        wintray, "draw_tray_icon", lambda percent, mode="left": drawn.append(percent)
+    )
     controller.set_tray_provider("codex")
     assert drawn == [None]
     assert wintray.tray_icon_style(drawn[0])[0] == "--"
@@ -2586,7 +2595,7 @@ def test_provider_switch_with_equal_percent_still_updates_tooltip(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     controller.latest_state = _state()
     controller.icon = SimpleNamespace(icon=None, title=None, update_menu=lambda: None)
-    monkeypatch.setattr(wintray, "draw_tray_icon", lambda percent: object())
+    monkeypatch.setattr(wintray, "draw_tray_icon", lambda percent, mode="left": object())
     controller._update_tray()
     assert controller.icon.title.startswith("Claude")
     controller.set_tray_provider("codex")
@@ -2608,7 +2617,9 @@ def test_codex_with_only_weekly_window_uses_weekly_quota(
     drawn: list[float | None] = []
     progress: list[float | None] = []
     controller.icon = SimpleNamespace(icon=None, title=None, update_menu=lambda: None)
-    monkeypatch.setattr(wintray, "draw_tray_icon", drawn.append)
+    monkeypatch.setattr(
+        wintray, "draw_tray_icon", lambda percent, mode="left": drawn.append(percent)
+    )
     monkeypatch.setattr(controller, "_update_taskbar_progress", progress.append)
     controller.set_tray_provider("codex")
     assert drawn == progress == [weekly_percent]
@@ -2631,7 +2642,9 @@ def test_claude_weekly_only_plan_uses_weekly_quota(
     drawn: list[float | None] = []
     progress: list[float | None] = []
     controller.icon = SimpleNamespace(icon=None, title=None, update_menu=lambda: None)
-    monkeypatch.setattr(wintray, "draw_tray_icon", drawn.append)
+    monkeypatch.setattr(
+        wintray, "draw_tray_icon", lambda percent, mode="left": drawn.append(percent)
+    )
     monkeypatch.setattr(controller, "_update_taskbar_progress", progress.append)
     controller.set_tray_provider("claude")
     assert drawn == progress == [weekly_percent]
@@ -2692,7 +2705,7 @@ def test_tray_update_skips_unchanged_values(monkeypatch: pytest.MonkeyPatch) -> 
     controller.icon = icon
     images: list[float | None] = []
 
-    def fake_draw_tray_icon(percent: float | None) -> object:
+    def fake_draw_tray_icon(percent: float | None, mode: str = "left") -> object:
         images.append(percent)
         return object()
 
@@ -2722,7 +2735,7 @@ def test_tray_update_passes_same_percent_to_taskbar_seam(
         )
     )
     calls: list[tuple[int, int, int, wintray.TaskbarProgressState]] = []
-    monkeypatch.setattr(wintray, "draw_tray_icon", lambda percent: object())
+    monkeypatch.setattr(wintray, "draw_tray_icon", lambda percent, mode="left": object())
     monkeypatch.setattr(
         wintray,
         "_set_taskbar_progress",
@@ -3532,6 +3545,8 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         toggle_quota_label=lambda: None,
         set_tray_provider=lambda provider: None,
         set_language=lambda language: None,
+        set_tray_value_mode=lambda mode: None,
+        toggle_label_provider=lambda provider: None,
         switch_panel=lambda panel_id: None,
         show_panel=lambda: None,
         reset_panel_position=lambda: None,
@@ -3634,7 +3649,7 @@ def test_reset_tray_uses_display_value(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[float | None] = []
     taskbar: list[float | None] = []
 
-    def draw(percent: float | None) -> object:
+    def draw(percent: float | None, mode: str = "left") -> object:
         calls.append(percent)
         return object()
 
@@ -4335,7 +4350,8 @@ def test_taskbar_label_weekly_full_countdown(
 
     assert updates == [
         (
-            f"{'Claude Code' if provider == 'claude' else 'Codex'}: {expected_text}",
+            f"{'Claude Code' if provider == 'claude' else 'Codex'}: {expected_text}"
+            + (" left" if expected_text.endswith("%") else ""),
             expected_percent,
             wintray.build_tooltip(controller.latest_state, provider),
         )
