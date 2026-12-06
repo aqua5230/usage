@@ -267,6 +267,19 @@ window.webkit.messageHandlers.usage = {
       separator.setAttribute('role', 'separator');
       return separator;
     }
+    var check = document.createElement('span');
+    check.className = 'usage-panel-menu-check';
+    check.textContent = !item.children && item.checked ? '✓' : '';
+    var label = document.createElement('span');
+    label.className = 'usage-panel-menu-label';
+    label.textContent = item.label;
+    if (item.hint) {
+      var hint = document.createElement('div');
+      hint.className = 'usage-panel-menu-hint';
+      hint.appendChild(check);
+      hint.appendChild(label);
+      return hint;
+    }
     if (item.children) {
       var group = document.createElement('div');
       group.className = 'usage-panel-menu-accordion';
@@ -277,7 +290,9 @@ window.webkit.messageHandlers.usage = {
       var expanded = !!expandedGroups[item.i18nKey];
       row.setAttribute('aria-expanded', String(expanded));
       row.disabled = !!item.disabled;
-      row.textContent = item.label + (expanded ? '  ˅' : '  ›');
+      label.textContent = item.label + (expanded ? '  ˅' : '  ›');
+      row.appendChild(check);
+      row.appendChild(label);
       var submenu = document.createElement('div');
       submenu.className = 'usage-panel-menu-submenu';
       submenu.setAttribute('role', 'menu');
@@ -287,7 +302,7 @@ window.webkit.messageHandlers.usage = {
         if (expanded) delete expandedGroups[item.i18nKey];
         else expandedGroups[item.i18nKey] = true;
         row.setAttribute('aria-expanded', String(!expanded));
-        row.textContent = item.label + (!expanded ? '  ˅' : '  ›');
+        label.textContent = item.label + (!expanded ? '  ˅' : '  ›');
         submenu.hidden = expanded;
       });
       submenu.hidden = !expanded;
@@ -300,7 +315,9 @@ window.webkit.messageHandlers.usage = {
     row.className = 'usage-panel-menu-item';
     row.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox');
     row.setAttribute('aria-checked', String(!!item.checked));
-    row.textContent = (item.checked ? '✓  ' : '    ') + item.label;
+    row.appendChild(check);
+    row.appendChild(label);
+    row.disabled = !!item.disabled;
     if (item.tooltip) row.title = item.tooltip;
     row.addEventListener('click', function() {
       var extra = item.panelId ? { panel_id: item.panelId } :
@@ -459,9 +476,18 @@ document.addEventListener('DOMContentLoaded', function() {
   background: rgba(120, 160, 255, .32);
   outline: none;
 }
+.usage-panel-menu-check { display: inline-block; width: 1.3em; }
+.usage-panel-menu-hint {
+  padding: 4px 10px 6px;
+  font-size: 12px;
+  color: rgba(245, 245, 245, .55);
+  white-space: nowrap;
+}
 .usage-panel-menu-accordion { display: block; }
 .usage-panel-menu-submenu {
-  padding-left: 16px;
+  margin-left: 14px;
+  padding-left: 6px;
+  border-left: 1px solid rgba(180, 180, 180, .28);
 }
 .usage-panel-menu-submenu[hidden] {
   display: none;
@@ -2691,6 +2717,14 @@ def _menu_checked(
     controller: _WindowsTrayController, entry: wintray_menu.MenuCommand | wintray_menu.MenuGroup
 ) -> bool:
     argument = entry.argument_value if isinstance(entry, wintray_menu.MenuCommand) else None
+    return _menu_check_value(controller, entry.checked_by, argument)
+
+
+def _menu_check_value(
+    controller: _WindowsTrayController,
+    key: wintray_menu.CheckKey | None,
+    argument: str | None = None,
+) -> bool:
     checks = {
         "active_panel": lambda: controller.active_panel_id == argument,
         "tray_provider": lambda: controller.tray_provider == argument,
@@ -2713,7 +2747,7 @@ def _menu_checked(
         "quota_aware": _quota_aware_enabled,
         "statusline": _statusline_enabled,
     }
-    return checks[entry.checked_by]() if entry.checked_by is not None else False
+    return checks[key]() if key is not None else False
 
 
 def _panel_menu_entry(
@@ -2742,8 +2776,13 @@ def _panel_menu_entry(
     if isinstance(entry, wintray_menu.MenuGroup):
         data["action"] = ""
         data["children"] = [_panel_menu_entry(controller, child) for child in entry.children]
+        if entry.enabled_by is not None and not _menu_check_value(controller, entry.enabled_by):
+            data["disabled"] = True
         if entry.i18n_key == "language_menu" and language_override() is not None:
             data["disabled"] = True
+        return data
+    if entry.hint:
+        data["hint"] = True
         return data
     data["action"] = entry.action
     if entry.keep_menu_open:
@@ -2769,7 +2808,9 @@ def _tray_menu_entry(
         return pystray.MenuItem(
             _without_power_glyph(_t(controller.language, entry.i18n_key)),
             pystray.Menu(*children),
-            enabled=entry.i18n_key != "language_menu" or language_override() is None,
+            enabled=(lambda _item: _menu_check_value(controller, entry.enabled_by))
+            if entry.enabled_by is not None
+            else entry.i18n_key != "language_menu" or language_override() is None,
             checked=(lambda _item: _menu_checked(controller, entry))
             if entry.checked_by is not None
             else None,

@@ -54,6 +54,7 @@ class MenuCommand:
     threshold: int | None = None
     enabled: bool = True
     keep_menu_open: bool = False
+    hint: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,7 @@ class MenuGroup:
     children: tuple[MenuEntry, ...]
     surfaces: frozenset[MenuSurface] = _PANEL_ONLY
     checked_by: CheckKey | None = None
+    enabled_by: CheckKey | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +112,11 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             argument_value=provider,
         )
         for provider in ("claude", "codex", "agy", "grok", "muse")
+    )
+    label_providers += (
+        MenuCommand(
+            "quota_label_providers_hint", "", surfaces=_BOTH, enabled=False, hint=True
+        ),
     )
     panel_choices: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
@@ -194,7 +201,12 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
                     surfaces=_BOTH,
                     checked_by="quota_label",
                 ),
-                MenuGroup("quota_label_providers_menu", label_providers, surfaces=_BOTH),
+                MenuGroup(
+                    "quota_label_providers_menu",
+                    label_providers,
+                    surfaces=_BOTH,
+                    enabled_by="quota_label",
+                ),
             ),
             surfaces=_BOTH,
         ),

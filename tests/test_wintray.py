@@ -1743,6 +1743,98 @@ def test_tray_taskbar_menu_contains_panel_entries_in_order() -> None:
     ]
 
 
+def test_taskbar_services_hint_and_enabled_state() -> None:
+    taskbar_group = next(
+        entry
+        for entry in wintray._menu_model()
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    services = next(
+        entry
+        for entry in taskbar_group.children
+        if isinstance(entry, wintray_menu.MenuGroup)
+        and entry.i18n_key == "quota_label_providers_menu"
+    )
+    assert services.enabled_by == "quota_label"
+    hint = services.children[-1]
+    assert isinstance(hint, wintray_menu.MenuCommand)
+    assert hint.i18n_key == "quota_label_providers_hint"
+    assert hint.enabled is False
+    assert hint.hint is True
+    assert hint.action == ""
+    assert hint.surfaces == frozenset({wintray_menu.PANEL, wintray_menu.TRAY})
+    for surface in (wintray_menu.PANEL, wintray_menu.TRAY):
+        assert wintray_menu.entries_for_surface(services.children, surface)[-1] is hint
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    pystray = SimpleNamespace(Menu=lambda *items: items, MenuItem=lambda *_args, **kw: kw)
+    tray_item = wintray._tray_menu_entry(pystray, controller, services)
+    for enabled in (False, True, False):
+        controller.quota_label_enabled = enabled
+        panel_item = wintray._panel_menu_entry(controller, services)
+        if enabled:
+            assert "disabled" not in panel_item
+        else:
+            assert panel_item["disabled"] is True
+        assert tray_item["enabled"](None) is enabled
+    assert wintray._panel_menu_entry(controller, hint) == {
+        "i18nKey": "quota_label_providers_hint",
+        "label": "Pick 1 to 4",
+        "hint": True,
+    }
+    assert wintray._tray_menu_entry(pystray, controller, hint)["enabled"] is False
+
+
+def test_native_taskbar_services_enabled_updates_live() -> None:
+    pystray = pytest.importorskip("pystray", reason="pystray is a Windows-only extra")
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    taskbar_group = next(
+        entry
+        for entry in wintray._menu_model()
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
+    )
+    services = next(
+        entry
+        for entry in taskbar_group.children
+        if isinstance(entry, wintray_menu.MenuGroup)
+        and entry.i18n_key == "quota_label_providers_menu"
+    )
+    item = wintray._tray_menu_entry(pystray, controller, services)
+    for enabled in (False, True, False):
+        controller.quota_label_enabled = enabled
+        assert item.enabled is enabled
+    hint = tuple(item.submenu)[-1]
+    assert hint.text == "Pick 1 to 4"
+    assert hint.enabled is False
+
+
+def test_panel_menu_rows_use_aligned_dom_labels_and_noninteractive_hints() -> None:
+    html = wintray.panel_html("classic.html")
+    script = html.split("  function menuItem(item) {", 1)[1].split("  function showMenu", 1)[0]
+    assert "innerHTML" not in script
+    assert "check.className = 'usage-panel-menu-check';" in script
+    assert "check.textContent = !item.children && item.checked ? '✓' : '';" in script
+    assert "label.className = 'usage-panel-menu-label';" in script
+    assert script.count("row.appendChild(check);") == 2
+    assert script.count("row.appendChild(label);") == 2
+    assert "row.textContent" not in script
+    hint_script = script.split("    if (item.hint) {", 1)[1].split("    if (item.children)", 1)[0]
+    assert "document.createElement('div')" in hint_script
+    assert "hint.className = 'usage-panel-menu-hint';" in hint_script
+    assert "hint.appendChild(check);" in hint_script
+    assert "hint.appendChild(label);" in hint_script
+    assert "return hint;" in hint_script
+    assert "addEventListener" not in hint_script
+    assert "tabIndex" not in hint_script
+    assert "row.disabled = !!item.disabled;" in script
+    assert "label.textContent = item.label + (!expanded ? '  ˅' : '  ›');" in script
+    assert "width: 1.3em;" in html
+    assert "margin-left: 14px;" in html
+    assert "border-left: 1px solid rgba(180, 180, 180, .28);" in html
+
+
 def test_panel_and_tray_menus_render_the_shared_model(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
