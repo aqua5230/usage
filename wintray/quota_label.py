@@ -9,6 +9,7 @@ import importlib
 import logging
 import os
 import threading
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -65,6 +66,20 @@ def label_grid(count: int) -> tuple[int, int]:
     return 2, 2
 
 
+def _label_font_candidates(text: str) -> tuple[str, ...]:
+    names = [unicodedata.name(char, "") for char in text]
+    if any(name.startswith(("HANGUL ", "HALFWIDTH HANGUL ")) for name in names):
+        return ("malgun.ttf",)
+    if any(name.startswith(("HIRAGANA ", "KATAKANA ", "HALFWIDTH KATAKANA ")) for name in names):
+        return ("YuGothM.ttc", "meiryo.ttc")
+    if any(
+        name.startswith(("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-"))
+        for name in names
+    ):
+        return ("msjh.ttc", "msyh.ttc")
+    return ("segoeui.ttf",)
+
+
 def draw_label(
     text: str, color: tuple[int, int, int, int], scale: float = 1.0, *more: LabelCell
 ) -> Image:
@@ -75,11 +90,14 @@ def draw_label(
     font_points = LABEL_FONT_POINTS if more else SINGLE_LABEL_FONT_POINTS
     font_size = max(1, round(font_points * 96 / 72 * scale))
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont
-    try:
-        font = ImageFont.truetype(
-            str(Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts/segoeui.ttf"), font_size
-        )
-    except OSError:
+    fonts_dir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    for filename in _label_font_candidates(text + "".join(cell for cell, _ in more)):
+        try:
+            font = ImageFont.truetype(str(fonts_dir / filename), font_size)
+        except OSError:
+            continue
+        break
+    else:
         font = ImageFont.load_default(size=font_size)
     cells: list[LabelCell] = [(text, color), *more]
     columns, rows = label_grid(len(cells))
