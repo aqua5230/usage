@@ -71,7 +71,13 @@ from usage_common.i18n import _t
 from usage_common.prefs import _load_preferences, _save_preferences
 from usage_common.pricing import calculate_cost
 from usage_common.site_links import blog_url
-from usage_common.usage_lang import detect_lang
+from usage_common.usage_lang import (
+    LANGUAGE_CHOICES,
+    detect_lang,
+    language_override,
+    save_lang,
+    saved_lang,
+)
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
 from wintray.label_providers import (
@@ -268,6 +274,7 @@ window.webkit.messageHandlers.usage = {
       row.className = 'usage-panel-menu-item usage-panel-menu-parent';
       row.setAttribute('role', 'menuitem');
       row.setAttribute('aria-expanded', 'false');
+      row.disabled = !!item.disabled;
       row.textContent = item.label + '  ›';
       var submenu = document.createElement('div');
       submenu.className = 'usage-panel-menu-submenu';
@@ -295,6 +302,7 @@ window.webkit.messageHandlers.usage = {
       var extra = item.panelId ? { panel_id: item.panelId } :
         item.preferenceKey ? { preference_key: item.preferenceKey } :
         item.provider ? { provider: item.provider } :
+        item.language ? { language: item.language } :
         item.mode ? { mode: item.mode } : undefined;
       post(item.action, extra);
       closeMenu();
@@ -424,7 +432,11 @@ document.addEventListener('DOMContentLoaded', function() {
   white-space: nowrap;
   cursor: pointer;
 }
-.usage-panel-menu-item:hover, .usage-panel-menu-item:focus {
+.usage-panel-menu-item:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.usage-panel-menu-item:enabled:hover, .usage-panel-menu-item:focus {
   background: rgba(120, 160, 255, .32);
   outline: none;
 }
@@ -2023,6 +2035,17 @@ class _WindowsTrayController:
         if self.icon is not None:
             self.icon.update_menu()
 
+    def set_language(self, choice: object) -> None:
+        if language_override() is not None or (choice != "auto" and choice not in LANGUAGE_CHOICES):
+            return
+        save_lang(None if choice == "auto" else str(choice))
+        self.language = detect_lang()
+        self.latest_state.language = self.language
+        self.inject_state(force=True)
+        self.refresh()
+        if self.icon is not None:
+            self.icon.menu = _menu(self)
+
     def toggle_label_provider(self, provider: object) -> None:
         if not toggle_label_provider(provider, self.tray_provider):
             return
@@ -2477,6 +2500,8 @@ class _WindowsTrayController:
                 panel_id = payload.get("panel_id")
                 if isinstance(panel_id, str):
                     self._schedule_panel_switch(panel_id)
+            elif action == "set_language":
+                self.set_language(payload.get("language"))
             elif action == "set_tray_provider":
                 self.set_tray_provider(payload.get("provider"))
             elif action == "toggle_label_provider":
@@ -2647,6 +2672,7 @@ def _menu_checked(
     checks = {
         "active_panel": lambda: controller.active_panel_id == argument,
         "tray_provider": lambda: controller.tray_provider == argument,
+        "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
         "label_provider": lambda: argument in load_label_providers(controller.tray_provider),
         "quota_label": lambda: controller.quota_label_enabled,
@@ -2694,6 +2720,8 @@ def _panel_menu_entry(
     if isinstance(entry, wintray_menu.MenuGroup):
         data["action"] = ""
         data["children"] = [_panel_menu_entry(controller, child) for child in entry.children]
+        if entry.i18n_key == "language_menu" and language_override() is not None:
+            data["disabled"] = True
         return data
     data["action"] = entry.action
     if entry.radio:
@@ -2717,6 +2745,7 @@ def _tray_menu_entry(
         return pystray.MenuItem(
             _without_power_glyph(_t(controller.language, entry.i18n_key)),
             pystray.Menu(*children),
+            enabled=entry.i18n_key != "language_menu" or language_override() is None,
             checked=(lambda _item: _menu_checked(controller, entry))
             if entry.checked_by is not None
             else None,

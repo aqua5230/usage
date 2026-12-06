@@ -65,6 +65,7 @@ from loaders.history_loader import (
     flush_caches_on_terminate as flush_history_cache,
 )
 from menubar import actions as menubar_actions
+from menubar import language as menubar_language
 from menubar import manual_refresh, whats_new
 from menubar import menu as menubar_menu
 from menubar import notify as menubar_notify
@@ -467,6 +468,10 @@ class AppDelegate(NSObject):
         self._mark_switch_menu_action()
         self._close_popover_after_menu()
         webbrowser.open(blog_url(self.language))
+
+    def selectLanguage_(self, sender: Any) -> None:
+        self._mark_switch_menu_action()
+        menubar_language.apply_choice(self, str(sender.representedObject()))
 
     def toggleLaunchAtLogin_(self, sender: Any) -> None:
         menubar_actions.toggle_launch_at_login(self)

@@ -33,6 +33,7 @@ from quota.notifications import NotificationEvent
 from updates import checker as update_checker
 from usage_common import prefs, service_status
 from usage_common.i18n import _t
+from usage_common.usage_lang import save_lang, saved_lang
 from wintray import app as wintray
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
@@ -1586,6 +1587,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "separator",
         "switch_panel",
         "hide_sections_menu",
+        "language_menu",
         "tray_provider_menu",
         "tray_value_menu",
         "quota_label_menu",
@@ -1606,13 +1608,13 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    assert menu[6]["checked"] is False
-    assert menu[9]["checked"] is True
-    assert menu[10]["checked"] is False
-    assert menu[11]["checked"] is True
+    assert menu[7]["checked"] is False
+    assert menu[10]["checked"] is True
+    assert menu[11]["checked"] is False
     assert menu[12]["checked"] is True
-    assert menu[13]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[14]["children"])
+    assert menu[13]["checked"] is True
+    assert menu[14]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[15]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1673,6 +1675,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
         for entry in tray_model
     ]
     assert model_keys(tray_model) == [
+        "language_menu",
         "tray_provider_menu",
         "tray_value_menu",
         "quota_label_menu",
@@ -2673,7 +2676,12 @@ def test_native_provider_menu_switches_and_panel_menu_reflects_selection(
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
     menu = wintray._menu(controller)
-    providers = tuple(next(item.submenu for item in menu if item.submenu is not None))
+    # The Language submenu also has radio items; the tray provider one has exactly two.
+    providers = next(
+        group
+        for group in (tuple(item.submenu) for item in menu if item.submenu is not None)
+        if len(group) == 2
+    )
     assert [item.checked for item in providers] == [True, False]
     assert all(item.radio for item in providers)
     providers[1](None)
@@ -3536,6 +3544,7 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         quota_label_enabled=False,
         toggle_quota_label=lambda: None,
         set_tray_provider=lambda provider: None,
+        set_language=lambda language: None,
         set_tray_value_mode=lambda mode: None,
         toggle_label_provider=lambda provider: None,
         switch_panel=lambda panel_id: None,
@@ -3557,6 +3566,65 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
     menu = wintray._menu(controller)  # type: ignore[arg-type]
 
     assert menu is not None
+
+
+def test_language_choice_refreshes_native_tray_labels(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pytest.importorskip("pystray", reason="pystray is a Windows-only extra")
+    from pystray._base import Icon
+
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.delenv("TT_LANG", raising=False)
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    monkeypatch.setattr(controller, "inject_state", lambda **_kwargs: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+
+    rendered_labels: list[str] = []
+
+    class TestIcon(Icon):  # type: ignore[misc]
+        def _update_menu(self) -> None:
+            rendered_labels.append(next(iter(self.menu)).text)
+
+    controller.icon = TestIcon("usage-test", menu=wintray._menu(controller))
+    language_menu = next(iter(controller.icon.menu))
+    assert language_menu.text == _t("en", "language_menu")
+    japanese = next(item for item in language_menu.submenu if item.text == "日本語")
+    japanese(controller.icon)
+
+    assert controller.latest_state.language == "ja"
+    assert rendered_labels == [_t("ja", "language_menu")]
+
+
+def test_language_override_disables_windows_language_menu(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    save_lang("ko")
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(controller, "inject_state", lambda **_kwargs: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+
+    panel_item = next(
+        item for item in controller._panel_menu_data() if item.get("i18nKey") == "language_menu"
+    )
+    assert panel_item.get("disabled") is True
+    language_group = next(
+        entry
+        for entry in wintray._menu_model()
+        if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "language_menu"
+    )
+    pystray = SimpleNamespace(Menu=lambda *items: items, MenuItem=lambda *_args, **kw: kw)
+    tray_item = wintray._tray_menu_entry(pystray, controller, language_group)
+    assert tray_item.get("enabled") is False
+
+    controller.set_language("ja")
+    assert saved_lang() == "ko"
+    assert controller.language == "en"
 
 
 @pytest.mark.skipif(
