@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.22"
+__version__ = "1.23"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -1132,7 +1132,7 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
         )
         if window_size is not None and window_size > 0:
             window_pct = max(0.0, min(100.0, tokens / window_size * 100))
-            if ctx_pct is not None and ctx_pct >= 5:
+            if ctx_pct is not None and 5 <= ctx_pct < 100:
                 compact_at = tokens * 100 / ctx_pct
                 if 0 < compact_at < window_size * 0.95:
                     marker = compact_at / window_size
@@ -1140,8 +1140,9 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
         # Older Claude Code builds reported session-wide total_input_tokens.
         tokens = ctx_pct / 100 * window_size
 
-    if window_pct is not None:
-        color = context_color(ctx_pct or 0.0, tokens)
+    trigger_pct = ctx_pct if ctx_pct is not None else window_pct
+    if window_pct is not None and trigger_pct is not None:
+        color = context_color(trigger_pct, tokens)
         ctx_parts = [
             f"{C['blue']}{_t('context')}:{C['reset']}"
             f"{progress_bar(window_pct, bar_w, color_func=lambda _: color, marker=marker)} "
@@ -1247,8 +1248,8 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
         )
 
     output = [SEP.join(line) for line in (line1, line3) if line]
-    if ctx_pct is not None and window_pct is not None:
-        warning = _heavy_warning(ctx_pct, window_pct, now.timestamp())
+    if trigger_pct is not None and window_pct is not None:
+        warning = _heavy_warning(trigger_pct, window_pct, now.timestamp())
         if warning:
             output.append(warning)
     return "\n".join(output) if output else "usage"

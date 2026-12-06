@@ -12,8 +12,12 @@ from collections.abc import Mapping
 
 
 def _normalize_lang(code: str | None) -> str:
+    return _supported_lang(code) or "en"
+
+
+def _supported_lang(code: str | None) -> str | None:
     if not code:
-        return "en"
+        return None
     normalized = code.split(".")[0].split("@")[0].strip().lower().replace("_", "-")
 
     if normalized in {"zh-tw", "zh-hk", "zh-hant"} or normalized.startswith(
@@ -30,7 +34,7 @@ def _normalize_lang(code: str | None) -> str:
         return "ja"
     if normalized == "ko" or normalized.startswith("ko-"):
         return "ko"
-    return "en"
+    return None
 
 
 # Languages the UI ships; "auto" (no saved choice) follows the system.
@@ -62,15 +66,16 @@ def _detect_macos_lang() -> str:
     try:
         from Foundation import NSLocale
 
-        preferred = NSLocale.preferredLanguages()
-        if preferred:
-            return _normalize_lang(str(preferred[0]))
+        for code in NSLocale.preferredLanguages():
+            if (language := _supported_lang(str(code))) is not None:
+                return language
         locale = NSLocale.currentLocale()
         identifier_attr = getattr(locale, "localeIdentifier", None)
         identifier = identifier_attr() if callable(identifier_attr) else identifier_attr
         return _normalize_lang(str(identifier) if identifier is not None else None)
     except Exception:
         return "en"
+    return "en"
 
 
 def _detect_windows_lang() -> str:

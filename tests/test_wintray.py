@@ -158,6 +158,38 @@ def test_panel_message_switches_agy_group_without_refresh(
     assert len(painted) == 1
 
 
+def test_agy_group_switch_updates_taskbar_label_immediately(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prefs._save_preferences({"quota_label_enabled": True, "quota_label_providers": ["agy"]})
+    quota = AgyQuotaResult(
+        [
+            AgyQuotaGroup("GEMINI MODELS", [], None, AgyQuotaWindow(90, None, None)),
+            AgyQuotaGroup("CLAUDE AND GPT MODELS", [], None, AgyQuotaWindow(15, None, None)),
+        ],
+        "2026-01-01T00:00:00+00:00",
+    )
+    monkeypatch.setattr(menubar_agy, "_last_quota", quota)
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    controller._native_ready = True
+    projection = menubar_agy.project_quota(quota, "en")
+    assert projection is not None
+    controller.latest_state.agy_session = projection.session
+    updates: list[str] = []
+    monkeypatch.setattr(
+        controller,
+        "quota_label",
+        SimpleNamespace(update=lambda text, *_args, **_kwargs: updates.append(text)),
+    )
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    controller._sync_quota_label()
+
+    controller.handle_panel_message({"action": "set_agy_quota_group", "group": "claude_gpt"})
+
+    assert updates == ["Antigravity: 90% left", "Antigravity: 15% left"]
+
+
 @pytest.mark.parametrize(
     ("used", "text", "color"),
     [
@@ -271,6 +303,17 @@ def test_draw_tray_icon_and_tooltip(monkeypatch: pytest.MonkeyPatch) -> None:
         "Claude Session: 25% · Weekly: 60%",
         "Codex Session: 25% · Weekly: 60%",
     ]
+
+
+def test_tooltip_rounds_used_percent_down_like_taskbar_label() -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    controller.tray_value_mode = "used"
+    state = controller.latest_state = _state()
+    state.claude_session = replace(state.claude_session, percent=99.7)
+
+    assert controller._label_cell("claude")[0] == "Claude Code: 99% used"
+    assert wintray.build_tooltip(state).splitlines()[0] == "Claude Session: 99% · Weekly: 60%"
 
 
 def test_build_tooltip_omits_hidden_sections_except_the_tray_source() -> None:

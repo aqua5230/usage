@@ -1462,6 +1462,44 @@ def test_render_omits_compaction_marker_when_estimate_is_low_or_near_full_window
     assert f"{displayed_percentage}%" in output
 
 
+def test_statusline_omits_compaction_marker_at_capped_percentage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    output = usage_statusline.render(
+        {
+            "context_window": {
+                "context_window_size": 1_000_000,
+                "used_percentage": 100,
+                "current_usage": {"input_tokens": 640_000},
+            },
+        },
+        datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    assert "64%" in output
+    assert "┃" not in output
+
+
+@pytest.mark.parametrize(("tokens", "color", "warn"), [(120_000, 214, False), (160_000, 160, True)])
+def test_statusline_uses_full_window_for_color_and_warning_when_percentage_missing(
+    monkeypatch: pytest.MonkeyPatch, tokens: int, color: int, warn: bool
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    output = usage_statusline.render(
+        {
+            "context_window": {
+                "context_window_size": 200_000,
+                "current_usage": {"input_tokens": tokens},
+            },
+        },
+        datetime(2026, 1, 1, tzinfo=UTC),
+    )
+    assert f"\033[38;5;{color}m{tokens // 2000}%" in output
+    assert ("/clear" in output) is warn
+
+
 def test_render_context_color_and_warning_follow_compaction_percentage(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -12,7 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from usage_common.usage_lang import _detect_windows_lang, _normalize_lang, detect_lang
+from usage_common.usage_lang import (
+    _detect_macos_lang,
+    _detect_windows_lang,
+    _normalize_lang,
+    detect_lang,
+)
 
 
 def _fake_windll(monkeypatch: pytest.MonkeyPatch, lang_id: int) -> None:
@@ -28,6 +33,23 @@ def posix_platform(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_detect_lang_defaults_to_en_without_environment() -> None:
     assert detect_lang({}) == "en"
+
+
+@pytest.mark.parametrize(
+    ("preferred", "expected"),
+    [
+        (["fr-FR", "ja-JP", "en-US"], "ja"),
+        (["fr-FR", "en-US", "ja-JP"], "en"),
+        (["fr-FR", "de-DE"], "en"),
+    ],
+)
+def test_macos_prefers_first_supported_system_language(
+    monkeypatch: pytest.MonkeyPatch, preferred: list[str], expected: str
+) -> None:
+    locale = SimpleNamespace(preferredLanguages=lambda: preferred)
+    monkeypatch.setitem(sys.modules, "Foundation", SimpleNamespace(NSLocale=locale))
+
+    assert _detect_macos_lang() == expected
 
 
 @pytest.mark.parametrize(

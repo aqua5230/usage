@@ -177,6 +177,7 @@ def project_quota(
     ):
         session = replace(
             session,
+            paused_by_weekly=True,
             percent_text=_t(language, "agy_session_paused"),
             reset_text=_t(language, "agy_session_paused_detail"),
         )
