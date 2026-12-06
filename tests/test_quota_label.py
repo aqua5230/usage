@@ -394,6 +394,7 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
 
 
 def test_label_follows_provider_quota_and_persisted_toggle(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
     updates: list[tuple[object, ...]] = []
     closes: list[bool] = []
     label = SimpleNamespace(
@@ -496,6 +497,7 @@ def test_label_uses_localized_provider_and_format_templates(
 def test_selected_label_and_tray_show_full_remaining_quota_after_reset(
     monkeypatch: pytest.MonkeyPatch, provider: str
 ) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
     updates: list[tuple[object, ...]] = []
     monkeypatch.setattr(
         app,
