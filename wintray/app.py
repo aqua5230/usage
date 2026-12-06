@@ -652,7 +652,7 @@ def build_tooltip(state: menubar_state.PopoverState, provider: TrayProvider = "c
         used = (
             "--"
             if row.display_percent is None
-            else str(min(100, max(0, round(row.display_percent))))
+            else menubar_state._format_percent(min(100, max(0, row.display_percent)))
         )
         return f"{name} {row.title}: {used}%"
 
@@ -1883,6 +1883,7 @@ class _WindowsTrayController:
         # With no saved selection the label follows Tray Display Source, as before.
         providers = load_label_providers(self.tray_provider)
         first, *more = (self._label_cell(provider) for provider in providers)
+        self.quota_label.language = self.language
         self.quota_label.update(
             first[0], first[1], build_tooltip(self.latest_state, self.tray_provider), *more
         )
@@ -2041,6 +2042,7 @@ class _WindowsTrayController:
         save_lang(None if choice == "auto" else str(choice))
         self.language = detect_lang()
         self.latest_state.language = self.language
+        self._sync_quota_label()
         self.inject_state(force=True)
         self.refresh()
         if self.icon is not None:
@@ -2495,6 +2497,7 @@ class _WindowsTrayController:
                         self.latest_state.agy_group_switchable = projection.group_switchable
                         self.latest_state.agy_weekly_only = projection.weekly_only
                         self.latest_state.agy_stale = projection.stale
+                        self._sync_quota_label()
                     self.inject_state(force=True)
             elif action == "switch_panel":
                 panel_id = payload.get("panel_id")

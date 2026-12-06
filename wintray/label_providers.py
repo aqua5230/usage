@@ -54,11 +54,13 @@ def toggle_label_provider(provider: object, default: str) -> bool:
 
 
 def provider_rows(state: PopoverState, provider: str) -> tuple[QuotaRowState, QuotaRowState]:
-    """(session, weekly) for one service; Grok has only a weekly window."""
+    """(session, weekly) for one service, using weekly alone if it blocks the session."""
     if provider == "grok":
         return state.grok_weekly, state.grok_weekly
     session: QuotaRowState = getattr(state, f"{provider}_session")
     weekly: QuotaRowState = getattr(state, f"{provider}_weekly")
+    if session.paused_by_weekly:
+        return weekly, weekly
     return session, weekly
 
 
@@ -79,5 +81,5 @@ def provider_percent(state: PopoverState, provider: str) -> float | None:
 
 def provider_countdown(state: PopoverState, provider: str, now: float) -> str | None:
     session, weekly = provider_rows(state, provider)
-    rows = (weekly,) if provider == "grok" else (session, weekly)
+    rows = (weekly,) if session is weekly else (session, weekly)
     return _quota_countdown(rows, now)

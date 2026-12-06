@@ -66,22 +66,33 @@ def label_grid(count: int) -> tuple[int, int]:
     return 2, 2
 
 
-def _label_font_candidates(text: str) -> tuple[str, ...]:
+def _label_font_candidates(text: str, language: str = "en") -> tuple[str, ...]:
     names = [unicodedata.name(char, "") for char in text]
     if any(name.startswith(("HANGUL ", "HALFWIDTH HANGUL ")) for name in names):
         return ("malgun.ttf",)
-    if any(name.startswith(("HIRAGANA ", "KATAKANA ", "HALFWIDTH KATAKANA ")) for name in names):
-        return ("YuGothM.ttc", "meiryo.ttc")
+    japanese_fonts = ("YuGothM.ttc", "meiryo.ttc")
+    chinese_fonts = ("msjh.ttc", "msyh.ttc")
+    has_kana = any(
+        name.startswith(("HIRAGANA ", "KATAKANA ", "HALFWIDTH KATAKANA ")) for name in names
+    )
     if any(
         name.startswith(("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-"))
         for name in names
     ):
-        return ("msjh.ttc", "msyh.ttc")
+        if language == "ja" or has_kana:
+            return japanese_fonts + chinese_fonts
+        return chinese_fonts + japanese_fonts
+    if has_kana:
+        return japanese_fonts
     return ("segoeui.ttf",)
 
 
 def draw_label(
-    text: str, color: tuple[int, int, int, int], scale: float = 1.0, *more: LabelCell
+    text: str,
+    color: tuple[int, int, int, int],
+    scale: float = 1.0,
+    *more: LabelCell,
+    language: str = "en",
 ) -> Image:
     """Draw the label. Extra cells fill the grid column by column."""
     from PIL import Image, ImageDraw, ImageFont
@@ -91,7 +102,7 @@ def draw_label(
     font_size = max(1, round(font_points * 96 / 72 * scale))
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont
     fonts_dir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-    for filename in _label_font_candidates(text + "".join(cell for cell, _ in more)):
+    for filename in _label_font_candidates(text + "".join(cell for cell, _ in more), language):
         try:
             font = ImageFont.truetype(str(fonts_dir / filename), font_size)
         except OSError:
@@ -134,6 +145,7 @@ class TaskbarQuotaLabel:
     """Construct/update on the UI thread; close may be called from the tray thread."""
 
     _more: tuple[tuple[str, float | None], ...] = ()
+    language: str = "en"
 
     def __init__(self, open_panel: Callable[[], None], open_menu: Callable[[], None]) -> None:
         self.forms = importlib.import_module("System.Windows.Forms")
@@ -232,12 +244,17 @@ class TaskbarQuotaLabel:
             self._text,
             taskbar_text_color(self._used, light),
             layout.scale,
+            self.language,
             *more,
         )
         changed = signature != self._last
         if changed:
             self._image = draw_label(
-                self._text, taskbar_text_color(self._used, light), layout.scale, *more
+                self._text,
+                taskbar_text_color(self._used, light),
+                layout.scale,
+                *more,
+                language=self.language,
             )
         assert self._image is not None
         position = label_position(

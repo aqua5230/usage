@@ -11,6 +11,8 @@ from unittest.mock import Mock, call
 
 import pytest
 
+from loaders.agy_quota_probe import AgyQuotaGroup, AgyQuotaResult, AgyQuotaWindow
+from menubar import agy
 from tests.test_wintray import _state
 from usage_common import i18n, prefs
 from wintray import app, quota_label, taskbar_menu, taskbar_overlay
@@ -301,27 +303,41 @@ def test_native_widgets_include_only_visible_nonempty_dynamic_content(
 
 
 @pytest.mark.parametrize(
-    ("language", "left_fonts", "used_fonts"),
+    ("language", "fonts"),
     [
-        ("en", ("segoeui.ttf",), ("segoeui.ttf",)),
-        ("zh-TW", ("msjh.ttc", "msyh.ttc"), ("msjh.ttc", "msyh.ttc")),
-        ("zh-CN", ("msjh.ttc", "msyh.ttc"), ("msjh.ttc", "msyh.ttc")),
-        ("ja", ("YuGothM.ttc", "meiryo.ttc"), ("msjh.ttc", "msyh.ttc")),
-        ("ko", ("malgun.ttf",), ("malgun.ttf",)),
+        ("en", ("segoeui.ttf",)),
+        ("zh-TW", ("msjh.ttc", "msyh.ttc", "YuGothM.ttc", "meiryo.ttc")),
+        ("zh-CN", ("msjh.ttc", "msyh.ttc", "YuGothM.ttc", "meiryo.ttc")),
+        ("ja", ("YuGothM.ttc", "meiryo.ttc", "msjh.ttc", "msyh.ttc")),
+        ("ko", ("malgun.ttf",)),
     ],
 )
-def test_label_font_candidates_use_localized_text(
-    language: str, left_fonts: tuple[str, ...], used_fonts: tuple[str, ...]
-) -> None:
+def test_label_font_candidates_use_localized_text(language: str, fonts: tuple[str, ...]) -> None:
     provider = i18n._t(language, "codex_name")
     left = i18n._t(language, "quota_label_format", provider=provider, value="92")
     used = i18n._t(language, "quota_label_used_format", provider=provider, value="8")
-    assert quota_label._label_font_candidates(left) == left_fonts
-    assert quota_label._label_font_candidates(used) == used_fonts
+    assert quota_label._label_font_candidates(left, language) == fonts
+    assert quota_label._label_font_candidates(used, language) == fonts
+
+
+def test_japanese_used_label_prefers_japanese_fonts_for_kanji_only() -> None:
+    text = i18n._t("ja", "quota_label_used_format", provider="Claude Code", value="40")
+    assert text == "Claude Code: 40% 使用"
+    assert quota_label._label_font_candidates(text, "ja") == (
+        "YuGothM.ttc",
+        "meiryo.ttc",
+        "msjh.ttc",
+        "msyh.ttc",
+    )
 
 
 def test_label_font_candidates_prioritize_scripts_across_the_whole_label() -> None:
-    assert quota_label._label_font_candidates("剩 92% り") == ("YuGothM.ttc", "meiryo.ttc")
+    assert quota_label._label_font_candidates("剩 92% り") == (
+        "YuGothM.ttc",
+        "meiryo.ttc",
+        "msjh.ttc",
+        "msyh.ttc",
+    )
     assert quota_label._label_font_candidates("剩 92% り 남음") == ("malgun.ttf",)
 
 
@@ -334,17 +350,19 @@ def test_draw_label_retries_unavailable_fonts(
 
     monkeypatch.setenv("WINDIR", str(tmp_path))
     font = ImageFont.load_default(size=13)
-    truetype = Mock(side_effect=[OSError, font if second_font_available else OSError])
+    truetype = Mock(side_effect=[OSError, font] if second_font_available else [OSError] * 4)
     load_default = Mock(return_value=font)
     monkeypatch.setattr(ImageFont, "truetype", truetype)
     monkeypatch.setattr(ImageFont, "load_default", load_default)
 
-    image = draw_label("Codex: 残り 92%", (245, 247, 250, 255))
+    image = draw_label("Codex: 40% 使用", (245, 247, 250, 255), language="ja")
 
     assert image.mode == "RGBA"
+    filenames = ["YuGothM.ttc", "meiryo.ttc"]
+    if not second_font_available:
+        filenames.extend(["msjh.ttc", "msyh.ttc"])
     assert truetype.call_args_list == [
-        call(str(tmp_path / "Fonts" / "YuGothM.ttc"), 13),
-        call(str(tmp_path / "Fonts" / "meiryo.ttc"), 13),
+        call(str(tmp_path / "Fonts" / name), 13) for name in filenames
     ]
     assert load_default.call_args_list == ([] if second_font_available else [call(size=13)])
 
@@ -573,6 +591,64 @@ def test_selected_label_and_tray_show_full_remaining_quota_after_reset(
     assert controller._tray_percent() == 0
     assert str(updates[-1][0]).endswith(": 100% left")
     assert row.percent == 85  # Notifications retain the actual observation.
+
+
+@pytest.mark.parametrize("reset_minutes", [None, 120, 0])
+def test_agy_taskbar_label_shows_paused_quota(
+    monkeypatch: pytest.MonkeyPatch, reset_minutes: int | None
+) -> None:
+    monkeypatch.setattr("wintray.app.time.time", lambda: 1000.0)
+    quota = AgyQuotaResult(
+        [
+            AgyQuotaGroup(
+                "GEMINI MODELS",
+                [],
+                AgyQuotaWindow(0, None, reset_minutes),
+                AgyQuotaWindow(100, None, None),
+            )
+        ],
+        "1970-01-01T00:16:40+00:00",
+    )
+    projection = agy.project_quota(quota, "en")
+    assert projection is not None
+    controller = app._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    controller.latest_state.agy_session = projection.session
+    controller.latest_state.agy_weekly = projection.weekly
+    expected_used = 0.0 if reset_minutes == 0 else 100.0
+    assert projection.session.percent == 0.0
+    assert (projection.session.percent_text == "Paused") == (reset_minutes != 0)
+    for mode in ("left", "used"):
+        controller.tray_value_mode = mode
+        value = 100 - expected_used if mode == "left" else expected_used
+        expected_text = "2h0m" if reset_minutes == 120 else f"{value:.0f}% {mode}"
+        assert controller._label_cell("agy") == (f"Antigravity: {expected_text}", expected_used)
+
+
+def test_language_switch_updates_taskbar_label_before_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.delenv("TT_LANG", raising=False)
+    prefs._save_preferences({"language": "en", "quota_label_enabled": True})
+    updates: list[str] = []
+    controller = app._WindowsTrayController(mock=True, interval=60)
+    controller._native_ready = True
+    controller.latest_state = _state()
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    monkeypatch.setattr(
+        controller,
+        "quota_label",
+        SimpleNamespace(update=lambda text, *_args, **_kwargs: updates.append(text)),
+    )
+    controller._sync_quota_label()
+
+    controller.set_language("zh-TW")
+
+    assert updates == ["Claude Code: 75% left", "Claude Code: 剩 75%"]
+    assert controller.quota_label is not None
+    assert controller.quota_label.language == "zh-TW"
 
 
 def test_taskbar_label_replaces_numeric_icon_and_toggle_restores_it(
