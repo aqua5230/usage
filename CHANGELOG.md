@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **The Windows tray can count quota used instead of quota left.** The tray icon and the taskbar quota label always showed the percentage left, which reads backwards next to the status line, the panel and Claude Code itself, which all count up. **Tray Number → Quota Left / Quota Used** in the tray menu and the panel menu switches between them; Quota Left stays the default. The taskbar label now says which one it is, for example `Claude: 40% left` or `Claude: 60% used`. Only the number changes: the color still turns amber at 50% left and red at 20% left, so red means the same thing either way.
+
 ### Fixed
 - **Antigravity CLI no longer opens a browser sign-in page when usage runs it in the background.** If the network dropped right after a wake-up, `agy` could fail to refresh its token and open a sign-in tab on its own; the offline check could not catch this because the network was still up when the check ran. usage now puts do-nothing `open` and `xdg-open` stand-ins first on `agy`'s PATH, so it only prints the URL and exits with an error, which usage already reads as "signed out". Signing in from your own terminal is unaffected.
 - **The "update available" and "shared mode" prompts no longer freeze usage either.** Like the "What's New" notice fixed in 0.35.4, they were dialogs that held the whole app until someone clicked them; the shared-mode prompt even kept the menu bar icon from appearing at launch, and came back on every launch if usage was quit before it was answered. Both now use the same floating window: it shows on every Space, does not take keystrokes from the app you are typing in, and Escape or the close button counts as "Later" for the update prompt. (#457)

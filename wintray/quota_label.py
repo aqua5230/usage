@@ -9,6 +9,7 @@ import importlib
 import logging
 import os
 import threading
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -49,16 +50,33 @@ def _light_taskbar() -> bool:
         return False
 
 
+def _label_font_candidates(text: str) -> tuple[str, ...]:
+    names = [unicodedata.name(char, "") for char in text]
+    if any(name.startswith(("HANGUL ", "HALFWIDTH HANGUL ")) for name in names):
+        return ("malgun.ttf",)
+    if any(name.startswith(("HIRAGANA ", "KATAKANA ", "HALFWIDTH KATAKANA ")) for name in names):
+        return ("YuGothM.ttc", "meiryo.ttc")
+    if any(
+        name.startswith(("CJK UNIFIED IDEOGRAPH-", "CJK COMPATIBILITY IDEOGRAPH-"))
+        for name in names
+    ):
+        return ("msjh.ttc", "msyh.ttc")
+    return ("segoeui.ttf",)
+
+
 def draw_label(text: str, color: tuple[int, int, int, int], scale: float = 1.0) -> Image:
     from PIL import Image, ImageDraw, ImageFont
 
     font_size = max(1, round(10 * 96 / 72 * scale))  # 10 pt, scaled to physical pixels.
     font: ImageFont.FreeTypeFont | ImageFont.ImageFont
-    try:
-        font = ImageFont.truetype(
-            str(Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts/segoeui.ttf"), font_size
-        )
-    except OSError:
+    fonts_dir = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+    for filename in _label_font_candidates(text):
+        try:
+            font = ImageFont.truetype(str(fonts_dir / filename), font_size)
+        except OSError:
+            continue
+        break
+    else:
         font = ImageFont.load_default(size=font_size)
     bounds = font.getbbox(text)
     padding = round(6 * scale)

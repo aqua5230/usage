@@ -4,8 +4,10 @@ import importlib
 import sys
 import threading
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -298,6 +300,55 @@ def test_native_widgets_include_only_visible_nonempty_dynamic_content(
     assert native.widget_rects(taskbar) == ()
 
 
+@pytest.mark.parametrize(
+    ("language", "left_fonts", "used_fonts"),
+    [
+        ("en", ("segoeui.ttf",), ("segoeui.ttf",)),
+        ("zh-TW", ("msjh.ttc", "msyh.ttc"), ("msjh.ttc", "msyh.ttc")),
+        ("zh-CN", ("msjh.ttc", "msyh.ttc"), ("msjh.ttc", "msyh.ttc")),
+        ("ja", ("YuGothM.ttc", "meiryo.ttc"), ("msjh.ttc", "msyh.ttc")),
+        ("ko", ("malgun.ttf",), ("malgun.ttf",)),
+    ],
+)
+def test_label_font_candidates_use_localized_text(
+    language: str, left_fonts: tuple[str, ...], used_fonts: tuple[str, ...]
+) -> None:
+    provider = i18n._t(language, "codex_name")
+    left = i18n._t(language, "quota_label_format", provider=provider, value="92")
+    used = i18n._t(language, "quota_label_used_format", provider=provider, value="8")
+    assert quota_label._label_font_candidates(left) == left_fonts
+    assert quota_label._label_font_candidates(used) == used_fonts
+
+
+def test_label_font_candidates_prioritize_scripts_across_the_whole_label() -> None:
+    assert quota_label._label_font_candidates("剩 92% り") == ("YuGothM.ttc", "meiryo.ttc")
+    assert quota_label._label_font_candidates("剩 92% り 남음") == ("malgun.ttf",)
+
+
+@pytest.mark.parametrize("second_font_available", [True, False])
+def test_draw_label_retries_unavailable_fonts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, second_font_available: bool
+) -> None:
+    pytest.importorskip("PIL")
+    from PIL import ImageFont
+
+    monkeypatch.setenv("WINDIR", str(tmp_path))
+    font = ImageFont.load_default(size=13)
+    truetype = Mock(side_effect=[OSError, font if second_font_available else OSError])
+    load_default = Mock(return_value=font)
+    monkeypatch.setattr(ImageFont, "truetype", truetype)
+    monkeypatch.setattr(ImageFont, "load_default", load_default)
+
+    image = draw_label("Codex: 残り 92%", (245, 247, 250, 255))
+
+    assert image.mode == "RGBA"
+    assert truetype.call_args_list == [
+        call(str(tmp_path / "Fonts" / "YuGothM.ttc"), 13),
+        call(str(tmp_path / "Fonts" / "meiryo.ttc"), 13),
+    ]
+    assert load_default.call_args_list == ([] if second_font_available else [call(size=13)])
+
+
 def test_label_image_has_transparent_background_without_a_dark_outline() -> None:
     pytest.importorskip("PIL", reason="Pillow is a Windows-only extra")
     image = draw_label("Codex: 92%", (245, 247, 250, 255))
@@ -394,6 +445,7 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
 
 
 def test_label_follows_provider_quota_and_persisted_toggle(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
     updates: list[tuple[object, ...]] = []
     closes: list[bool] = []
     label = SimpleNamespace(
@@ -409,18 +461,18 @@ def test_label_follows_provider_quota_and_persisted_toggle(monkeypatch: pytest.M
         codex_weekly=replace(_state().codex_weekly, percent=8),
     )
     controller.on_loaded()
-    assert str(updates[-1][0]) == "Codex: 92%"
+    assert str(updates[-1][0]) == "Codex: 92% left"
     assert updates[-1][1] == 8
     assert str(updates[-1][2]).startswith("Codex Weekly: 8%")
     controller.set_tray_provider("claude")
-    assert str(updates[-1][0]) == "Claude Code: 75%"
+    assert str(updates[-1][0]) == "Claude Code: 75% left"
     controller.toggle_quota_label()
     assert closes == [True]
     assert controller.quota_label is None
     assert prefs._load_preferences()["quota_label_enabled"] is False
     assert prefs._load_preferences()["tray_provider"] == "claude"
     controller.toggle_quota_label()
-    assert str(updates[-1][0]) == "Claude Code: 75%"
+    assert str(updates[-1][0]) == "Claude Code: 75% left"
     assert prefs._load_preferences()["quota_label_enabled"] is True
 
 
@@ -456,7 +508,8 @@ def test_label_formats_remaining_and_unknown_quota_in_every_language(
         state, claude_session=row, claude_weekly=weekly, codex_session=row
     )
     controller._update_quota_label_on_ui_thread()
-    assert updates[-1][0] == f"{name}: {expected}"
+    key = "quota_label_unknown" if expected == "--" else "quota_label_format"
+    assert updates[-1][0] == i18n._t(language, key, provider=name, value=expected.removesuffix("%"))
     assert updates[-1][1] == (used if available else None)
 
 
@@ -495,6 +548,7 @@ def test_label_uses_localized_provider_and_format_templates(
 def test_selected_label_and_tray_show_full_remaining_quota_after_reset(
     monkeypatch: pytest.MonkeyPatch, provider: str
 ) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
     updates: list[tuple[object, ...]] = []
     monkeypatch.setattr(
         app,
@@ -507,7 +561,7 @@ def test_selected_label_and_tray_show_full_remaining_quota_after_reset(
     controller.latest_state = replace(_state(), claude_session=row, codex_session=row)
     controller._update_quota_label_on_ui_thread()
     assert controller._tray_percent() == 0
-    assert str(updates[-1][0]).endswith(": 100%")
+    assert str(updates[-1][0]).endswith(": 100% left")
     assert row.percent == 85  # Notifications retain the actual observation.
 
 
@@ -520,7 +574,7 @@ def test_taskbar_label_replaces_numeric_icon_and_toggle_restores_it(
     controller.icon = SimpleNamespace(icon=None, title=None, update_menu=lambda: None)
     plain_icon = object()
     monkeypatch.setattr(app, "draw_app_icon", lambda: plain_icon)
-    monkeypatch.setattr(app, "draw_tray_icon", lambda percent: "numeric")
+    monkeypatch.setattr(app, "draw_tray_icon", lambda percent, mode="left": "numeric")
     controller._update_tray()
     assert controller.icon.icon is plain_icon
     controller.toggle_quota_label()
