@@ -4,8 +4,10 @@ import importlib
 import sys
 import threading
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -296,6 +298,55 @@ def test_native_widgets_include_only_visible_nonempty_dynamic_content(
     assert native.widget_rects(taskbar) == ()
     children.clear()  # Explorer can remove all its children while rebuilding.
     assert native.widget_rects(taskbar) == ()
+
+
+@pytest.mark.parametrize(
+    ("language", "left_fonts", "used_fonts"),
+    [
+        ("en", ("segoeui.ttf",), ("segoeui.ttf",)),
+        ("zh-TW", ("msjh.ttc", "msyh.ttc"), ("msjh.ttc", "msyh.ttc")),
+        ("zh-CN", ("msjh.ttc", "msyh.ttc"), ("msjh.ttc", "msyh.ttc")),
+        ("ja", ("YuGothM.ttc", "meiryo.ttc"), ("msjh.ttc", "msyh.ttc")),
+        ("ko", ("malgun.ttf",), ("malgun.ttf",)),
+    ],
+)
+def test_label_font_candidates_use_localized_text(
+    language: str, left_fonts: tuple[str, ...], used_fonts: tuple[str, ...]
+) -> None:
+    provider = i18n._t(language, "codex_name")
+    left = i18n._t(language, "quota_label_format", provider=provider, value="92")
+    used = i18n._t(language, "quota_label_used_format", provider=provider, value="8")
+    assert quota_label._label_font_candidates(left) == left_fonts
+    assert quota_label._label_font_candidates(used) == used_fonts
+
+
+def test_label_font_candidates_prioritize_scripts_across_the_whole_label() -> None:
+    assert quota_label._label_font_candidates("剩 92% り") == ("YuGothM.ttc", "meiryo.ttc")
+    assert quota_label._label_font_candidates("剩 92% り 남음") == ("malgun.ttf",)
+
+
+@pytest.mark.parametrize("second_font_available", [True, False])
+def test_draw_label_retries_unavailable_fonts(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, second_font_available: bool
+) -> None:
+    pytest.importorskip("PIL")
+    from PIL import ImageFont
+
+    monkeypatch.setenv("WINDIR", str(tmp_path))
+    font = ImageFont.load_default(size=13)
+    truetype = Mock(side_effect=[OSError, font if second_font_available else OSError])
+    load_default = Mock(return_value=font)
+    monkeypatch.setattr(ImageFont, "truetype", truetype)
+    monkeypatch.setattr(ImageFont, "load_default", load_default)
+
+    image = draw_label("Codex: 残り 92%", (245, 247, 250, 255))
+
+    assert image.mode == "RGBA"
+    assert truetype.call_args_list == [
+        call(str(tmp_path / "Fonts" / "YuGothM.ttc"), 13),
+        call(str(tmp_path / "Fonts" / "meiryo.ttc"), 13),
+    ]
+    assert load_default.call_args_list == ([] if second_font_available else [call(size=13)])
 
 
 def test_label_image_has_transparent_background_without_a_dark_outline() -> None:
