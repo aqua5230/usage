@@ -1589,6 +1589,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "tray_provider_menu",
         "tray_value_menu",
         "quota_label_menu",
+        "quota_label_providers_menu",
         "separator",
         "launch_at_login",
         "quota_notifications_menu",
@@ -1606,12 +1607,12 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
     assert menu[6]["checked"] is False
-    assert menu[8]["checked"] is True
-    assert menu[9]["checked"] is False
-    assert menu[10]["checked"] is True
+    assert menu[9]["checked"] is True
+    assert menu[10]["checked"] is False
     assert menu[11]["checked"] is True
-    assert menu[12]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[13]["children"])
+    assert menu[12]["checked"] is True
+    assert menu[13]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[14]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1675,6 +1676,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
         "tray_provider_menu",
         "tray_value_menu",
         "quota_label_menu",
+        "quota_label_providers_menu",
         "quota_notifications_menu",
         "report_issue",
         "reset_panel_position",
@@ -3535,6 +3537,7 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         toggle_quota_label=lambda: None,
         set_tray_provider=lambda provider: None,
         set_tray_value_mode=lambda mode: None,
+        toggle_label_provider=lambda provider: None,
         switch_panel=lambda panel_id: None,
         show_panel=lambda: None,
         reset_panel_position=lambda: None,
