@@ -1,5 +1,7 @@
 # Records docs/statusline.gif (Traditional Chinese) for README.zh-TW.md.
 # Run from the repo root: vhs scripts/statusline_demo_zh-tw.tape
+# Then refresh the website's reduced-motion still from the last frame:
+#   ffmpeg -y -i docs/statusline.gif -update 1 /tmp/statusline.png && cwebp -lossless -z 9 /tmp/statusline.png -o docs/statusline.webp
 Output docs/statusline.gif
 
 Set Shell bash

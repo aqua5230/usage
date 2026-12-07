@@ -1,5 +1,7 @@
 # Records docs/statusline.en.gif for the README.
 # Run from the repo root: vhs scripts/statusline_demo_en.tape
+# Then refresh the website's reduced-motion still from the last frame:
+#   ffmpeg -y -i docs/statusline.en.gif -update 1 /tmp/statusline.en.png && cwebp -lossless -z 9 /tmp/statusline.en.png -o docs/statusline.en.webp
 Output docs/statusline.en.gif
 
 Set Shell bash
