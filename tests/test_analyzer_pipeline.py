@@ -311,6 +311,8 @@ def test_html_panels_expose_analyze_action() -> None:
         "prism_arcade.html",
         "stained_glass.html",
         "skyline.html",
+        "snow_village.html",
+        "firefly_forest.html",
         "win95.html",
     }
 
