@@ -226,5 +226,29 @@
       "ja": "スカイライン",
       "ko": "스카이라인"
     }
+  },
+  {
+    "id": "snow_village",
+    "width": 364.0,
+    "height": 1324.0,
+    "names": {
+      "en": "Snow Village",
+      "zh-TW": "雪國小鎮",
+      "zh-CN": "雪国小镇",
+      "ja": "雪国の小さな町",
+      "ko": "눈 내린 마을"
+    }
+  },
+  {
+    "id": "firefly_forest",
+    "width": 364.0,
+    "height": 1324.0,
+    "names": {
+      "en": "Firefly Forest",
+      "zh-TW": "螢火森林",
+      "zh-CN": "萤火森林",
+      "ja": "ホタルの森",
+      "ko": "반딧불이 숲"
+    }
   }
 ]

@@ -179,7 +179,7 @@ UIから直接 **19種類のビジュアルテーマ**を切り替えられま�
 </p>
 
 <details>
-<summary>他の15テーマを見る</summary>
+<summary>他の17テーマを見る</summary>
 
 <p align="center">
   <img src="cloud_observation.en.png" width="24%" align="top" alt="Cloud Observationテーマ" />
@@ -197,6 +197,8 @@ UIから直接 **19種類のビジュアルテーマ**を切り替えられま�
   <img src="maple.en.png" width="24%" align="top" alt="紅葉の夕暮れテーマ" />
   <img src="felt.en.png" width="24%" align="top" alt="ぬいぐるみのなかまテーマ" />
   <img src="skyline.en.png" width="24%" align="top" alt="スカイラインテーマ" />
+  <img src="snow_village.en.png" width="24%" align="top" alt="雪国の小さな町テーマ" />
+  <img src="firefly_forest.en.png" width="24%" align="top" alt="ホタルの森テーマ" />
 </p>
 
 </details>

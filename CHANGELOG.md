@@ -7,14 +7,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.6] - 2026-12-09
+
+### Added
+- **Two paper-cut panels: Snow Village and Firefly Forest.** Each panel is one paper-cut diorama: a night sky, distant hills or trees, and trees down both sides sit behind translucent cards, with snow or a leafy vine resting on each card. Snow falls or fireflies drift and blink, and the background layers shift slightly with the mouse for depth. The cards stay still. With Reduce Motion on, the animation and the mouse effect stop.
+
 ### Changed
 - **The Windows menus group the tray and taskbar settings under one submenu.** Tray Display Source, Tray Number, Show Taskbar Quota and Taskbar Services now sit under **Tray & Taskbar** in the panel menu and the tray menu, so the top level is shorter. They are renamed to say what they do: **Tray Icon Shows**, **Show Numbers As** (it changes the taskbar label too), **Show Quota on Taskbar** and **Taskbar Services**. Taskbar Services notes that you can pick 1 to 4 and is greyed out while Show Quota on Taskbar is off. In the panel menu, labels line up whether or not they have a check mark, and each submenu has a guide line on its left. The settings themselves are unchanged.
 - **Picking several services in the Windows panel menu no longer closes the menu after each one.** In **Taskbar Services** and **Hide Sections**, each click updates the check mark and leaves the menu open with the same submenus expanded, so you can tick several in a row. Other items still close the menu.
 
+### Fixed
+- **usage no longer keeps one CPU core busy when you have more than 16,384 Claude Code logs.** The history cache had a fixed size. With more log files than that, every refresh pushed each file out just before reading it again, so all of them were parsed again on every refresh; one user with 18,367 logs (36 GB) had a core at 100% for 21 hours. The cache now grows with the number of files it reads and drops entries for deleted files. Codex and Antigravity history work the same way. Thanks @pierre-b for the report (#485).
+- **On Windows, reading Antigravity conversations no longer keeps their database files locked.** The connection was only closed when Python freed it, so Antigravity could fail to delete a conversation that usage had just read. It is now closed as soon as it has been read.
+
 ## [0.35.5] - 2026-12-06
 
 ### Added
-- **Two paper-cut panels: Snow Village and Firefly Forest.** Each panel is one paper-cut diorama: a night sky, distant hills or trees, and trees down both sides sit behind translucent cards, with snow or a leafy vine resting on each card. Snow falls or fireflies drift and blink, and the background layers shift slightly with the mouse for depth. The cards stay still. With Reduce Motion on, the animation and the mouse effect stop.
 - **You can now pick usage's interface language.** A new "Language" submenu in the menu bar (and the Windows panel and taskbar menus) switches between the supported languages right away. On macOS, System Settings can also set a language for usage alone. The order is: the `USAGE_LANG` environment variable, then your menu choice, then the system language. `LANG=C` and `LANG=POSIX` are ignored, so they no longer override your choice or the system language.
 - **The Windows taskbar label can show up to four services at once.** **Taskbar Services** in the tray menu and the panel menu lists Claude, Codex, Antigravity, Grok and Muse as checkboxes; pick one to four. Two stack in one column and three or four sit in two columns of two rows, each in its own warning color. With nothing picked the label still follows Tray Display Source. With two or more services the text shrinks from 10 pt to 8 pt so two rows fit the taskbar; a single service keeps 10 pt.
 - **The Windows tray can count quota used instead of quota left.** The tray icon and the taskbar quota label always showed the percentage left, which reads backwards next to the status line, the panel and Claude Code itself, which all count up. **Tray Number → Quota Left / Quota Used** in the tray menu and the panel menu switches between them; Quota Left stays the default. The taskbar label now says which one it is, for example `Claude: 40% left` or `Claude: 60% used`. Only the number changes: the color still turns amber at 50% left and red at 20% left, so red means the same thing either way.

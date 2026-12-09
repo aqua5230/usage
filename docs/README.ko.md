@@ -179,7 +179,7 @@ UI에서 직접 **19가지 시각 테마**를 전환하세요.
 </p>
 
 <details>
-<summary>다른 15가지 테마 보기</summary>
+<summary>다른 17가지 테마 보기</summary>
 
 <p align="center">
   <img src="cloud_observation.en.png" width="24%" align="top" alt="Cloud Observation 테마" />
@@ -197,6 +197,8 @@ UI에서 직접 **19가지 시각 테마**를 전환하세요.
   <img src="maple.en.png" width="24%" align="top" alt="단풍 노을 테마" />
   <img src="felt.en.png" width="24%" align="top" alt="봉제 친구들 테마" />
   <img src="skyline.en.png" width="24%" align="top" alt="스카이라인 테마" />
+  <img src="snow_village.en.png" width="24%" align="top" alt="눈 내린 마을 테마" />
+  <img src="firefly_forest.en.png" width="24%" align="top" alt="반딧불이 숲 테마" />
 </p>
 
 </details>

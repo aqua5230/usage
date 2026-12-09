@@ -179,7 +179,7 @@ Switch between **19 visual themes** directly from the UI:
 </p>
 
 <details>
-<summary>See the other 15 themes</summary>
+<summary>See the other 17 themes</summary>
 
 <p align="center">
   <img src="docs/cloud_observation.en.png" width="24%" align="top" alt="Cloud Observation theme" />
@@ -197,6 +197,8 @@ Switch between **19 visual themes** directly from the UI:
   <img src="docs/maple.en.png" width="24%" align="top" alt="Maple Dusk theme" />
   <img src="docs/felt.en.png" width="24%" align="top" alt="Plush Pals theme" />
   <img src="docs/skyline.en.png" width="24%" align="top" alt="Skyline theme" />
+  <img src="docs/snow_village.en.png" width="24%" align="top" alt="Snow Village theme" />
+  <img src="docs/firefly_forest.en.png" width="24%" align="top" alt="Firefly Forest theme" />
 </p>
 
 </details>
