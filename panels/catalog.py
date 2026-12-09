@@ -282,4 +282,34 @@ PANEL_SPECS: tuple[PanelSpec, ...] = (
         status_wrap_extra_height=30.0,
         service_alert_height=32.0,
     ),
+    # Classic's card layout re-skinned; the paper-cut scene sits behind the cards and the
+    # snow toppers are absolutely positioned, so classic's measurements carry over.
+    PanelSpec(
+        "snow_village",
+        "panel_snow_village",
+        "snow_village.html",
+        height=1324.0,
+        claude_card_height=192.0,
+        codex_card_height=192.0,
+        agy_card_height=192.0,
+        muse_card_height=192.0,
+        grok_card_height=128.0,
+        status_wrap_extra_height=30.0,
+        service_alert_height=32.0,
+    ),
+    # Classic's card layout re-skinned; the paper-cut scene sits behind the cards and the
+    # vine toppers are absolutely positioned, so classic's measurements carry over.
+    PanelSpec(
+        "firefly_forest",
+        "panel_firefly_forest",
+        "firefly_forest.html",
+        height=1324.0,
+        claude_card_height=192.0,
+        codex_card_height=192.0,
+        agy_card_height=192.0,
+        muse_card_height=192.0,
+        grok_card_height=128.0,
+        status_wrap_extra_height=30.0,
+        service_alert_height=32.0,
+    ),
 )
