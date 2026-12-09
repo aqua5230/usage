@@ -96,7 +96,7 @@ def _write_database(
     steps_metadata: list[tuple[int, bytes]] | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(
             "CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB, size INTEGER);"
             "CREATE TABLE trajectory_metadata_blob (data BLOB);"

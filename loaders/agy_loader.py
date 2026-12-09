@@ -17,6 +17,7 @@ import sys
 import time
 from collections import OrderedDict
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -260,7 +261,7 @@ def _filter_entries(
 
 def _parse_database(path: Path) -> tuple[list[AgyUsageEntry], int] | None:
     try:
-        with sqlite3.connect(_readonly_sqlite_uri(path), uri=True) as connection:
+        with closing(sqlite3.connect(_readonly_sqlite_uri(path), uri=True)) as connection:
             session_timestamp = _session_timestamp(connection, path)
             project = _session_project(connection)
             by_response_id: dict[str, datetime] = {}
