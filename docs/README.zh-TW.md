@@ -179,7 +179,7 @@ uvx usage-cli
 </p>
 
 <details>
-<summary>看另外 15 款主題</summary>
+<summary>看另外 17 款主題</summary>
 
 <p align="center">
   <img src="cloud_observation.png" width="24%" align="top" alt="雲圖觀測主題" />
@@ -197,6 +197,8 @@ uvx usage-cli
   <img src="maple.png" width="24%" align="top" alt="楓紅暮色主題" />
   <img src="felt.png" width="24%" align="top" alt="絨毛小夥伴主題" />
   <img src="skyline.png" width="24%" align="top" alt="天際線主題" />
+  <img src="snow_village.png" width="24%" align="top" alt="雪國小鎮主題" />
+  <img src="firefly_forest.png" width="24%" align="top" alt="螢火森林主題" />
 </p>
 
 </details>
