@@ -312,4 +312,19 @@ PANEL_SPECS: tuple[PanelSpec, ...] = (
         status_wrap_extra_height=30.0,
         service_alert_height=32.0,
     ),
+    # Classic's card layout re-skinned; one watercolor painting sits behind the cards and the
+    # cherry-branch toppers are absolutely positioned, so classic's measurements carry over.
+    PanelSpec(
+        "phoenix",
+        "panel_phoenix",
+        "phoenix.html",
+        height=1324.0,
+        claude_card_height=192.0,
+        codex_card_height=192.0,
+        agy_card_height=192.0,
+        muse_card_height=192.0,
+        grok_card_height=128.0,
+        status_wrap_extra_height=30.0,
+        service_alert_height=32.0,
+    ),
 )

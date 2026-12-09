@@ -313,6 +313,7 @@ def test_html_panels_expose_analyze_action() -> None:
         "skyline.html",
         "snow_village.html",
         "firefly_forest.html",
+        "phoenix.html",
         "win95.html",
     }
 
