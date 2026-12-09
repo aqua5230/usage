@@ -17,7 +17,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from loaders import history_disk_cache, history_loader
+from loaders import cache_quarantine, history_disk_cache, history_loader
 from usage_common import project_resolver
 
 
@@ -29,6 +29,7 @@ def _clear_file_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(history_loader, "HISTORY_CACHE_PATH", tmp_path / "history_jsonl_cache.json")
     monkeypatch.setattr(history_loader, "_disk_cache_dirty", False)
     monkeypatch.setattr(history_loader, "_last_disk_cache_flush_at", None)
+    monkeypatch.setattr(history_loader, "_file_cache_maxsize", 0)
     project_resolver.resolve_project_name.cache_clear()
     project_resolver._resolve_project_name.cache_clear()
 
@@ -793,3 +794,105 @@ def test_disk_cache_file_mtime_invalidates_seed(
     assert entries[0].message_id == "fresh-message"
     assert entries[0].input_tokens == 20
     assert entries[0].output_tokens == 30
+
+
+def test_load_entries_does_not_thrash_when_file_count_exceeds_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    project_dir = projects_dir / "plain-project"
+    project_dir.mkdir(parents=True)
+    for index in range(120):
+        (project_dir / f"session-{index:03d}.jsonl").write_text(
+            _line(message_id=f"m-{index}", request_id=f"r-{index}"),
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(history_loader, "_FILE_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(history_loader, "_claude_projects_dirs", lambda: [projects_dir])
+    refresh = Mock(wraps=history_loader._refresh_cache)
+    monkeypatch.setattr(history_loader, "_refresh_cache", refresh)
+
+    first = history_loader.load_entries()
+    assert len(first) == 120
+    assert refresh.call_count == 120
+    assert len(history_loader._file_cache) == 120
+
+    refresh.reset_mock()
+    second = history_loader.load_entries()
+    assert len(second) == 120
+    assert refresh.call_count == 0
+
+
+def test_load_entries_drops_deleted_files_but_keeps_cutoff_filtered_files(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    project_dir = projects_dir / "plain-project"
+    project_dir.mkdir(parents=True)
+    now = datetime.now(UTC)
+    old_ts = (now - timedelta(days=3)).timestamp()
+    recent_path = project_dir / "recent.jsonl"
+    old_path = project_dir / "old.jsonl"
+    deleted_path = project_dir / "deleted.jsonl"
+    recent_path.write_text(
+        _line(timestamp=now.isoformat(), message_id="recent", request_id="recent"),
+        encoding="utf-8",
+    )
+    old_path.write_text(
+        _line(
+            timestamp=(now - timedelta(days=3)).isoformat(),
+            message_id="old",
+            request_id="old",
+        ),
+        encoding="utf-8",
+    )
+    os.utime(old_path, (old_ts, old_ts))
+    deleted_path.write_text(
+        _line(timestamp=now.isoformat(), message_id="deleted", request_id="deleted"),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(history_loader, "_FILE_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(history_loader, "_claude_projects_dirs", lambda: [projects_dir])
+
+    assert len(history_loader.load_entries()) == 3
+    assert set(history_loader._file_cache) == {recent_path, old_path, deleted_path}
+
+    deleted_path.unlink()
+    filtered = history_loader.load_entries(hours_back=24)
+
+    assert [entry.message_id for entry in filtered] == ["recent"]
+    assert deleted_path not in history_loader._file_cache
+    assert old_path in history_loader._file_cache
+    assert recent_path in history_loader._file_cache
+
+
+def test_disk_cache_seeding_preserves_entries_above_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    project_dir = projects_dir / "plain-project"
+    project_dir.mkdir(parents=True)
+    for index in range(120):
+        (project_dir / f"session-{index:03d}.jsonl").write_text(
+            _line(message_id=f"m-{index}", request_id=f"r-{index}"),
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(history_loader, "_FILE_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(history_loader, "_claude_projects_dirs", lambda: [projects_dir])
+    monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", tmp_path / "quarantine")
+
+    assert len(history_loader.load_entries()) == 120
+    history_loader.flush_caches_on_terminate()
+
+    history_loader._file_cache.clear()
+    monkeypatch.setattr(history_loader, "_disk_cache_seeded", False)
+    refresh = Mock(wraps=history_loader._refresh_cache)
+    monkeypatch.setattr(history_loader, "_refresh_cache", refresh)
+
+    entries = history_loader.load_entries()
+    assert len(entries) == 120
+    assert refresh.call_count == 0
+    assert len(history_loader._file_cache) == 120

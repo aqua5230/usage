@@ -74,6 +74,7 @@ logger = logging.getLogger(__name__)
 # isolation. Also backs _file_info_cache and _fork_replay_cache below, which
 # share the same real-world file count.
 _JSONL_CACHE_MAXSIZE = 16384
+_jsonl_cache_maxsize = 0
 _RECENT_JSONL_SCAN_LIMIT = 30
 _RateLimitWindows = tuple[
     float | None, float | None, float | None, float | None, float | None, float | None
@@ -210,7 +211,7 @@ def _seed_caches_from_disk() -> None:
     dirty_shards = seed_caches(
         JSONL_CACHE_PATH,
         _CODEX_JSONL_CACHE_SCHEMA,
-        _JSONL_CACHE_MAXSIZE,
+        sys.maxsize,
         _jsonl_cache,
         _file_info_cache,
         _sqlite_log_cache,
@@ -302,6 +303,12 @@ def _session_root_for_path(path: Path) -> Path | None:
     return None
 
 
+def _prune_missing_cache_paths(cache: OrderedDict[Path, Any], path_set: set[Path]) -> None:
+    for cached_path in list(cache):
+        if cached_path not in path_set and not cached_path.exists():
+            del cache[cached_path]
+
+
 def _load_jsonl_entries(
     sessions_dir: Path,
     models: dict[str, str],
@@ -310,7 +317,7 @@ def _load_jsonl_entries(
     jsonl_paths: Iterable[Path] | None = None,
     per_turn_models: bool = False,
 ) -> list[UsageEntry]:
-    global _disk_cache_dirty
+    global _disk_cache_dirty, _jsonl_cache_maxsize
 
     # Seed from disk on first call
     _seed_caches_from_disk()
@@ -325,12 +332,19 @@ def _load_jsonl_entries(
         if not jsonl_path_list:
             return []
 
+    _jsonl_cache_maxsize = max(_jsonl_cache_maxsize, 2 * len(jsonl_path_list))
+
     # Snapshot each cached file's (mtime, size) to detect new or re-parsed files.
     # A re-parse overwrites an existing key in place, so cache size alone would
     # miss an updated (still-growing) session file — exactly the active files we
     # most want to persist. dict equality ignores LRU move_to_end reordering.
     jsonl_snapshot = {str(p): (e.mtime, e.size) for p, e in _jsonl_cache.items()}
     file_info_snapshot = {str(p): (v[0], v[1]) for p, v in _file_info_cache.items()}
+
+    path_set = set(jsonl_path_list)
+    _prune_missing_cache_paths(_jsonl_cache, path_set)
+    _prune_missing_cache_paths(_file_info_cache, path_set)
+    _prune_missing_cache_paths(_fork_replay_cache, path_set)
 
     entries_by_session: dict[str, list[UsageEntry]] = {}
     cutoff_ts = cutoff.timestamp() if cutoff else None
@@ -438,7 +452,9 @@ def _read_session_file_info(path: Path) -> _SessionFileInfo:
 
     info = _read_session_file_info_uncached(path)
 
-    if path not in _file_info_cache and len(_file_info_cache) >= _JSONL_CACHE_MAXSIZE:
+    if path not in _file_info_cache and len(_file_info_cache) >= max(
+        _JSONL_CACHE_MAXSIZE, _jsonl_cache_maxsize
+    ):
         _file_info_cache.popitem(last=False)
     _file_info_cache[path] = (st.st_mtime, st.st_size, info)
     return info
@@ -1297,13 +1313,17 @@ def _cache_fork_replay_boundary(
     lookup_key: _ReplayLookupKey,
     result: tuple[int | None, _ReplayCacheKey],
 ) -> None:
-    if path not in _fork_replay_cache and len(_fork_replay_cache) >= _JSONL_CACHE_MAXSIZE:
+    if path not in _fork_replay_cache and len(_fork_replay_cache) >= max(
+        _JSONL_CACHE_MAXSIZE, _jsonl_cache_maxsize
+    ):
         _fork_replay_cache.popitem(last=False)
     _fork_replay_cache[path] = (lookup_key, result[0], result[1])
 
 
 def _cache_jsonl_entry(path: Path, entry: _JsonlCacheEntry) -> None:
-    if path not in _jsonl_cache and len(_jsonl_cache) >= _JSONL_CACHE_MAXSIZE:
+    if path not in _jsonl_cache and len(_jsonl_cache) >= max(
+        _JSONL_CACHE_MAXSIZE, _jsonl_cache_maxsize
+    ):
         _jsonl_cache.popitem(last=False)
     _jsonl_cache[path] = entry
 

@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import sqlite3
+import sys
 import time
 from collections import OrderedDict
 from collections.abc import Iterator
@@ -38,6 +39,7 @@ AGY_SESSIONS_DIR = Path(os.path.expanduser("~/.gemini/antigravity-cli/conversati
 # below that count evicts databases parsed during the prior refresh, causing a
 # permanent full SQLite/protobuf reparse on every load (LRU thrashing).
 _FILE_CACHE_MAXSIZE = 16384
+_file_cache_maxsize = 0
 _AGY_DB_CACHE_SCHEMA = 5
 AGY_CACHE_PATH = Path(os.path.expanduser("~/.usage/agy_db_cache.json"))
 _disk_cache_seeded = False
@@ -109,13 +111,15 @@ def load_entries(hours_back: int = 0) -> list[AgyUsageEntry]:
 
 def load_entries_with_stats(hours_back: int = 0) -> AgyLoadResult:
     """Load entries and report how many usage rows lacked a deduplication key."""
-    global _disk_cache_dirty
+    global _disk_cache_dirty, _file_cache_maxsize
 
     _seed_caches_from_disk()
     cutoff = datetime.now(UTC) - timedelta(hours=hours_back) if hours_back > 0 else None
     if not AGY_SESSIONS_DIR.is_dir():
         return AgyLoadResult(entries=[], skipped_missing_dedup_key=0)
 
+    paths = tuple(AGY_SESSIONS_DIR.glob("*.db"))
+    _file_cache_maxsize = max(_file_cache_maxsize, 2 * len(paths))
     entries: list[AgyUsageEntry] = []
     seen_dedup_keys: set[str] = set()
     skipped_missing_dedup_key = 0
@@ -123,7 +127,11 @@ def load_entries_with_stats(hours_back: int = 0) -> AgyLoadResult:
     file_cache_snapshot = {
         str(path): (entry.mtime, entry.size, entry.wal) for path, entry in _file_cache.items()
     }
-    for path in AGY_SESSIONS_DIR.glob("*.db"):
+    path_set = set(paths)
+    for cached_path in list(_file_cache):
+        if cached_path not in path_set and not cached_path.exists():
+            del _file_cache[cached_path]
+    for path in paths:
         if cutoff_ts is not None:
             try:
                 modified = path.stat().st_mtime
@@ -158,7 +166,7 @@ def _seed_caches_from_disk() -> None:
     if not needs_cache_seed(_disk_cache_seeded):
         return
     _disk_cache_seeded = True
-    seed_caches(AGY_CACHE_PATH, _AGY_DB_CACHE_SCHEMA, _FILE_CACHE_MAXSIZE, _file_cache)
+    seed_caches(AGY_CACHE_PATH, _AGY_DB_CACHE_SCHEMA, sys.maxsize, _file_cache)
 
 
 def _flush_caches_to_disk(*, force: bool = False) -> None:
@@ -219,7 +227,9 @@ def _load_database(
     if parsed is None:
         return [], 0
     parsed_entries, skipped_missing_dedup_key = parsed
-    if path not in _file_cache and len(_file_cache) >= _FILE_CACHE_MAXSIZE:
+    if path not in _file_cache and len(_file_cache) >= max(
+        _FILE_CACHE_MAXSIZE, _file_cache_maxsize
+    ):
         _file_cache.popitem(last=False)
     _file_cache[path] = _FileCacheEntry(
         mtime=st.st_mtime,

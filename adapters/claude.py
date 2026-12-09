@@ -55,6 +55,7 @@ class UsageEntry:
 # Must exceed a real user's session file count (loaders/history_loader.py explains
 # why): at 512, a machine with 822 files re-parsed every file on each report.
 _FILE_CACHE_MAXSIZE = 4096
+_file_cache_maxsize = 0
 _file_cache: OrderedDict[Path, tuple[float, int, list[UsageEntry]]] = OrderedDict()
 
 
@@ -71,6 +72,8 @@ def detect() -> AgentInfo | None:
 
 
 def load_entries(hours_back: int = 0) -> list[UsageEntry]:
+    global _file_cache_maxsize
+
     entries: list[UsageEntry] = []
     seen: set[str] = set()
     cutoff = None
@@ -79,13 +82,23 @@ def load_entries(hours_back: int = 0) -> list[UsageEntry]:
 
         cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back)
 
+    path_pairs: list[tuple[Path, Path]] = []
     for base_dir in get_claude_dirs():
         base = Path(base_dir)
         if not base.is_dir():
             continue
         for jsonl_path in base.rglob("*.jsonl"):
-            fallback_project = extract_project_from_dir(jsonl_path, base)
-            parse_jsonl(jsonl_path, fallback_project, entries, seen, cutoff)
+            path_pairs.append((base, jsonl_path))
+
+    _file_cache_maxsize = max(_file_cache_maxsize, 2 * len(path_pairs))
+    path_set = {jsonl_path for _, jsonl_path in path_pairs}
+    for cached_path in list(_file_cache):
+        if cached_path not in path_set and not cached_path.exists():
+            del _file_cache[cached_path]
+
+    for base, jsonl_path in path_pairs:
+        fallback_project = extract_project_from_dir(jsonl_path, base)
+        parse_jsonl(jsonl_path, fallback_project, entries, seen, cutoff)
 
     entries.sort(key=lambda e: e.timestamp)
     return entries
@@ -156,7 +169,9 @@ def parse_jsonl(
             return
         parsed_entries = list(by_key.values())
 
-        if path not in _file_cache and len(_file_cache) >= _FILE_CACHE_MAXSIZE:
+        if path not in _file_cache and len(_file_cache) >= max(
+            _FILE_CACHE_MAXSIZE, _file_cache_maxsize
+        ):
             _file_cache.popitem(last=False)
         _file_cache[path] = (st.st_mtime, st.st_size, parsed_entries)
 

@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 # 640 real project files into a permanent 3+ second full-reparse every single
 # call, even with per-file incremental caching working correctly in isolation.
 _FILE_CACHE_MAXSIZE = 16384
+_file_cache_maxsize = 0
 
 
 @dataclass(slots=True)
@@ -103,7 +104,7 @@ def load_entries(
     jsonl_paths: Iterable[Path] | None = None,
     read_failures: list[Path] | None = None,
 ) -> list[UsageEntry]:
-    global _disk_cache_dirty
+    global _disk_cache_dirty, _file_cache_maxsize
 
     _seed_caches_from_disk()
 
@@ -121,7 +122,12 @@ def load_entries(
         if jsonl_paths is None
         else tuple(jsonl_paths)
     )
+    _file_cache_maxsize = max(_file_cache_maxsize, 2 * len(paths))
     file_cache_snapshot = {path: (entry.mtime, entry.size) for path, entry in _file_cache.items()}
+    path_set = set(paths)
+    for cached_path in list(_file_cache):
+        if cached_path not in path_set and not cached_path.exists():
+            del _file_cache[cached_path]
     for jsonl_path in paths:
         if cutoff_ts is not None:
             try:
@@ -161,7 +167,7 @@ def _seed_caches_from_disk() -> None:
         seed_caches(
             HISTORY_CACHE_PATH,
             _HISTORY_JSONL_CACHE_SCHEMA,
-            _FILE_CACHE_MAXSIZE,
+            sys.maxsize,
             _file_cache,
         )
     )
@@ -228,7 +234,9 @@ def _load_file(
     if refreshed is None:
         return False
 
-    if path not in _file_cache and len(_file_cache) >= _FILE_CACHE_MAXSIZE:
+    if path not in _file_cache and len(_file_cache) >= max(
+        _FILE_CACHE_MAXSIZE, _file_cache_maxsize
+    ):
         _file_cache.popitem(last=False)
     _file_cache[path] = refreshed
 
