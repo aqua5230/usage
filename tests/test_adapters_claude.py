@@ -7,19 +7,22 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
 from adapters import claude
+from loaders import jsonl_utils
 from usage_common import pricing
 
 
 @pytest.fixture(autouse=True)
-def _clear_file_cache() -> None:
+def _clear_file_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     claude._file_cache.clear()
+    monkeypatch.setattr(claude, "_file_cache_maxsize", 0)
 
 
 def _write_assistant_log(
@@ -274,3 +277,66 @@ def test_load_entries_normalizes_naive_timestamps(
         datetime(2026, 11, 4, 0, 0, tzinfo=UTC),
         datetime(2026, 11, 4, 0, 1, tzinfo=UTC),
     ]
+
+
+def test_load_entries_does_not_thrash_when_file_count_exceeds_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    now = datetime.now(UTC).isoformat()
+    for index in range(120):
+        path = projects_dir / "demo" / f"session-{index:03d}.jsonl"
+        _write_assistant_log(path, timestamp=now, usage={"input_tokens": 10})
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requestId"] = f"request-{index}"
+        data["message"]["id"] = f"message-{index}"
+        path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(claude, "_FILE_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(claude, "get_claude_dirs", lambda: [str(projects_dir)])
+    iter_dicts = Mock(wraps=jsonl_utils.iter_jsonl_dicts)
+    monkeypatch.setattr(claude, "iter_jsonl_dicts", iter_dicts)
+
+    first = claude.load_entries()
+    assert len(first) == 120
+    assert iter_dicts.call_count == 120
+    assert len(claude._file_cache) == 120
+
+    iter_dicts.reset_mock()
+    second = claude.load_entries()
+    assert len(second) == 120
+    assert iter_dicts.call_count == 0
+
+
+def test_load_entries_drops_deleted_files_but_keeps_cutoff_filtered_files(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    now = datetime.now(UTC)
+    recent_path = projects_dir / "demo" / "recent.jsonl"
+    old_path = projects_dir / "demo" / "old.jsonl"
+    deleted_path = projects_dir / "demo" / "deleted.jsonl"
+    for key, path, ts in (
+        ("recent", recent_path, now),
+        ("old", old_path, now - timedelta(days=3)),
+        ("deleted", deleted_path, now),
+    ):
+        _write_assistant_log(path, timestamp=ts.isoformat(), usage={"input_tokens": 10})
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["requestId"] = f"req-{key}"
+        data["message"]["id"] = f"msg-{key}"
+        path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(claude, "_FILE_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(claude, "get_claude_dirs", lambda: [str(projects_dir)])
+
+    assert len(claude.load_entries()) == 3
+    assert set(claude._file_cache) == {recent_path, old_path, deleted_path}
+
+    deleted_path.unlink()
+    filtered = claude.load_entries(hours_back=24)
+
+    assert [entry.message_id for entry in filtered] == ["msg-recent"]
+    assert deleted_path not in claude._file_cache
+    assert old_path in claude._file_cache
+    assert recent_path in claude._file_cache

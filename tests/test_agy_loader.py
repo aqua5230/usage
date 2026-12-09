@@ -11,10 +11,11 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
-from loaders import agy_loader
+from loaders import agy_loader, cache_quarantine
 
 
 def _varint(value: int) -> bytes:
@@ -95,7 +96,7 @@ def _write_database(
     steps_metadata: list[tuple[int, bytes]] | None = None,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(
             "CREATE TABLE gen_metadata (idx INTEGER PRIMARY KEY, data BLOB, size INTEGER);"
             "CREATE TABLE trajectory_metadata_blob (data BLOB);"
@@ -142,6 +143,7 @@ def _clear_file_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(agy_loader, "_disk_cache_seeded", False)
     monkeypatch.setattr(agy_loader, "_disk_cache_dirty", False)
     monkeypatch.setattr(agy_loader, "_last_disk_cache_flush_at", None)
+    monkeypatch.setattr(agy_loader, "_file_cache_maxsize", 0)
 
 
 def test_active_tokens_excludes_cache_read_tokens() -> None:
@@ -495,3 +497,85 @@ def test_load_entries_takes_first_cwd_and_handles_escapes(
     assert len(entries) == 1
     assert entries[0].project == "first/project"
     assert resolved == ["/path/to/first/project"]
+
+
+def test_load_entries_does_not_thrash_when_file_count_exceeds_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    sessions_dir: Path,
+) -> None:
+    now = datetime.now(UTC)
+    for index in range(120):
+        _write_database(
+            sessions_dir / f"session-{index:03d}.db",
+            [_generation_blob(timestamp=now, dedup_key=f"k-{index}")],
+            now,
+        )
+    monkeypatch.setattr(agy_loader, "_FILE_CACHE_MAXSIZE", 100)
+    parse_db = Mock(wraps=agy_loader._parse_database)
+    monkeypatch.setattr(agy_loader, "_parse_database", parse_db)
+
+    first = agy_loader.load_entries()
+    assert len(first) == 120
+    assert parse_db.call_count == 120
+    assert len(agy_loader._file_cache) == 120
+
+    parse_db.reset_mock()
+    second = agy_loader.load_entries()
+    assert len(second) == 120
+    assert parse_db.call_count == 0
+
+
+def test_load_entries_drops_deleted_files_but_keeps_cutoff_filtered_files(
+    monkeypatch: pytest.MonkeyPatch,
+    sessions_dir: Path,
+) -> None:
+    now = datetime.now(UTC)
+    old_dt = now - timedelta(days=3)
+    recent_path = sessions_dir / "recent.db"
+    old_path = sessions_dir / "old.db"
+    deleted_path = sessions_dir / "deleted.db"
+    _write_database(recent_path, [_generation_blob(timestamp=now, dedup_key="recent")], now)
+    _write_database(old_path, [_generation_blob(timestamp=old_dt, dedup_key="old")], old_dt)
+    os.utime(old_path, (old_dt.timestamp(), old_dt.timestamp()))
+    _write_database(deleted_path, [_generation_blob(timestamp=now, dedup_key="deleted")], now)
+    monkeypatch.setattr(agy_loader, "_FILE_CACHE_MAXSIZE", 100)
+
+    assert len(agy_loader.load_entries()) == 3
+    assert set(agy_loader._file_cache) == {recent_path, old_path, deleted_path}
+
+    deleted_path.unlink()
+    filtered = agy_loader.load_entries(hours_back=24)
+
+    assert [entry.dedup_key for entry in filtered] == ["recent"]
+    assert deleted_path not in agy_loader._file_cache
+    assert old_path in agy_loader._file_cache
+    assert recent_path in agy_loader._file_cache
+
+
+def test_disk_cache_seeding_preserves_entries_above_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    sessions_dir: Path,
+    tmp_path: Path,
+) -> None:
+    now = datetime.now(UTC)
+    for index in range(120):
+        _write_database(
+            sessions_dir / f"session-{index:03d}.db",
+            [_generation_blob(timestamp=now, dedup_key=f"k-{index}")],
+            now,
+        )
+    monkeypatch.setattr(agy_loader, "_FILE_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", tmp_path / "quarantine")
+
+    assert len(agy_loader.load_entries()) == 120
+    agy_loader.flush_caches_on_terminate()
+
+    agy_loader._file_cache.clear()
+    monkeypatch.setattr(agy_loader, "_disk_cache_seeded", False)
+    parse_db = Mock(wraps=agy_loader._parse_database)
+    monkeypatch.setattr(agy_loader, "_parse_database", parse_db)
+
+    entries = agy_loader.load_entries()
+    assert len(entries) == 120
+    assert parse_db.call_count == 0
+    assert len(agy_loader._file_cache) == 120

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -29,6 +30,7 @@ def _clear_file_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(codex_loader, "JSONL_CACHE_PATH", tmp_path / "codex_jsonl_cache.json")
     monkeypatch.setattr(codex_loader, "_disk_cache_seeded", True)
     codex_loader._jsonl_cache.clear()
+    monkeypatch.setattr(codex_loader, "_jsonl_cache_maxsize", 0)
 
 
 def test_loaders_skip_bad_utf8_jsonl_without_crashing(
@@ -165,3 +167,38 @@ def test_extract_rate_limits_uses_turn_context_model_when_state_db_missing(
 
     assert result is not None
     assert result.model == "gpt-5.4-mini"
+
+
+def test_load_entries_does_not_thrash_and_drops_deleted_files(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    timestamp = datetime.now(UTC).isoformat()
+    for index in range(120):
+        _write_session(
+            sessions_dir / f"session-{index:03d}.jsonl",
+            session_id=f"session-{index:03d}",
+            timestamp=timestamp,
+            usage={"input_tokens": 10},
+        )
+    monkeypatch.setattr(codex_loader, "_JSONL_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(codex, "SESSIONS_DIR", str(sessions_dir))
+    monkeypatch.setattr(codex, "_load_thread_models", lambda: {})
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "LOGS_DB", tmp_path / "missing-logs.sqlite")
+    monkeypatch.setattr(codex_loader, "STATE_DB", tmp_path / "missing-state.sqlite")
+    refresh_jsonl = Mock(wraps=codex_loader._refresh_linear_jsonl_cache)
+    monkeypatch.setattr(codex_loader, "_refresh_linear_jsonl_cache", refresh_jsonl)
+
+    assert len(codex.load_entries()) == 120
+    assert refresh_jsonl.call_count == 120
+
+    refresh_jsonl.reset_mock()
+    assert len(codex.load_entries()) == 120
+    assert refresh_jsonl.call_count == 0
+
+    deleted_path = sessions_dir / "session-000.jsonl"
+    deleted_path.unlink()
+    assert len(codex.load_entries()) == 119
+    assert deleted_path not in codex_loader._jsonl_cache

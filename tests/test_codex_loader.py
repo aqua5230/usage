@@ -17,7 +17,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from loaders import codex_disk_cache, codex_loader, disk_cache_common
+from loaders import cache_quarantine, codex_disk_cache, codex_loader, disk_cache_common
 from loaders.history_loader import UsageEntry
 from tests.helpers import write_codex_session as _write_session
 from tests.helpers import (
@@ -42,6 +42,7 @@ def _clear_jsonl_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(codex_loader, "STATE_DB", tmp_path / "missing-state.sqlite")
     monkeypatch.setattr(codex_loader, "_disk_cache_dirty", False)
     monkeypatch.setattr(codex_loader, "_last_disk_cache_flush_at", None)
+    monkeypatch.setattr(codex_loader, "_jsonl_cache_maxsize", 0)
 
 
 def test_disk_cache_flush_is_throttled_and_terminate_flushes_dirty(
@@ -3703,3 +3704,132 @@ def test_websocket_relative_reset_with_invalid_record_time_stays_unknown(window:
     assert result is not None
     assert result.five_hour_resets_at is None
     assert result.seven_day_resets_at is None
+
+
+def test_load_entries_does_not_thrash_when_file_count_exceeds_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    timestamp = datetime.now(UTC).isoformat()
+    for index in range(120):
+        _write_session(
+            sessions_dir / f"session-{index:03d}.jsonl",
+            session_id=f"session-{index:03d}",
+            timestamp=timestamp,
+            usage={"input_tokens": 10, "cached_input_tokens": 2, "output_tokens": 3},
+        )
+    monkeypatch.setattr(codex_loader, "_JSONL_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "THREAD_HISTORY_DB", tmp_path / "missing-thread.sqlite")
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", True)
+    refresh_jsonl = Mock(wraps=codex_loader._refresh_linear_jsonl_cache)
+    read_info = Mock(wraps=codex_loader._read_session_file_info_uncached)
+    monkeypatch.setattr(codex_loader, "_refresh_linear_jsonl_cache", refresh_jsonl)
+    monkeypatch.setattr(codex_loader, "_read_session_file_info_uncached", read_info)
+
+    first = codex_loader.load_entries()
+    assert len(first) == 120
+    assert refresh_jsonl.call_count == 120
+    assert read_info.call_count == 120
+    assert len(codex_loader._jsonl_cache) == 120
+    assert len(codex_loader._file_info_cache) == 120
+
+    refresh_jsonl.reset_mock()
+    read_info.reset_mock()
+    second = codex_loader.load_entries()
+    assert len(second) == 120
+    assert refresh_jsonl.call_count == 0
+    assert read_info.call_count == 0
+
+
+def test_load_entries_drops_deleted_files_but_keeps_cutoff_filtered_files(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    now = datetime.now(UTC)
+    old_dt = now - timedelta(days=3)
+    recent_path = sessions_dir / "recent.jsonl"
+    old_path = sessions_dir / "old.jsonl"
+    deleted_path = sessions_dir / "deleted.jsonl"
+    _write_session(
+        recent_path,
+        session_id="recent",
+        timestamp=now.isoformat(),
+        usage={"input_tokens": 10},
+        mtime=now.timestamp(),
+    )
+    _write_session(
+        old_path,
+        session_id="old",
+        timestamp=old_dt.isoformat(),
+        usage={"input_tokens": 10},
+        mtime=old_dt.timestamp(),
+    )
+    _write_session(
+        deleted_path,
+        session_id="deleted",
+        timestamp=now.isoformat(),
+        usage={"input_tokens": 10},
+        mtime=now.timestamp(),
+    )
+    monkeypatch.setattr(codex_loader, "_JSONL_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "THREAD_HISTORY_DB", tmp_path / "missing-thread.sqlite")
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", True)
+
+    assert len(codex_loader.load_entries()) == 3
+    codex_loader._fork_replay_cache[deleted_path] = (
+        (1.0, 1, ()),
+        0,
+        None,
+    )
+
+    deleted_path.unlink()
+    filtered = codex_loader.load_entries(hours_back=24)
+
+    assert [entry.session_id for entry in filtered] == ["recent"]
+    assert deleted_path not in codex_loader._jsonl_cache
+    assert deleted_path not in codex_loader._file_info_cache
+    assert deleted_path not in codex_loader._fork_replay_cache
+    assert old_path in codex_loader._jsonl_cache
+    assert old_path in codex_loader._file_info_cache
+    assert recent_path in codex_loader._jsonl_cache
+
+
+def test_disk_cache_seeding_preserves_entries_above_floor(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    timestamp = datetime.now(UTC).isoformat()
+    for index in range(120):
+        _write_session(
+            sessions_dir / f"session-{index:03d}.jsonl",
+            session_id=f"session-{index:03d}",
+            timestamp=timestamp,
+            usage={"input_tokens": 10},
+        )
+    monkeypatch.setattr(codex_loader, "_JSONL_CACHE_MAXSIZE", 100)
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "THREAD_HISTORY_DB", tmp_path / "missing-thread.sqlite")
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", tmp_path / "quarantine")
+
+    assert len(codex_loader.load_entries()) == 120
+    codex_loader.flush_caches_on_terminate()
+
+    codex_loader._jsonl_cache.clear()
+    codex_loader._file_info_cache.clear()
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    refresh_jsonl = Mock(wraps=codex_loader._refresh_linear_jsonl_cache)
+    read_info = Mock(wraps=codex_loader._read_session_file_info_uncached)
+    monkeypatch.setattr(codex_loader, "_refresh_linear_jsonl_cache", refresh_jsonl)
+    monkeypatch.setattr(codex_loader, "_read_session_file_info_uncached", read_info)
+
+    entries = codex_loader.load_entries()
+    assert len(entries) == 120
+    assert refresh_jsonl.call_count == 0
+    assert read_info.call_count == 0
+    assert len(codex_loader._jsonl_cache) == 120
