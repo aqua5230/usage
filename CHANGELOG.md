@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **A Phoenix panel.** A watercolor of a red sun, clouds and waves fills the panel behind translucent rice-paper cards, with a cherry branch resting on each card's top edge and petals drifting down. The phoenix in the painting flaps its wing, sways its tail and floats; every 24 seconds it flies out in front of the cards for a few seconds, then settles back into the painting. It never blocks clicks or drag-to-reorder. The painting shifts a few pixels with the mouse; the cards never move. Reduce Motion stops all of it.
+
 ## [0.35.6] - 2026-12-09
 
 ### Added
