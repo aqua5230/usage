@@ -10,6 +10,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **A Phoenix panel.** A watercolor of a red sun, clouds and waves fills the panel behind translucent rice-paper cards, with a cherry branch resting on each card's top edge and petals drifting down. The phoenix in the painting flaps its wing, sways its tail and floats; every 24 seconds it flies out in front of the cards for a few seconds, then settles back into the painting. It never blocks clicks or drag-to-reorder. The painting shifts a few pixels with the mouse; the cards never move. Reduce Motion stops all of it.
 
+### Changed
+- **Windows: the panel's settings menu opens one level at a time.** Submenus used to unfold in place, so opening Switch Panel pushed 22 panels into the middle of the menu and stretched it past the screen. Clicking an item with › now replaces the menu with that submenu, with a ‹ row at the top to go back. Switch Panel lists the panels in two columns.
+
 ### Fixed
 - **Windows: closed animated panels no longer use CPU.** Closing the tray panel only hid its window, so the page still thought it was on screen and kept drawing its animations. With Snow Village, Phoenix or Plush Pals selected, usage kept using a third of a CPU core or more while the panel was closed. The panel now tells its web view when it is hidden, so animations stop until you open it again.
 

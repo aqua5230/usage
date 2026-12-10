@@ -259,13 +259,15 @@ window.webkit.messageHandlers.usage = {
 // built-in switch button and provide the equivalent of the native menu here.
 (function() {
   var menuRoot;
-  var expandedGroups = {};
+  var menuPath = [];
+  var menuItems = [];
 
   function closeMenu() {
     if (menuRoot) {
       menuRoot.remove();
       menuRoot = null;
     }
+    menuItems = [];
   }
 
   function post(action, extra) {
@@ -296,34 +298,23 @@ window.webkit.messageHandlers.usage = {
       return hint;
     }
     if (item.children) {
-      var group = document.createElement('div');
-      group.className = 'usage-panel-menu-accordion';
       var row = document.createElement('button');
       row.type = 'button';
       row.className = 'usage-panel-menu-item usage-panel-menu-parent';
       row.setAttribute('role', 'menuitem');
-      var expanded = !!expandedGroups[item.i18nKey];
-      row.setAttribute('aria-expanded', String(expanded));
+      row.setAttribute('aria-haspopup', 'menu');
       row.disabled = !!item.disabled;
-      label.textContent = item.label + (expanded ? '  ˅' : '  ›');
+      label.textContent = item.label + '  ›';
       row.appendChild(check);
       row.appendChild(label);
-      var submenu = document.createElement('div');
-      submenu.className = 'usage-panel-menu-submenu';
-      submenu.setAttribute('role', 'menu');
-      item.children.forEach(function(child) { submenu.appendChild(menuItem(child)); });
       row.addEventListener('click', function() {
-        var expanded = row.getAttribute('aria-expanded') === 'true';
-        if (expanded) delete expandedGroups[item.i18nKey];
-        else expandedGroups[item.i18nKey] = true;
-        row.setAttribute('aria-expanded', String(!expanded));
-        label.textContent = item.label + (!expanded ? '  ˅' : '  ›');
-        submenu.hidden = expanded;
+        var menu = menuRoot && menuRoot.querySelector('.usage-panel-menu');
+        if (!menu) return;
+        menuPath.push(item.i18nKey);
+        renderMenu(menu, menuItems);
+        menu.scrollTop = 0;
       });
-      submenu.hidden = !expanded;
-      group.appendChild(row);
-      group.appendChild(submenu);
-      return group;
+      return row;
     }
     var row = document.createElement('button');
     row.type = 'button';
@@ -347,8 +338,7 @@ window.webkit.messageHandlers.usage = {
           if (menuRoot && Array.isArray(items)) {
             var menu = menuRoot.querySelector('.usage-panel-menu');
             var scrollTop = menu.scrollTop;
-            menu.textContent = '';
-            items.forEach(function(item) { menu.appendChild(menuItem(item)); });
+            renderMenu(menu, items);
             menu.scrollTop = scrollTop;
           }
         });
@@ -368,7 +358,7 @@ window.webkit.messageHandlers.usage = {
     var menu = document.createElement('div');
     menu.className = 'usage-panel-menu';
     menu.setAttribute('role', 'menu');
-    items.forEach(function(item) { menu.appendChild(menuItem(item)); });
+    renderMenu(menu, items);
     menuRoot.appendChild(menu);
     menuRoot.addEventListener('click', function(event) {
       if (event.target === menuRoot) closeMenu();
@@ -376,12 +366,59 @@ window.webkit.messageHandlers.usage = {
     document.body.appendChild(menuRoot);
   }
 
+  function renderMenu(menu, items) {
+    menuItems = items;
+    menu.textContent = '';
+    var currentItems = items;
+    var currentGroup = null;
+    for (var i = 0; i < menuPath.length; i++) {
+      var key = menuPath[i];
+      var found = null;
+      for (var j = 0; j < currentItems.length; j++) {
+        var candidate = currentItems[j];
+        if (candidate && candidate.i18nKey === key && candidate.children && !candidate.disabled) {
+          found = candidate;
+          break;
+        }
+      }
+      if (!found) {
+        menuPath = menuPath.slice(0, i);
+        break;
+      }
+      currentGroup = found;
+      currentItems = found.children;
+    }
+    if (currentGroup) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'usage-panel-menu-item usage-panel-menu-back';
+      back.setAttribute('role', 'menuitem');
+      back.textContent = '‹ ' + currentGroup.label;
+      back.addEventListener('click', function() {
+        menuPath.pop();
+        renderMenu(menu, menuItems);
+      });
+      menu.appendChild(back);
+      menu.appendChild(menuItem({ type: 'separator' }));
+    }
+    var container = menu;
+    if (currentGroup && currentGroup.i18nKey === 'switch_panel') {
+      container = document.createElement('div');
+      container.className = 'usage-panel-menu-grid';
+      container.setAttribute('role', 'group');
+      menu.appendChild(container);
+    }
+    currentItems.forEach(function(item) {
+      container.appendChild(menuItem(item));
+    });
+  }
+
   document.addEventListener('click', function(event) {
     var button = event.target.closest && event.target.closest('[data-action="switch"]');
     if (!button) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    expandedGroups = {};
+    menuPath = [];
     post('open_menu').then(function(items) {
       if (Array.isArray(items)) showMenu(items);
     });
@@ -460,6 +497,7 @@ document.addEventListener('DOMContentLoaded', function() {
   top: 36px;
   right: 12px;
   min-width: 220px;
+  max-width: calc(100vw - 24px);
   max-height: 80vh;
   overflow-y: auto;
   padding: 6px;
@@ -498,14 +536,11 @@ document.addEventListener('DOMContentLoaded', function() {
   color: rgba(245, 245, 245, .55);
   white-space: nowrap;
 }
-.usage-panel-menu-accordion { display: block; }
-.usage-panel-menu-submenu {
-  margin-left: 14px;
-  padding-left: 6px;
-  border-left: 1px solid rgba(180, 180, 180, .28);
-}
-.usage-panel-menu-submenu[hidden] {
-  display: none;
+.usage-panel-menu-back { font-weight: 700; }
+.usage-panel-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, max-content));
+  column-gap: 4px;
 }
 .usage-panel-menu-separator { height: 1px; margin: 5px 4px; background: rgba(180, 180, 180, .35); }
 </style>
