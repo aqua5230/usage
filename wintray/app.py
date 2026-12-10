@@ -132,6 +132,21 @@ if os.name == "nt":
     _kernel32.CloseHandle.restype = wintypes.BOOL
 
 
+def _webview2_controller(native: Any) -> Any:
+    """Best-effort access to pywebview's private WebView2 controller."""
+    try:
+        control = native.browser.webview
+        if control is None:
+            return None
+        flags = importlib.import_module("System.Reflection").BindingFlags
+        field = control.GetType().GetField(
+            "_coreWebView2Controller", flags.NonPublic | flags.Instance
+        )
+        return field.GetValue(control) if field is not None else None
+    except Exception:
+        return None
+
+
 def _tray_icon_class() -> type[Any]:
     import pystray
 
@@ -1023,6 +1038,8 @@ class _WindowsTrayController:
     def on_loaded(self) -> None:
         self._native_ready = True
         self._sync_quota_label()
+        if not self.visible:
+            self._dispatch_window_mutation(self._sync_webview2_visibility)
         # pywebview's resize()/move() call SetWindowPos with SWP_SHOWWINDOW,
         # so placing the window while it is hidden would drag the bare panel
         # onto the screen. Placement happens in show_panel() instead; here it
@@ -1991,6 +2008,7 @@ class _WindowsTrayController:
             self.visible = False
             self._positioned_this_show = False
             self.window.hide()
+            self._dispatch_window_mutation(self._sync_webview2_visibility)
             return
         self.visible = True
         self._place_window()
@@ -1999,8 +2017,20 @@ class _WindowsTrayController:
         self.inject_state(force=True)
         self.refresh()
 
+    def _sync_webview2_visibility(self) -> None:
+        """Run on the UI thread, using the latest requested panel visibility."""
+        if self.window is None:
+            return
+        try:
+            controller = _webview2_controller(self.window.native)
+            if controller is not None:
+                controller.IsVisible = self.visible
+        except Exception:
+            logger.debug("Unable to synchronize WebView2 visibility", exc_info=True)
+
     def _show_panel_on_ui_thread(self) -> None:
         if self.visible and not self.stopping.is_set() and self.window is not None:
+            self._sync_webview2_visibility()
             self.window.show()
 
     def _activate_panel(self) -> None:

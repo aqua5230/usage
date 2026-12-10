@@ -541,7 +541,7 @@ def test_panel_position_falls_back_to_scaled_logical_pixels(
     preferences_path = tmp_path / "usage-preferences.json"
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", preferences_path)
     controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.window = SimpleNamespace(x=1120, y=12, hide=lambda: None)
+    controller.window = SimpleNamespace(x=1120, y=12, hide=lambda: None, native=None)
     controller.visible = True
     monkeypatch.setattr(controller, "_window_dpi_scale", lambda: 2.25)
 
@@ -2134,6 +2134,7 @@ def test_on_loaded_does_not_place_hidden_window() -> None:
         move=lambda *args: calls.append("move"),
         show=lambda: calls.append("show"),
         evaluate_js=lambda code: calls.append("evaluate_js"),
+        native=None,
     )
 
     controller.on_loaded()
@@ -2248,6 +2249,209 @@ def test_queued_show_panel_does_not_show_after_being_hidden(
     callbacks.pop()()
 
     assert calls == ["resize", "move"]
+
+
+@pytest.fixture
+def webview2_native(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    controller = SimpleNamespace(IsVisible=True)
+    control = SimpleNamespace()
+
+    def get_value(value: object) -> SimpleNamespace:
+        assert value is control
+        return controller
+
+    field = SimpleNamespace(GetValue=get_value)
+
+    def get_field(name: str, flags: int) -> SimpleNamespace:
+        assert name == "_coreWebView2Controller"
+        assert flags == 3
+        return field
+
+    control.GetType = lambda: SimpleNamespace(GetField=get_field)
+    monkeypatch.setitem(
+        sys.modules,
+        "System.Reflection",
+        SimpleNamespace(BindingFlags=SimpleNamespace(NonPublic=1, Instance=2)),
+    )
+    return _form(browser=SimpleNamespace(webview=control), controller=controller)
+
+
+def test_webview2_controller_reflects_private_field(webview2_native: SimpleNamespace) -> None:
+    assert wintray._webview2_controller(webview2_native) is webview2_native.controller
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "native_none",
+        "missing_browser",
+        "browser_none",
+        "missing_webview",
+        "webview_none",
+        "missing_type",
+        "field_none",
+        "value_none",
+        "get_type_raises",
+        "get_field_raises",
+        "get_value_raises",
+    ],
+)
+def test_webview2_controller_unavailable_is_harmless(
+    failure: str, webview2_native: SimpleNamespace
+) -> None:
+    native = webview2_native
+    control = native.browser.webview
+
+    def fail(*_args: object) -> None:
+        raise RuntimeError("WebView2 is unavailable")
+
+    if failure == "missing_browser":
+        del native.browser
+    elif failure == "browser_none":
+        native.browser = None
+    elif failure == "missing_webview":
+        del native.browser.webview
+    elif failure == "webview_none":
+        native.browser.webview = None
+    elif failure == "missing_type":
+        del control.GetType
+    elif failure == "field_none":
+        control.GetType = lambda: SimpleNamespace(GetField=lambda *_args: None)
+    elif failure == "value_none":
+        control.GetType = lambda: SimpleNamespace(
+            GetField=lambda *_args: SimpleNamespace(GetValue=lambda _control: None)
+        )
+    elif failure == "get_type_raises":
+        control.GetType = fail
+    elif failure == "get_field_raises":
+        control.GetType = lambda: SimpleNamespace(GetField=fail)
+    elif failure == "get_value_raises":
+        control.GetType = lambda: SimpleNamespace(
+            GetField=lambda *_args: SimpleNamespace(GetValue=fail)
+        )
+
+    tested_native = None if failure == "native_none" else native
+    assert wintray._webview2_controller(tested_native) is None
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = _window(native=tested_native)
+    controller._sync_webview2_visibility()
+    assert native.controller.IsVisible is True
+
+
+def test_webview2_controller_missing_reflection_import_is_harmless(
+    monkeypatch: pytest.MonkeyPatch, webview2_native: SimpleNamespace
+) -> None:
+    # A None entry forces importlib to raise ModuleNotFoundError even on Windows.
+    monkeypatch.setitem(sys.modules, "System.Reflection", None)
+    assert wintray._webview2_controller(webview2_native) is None
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = _window(native=webview2_native)
+    controller._sync_webview2_visibility()
+    assert webview2_native.controller.IsVisible is True
+
+
+def test_show_panel_synchronizes_webview2_visibility(
+    monkeypatch: pytest.MonkeyPatch, webview2_native: SimpleNamespace
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    calls: list[str] = []
+
+    def show() -> None:
+        assert webview2_native.controller.IsVisible is True
+        calls.append("show")
+
+    def hide() -> None:
+        assert webview2_native.controller.IsVisible is True
+        calls.append("hide")
+
+    controller.window = _window(native=webview2_native, show=show, hide=hide)
+    monkeypatch.setattr(controller, "_place_window", lambda: None)
+    monkeypatch.setattr(controller, "_save_window_position", lambda: None)
+    monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+    controller.visible = True
+
+    controller.show_panel()
+    assert webview2_native.controller.IsVisible is False
+    controller.show_panel()
+    assert webview2_native.controller.IsVisible is True
+    assert calls == ["hide", "show"]
+
+
+def test_queued_webview2_visibility_reads_latest_state(
+    monkeypatch: pytest.MonkeyPatch, webview2_native: SimpleNamespace
+) -> None:
+    callbacks: list[Callable[[], None]] = []
+    calls: list[str] = []
+    webview2_native.InvokeRequired = True
+    webview2_native.BeginInvoke = callbacks.append
+    monkeypatch.setitem(sys.modules, "System", SimpleNamespace(Action=lambda callback: callback))
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = _window(
+        native=webview2_native,
+        show=lambda: calls.append("show"),
+        hide=lambda: calls.append("hide"),
+    )
+    monkeypatch.setattr(controller, "_place_window", lambda: None)
+    monkeypatch.setattr(controller, "_save_window_position", lambda: None)
+    monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+
+    controller.show_panel()
+    # Queue a sync while visible, then hide before either queued operation runs.
+    controller._dispatch_window_mutation(controller._sync_webview2_visibility)
+    controller.show_panel()
+    assert webview2_native.controller.IsVisible is True
+    assert len(callbacks) == 1
+    callbacks.pop()()
+    assert webview2_native.controller.IsVisible is False
+    assert calls == ["hide"]
+
+
+@pytest.mark.parametrize("visible", [False, True])
+def test_on_loaded_synchronizes_only_hidden_webview2(
+    visible: bool, monkeypatch: pytest.MonkeyPatch, webview2_native: SimpleNamespace
+) -> None:
+    callbacks: list[Callable[[], None]] = []
+    webview2_native.InvokeRequired = True
+    webview2_native.BeginInvoke = callbacks.append
+    monkeypatch.setitem(sys.modules, "System", SimpleNamespace(Action=lambda callback: callback))
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = _window(native=webview2_native)
+    controller.visible = visible
+    monkeypatch.setattr(controller, "_place_window", lambda: None)
+    monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
+
+    controller.on_loaded()
+    assert webview2_native.controller.IsVisible is True
+    assert len(callbacks) == (0 if visible else 1)
+    for callback in callbacks:
+        callback()
+    assert webview2_native.controller.IsVisible is visible
+
+
+def test_sync_webview2_visibility_without_window_is_harmless() -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = None
+    controller._sync_webview2_visibility()
+
+
+def test_sync_webview2_visibility_setter_failure_is_harmless(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class UnavailableController:
+        @property
+        def IsVisible(self) -> bool:  # noqa: N802 - WebView2 contract
+            return True
+
+        @IsVisible.setter
+        def IsVisible(self, _visible: bool) -> None:  # noqa: N802
+            raise RuntimeError("WebView2 controller disposed")
+
+    monkeypatch.setattr(wintray, "_webview2_controller", lambda _native: UnavailableController())
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = _window()
+    controller._sync_webview2_visibility()
 
 
 def test_attach_schedules_startup_maintenance_after_tray_is_visible(
