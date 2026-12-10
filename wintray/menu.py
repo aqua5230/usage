@@ -83,6 +83,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "set_tray_provider",
             surfaces=_BOTH,
             checked_by="tray_provider",
+            keep_menu_open=True,
             argument_name="provider",
             argument_value=provider,
             radio=True,
@@ -95,6 +96,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "set_tray_value_mode",
             surfaces=_BOTH,
             checked_by="tray_value_mode",
+            keep_menu_open=True,
             argument_name="mode",
             argument_value=mode,
             radio=True,
@@ -175,6 +177,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             "set_language",
             surfaces=_BOTH,
             checked_by="language",
+            keep_menu_open=True,
             argument_name="language",
             argument_value=code,
             radio=True,
@@ -197,6 +200,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
                     "toggle_quota_label",
                     surfaces=_BOTH,
                     checked_by="quota_label",
+                    keep_menu_open=True,
                 ),
                 MenuGroup(
                     "quota_label_providers_menu",
@@ -210,7 +214,9 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         MenuSeparator(_PANEL_ONLY),
         # Three groups (App settings / shared switches / Claude Code) match macOS c8f51beb.
         MenuGroup("language_menu", language_choices, surfaces=_BOTH),
-        MenuCommand("launch_at_login", "toggle_login", checked_by="launch_at_login"),
+        MenuCommand(
+            "launch_at_login", "toggle_login", checked_by="launch_at_login", keep_menu_open=True
+        ),
         MenuGroup(
             "quota_notifications_menu",
             (
@@ -243,24 +249,53 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             surfaces=_BOTH,
             checked_by="quota_notifications",
         ),
-        MenuCommand("window_keeper_menu", "toggle_window_keeper", checked_by="window_keeper"),
+        MenuCommand(
+            "window_keeper_menu",
+            "toggle_window_keeper",
+            checked_by="window_keeper",
+            keep_menu_open=True,
+        ),
         MenuSeparator(_PANEL_ONLY),
-        MenuCommand("project_butler", "toggle_session_resume", checked_by="session_resume"),
-        MenuCommand("terse_mode_menu", "toggle_terse_mode", checked_by="terse_mode"),
+        MenuCommand(
+            "project_butler",
+            "toggle_session_resume",
+            checked_by="session_resume",
+            keep_menu_open=True,
+        ),
+        MenuCommand(
+            "terse_mode_menu",
+            "toggle_terse_mode",
+            checked_by="terse_mode",
+            keep_menu_open=True,
+        ),
         MenuSeparator(_PANEL_ONLY),
         MenuGroup(
             "claude_code_section",
             (
-                MenuCommand("statusline_sync_menu", "toggle_statusline", checked_by="statusline"),
                 MenuCommand(
-                    "claude_pane_section_menu", "toggle_claude_pane", checked_by="claude_pane"
+                    "statusline_sync_menu",
+                    "toggle_statusline",
+                    checked_by="statusline",
+                    keep_menu_open=True,
+                ),
+                MenuCommand(
+                    "claude_pane_section_menu",
+                    "toggle_claude_pane",
+                    checked_by="claude_pane",
+                    keep_menu_open=True,
                 ),
                 MenuCommand(
                     "claude_beginner_menu",
                     "toggle_claude_beginner",
                     checked_by="claude_beginner",
+                    keep_menu_open=True,
                 ),
-                MenuCommand("quota_aware_menu", "toggle_quota_aware", checked_by="quota_aware"),
+                MenuCommand(
+                    "quota_aware_menu",
+                    "toggle_quota_aware",
+                    checked_by="quota_aware",
+                    keep_menu_open=True,
+                ),
             ),
         ),
         MenuSeparator(_PANEL_ONLY),

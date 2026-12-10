@@ -33,7 +33,7 @@ from quota.notifications import NotificationEvent
 from updates import checker as update_checker
 from usage_common import prefs, service_status
 from usage_common.i18n import _t
-from usage_common.usage_lang import save_lang, saved_lang
+from usage_common.usage_lang import LANGUAGE_CHOICES, save_lang, saved_lang
 from wintray import app as wintray
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
@@ -1603,7 +1603,7 @@ def test_selected_panel_switch_waits_for_bridge_promise_and_debounces(
     assert switched_to == ["matrix"]
 
 
-def test_only_multiselect_menu_commands_keep_menu_open() -> None:
+def test_settings_menu_commands_keep_menu_open() -> None:
     commands: list[wintray_menu.MenuCommand] = []
 
     def walk(entries: tuple[wintray_menu.MenuEntry, ...]) -> None:
@@ -1614,21 +1614,26 @@ def test_only_multiselect_menu_commands_keep_menu_open() -> None:
                 commands.append(entry)
 
     walk(wintray._menu_model())
-    actions = {
-        "toggle_label_provider",
-        "toggle_hide_section",
-        "toggle_quota_notifications",
-        "select_quota_threshold",
-    }
     assert sum(command.action == "toggle_label_provider" for command in commands) == 5
     assert sum(command.action == "toggle_hide_section" for command in commands) == 5
     assert sum(command.action == "toggle_quota_notifications" for command in commands) == 1
     assert sum(command.action == "select_quota_threshold" for command in commands) == 5
-    for command in commands:
-        assert command.keep_menu_open is (command.action in actions)
+    stay_open = [
+        command
+        for command in commands
+        if (command.checked_by is not None and command.action != "switch_panel")
+        or command.threshold is not None
+    ]
+    close_after = [command for command in commands if command not in stay_open]
+    assert stay_open
+    assert all(command.keep_menu_open for command in stay_open)
+    assert all(not command.keep_menu_open for command in close_after)
+    assert {"switch_panel", "open_blog", "check_update", "report_issue"}.issubset(
+        {command.action for command in close_after}
+    )
 
 
-def test_panel_menu_only_multiselect_commands_have_keep_open(
+def test_panel_menu_settings_commands_have_keep_open(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     controller = wintray._WindowsTrayController(mock=True, interval=60)
@@ -1644,15 +1649,31 @@ def test_panel_menu_only_multiselect_commands_have_keep_open(
 
     walk(controller._panel_menu_data())
     keep_open_counts = {
+        "set_tray_provider": 2,
+        "set_tray_value_mode": 2,
         "toggle_label_provider": 5,
+        "toggle_quota_label": 1,
         "toggle_hide_section": 5,
+        "set_language": 1 + len(LANGUAGE_CHOICES),
+        "toggle_login": 1,
         "toggle_quota_notifications": 1,
         "select_quota_threshold": 5,
+        "toggle_window_keeper": 1,
+        "toggle_session_resume": 1,
+        "toggle_terse_mode": 1,
+        "toggle_statusline": 1,
+        "toggle_claude_pane": 1,
+        "toggle_claude_beginner": 1,
+        "toggle_quota_aware": 1,
     }
     for action, count in keep_open_counts.items():
         items = [item for item in commands if item["action"] == action]
         assert len(items) == count
         assert all(item["keepOpen"] is True for item in items)
+    close_actions = {
+        str(item["action"]) for item in commands if item["action"] not in keep_open_counts
+    }
+    assert {"switch_panel", "open_blog", "check_update", "report_issue"} <= close_actions
     for item in commands:
         if item["action"] not in keep_open_counts:
             assert "keepOpen" not in item
@@ -1678,6 +1699,23 @@ def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
     assert "usage-panel-menu-grid" in html
     assert "expandedGroups" not in html
     assert "usage-panel-menu-submenu" not in html
+
+
+def test_panel_menu_script_toggles_check_immediately_for_keep_open_items() -> None:
+    html = wintray.panel_html("classic.html")
+    keep_open_block = html.split("      if (item.keepOpen) {", 1)[1].split(
+        "        post(item.action, extra)", 1
+    )[0]
+
+    assert "if (item.radio) {" in keep_open_block
+    assert "row.parentNode.querySelectorAll('.usage-panel-menu-item')" in keep_open_block
+    assert "querySelector('.usage-panel-menu-check')" in keep_open_block
+    assert "setAttribute('aria-checked', 'false')" in keep_open_block
+    assert "check.textContent = '✓';" in keep_open_block
+    assert "row.setAttribute('aria-checked', 'true');" in keep_open_block
+    assert "var nextChecked = check.textContent !== '✓';" in keep_open_block
+    assert "check.textContent = nextChecked ? '✓' : '';" in keep_open_block
+    assert "row.setAttribute('aria-checked', String(nextChecked));" in keep_open_block
 
 
 def test_panel_menu_data_is_localized_and_reads_current_checks(
@@ -1980,11 +2018,12 @@ def test_tray_quit_label_removes_the_power_glyph() -> None:
         ({"action": "toggle_login"}, "toggle_login", ()),
         ({"action": "toggle_quota_notifications"}, "toggle_quota_notifications", ()),
         ({"action": "toggle_window_keeper"}, "toggle_window_keeper", ()),
-        ({"action": "toggle_session_resume"}, "toggle_session_resume", ()),
-        ({"action": "toggle_terse_mode"}, "toggle_terse_mode", ()),
-        ({"action": "toggle_claude_pane"}, "toggle_claude_pane", ()),
-        ({"action": "toggle_claude_beginner"}, "toggle_claude_beginner", ()),
-        ({"action": "toggle_quota_aware"}, "toggle_quota_aware", ()),
+        ({"action": "toggle_session_resume"}, "_toggle_session_resume_in_background", ()),
+        ({"action": "toggle_terse_mode"}, "_toggle_terse_mode_in_background", ()),
+        ({"action": "toggle_claude_pane"}, "_toggle_claude_pane_in_background", ()),
+        ({"action": "toggle_claude_beginner"}, "_toggle_claude_beginner_in_background", ()),
+        ({"action": "toggle_quota_aware"}, "_toggle_quota_aware_in_background", ()),
+        ({"action": "toggle_statusline"}, "_toggle_statusline", ()),
         ({"action": "check_update"}, "check_update", ()),
         ({"action": "quit"}, "quit", ()),
     ],
@@ -2002,6 +2041,38 @@ def test_panel_menu_actions_dispatch_to_controller_methods(
     controller.handle_panel_message(json.dumps(payload))
 
     assert calls == [expected]
+
+
+@pytest.mark.parametrize(
+    ("action", "method"),
+    [
+        ("toggle_session_resume", "_toggle_session_resume_in_background"),
+        ("toggle_terse_mode", "_toggle_terse_mode_in_background"),
+        ("toggle_claude_pane", "_toggle_claude_pane_in_background"),
+        ("toggle_claude_beginner", "_toggle_claude_beginner_in_background"),
+        ("toggle_quota_aware", "_toggle_quota_aware_in_background"),
+        ("toggle_statusline", "_toggle_statusline"),
+    ],
+)
+def test_handle_panel_message_runs_background_toggles_synchronously(
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+    method: str,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    caller_thread = threading.current_thread()
+    seen_threads: list[threading.Thread] = []
+
+    monkeypatch.setattr(
+        threading,
+        "Thread",
+        lambda *_args, **_kwargs: pytest.fail("panel toggle must not spawn a background thread"),
+    )
+    monkeypatch.setattr(controller, method, lambda: seen_threads.append(threading.current_thread()))
+
+    controller.handle_panel_message(json.dumps({"action": action}))
+
+    assert seen_threads == [caller_thread]
 
 
 @pytest.mark.parametrize("panel_id", ["matrix", "aquarium", "win95"])

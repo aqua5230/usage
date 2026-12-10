@@ -111,12 +111,27 @@ def test_panel_menu_click_sends_used_mode_through_shim(
     script = """
 function element() {
   return {
-    children: [], listeners: {},
-    set textContent(_value) { this.children = []; },
-    appendChild(child) { this.children.push(child); },
+    children: [], listeners: {}, attributes: {}, _text: '',
+    get textContent() { return this._text; },
+    set textContent(value) { this._text = value; this.children = []; },
+    appendChild(child) { child.parentNode = this; this.children.push(child); },
     addEventListener(type, callback) { this.listeners[type] = callback; },
-    querySelector() { return this.children[0]; },
-    setAttribute() {},
+    querySelector(selector) {
+      if (selector && selector.startsWith('.')) {
+        const cls = selector.slice(1);
+        return this.children.find(
+          (child) => (child.className || '').split(/\\s+/).includes(cls)
+        ) || null;
+      }
+      return this.children[0];
+    },
+    querySelectorAll(selector) {
+      const cls = selector.slice(1);
+      return this.children.filter(
+        (child) => (child.className || '').split(/\\s+/).includes(cls)
+      );
+    },
+    setAttribute(name, value) { this.attributes[name] = value; },
     remove() {}
   };
 }
@@ -140,6 +155,12 @@ async function chooseUsed() {
   menu.children[0].listeners.click();
   // The submenu replaces the menu: back row, separator, then its items.
   menu.children[3].listeners.click();
+  if (menu.children[2].attributes['aria-checked'] !== 'false') {
+    throw new Error('expected previous radio item unchecked immediately');
+  }
+  if (menu.children[3].attributes['aria-checked'] !== 'true') {
+    throw new Error('expected clicked radio item checked immediately');
+  }
 }
 chooseUsed();
 """
