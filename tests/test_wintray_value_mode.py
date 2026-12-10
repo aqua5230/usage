@@ -112,8 +112,10 @@ def test_panel_menu_click_sends_used_mode_through_shim(
 function element() {
   return {
     children: [], listeners: {},
+    set textContent(_value) { this.children = []; },
     appendChild(child) { this.children.push(child); },
     addEventListener(type, callback) { this.listeners[type] = callback; },
+    querySelector() { return this.children[0]; },
     setAttribute() {},
     remove() {}
   };
@@ -134,8 +136,10 @@ async function chooseUsed() {
     stopImmediatePropagation() {}
   });
   await Promise.resolve();
-  const group = document.body.children[0].children[0].children[0];
-  group.children[1].children[1].listeners.click();
+  const menu = document.body.children[0].children[0];
+  menu.children[0].listeners.click();
+  // The submenu replaces the menu: back row, separator, then its items.
+  menu.children[3].listeners.click();
 }
 chooseUsed();
 """
