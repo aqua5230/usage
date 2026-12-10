@@ -350,16 +350,18 @@ window.webkit.messageHandlers.usage = {
           check.textContent = nextChecked ? '✓' : '';
           row.setAttribute('aria-checked', String(nextChecked));
         }
-        post(item.action, extra).then(function() {
-          return post('open_menu');
-        }).then(function(items) {
-          if (menuRoot && Array.isArray(items)) {
-            var menu = menuRoot.querySelector('.usage-panel-menu');
-            var scrollTop = menu.scrollTop;
-            renderMenu(menu, items);
-            menu.scrollTop = scrollTop;
-          }
-        });
+        var refreshMenu = function() {
+          return post('open_menu').then(function(items) {
+            if (menuRoot && Array.isArray(items)) {
+              var menu = menuRoot.querySelector('.usage-panel-menu');
+              var scrollTop = menu.scrollTop;
+              renderMenu(menu, items);
+              menu.scrollTop = scrollTop;
+            }
+          });
+        };
+        // Re-render from Python even when the action fails, undoing the optimistic tick.
+        post(item.action, extra).then(refreshMenu, refreshMenu);
       } else {
         post(item.action, extra);
         closeMenu();
