@@ -334,6 +334,22 @@ window.webkit.messageHandlers.usage = {
         item.mode ? { mode: item.mode } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
+        if (item.radio) {
+          var siblings = row.parentNode
+            ? row.parentNode.querySelectorAll('.usage-panel-menu-item')
+            : [];
+          for (var i = 0; i < siblings.length; i++) {
+            var siblingCheck = siblings[i].querySelector('.usage-panel-menu-check');
+            if (siblingCheck) siblingCheck.textContent = '';
+            siblings[i].setAttribute('aria-checked', 'false');
+          }
+          check.textContent = '✓';
+          row.setAttribute('aria-checked', 'true');
+        } else {
+          var nextChecked = check.textContent !== '✓';
+          check.textContent = nextChecked ? '✓' : '';
+          row.setAttribute('aria-checked', String(nextChecked));
+        }
         post(item.action, extra).then(function() {
           return post('open_menu');
         }).then(function(items) {
@@ -2651,18 +2667,19 @@ class _WindowsTrayController:
                     self.select_quota_threshold(percent)
             elif action == "toggle_window_keeper":
                 self.toggle_window_keeper()
+            # pywebview runs JS API calls on a worker thread; run sync so menu refresh sees updates.
             elif action == "toggle_session_resume":
-                self.toggle_session_resume()
+                self._toggle_session_resume_in_background()
             elif action == "toggle_terse_mode":
-                self.toggle_terse_mode()
+                self._toggle_terse_mode_in_background()
             elif action == "toggle_claude_pane":
-                self.toggle_claude_pane()
+                self._toggle_claude_pane_in_background()
             elif action == "toggle_claude_beginner":
-                self.toggle_claude_beginner()
+                self._toggle_claude_beginner_in_background()
             elif action == "toggle_quota_aware":
-                self.toggle_quota_aware()
+                self._toggle_quota_aware_in_background()
             elif action == "toggle_statusline":
-                threading.Thread(target=self._toggle_statusline, daemon=True).start()
+                self._toggle_statusline()
             elif action == "check_update":
                 self.check_update()
             elif action == "report_issue":
