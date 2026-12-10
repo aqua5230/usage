@@ -1685,7 +1685,8 @@ def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
     html = wintray.panel_html("classic.html")
 
     assert "if (item.keepOpen) {" in html
-    assert "post(item.action, extra).then(function() {\n          return post('open_menu');" in html
+    assert "return post('open_menu').then(function(items) {" in html
+    assert "post(item.action, extra).then(refreshMenu, refreshMenu);" in html
     assert "if (menuRoot && Array.isArray(items))" in html
     assert "var scrollTop = menu.scrollTop;" in html
     assert "renderMenu(menu, items);" in html

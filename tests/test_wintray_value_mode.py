@@ -89,8 +89,9 @@ def test_panel_message_switches_mode_and_redraws() -> None:
     assert controller.tray_value_mode == "used"
 
 
+@pytest.mark.parametrize("action_fails", [False, True])
 def test_panel_menu_click_sends_used_mode_through_shim(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, action_fails: bool
 ) -> None:
     node = shutil.which("node")
     if node is None:
@@ -140,6 +141,7 @@ document.body = element();
 document.createElement = element;
 const window = { pywebview: { api: { postMessage(message) {
   if (JSON.parse(message).action === 'open_menu') return [quotaGroup];
+  if (actionFails) return Promise.reject(new Error('action failed'));
   console.log(message);
 } } } };
 """
@@ -161,15 +163,29 @@ async function chooseUsed() {
   if (menu.children[3].attributes['aria-checked'] !== 'true') {
     throw new Error('expected clicked radio item checked immediately');
   }
+  if (!actionFails) return;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // A failed action re-renders from Python, so the optimistic tick is undone.
+  if (menu.children[2].attributes['aria-checked'] !== 'true') {
+    throw new Error('expected saved radio item checked again after failure');
+  }
+  if (menu.children[3].attributes['aria-checked'] !== 'false') {
+    throw new Error('expected optimistic tick undone after failure');
+  }
 }
-chooseUsed();
+chooseUsed().catch((error) => { console.error(error); process.exitCode = 1; });
 """
     script_path = tmp_path / "panel_menu.cjs"
     script_path.write_text(
-        f"const quotaGroup = {json.dumps(group)};\n{script}{shim}{click}", encoding="utf-8"
+        f"const quotaGroup = {json.dumps(group)};\n"
+        f"const actionFails = {json.dumps(action_fails)};\n{script}{shim}{click}",
+        encoding="utf-8",
     )
     result = subprocess.run([node, str(script_path)], check=True, capture_output=True, text=True)
     message = result.stdout.strip()
+    if action_fails:
+        assert message == ""
+        return
     assert json.loads(message) == {"action": "set_tray_value_mode", "mode": "used"}
     controller.handle_panel_message(message)
     assert load_tray_value_mode() == "used"
