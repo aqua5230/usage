@@ -434,7 +434,8 @@ def test_panel_html_installs_webkit_shim_without_changing_asset() -> None:
     assert "usage-window-drag-handle" in html
     assert "post('open_menu')" in html
     assert "usage-panel-menu-backdrop" in html
-    assert "usage-panel-menu-accordion" in html
+    assert "usage-panel-menu-back" in html
+    assert "usage-panel-menu-grid" in html
     assert "max-height: 80vh" in html
     assert "overflow-y: auto" in html
     assert "event.stopImmediatePropagation()" in html
@@ -1653,11 +1654,17 @@ def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
     assert "post(item.action, extra).then(function() {\n          return post('open_menu');" in html
     assert "if (menuRoot && Array.isArray(items))" in html
     assert "var scrollTop = menu.scrollTop;" in html
+    assert "renderMenu(menu, items);" in html
     assert "menu.scrollTop = scrollTop;" in html
-    assert "var expanded = !!expandedGroups[item.i18nKey];" in html
-    assert "submenu.hidden = !expanded;" in html
-    assert "expandedGroups = {};\n    post('open_menu')" in html
+    assert "menuPath = [];\n    post('open_menu')" in html
     assert "} else {\n        post(item.action, extra);\n        closeMenu();" in html
+    assert "usage-panel-menu-back" in html
+    assert "menuPath.pop();" in html
+    assert "menuPath.push(item.i18nKey);" in html
+    assert "'switch_panel'" in html
+    assert "usage-panel-menu-grid" in html
+    assert "expandedGroups" not in html
+    assert "usage-panel-menu-submenu" not in html
 
 
 def test_panel_menu_data_is_localized_and_reads_current_checks(
@@ -1829,10 +1836,8 @@ def test_panel_menu_rows_use_aligned_dom_labels_and_noninteractive_hints() -> No
     assert "addEventListener" not in hint_script
     assert "tabIndex" not in hint_script
     assert "row.disabled = !!item.disabled;" in script
-    assert "label.textContent = item.label + (!expanded ? '  ˅' : '  ›');" in script
+    assert "label.textContent = item.label + '  ›';" in script
     assert "width: 1.3em;" in html
-    assert "margin-left: 14px;" in html
-    assert "border-left: 1px solid rgba(180, 180, 180, .28);" in html
 
 
 def test_panel_and_tray_menus_render_the_shared_model(
