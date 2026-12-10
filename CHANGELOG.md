@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - **Windows: the panel's settings menu opens one level at a time.** Submenus used to unfold in place, so opening Switch Panel pushed 22 panels into the middle of the menu and stretched it past the screen. Clicking an item with › now replaces the menu with that submenu, with a ‹ row at the top to go back. Switch Panel lists the panels in two columns.
+- **Windows: the panel's settings menu is grouped like the Mac one, and alert thresholds can be picked from it.** Settings now sit in three groups (app settings, switches shared by Claude Code and Codex, Claude Code), with Language moved into app settings. Usage Alert Notifications opens a submenu with the on/off switch and the 50/70/80/90/95% thresholds, which used to be reachable only from the tray icon's right-click menu.
 
 ### Fixed
 - **Windows: closed animated panels no longer use CPU.** Closing the tray panel only hid its window, so the page still thought it was on screen and kept drawing its animations. With Snow Village, Phoenix or Plush Pals selected, usage kept using a third of a CPU core or more while the panel was closed. The panel now tells its web view when it is hidden, so animations stop until you open it again.
