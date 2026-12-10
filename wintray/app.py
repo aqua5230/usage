@@ -38,6 +38,7 @@ from menubar import manual_refresh
 from menubar import muse as menubar_muse
 from menubar import state as menubar_state
 from menubar.prefs import (
+    QUOTA_THRESHOLD_PRESETS,
     _hide_agy_enabled,
     _hide_claude_enabled,
     _hide_codex_enabled,
@@ -330,7 +331,8 @@ window.webkit.messageHandlers.usage = {
         item.preferenceKey ? { preference_key: item.preferenceKey } :
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
-        item.mode ? { mode: item.mode } : undefined;
+        item.mode ? { mode: item.mode } :
+        item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
         post(item.action, extra).then(function() {
           return post('open_menu');
@@ -2643,6 +2645,10 @@ class _WindowsTrayController:
                 self.toggle_login()
             elif action == "toggle_quota_notifications":
                 self.toggle_quota_notifications()
+            elif action == "select_quota_threshold":
+                percent = payload.get("percent")
+                if type(percent) is int and percent in QUOTA_THRESHOLD_PRESETS:
+                    self.select_quota_threshold(percent)
             elif action == "toggle_window_keeper":
                 self.toggle_window_keeper()
             elif action == "toggle_session_resume":
@@ -2820,7 +2826,21 @@ def _panel_menu_entry(
 ) -> dict[str, object]:
     if isinstance(entry, wintray_menu.MenuSeparator):
         return {"type": "separator"}
-    data: dict[str, object] = {
+    if isinstance(entry, wintray_menu.MenuCommand) and entry.threshold is not None:
+        percent = entry.threshold
+        data: dict[str, object] = {
+            "i18nKey": entry.i18n_key,
+            "label": _t(controller.language, entry.i18n_key, percent=percent),
+            "action": entry.action,
+            "percent": percent,
+            "checked": percent in _quota_notification_thresholds(),
+        }
+        if entry.keep_menu_open:
+            data["keepOpen"] = True
+        if not _quota_notifications_enabled():
+            data["disabled"] = True
+        return data
+    data = {
         "i18nKey": entry.i18n_key,
         "label": _t(controller.language, entry.i18n_key),
     }

@@ -186,7 +186,6 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
         MenuSeparator(_PANEL_ONLY),
         MenuGroup("switch_panel", panel_choices),
         MenuGroup("hide_sections_menu", hidden_sections),
-        MenuGroup("language_menu", language_choices, surfaces=_BOTH),
         MenuGroup(
             "tray_taskbar_menu",
             (
@@ -209,35 +208,46 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
             surfaces=_BOTH,
         ),
         MenuSeparator(_PANEL_ONLY),
+        # Three groups (App settings / shared switches / Claude Code) match macOS c8f51beb.
+        MenuGroup("language_menu", language_choices, surfaces=_BOTH),
         MenuCommand("launch_at_login", "toggle_login", checked_by="launch_at_login"),
-        MenuCommand(
-            "quota_notifications_menu",
-            "toggle_quota_notifications",
-            checked_by="quota_notifications",
-        ),
         MenuGroup(
             "quota_notifications_menu",
             (
                 MenuCommand(
                     "quota_notifications_toggle",
                     "toggle_quota_notifications",
+                    surfaces=_BOTH,
                     checked_by="quota_notifications",
+                    keep_menu_open=True,
                 ),
-                MenuSeparator(_TRAY_ONLY),
-                MenuCommand("quota_threshold_header", "", enabled=False),
+                MenuSeparator(_BOTH),
+                MenuCommand(
+                    "quota_threshold_header",
+                    "",
+                    surfaces=_BOTH,
+                    enabled=False,
+                    hint=True,
+                ),
                 *(
-                    MenuCommand("quota_threshold_item", "select_quota_threshold", threshold=percent)
+                    MenuCommand(
+                        "quota_threshold_item",
+                        "select_quota_threshold",
+                        surfaces=_BOTH,
+                        threshold=percent,
+                        keep_menu_open=True,
+                    )
                     for percent in QUOTA_THRESHOLD_PRESETS
                 ),
             ),
-            surfaces=_TRAY_ONLY,
+            surfaces=_BOTH,
             checked_by="quota_notifications",
         ),
         MenuCommand("window_keeper_menu", "toggle_window_keeper", checked_by="window_keeper"),
-        # Grouped with the plain switches above it — a separate section here just
-        # added a divider with no real category difference (matches macOS f74bbe0).
+        MenuSeparator(_PANEL_ONLY),
         MenuCommand("project_butler", "toggle_session_resume", checked_by="session_resume"),
         MenuCommand("terse_mode_menu", "toggle_terse_mode", checked_by="terse_mode"),
+        MenuSeparator(_PANEL_ONLY),
         MenuGroup(
             "claude_code_section",
             (

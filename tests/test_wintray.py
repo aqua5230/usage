@@ -1614,9 +1614,16 @@ def test_only_multiselect_menu_commands_keep_menu_open() -> None:
                 commands.append(entry)
 
     walk(wintray._menu_model())
-    actions = {"toggle_label_provider", "toggle_hide_section"}
+    actions = {
+        "toggle_label_provider",
+        "toggle_hide_section",
+        "toggle_quota_notifications",
+        "select_quota_threshold",
+    }
     assert sum(command.action == "toggle_label_provider" for command in commands) == 5
     assert sum(command.action == "toggle_hide_section" for command in commands) == 5
+    assert sum(command.action == "toggle_quota_notifications" for command in commands) == 1
+    assert sum(command.action == "select_quota_threshold" for command in commands) == 5
     for command in commands:
         assert command.keep_menu_open is (command.action in actions)
 
@@ -1636,12 +1643,18 @@ def test_panel_menu_only_multiselect_commands_have_keep_open(
                 commands.append(entry)
 
     walk(controller._panel_menu_data())
-    for action in ("toggle_label_provider", "toggle_hide_section"):
+    keep_open_counts = {
+        "toggle_label_provider": 5,
+        "toggle_hide_section": 5,
+        "toggle_quota_notifications": 1,
+        "select_quota_threshold": 5,
+    }
+    for action, count in keep_open_counts.items():
         items = [item for item in commands if item["action"] == action]
-        assert len(items) == 5
+        assert len(items) == count
         assert all(item["keepOpen"] is True for item in items)
     for item in commands:
-        if item["action"] not in {"toggle_label_provider", "toggle_hide_section"}:
+        if item["action"] not in keep_open_counts:
             assert "keepOpen" not in item
     assert any(item["action"] == "set_tray_value_mode" for item in commands)
     assert any(item["action"] == "toggle_quota_label" for item in commands)
@@ -1695,14 +1708,16 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "separator",
         "switch_panel",
         "hide_sections_menu",
-        "language_menu",
         "tray_taskbar_menu",
         "separator",
+        "language_menu",
         "launch_at_login",
         "quota_notifications_menu",
         "window_keeper_menu",
+        "separator",
         "project_butler",
         "terse_mode_menu",
+        "separator",
         "claude_code_section",
         "separator",
         "check_update",
@@ -1713,14 +1728,15 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     assert panels[1]["panelId"] == "matrix"
     assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    tray_taskbar = cast(list[dict[str, object]], menu[5]["children"])
+    tray_taskbar = cast(list[dict[str, object]], menu[4]["children"])
     assert tray_taskbar[3]["checked"] is False
     assert menu[7]["checked"] is True
-    assert menu[8]["checked"] is False
+    quota_notifications = cast(list[dict[str, object]], menu[8]["children"])
+    assert quota_notifications[0]["checked"] is False
     assert menu[9]["checked"] is True
-    assert menu[10]["checked"] is True
-    assert menu[11]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[12]["children"])
+    assert menu[11]["checked"] is True
+    assert menu[12]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[14]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -1890,8 +1906,8 @@ def test_panel_and_tray_menus_render_the_shared_model(
         for entry in tray_model
     ]
     assert model_keys(tray_model) == [
-        "language_menu",
         "tray_taskbar_menu",
+        "language_menu",
         "quota_notifications_menu",
         "report_issue",
         "reset_panel_position",
@@ -4009,10 +4025,12 @@ def test_language_choice_refreshes_native_tray_labels(
 
     class TestIcon(Icon):  # type: ignore[misc]
         def _update_menu(self) -> None:
-            rendered_labels.append(next(iter(self.menu)).text)
+            rendered_labels.append(list(self.menu)[1].text)
 
     controller.icon = TestIcon("usage-test", menu=wintray._menu(controller))
-    language_menu = next(iter(controller.icon.menu))
+    language_menu = next(
+        item for item in controller.icon.menu if item.text == _t("en", "language_menu")
+    )
     assert language_menu.text == _t("en", "language_menu")
     japanese = next(item for item in language_menu.submenu if item.text == "日本語")
     japanese(controller.icon)

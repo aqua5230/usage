@@ -3,9 +3,10 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -13,6 +14,7 @@ from menubar import prefs
 from quota.notifications import QuotaNotifier
 from usage_common.i18n import _t
 from wintray import app as wintray
+from wintray import login_item as win_login_item
 from wintray import menu as winmenu
 
 
@@ -147,6 +149,98 @@ def test_windows_threshold_submenu(
     assert parent.options["checked"](None) is not enabled
     assert all(item.options["enabled"](None) is not enabled for item in items)
     assert controller._quota_notifier is notifier
+
+
+def test_windows_panel_top_level_menu_order() -> None:
+    panel_entries = winmenu.entries_for_surface(wintray._menu_model(), winmenu.PANEL)
+    assert [
+        "separator" if isinstance(entry, winmenu.MenuSeparator) else entry.i18n_key
+        for entry in panel_entries
+    ] == [
+        "panel_blog",
+        "separator",
+        "switch_panel",
+        "hide_sections_menu",
+        "tray_taskbar_menu",
+        "separator",
+        "language_menu",
+        "launch_at_login",
+        "quota_notifications_menu",
+        "window_keeper_menu",
+        "separator",
+        "project_butler",
+        "terse_mode_menu",
+        "separator",
+        "claude_code_section",
+        "separator",
+        "check_update",
+        "report_issue",
+    ]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_windows_panel_threshold_submenu(
+    saved_prefs: dict[str, Any], monkeypatch: pytest.MonkeyPatch, enabled: bool
+) -> None:
+    saved_prefs["quota_notifications"] = enabled
+    saved_prefs["quota_notification_thresholds"] = [50.0, 90.0]
+    monkeypatch.setattr(wintray, "_quota_notifications_enabled", prefs._quota_notifications_enabled)
+    monkeypatch.setattr(
+        wintray, "_quota_notification_thresholds", prefs._quota_notification_thresholds
+    )
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "zh-TW"
+
+    menu = controller._panel_menu_data()
+    group = next(item for item in menu if item.get("i18nKey") == "quota_notifications_menu")
+    children = cast(list[dict[str, Any]], group["children"])
+    toggle, separator, header, *items = children
+
+    assert toggle == {
+        "i18nKey": "quota_notifications_toggle",
+        "label": "開啟通知",
+        "action": "toggle_quota_notifications",
+        "keepOpen": True,
+        "checked": enabled,
+    }
+    assert separator == {"type": "separator"}
+    assert header == {
+        "i18nKey": "quota_threshold_header",
+        "label": "提醒門檻",
+        "hint": True,
+    }
+    assert len(items) == 5
+    for item, percent in zip(items, (50, 70, 80, 90, 95), strict=True):
+        assert item["i18nKey"] == "quota_threshold_item"
+        assert f"{percent}%" in item["label"]
+        assert item["action"] == "select_quota_threshold"
+        assert item["percent"] == percent
+        assert item["keepOpen"] is True
+        assert item["checked"] is (percent in (50, 90))
+        if enabled:
+            assert "disabled" not in item
+        else:
+            assert item["disabled"] is True
+
+
+def test_handle_panel_message_select_quota_threshold(monkeypatch: pytest.MonkeyPatch) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    called: list[int] = []
+    monkeypatch.setattr(controller, "select_quota_threshold", called.append)
+
+    controller.handle_panel_message('{"action":"select_quota_threshold","percent":70}')
+    assert called == [70]
+
+    for invalid_payload in (
+        {"action": "select_quota_threshold", "percent": 0},
+        {"action": "select_quota_threshold", "percent": 71},
+        {"action": "select_quota_threshold", "percent": "70"},
+        {"action": "select_quota_threshold", "percent": True},
+        {"action": "select_quota_threshold"},
+    ):
+        controller.handle_panel_message(json.dumps(invalid_payload))
+    assert called == [70]
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="requires PyObjC")
