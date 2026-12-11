@@ -1,12 +1,12 @@
 /* @jsxRuntime classic */
 /* @jsx h */
 /* @jsxFrag Fragment */
-import type { Elements, EngineInterface, Register, RenderElement } from 'claude-code'
+import type { EngineInterface, Register, RenderElement } from 'claude-code'
 import { configure, lang, t } from './strings'
 import { entryNames, graded, hidden, ideasFor, indexEntry, indexIdeas, inExcerpt, isIdentifier, keyOf, languageName, MAX_CANDIDATES, namesOf, quizOf, quotaPaused, REVIEW_DAYS, sameIdea, userTyped, withKnown } from './glossary'
 import type { Glossary, IdeaIndex, Term, Entry, Quiz } from './glossary'
 import { basename, bashChanges, changeOf, changesExcerpt, commandsExcerpt, focusKind, focusSystem, keptCommand, parseTurnReply, COMMAND_COUNT_LIMIT, FOCUS_HISTORY_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
-import type { ChangedTurn, Focus, FocusRecord } from './focus'
+import type { ChangedTurn, Focus } from './focus'
 import { readGlossary, updateGlossary } from './storage'
 
 function addAlias(data: Glossary, key: string, term: string, index: IdeaIndex): boolean {
@@ -202,7 +202,7 @@ async function saveFocus($: EngineInterface, view: FocusView): Promise<void> {
   try {
     const time = await $.clock.now()
     await updateGlossary($, view.path, data => {
-      const { preview, explain, before, after, ...row } = view.card
+      const { preview, explain, ...row } = view.card
       data.focus_history = [...(data.focus_history ?? []), { ...row, time }].slice(-FOCUS_HISTORY_LIMIT)
       const schedule = data.focus_schedule
       if (row.kind === 'question' && schedule) {
@@ -249,19 +249,6 @@ function focusDetails(card: Focus) {
         (row.plain ? ' '.repeat(codeWidth - row.codeWidth + 2) + row.plain : ''),
     })),
   }
-}
-
-function focusExtras({ Box, Text }: Pick<Elements['terminal'], 'Box' | 'Text'>, { actions, unrequested }: Pick<FocusRecord, 'actions' | 'unrequested'>) {
-  if (!actions?.length && !unrequested?.length) return null
-  const [prefix, suffix] = t('focus_unrequested').split('{files}')
-  return <Box flexDirection="column" marginLeft={2}>
-    {actions?.map((action, index) => <Text key={String(index)} wrap="wrap">
-      <Text dimColor>{t('focus_actions')}</Text>{'  '}{action}
-    </Text>)}
-    {!!unrequested?.length && <Text wrap="wrap">
-      <Text dimColor>{prefix}</Text>{unrequested.join(', ')}{suffix && <Text dimColor>{suffix}</Text>}
-    </Text>}
-  </Box>
 }
 
 async function toggleFocus($: EngineInterface, view: FocusView): Promise<void> {
@@ -441,10 +428,7 @@ export const register: Register = on => {
           {view.card.file && view.card.lines &&
             <Button key="focus-toggle" hotkey="7" plain label={t(`focus_open_${view.card.kind}`)} onPress={() => toggleFocus($, view)} />}
         </Box>
-        {focusExtras({ Box, Text }, view.card)}
         {details && <Box flexDirection="column" marginLeft={2}>
-          {view.card.before && <Text wrap="wrap"><Text dimColor>{t('focus_before')}</Text>{'  '}{view.card.before}</Text>}
-          {view.card.after && <Text wrap="wrap"><Text dimColor>{t('focus_after')}</Text>{'  '}{view.card.after}</Text>}
           <Text wrap="wrap" dimColor>{details.location}</Text>
           {details.rows.map((row, index) => <Text key={String(index)} wrap="wrap">
             <Text dimColor>{row.label}</Text>{row.text}
@@ -509,7 +493,6 @@ export const register: Register = on => {
           <Text wrap="wrap" dimColor>{new Date(row.time).toUTCString()} · {t(`focus_${row.kind}`)}</Text>
           <Text wrap="wrap">{row.text}</Text>
           {row.file && row.lines && <Text wrap="wrap" dimColor>{row.file}:{row.lines}</Text>}
-          {focusExtras({ Box, Text }, row)}
         </Box>)}
       </Box>
     } catch (error) {

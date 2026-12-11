@@ -149,6 +149,7 @@ test('invalid focus leaves grounded terms available', () => {
   for (const bad of [
     { file: '/unknown' }, { lines: '39' }, { lines: '42-40' }, { lines: '1:2' },
     { risky: 'false' }, { question: '' }, { note: 'It fixed a bug.' }, { note: '這裡可能有問題。' },
+    { note: 'It now adds one. It also fixed a b\u200bug.' },
   ]) {
     const result = parseTurnReply(JSON.stringify({ terms: [term], focus: { ...focus, ...bad } }), [changeOf(edit)!])
     expect(result.focus).toBeUndefined()
@@ -156,34 +157,19 @@ test('invalid focus leaves grounded terms available', () => {
   }
 })
 
-test('unrequested accepts only exact changed basenames, up to three distinct files', () => {
-  const changes = [changeOf(edit)!, ...['C:\\work\\config.json', '/test/settings.yml', '/test/notes.md'].map(file => ({ file, diff: '' }))]
-  const reply = JSON.stringify({ terms: [], focus: { ...focus, unrequested: [
-    '/test/main.ts', null, 'absent.ts', 'Config.json', 'config.json', 'config.json', 'notes.md', 'settings.yml', 'main.ts',
-  ] } })
-  expect(parseTurnReply(reply, changes).focus?.unrequested).toEqual(['config.json', 'notes.md', 'settings.yml'])
+test('focus notes keep 80 cleaned characters and cap longer notes without splitting characters', () => {
+  const parseNote = (note: string) => parseTurnReply(JSON.stringify({ terms: [], focus: { ...focus, note } }), [changeOf(edit)!]).focus?.note
+  const atLimit = '字'.repeat(78) + '😀。'
+  expect(parseNote(`  ${atLimit}\n`)).toBe(atLimit)
+  expect(parseNote(atLimit + '多')).toBe('字'.repeat(78) + '😀…')
 })
 
-test('actions require retained commands and are cleaned and capped independently', () => {
-  const reply = JSON.stringify({ terms: [], focus: {
-    ...focus, before: '  Give the same   number ', after: '字'.repeat(31),
-    actions: [null, 'Fixed a b\u200bug', '\u200b', '  Installed   a tool  ', '字'.repeat(31), 'Removed old files'],
-  } })
-  const changes = [changeOf(edit)!]
-  expect(parseTurnReply(reply, changes).focus?.actions).toBeUndefined()
-  const card = parseTurnReply(reply, changes, true).focus
-  expect(card?.actions).toEqual(['Installed a tool', '字'.repeat(29) + '…'])
-  expect(card?.before).toBe('Give the same number')
-  expect(card?.after).toBe('字'.repeat(29) + '…')
-})
-
-test('focus note is capped and the preview keeps at most four changed lines at the requested range', () => {
+test('the preview keeps at most four changed lines at the requested range', () => {
   const lines = ['-last old line', ...Array.from({ length: 11 }, (_, i) => `+    line ${i}`)]
   const change = changeOf({ ...edit, structuredPatch: [{ ...patch, oldLines: 1, newLines: 11, lines }] })!
   const result = parseTurnReply(JSON.stringify({
-    terms: [], focus: { ...focus, note: '字'.repeat(61), lines: '39-49' },
+    terms: [], focus: { ...focus, lines: '39-49' },
   }), [change])
-  expect(result.focus?.note).toBe('字'.repeat(59) + '…')
   expect(result.focus?.preview).toEqual(lines.slice(0, 4))
 })
 
@@ -323,50 +309,77 @@ test('main Bash and edits share one call with at most ten commands from the curr
   expect(h.calls).toHaveLength(1)
   expect(h.calls[0]!.prompt).toContain('<changes>\n' + changeOf(edit)!.diff + '\n</changes>')
   expect(h.calls[0]!.prompt).toContain('<commands>\n' + commands.slice(0, 10).join('\n') + '\n</commands>')
-  expect(h.calls[0]!.system).toContain('If <commands> shows file deletion, uploading changes')
-  expect(h.calls[0]!.system).toContain('Use only <commands> as evidence')
+  const system = h.calls[0]!.system
+  expect(system).toContain('one or two conversational sentences of at most 80 characters in total, with no labels or lists')
+  expect(system).toContain('Start with what the change means for the user.')
+  expect(system).toContain('Add a second sentence only for a separate, important change.')
+  expect(system).toContain('file deletion, uploading changes, installing something, overwriting files or changing settings only when supported by <commands>')
+  expect(system).toContain('a file that <request> did not mention if <changes> shows a large deletion or substantial edits')
+  expect(system).toContain('Skip small edits and routine commands. Do not repeat the main change or invent results or counts.')
+  expect(system).not.toMatch(/"(?:before|after|actions|unrequested)"\s*:/)
   expect(h.saved().focus_schedule.turns).toBe(1)
 })
 
-test('commands alone show a note and actions without a toggle, and survive in history', async ($, on) => {
+test('commands alone show a note without a toggle and keep it in history', async ($, on) => {
   const h = setup($, on)
   h.files.set(glossaryPath, JSON.stringify({ version: 1, terms: {}, focus_schedule: { turns: 3, unopened: 0 } }))
   const note = 'Claude removed the old files.'
-  const action = 'Removed three files'
-  h.reply({ terms: [], focus: { note, actions: [action] } })
+  h.reply({ terms: [], focus: { note, risky: true } })
   await h.start('commands')
   await h.callBash('rm /test/one /test/two /test/three')
   await h.complete('commands', '')
   const ui = await h.mount()
   for (let i = 0; i < 30 && !(await ui.find({ text: note })); i++) await ui.redraw()
-  expect(await ui.find({ text: 'This turn’s highlight' })).toBeDefined()
-  expect(await ui.find({ text: 'Also this turn  ' + action })).toBeDefined()
+  expect((await ui.findAll({ type: 'Text' })).map(node => node.text)).toEqual(['This turn’s highlight', note])
   expect(await ui.find({ key: 'focus-toggle' })).toBeUndefined()
   expect(await ui.find({ text: 'Your turn to think' })).toBeUndefined()
   expect(h.calls).toHaveLength(1)
   expect(h.calls[0]!.prompt).toContain('<commands>\nrm /test/one /test/two /test/three\n</commands>')
   await settle()
   expect(h.saved().focus_schedule).toEqual({ turns: 4, unopened: 0 })
-  expect(h.saved().focus_history).toEqual([{ time: 1_000_000, kind: 'note', text: note, actions: [action] }])
+  expect(h.saved().focus_history).toEqual([{ time: 1_000_000, kind: 'note', text: note }])
   const history = await h.mountHistory()
-  expect(await history.find({ text: 'Also this turn  ' + action })).toBeDefined()
+  expect(await history.find({ text: note })).toBeDefined()
+})
+
+test('legacy history keeps its notes and locations while ignoring retired fields', async ($, on) => {
+  const h = setup($, on)
+  const longNote = '字'.repeat(79) + '。'
+  const records = [
+    { time: 1, kind: 'note', text: 'Claude ran a command to remove the old files.' },
+    { time: 2, kind: 'note', text: longNote, file: path, lines: '40' },
+  ]
+  h.files.set(glossaryPath, JSON.stringify({ version: 1, terms: {}, focus_history: [
+    { ...records[0], actions: ['Removed old files'] },
+    { ...records[1], before: 'Gave the same number', after: 'Gives one more', unrequested: ['extra.json'] },
+  ] }))
+  const history = await h.mountHistory()
+  const rows = (await history.findAll({ type: 'Text' })).map(node => node.text)
+  expect(rows).toContain(records[0]!.text)
+  expect(rows).toContain(longNote)
+  expect(rows).toContain(path + ':40')
+  expect(rows.join('\n')).not.toMatch(/Removed old files|Gave the same number|Gives one more|extra\.json/)
+
+  h.reply({ terms: [], focus: null })
+  await h.start('main')
+  await h.callEdit()
+  await h.complete('main')
+  await settle()
+  expect(h.saved().focus_history).toEqual(records)
 })
 
 test('uses Bash-reported changed filenames even when only some code is available', async ($, on) => {
   const h = setup($, on, undefined, {
     files: [{ filePath: path, hunks: [patch] }], moreFiles: 1, changedFiles: [path, '/test/config.json'],
   })
-  h.reply({ terms: [], focus: { ...focus, unrequested: ['config.json', 'fake.json'] } })
+  h.reply({ terms: [], focus })
   await h.start('main', 'Update main.ts')
   await h.callBash('python /test/write-files.py')
   await h.complete('main')
   const ui = await h.mount()
   for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
   expect(h.calls[0]!.prompt).toContain('<changes>\n' + changeOf(edit)!.diff + '\n--- /test/config.json\n+++ /test/config.json\n</changes>')
-  expect(await ui.find({ text: 'It also changed files you didn’t mention: config.json' })).toBeDefined()
-  await settle()
-  const history = await h.mountHistory()
-  expect(await history.find({ text: 'It also changed files you didn’t mention: config.json' })).toBeDefined()
+  expect(await ui.find({ text: focus.note })).toBeDefined()
 })
 
 test('commands sent to Haiku are clipped individually and together', async ($, on) => {
@@ -439,63 +452,38 @@ test('focus renders above terms, toggles its code with 7, and 0 dismisses both',
   expect(await ui.find({ key: 'example-0' })).toBeUndefined()
 })
 
-test('localized before and after appear before the file, with actions and filenames always visible', async ($, on) => {
+test('localized focus has one summary row and expands to just the location and explained code', async ($, on) => {
   const h = setup($, on)
   h.files.set(configPath, JSON.stringify({ lang: 'zh-TW', strings: {
-    claude_beginner_focus_before: '之前', claude_beginner_focus_after: '現在',
-    claude_beginner_focus_actions: '這輪也做了', claude_beginner_focus_unrequested: '你沒提到，但它也改了：{files}',
-    claude_beginner_focus_line: '第 {line} 行',
+    claude_beginner_focus_note: '這輪重點', claude_beginner_focus_open_note: '看是哪裡',
+    claude_beginner_focus_add: '新增', claude_beginner_focus_range: '第 {start}-{end} 行',
   } }))
-  const before = '之前  找不到檔案，程式就停住'
-  const after = '現在  找不到檔案，當作沒東西，繼續跑'
-  const actions = '這輪也做了  刪了 3 個檔案'
-  const files = '你沒提到，但它也改了：config.json'
-  h.reply({ terms: [], focus: {
-    ...focus, before: before.slice(4), after: after.slice(4), actions: ['刪了 3 個檔案'], unrequested: ['config.json'],
-  } })
+  const file = '/test/demo_cache.py'
+  const note = '現在就算忘了給檔名，程式也不會出錯，會直接給空資料。順便刪了一個舊紀錄檔。'
+  const explain = [
+    { op: 'add', code: 'if not path:', plain: '先檢查有沒有給檔名' },
+    { op: 'add', code: 'return {}', plain: '沒給檔名時，直接交出空的資料' },
+  ]
+  h.reply({ terms: [], focus: { ...focus, file, lines: '5-6', note, explain, risky: true } })
   await $.session.start({ cwd: '/test', surface: 'terminal', isInteractive: false })
-  await h.start('main', '更新 main.ts')
-  await h.callEdit()
-  await h.callEdit('/test/config.json')
-  await h.callBash('rm /test/one /test/two /test/three')
+  await h.start('main', '讓 demo_cache.py 在沒給檔名時交出空資料')
+  await $.tool.call({ tool: 'Write', file_path: file, content: '# Cache\n\n\ndef load(path):\n    if not path:\n        return {}' })
+  await h.callBash('rm /test/old.log')
   await h.complete('main')
   const ui = await h.mount()
   for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
-  expect(await ui.find({ text: actions })).toBeDefined()
-  expect(await ui.find({ text: files })).toBeDefined()
-  expect(await ui.find({ text: before })).toBeUndefined()
-  expect(await ui.find({ text: after })).toBeUndefined()
+  expect((await ui.findAll({ type: 'Text' })).map(node => node.text)).toEqual(['這輪重點', note])
+  expect((await ui.find({ type: 'Text', text: /^這輪重點$/ }))?.props.dimColor).toBe(true)
+  expect((await ui.find({ type: 'Text', text: note }))?.props.wrap).toBe('wrap')
+  expect((await ui.find({ key: 'focus-toggle' }))?.props.hotkey).toBe('7')
+  expect((await ui.find({ key: 'focus-toggle' }))?.text).toBe('看是哪裡')
   await ui.press({ key: 'focus-toggle' })
-  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text)
-  const expected = [focus.note, actions, files, before, after, 'main.ts 第 40 行', 'Removed  return x']
-  const positions = expected.map(row => rows.indexOf(row))
-  expect(positions.every((position, i) => position >= 0 && (i === 0 || position > positions[i - 1]!))).toBe(true)
-  expect((await ui.find({ type: 'Text', text: /^之前$/ }))?.props.dimColor).toBe(true)
-  expect((await ui.find({ type: 'Text', text: /^現在$/ }))?.props.dimColor).toBe(true)
-})
-
-test('judgment in either comparison row leaves the other row, code, actions and filenames visible', async ($, on) => {
-  const h = setup($, on)
-  for (const field of ['before', 'after'] as const) {
-    h.reply({ terms: [], focus: {
-      ...focus, before: 'It gave the same number', after: 'It gives one more',
-      [field]: 'It fixed a b\u200bug', actions: ['Updated the settings'], unrequested: ['settings.json'],
-    } })
-    await h.start(field)
-    await h.callEdit()
-    await h.callEdit('/test/settings.json')
-    await h.callBash('python /test/settings.py')
-    await h.complete(field)
-    const ui = await h.mount()
-    for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
-    await ui.press({ key: 'focus-toggle' })
-    expect(await ui.find({ text: focus.note })).toBeDefined()
-    expect(await ui.find({ text: field === 'before' ? 'Before' : 'Now' })).toBeUndefined()
-    expect(await ui.find({ text: field === 'before' ? 'Now  It gives one more' : 'Before  It gave the same number' })).toBeDefined()
-    expect(await ui.find({ text: 'Added    return x + 1' })).toBeDefined()
-    expect(await ui.find({ text: 'Also this turn  Updated the settings' })).toBeDefined()
-    expect(await ui.find({ text: 'It also changed files you didn’t mention: settings.json' })).toBeDefined()
-  }
+  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text).filter(text => text !== '新增')
+  expect(rows).toEqual([
+    '這輪重點', note, 'demo_cache.py 第 5-6 行',
+    '新增  if not path:  先檢查有沒有給檔名',
+    '新增  return {}     沒給檔名時，直接交出空的資料',
+  ])
 })
 
 test('localized focus uses a Windows basename and aligns explanations after truncating code', async ($, on) => {
