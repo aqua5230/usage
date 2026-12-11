@@ -196,7 +196,7 @@ async function saveFocus($: EngineInterface, view: FocusView): Promise<void> {
   try {
     const time = await $.clock.now()
     await updateGlossary($, view.path, data => {
-      const { preview, ...row } = view.card
+      const { preview, explain, ...row } = view.card
       data.focus_history = [...(data.focus_history ?? []), { ...row, time }].slice(-FOCUS_HISTORY_LIMIT)
       const schedule = data.focus_schedule
       if (row.kind === 'question' && schedule) {
@@ -206,6 +206,42 @@ async function saveFocus($: EngineInterface, view: FocusView): Promise<void> {
       return true
     })
   } catch (error) { await $.ui.log(t('error', { error: String(error) })) }
+}
+
+const graphemes = new Intl.Segmenter()
+const wideCharacter = /^(?:\p{Emoji_Presentation}|[\u1100-\u115f\u2329\u232a\u2e80-\u303e\u3040-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe10-\ufe19\ufe30-\ufe6b\uff01-\uff60\uffe0-\uffe6\u{16fe0}-\u{18dff}\u{1b000}-\u{1b2ff}\u{20000}-\u{3fffd}])/u
+
+function terminalWidth(text: string): number {
+  let width = 0
+  for (const { segment } of graphemes.segment(text)) {
+    if (!/^\p{Mark}+$/u.test(segment)) width += wideCharacter.test(segment) ? 2 : 1
+  }
+  return width
+}
+
+function focusDetails(card: Focus) {
+  const file = card.file.split(/[\\/]/).pop()
+  const [start, end = start] = card.lines.split('-')
+  const location = start === end ? t('focus_line', { line: start! }) : t('focus_range', { start: start!, end: end! })
+  const lines = card.explain ?? card.preview.map(line => ({
+    op: line[0] === '+' ? 'add' : 'del', code: line.slice(1), plain: '',
+  }))
+  const rows = lines.map(line => {
+    const label = t(line.op === 'add' ? 'focus_add' : 'focus_del')
+    const codePoints = [...line.code.trim()]
+    const code = codePoints.length > 50 ? codePoints.slice(0, 49).join('') + '…' : codePoints.join('')
+    return { label, code, plain: line.plain, labelWidth: terminalWidth(label), codeWidth: terminalWidth(code) }
+  })
+  const labelWidth = Math.max(0, ...rows.map(row => row.labelWidth))
+  const codeWidth = Math.max(0, ...rows.map(row => row.codeWidth))
+  return {
+    location: file + ' ' + location,
+    rows: rows.map(row => ({
+      label: row.label,
+      text: ' '.repeat(labelWidth - row.labelWidth + 2) + row.code +
+        (row.plain ? ' '.repeat(codeWidth - row.codeWidth + 2) + row.plain : ''),
+    })),
+  }
 }
 
 async function toggleFocus($: EngineInterface, view: FocusView): Promise<void> {
@@ -361,6 +397,7 @@ export const register: Register = on => {
     }
     if (!items.length && !view) return below
     const shown = items
+    const details = view && focusExpanded ? focusDetails(view.card) : undefined
     if (view && !view.rendered) {
       view.rendered = true
       void saveFocus($, view)
@@ -373,9 +410,11 @@ export const register: Register = on => {
           <Text wrap="wrap">{view.card.text}</Text>
           <Button key="focus-toggle" hotkey="7" plain label={t(`focus_open_${view.card.kind}`)} onPress={() => toggleFocus($, view)} />
         </Box>
-        {focusExpanded && <Box flexDirection="column" marginLeft={2}>
-          <Text wrap="wrap" dimColor>{view.card.file}:{view.card.lines}</Text>
-          {view.card.preview.map((line, index) => <Text key={String(index)} wrap="wrap">{line}</Text>)}
+        {details && <Box flexDirection="column" marginLeft={2}>
+          <Text wrap="wrap" dimColor>{details.location}</Text>
+          {details.rows.map((row, index) => <Text key={String(index)} wrap="wrap">
+            <Text dimColor>{row.label}</Text>{row.text}
+          </Text>)}
         </Box>}
       </Box>}
       {!!shown.length && <Text dimColor>{t('title')}</Text>}

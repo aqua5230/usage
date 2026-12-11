@@ -12,7 +12,7 @@ const edit: ToolResultOf<'Edit'> = {
 }
 const term = { term: 'API', plain: 'Lets programs talk', example: 'Get the weather' }
 const focus = {
-  note: 'The function now adds one before returning.',
+  note: 'It now adds one before giving the answer.',
   question: 'What will the function return when x is 2?',
   file: path, lines: '40-40', risky: false,
 }
@@ -63,6 +63,56 @@ test('a file written then edited previews the newest change', () => {
   expect(parseTurnReply(reply, [written, edited]).focus?.preview).toEqual(['-    time.sleep(1)', '+    time.sleep(2 ** attempt)'])
 })
 
+test('explanations match the operation and original code in the selected file', () => {
+  const other = { file: '/test/other.ts', diff: '--- /test/other.ts\n+++ /test/other.ts\n@@ -0,0 +1,1 @@\n+other()' }
+  const earlier = { file: path, diff: '--- /dev/null\n+++ /test/main.ts\n@@ -0,0 +1,1 @@\n+	setup()' }
+  const explain = [
+    { op: 'add', code: '  return x + 1\t', plain: 'Give one more' },
+    { op: 'del', code: '\treturn x  ', plain: 'Stop giving the same number' },
+    { op: 'del', code: 'return x + 1', plain: 'Wrong operation' },
+    { op: 'add', code: 'return x+1', plain: 'Changed inner spacing' },
+    { op: 'add', code: 'const x = 1', plain: 'Unchanged line' },
+    { op: 'add', code: 'other()', plain: 'Other file' },
+    { op: 'add', code: '++ /test/main.ts', plain: 'File heading' },
+    { op: 'add', code: 'setup()', plain: 'Get ready first' },
+  ]
+  const reply = JSON.stringify({ terms: [], focus: { ...focus, explain } })
+  expect(parseTurnReply(reply, [earlier, changeOf(edit)!, other]).focus?.explain).toEqual([
+    { op: 'add', code: 'return x + 1', plain: 'Give one more' },
+    { op: 'del', code: 'return x', plain: 'Stop giving the same number' },
+    explain[7],
+  ])
+})
+
+test('explanations clean and cap plain text and drop judgments or empty descriptions', () => {
+  const add = { op: 'add', code: 'return x + 1' }
+  const explain = [
+    { ...add, plain: 'It fixed a bug.' },
+    { ...add, plain: 'It fixed a b\u200bug.' },
+    { ...add, plain: '\u200b' },
+    { ...add, plain: '\u{E0001}Give one more' },
+    { ...add, plain: '  Give \u001b[31mone   more\n' },
+    { ...add, plain: '字'.repeat(31) },
+  ]
+  const reply = JSON.stringify({ terms: [], focus: { ...focus, explain } })
+  expect(parseTurnReply(reply, [changeOf(edit)!]).focus?.explain).toEqual([
+    { ...add, plain: 'Give one more' },
+    { ...add, plain: '字'.repeat(29) + '…' },
+  ])
+})
+
+test('only the first four valid explanations are kept', () => {
+  const lines = ['one()', 'two()', 'three()', 'four()', 'five()']
+  const change = changeOf({ ...edit, structuredPatch: [{ ...patch, newLines: 5, lines: lines.map(line => '+' + line) }] })!
+  const explain = lines.map(code => ({ op: 'add', code, plain: 'Do this next' }))
+  const reply = JSON.stringify({
+    terms: [], focus: { ...focus, lines: '39-43',
+      explain: [null, { op: 'edit', code: 'one()', plain: 'Do this next' }, ...explain],
+    },
+  })
+  expect(parseTurnReply(reply, [change]).focus?.explain).toEqual(explain.slice(0, 4))
+})
+
 test('invalid focus leaves grounded terms available', () => {
   for (const bad of [
     { file: '/unknown' }, { lines: '39' }, { lines: '42-40' }, { lines: '1:2' },
@@ -74,14 +124,14 @@ test('invalid focus leaves grounded terms available', () => {
   }
 })
 
-test('focus note is capped and the preview shows at most eight changed lines at the requested range', () => {
+test('focus note is capped and the preview keeps at most four changed lines at the requested range', () => {
   const lines = ['-last old line', ...Array.from({ length: 11 }, (_, i) => `+    line ${i}`)]
   const change = changeOf({ ...edit, structuredPatch: [{ ...patch, oldLines: 1, newLines: 11, lines }] })!
   const result = parseTurnReply(JSON.stringify({
     terms: [], focus: { ...focus, note: '字'.repeat(61), lines: '39-49' },
   }), [change])
   expect(result.focus?.note).toBe('字'.repeat(59) + '…')
-  expect(result.focus?.preview).toEqual(lines.slice(0, 8))
+  expect(result.focus?.preview).toEqual(lines.slice(0, 4))
 })
 
 test('risky changes always show notes and the persisted skip count gives the 4/12 turn intervals', () => {
@@ -165,6 +215,12 @@ test('main Edit and Write trigger one Haiku call for a short answer, and turn.st
   expect(sent.prompt).not.toContain('/error')
   expect(sent.system).toContain('(1) a large block of code was deleted, (2) a file the user did not mention in this turn was changed, (3) existing behavior changed')
   expect(sent.system).toContain('without judging it')
+  expect(sent.system).toContain('at most 4 lines from the selected change')
+  expect(sent.system).toContain('Skip blank lines, lines with only brackets, and lines that only moved or changed indentation.')
+  expect(sent.system).toContain('Choose a deleted line only if it matters to the explanation.')
+  expect(sent.system).toContain('one everyday sentence of at most 30 characters')
+  expect(sent.system).toContain('In both note and plain, avoid all technical terms')
+  expect(sent.system).toContain('"explain":[{"op":"add","code":"original code line","plain":"what the line does"}]')
   expect(h.saved().haiku_usage).toEqual([{ input_tokens: 11, output_tokens: 7, has_changes: true }])
   await h.start('no-changes')
   await h.complete('no-changes')
@@ -226,16 +282,63 @@ test('focus renders above terms, toggles its code with 7, and 0 dismisses both',
     .toEqual(['This turn’s highlight', focus.note, 'Terms'])
   expect((await ui.find({ key: 'focus-toggle' }))?.props.hotkey).toBe('7')
   expect((await ui.find({ key: 'focus-toggle' }))?.text).toBe('See where it changed')
-  expect(await ui.find({ text: path + ':' + focus.lines })).toBeUndefined()
+  expect(await ui.find({ text: 'main.ts Line 40' })).toBeUndefined()
   await ui.press({ key: 'focus-toggle' })
-  expect(await ui.find({ text: path + ':' + focus.lines })).toBeDefined()
-  expect(await ui.find({ text: '+return x + 1' })).toBeDefined()
+  expect(await ui.find({ text: 'main.ts Line 40' })).toBeDefined()
+  expect(await ui.find({ text: 'Removed  return x' })).toBeDefined()
+  expect(await ui.find({ text: 'Added    return x + 1' })).toBeDefined()
   await ui.press({ key: 'focus-toggle' })
-  expect(await ui.find({ text: '+return x + 1' })).toBeUndefined()
+  expect(await ui.find({ text: 'Added    return x + 1' })).toBeUndefined()
   expect((await ui.find({ key: 'dismiss' }))?.props.hotkey).toBe('0')
   await ui.press({ key: 'dismiss' })
   expect(await ui.find({ key: 'focus-toggle' })).toBeUndefined()
   expect(await ui.find({ key: 'example-0' })).toBeUndefined()
+})
+
+test('localized focus uses a Windows basename and aligns explanations after truncating code', async ($, on) => {
+  const h = setup($, on)
+  h.files.set(configPath, JSON.stringify({ lang: 'zh-TW', strings: {
+    claude_beginner_focus_add: '新增', claude_beginner_focus_del: '刪掉',
+    claude_beginner_focus_range: '第 {start}-{end} 行', claude_beginner_focus_line: '第 {line} 行',
+  } }))
+  const file = 'C:\\work\\demo_cache.py'
+  const long = 'x'.repeat(51)
+  const explain = [
+    { op: 'add', code: 'try:', plain: '先試著做下面的事' },
+    { op: 'add', code: '讀檔()', plain: '打開檔案' },
+    { op: 'add', code: long, plain: '把資料留下來' },
+  ]
+  h.reply({ terms: [], focus: { ...focus, file, lines: '1-3', note: '先試著打開檔案。', explain } })
+  await $.session.start({ cwd: '/test', surface: 'terminal', isInteractive: false })
+  await h.start('main')
+  await $.tool.call({ tool: 'Write', file_path: file, content: 'try:\n    讀檔()\n    ' + long })
+  await h.complete('main')
+  const ui = await h.mount()
+  for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
+  await ui.press({ key: 'focus-toggle' })
+  expect(await ui.find({ text: 'demo_cache.py 第 1-3 行' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /^新增$/ }))?.props.dimColor).toBe(true)
+  expect(await ui.find({ text: '新增  try:' + ' '.repeat(48) + '先試著做下面的事' })).toBeDefined()
+  expect(await ui.find({ text: '新增  讀檔()' + ' '.repeat(46) + '打開檔案' })).toBeDefined()
+  expect(await ui.find({ text: '新增  ' + 'x'.repeat(49) + '…  把資料留下來' })).toBeDefined()
+})
+
+test('when every explanation is invalid, 7 shows four labeled code lines without explanations', async ($, on) => {
+  const h = setup($, on)
+  const file = '/test/fallback.py'
+  h.reply({ terms: [], focus: { ...focus, file, lines: '1-5',
+    explain: [{ op: 'del', code: 'first()', plain: 'Wrong operation' }],
+  } })
+  await h.start('main')
+  await $.tool.call({ tool: 'Write', file_path: file, content: '  first()\nsecond()\nthird()\nfourth()\nfifth()' })
+  await h.complete('main')
+  const ui = await h.mount()
+  for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
+  await ui.press({ key: 'focus-toggle' })
+  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text).filter(text => text?.startsWith('Added  '))
+  expect(rows).toEqual(['Added  first()', 'Added  second()', 'Added  third()', 'Added  fourth()'])
+  expect(await ui.find({ text: 'Wrong operation' })).toBeUndefined()
+  expect(await ui.find({ text: '+first()' })).toBeUndefined()
 })
 
 test('four unopened questions slow the cadence until pressing 7, including through a session restart', async ($, on) => {
@@ -253,7 +356,7 @@ test('four unopened questions slow the cadence until pressing 7, including throu
     expect(await ui.find({ text: question ? focus.question : focus.note })).toBeDefined()
     if (i === 28) {
       await ui.press({ key: 'focus-toggle' })
-      expect(await ui.find({ text: '+return x + 1' })).toBeDefined()
+      expect(await ui.find({ text: 'Added    return x + 1' })).toBeDefined()
     }
     await settle()
     if (i === 16 || i === 28) {
@@ -276,7 +379,7 @@ test('localized risky focus appears on a question turn even without terms and hi
       branch: { ...term, term: 'branch', plain: 'A separate line of work', first_seen: 1, seen_count: 1, known: false },
     },
   }))
-  h.reply({ terms: [], focus: { ...focus, note: '函式回傳前會先加一。', risky: true } })
+  h.reply({ terms: [], focus: { ...focus, note: '給出答案前會先加一。', risky: true } })
   await $.session.start({ cwd: '/test', surface: 'terminal', isInteractive: true })
   const ui = await h.mount()
   expect(await ui.find({ key: 'quiz-0' })).toBeDefined()
@@ -284,9 +387,9 @@ test('localized risky focus appears on a question turn even without terms and hi
   await h.callEdit()
   await h.complete('risk')
   for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
-  expect(h.calls[0]!.system).toContain('Traditional Chinese as written in Taiwan, with Taiwan wording for note and question')
+  expect(h.calls[0]!.system).toContain('Traditional Chinese as written in Taiwan, with Taiwan wording for note and question, and for each plain in focus.explain')
   expect(await ui.find({ text: '這輪重點' })).toBeDefined()
-  expect(await ui.find({ text: '函式回傳前會先加一。' })).toBeDefined()
+  expect(await ui.find({ text: '給出答案前會先加一。' })).toBeDefined()
   expect((await ui.find({ key: 'focus-toggle' }))?.text).toBe('看是哪裡')
   expect(await ui.find({ key: 'quiz-0' })).toBeUndefined()
   expect(await ui.find({ key: 'example-0' })).toBeUndefined()
@@ -343,6 +446,7 @@ test('history keeps 50 highlights newest first and usage keeps 200 calls without
   h.files.set(glossaryPath, JSON.stringify({
     version: 1, terms: { api: known }, haiku_usage: oldUsage, focus_history: oldFocus,
   }))
+  h.reply({ terms: [term], focus: { ...focus, explain: [{ op: 'add', code: 'return x + 1', plain: 'Give one more' }] } })
   await h.start('one')
   await h.callEdit()
   await h.complete('one')
