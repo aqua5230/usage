@@ -308,7 +308,8 @@ test('main Bash and edits share one call with at most ten commands from the curr
   await settle()
   expect(h.calls).toHaveLength(1)
   expect(h.calls[0]!.prompt).toContain('<changes>\n' + changeOf(edit)!.diff + '\n</changes>')
-  expect(h.calls[0]!.prompt).toContain('<commands>\n' + commands.slice(0, 10).join('\n') + '\n</commands>')
+  const sent = ['[failed] ' + commands[0], ...commands.slice(1, 10)]
+  expect(h.calls[0]!.prompt).toContain('<commands>\n' + sent.join('\n') + '\n</commands>')
   const system = h.calls[0]!.system
   expect(system).toContain('one or two conversational sentences of at most 80 characters in total, with no labels or lists')
   expect(system).toContain('Start with what the change means for the user.')

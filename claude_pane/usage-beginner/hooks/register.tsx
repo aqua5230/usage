@@ -350,7 +350,7 @@ export const register: Register = on => {
       const command = turn && keptCommand(e.command)
       const result = await next(e)
       if (turn && command && turn === activeTurn && result.deny === undefined) {
-        if (turn.commands.length < COMMAND_COUNT_LIMIT) turn.commands.push(command)
+        if (turn.commands.length < COMMAND_COUNT_LIMIT) turn.commands.push(result.isError ? `[failed] ${command}` : command)
         if (!result.isError && result.result) turn.changes.push(...bashChanges(result.result.bashEditDiff))
       }
       return result

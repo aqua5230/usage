@@ -274,6 +274,33 @@ test('a read-only Bash turn sends the exact same Haiku request as a turn with no
   expect(JSON.parse(data).focus_schedule).toBeUndefined()
 })
 
+test('commands that failed are marked so Haiku does not report them as done', async ($, on) => {
+  const calls: ModelCompleteRequest[] = []
+  on('env.get', () => ({ value: '/test' }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', () => ({ value: '{"version":1,"terms":{}}' }))
+  on('fs.write', () => ({ value: undefined }))
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_$, e) => ({ text: e.answer }))
+  on('tool.call', { tool: 'Bash' }, (_$, e) => e.command.includes('missing')
+    ? { result: { stdout: '', stderr: 'No such file', interrupted: false }, isError: true }
+    : { result: { stdout: '', stderr: '', interrupted: false } })
+  on('model.complete', (_$, e) => {
+    calls.push(e)
+    return { value: { isAnswered: true, text: '[]', usage: {
+      input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0,
+    } } }
+  })
+  await $.turn.start({ text: 'Clean up', turnId: 'cleanup' })
+  await $.tool.call({ tool: 'Bash', command: 'rm /test/missing.log' })
+  await $.tool.call({ tool: 'Bash', command: 'rm /test/old.log' })
+  await $.turn.complete({ reason: 'answer', answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'cleanup' })
+  await settle()
+  expect(calls).toHaveLength(1)
+  expect(calls[0]!.prompt).toContain('[failed] rm /test/missing.log\nrm /test/old.log')
+})
+
 test('a new conversation draws the day\'s quiz once and grades the answer', async ($, on) => {
   const DAY = 86_400_000, path = '/test/.usage/glossary.json'
   const row = (term: string, plain: string, known: boolean) =>
