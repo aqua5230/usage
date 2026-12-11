@@ -670,3 +670,28 @@ def test_window_keeper_finds_nvm_cli(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         os.path, "isfile", lambda path: str(path) == str(binary) and original_isfile(path)
     )
     assert _original_nvm_lookup() == str(binary)
+
+
+def test_ping_worker_failure_detail_falls_back_to_errors(
+    monkeypatch: pytest.MonkeyPatch, isolated_state: Path
+) -> None:
+    stdout = _stream(
+        {
+            "type": "result",
+            "subtype": "error_during_execution",
+            "is_error": True,
+            "errors": ["boom"],
+        }
+    )
+    monkeypatch.setattr(window_keeper, "_resolve_claude_bin", lambda: "/fake/claude")
+    monkeypatch.setattr(
+        window_keeper,
+        "_run_claude_ping",
+        lambda binary: subprocess.CompletedProcess([binary], 1, stdout, ""),
+    )
+    assert window_keeper._try_acquire()
+
+    window_keeper._ping_worker(time.time())
+
+    state = json.loads(isolated_state.read_text(encoding="utf-8"))
+    assert state["last_error_detail"] == "exit 1: boom"
