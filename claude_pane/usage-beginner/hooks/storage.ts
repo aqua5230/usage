@@ -3,7 +3,7 @@
 // write can leave a damaged file; glossary operations then stop quietly without overwriting it.
 import type { EngineInterface } from 'claude-code'
 import { clean, cleanCodeLine } from './clean'
-import { FOCUS_HISTORY_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
+import { basename, focusActions, FOCUS_HISTORY_LIMIT, UNREQUESTED_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
 import { keyOf, termOf } from './glossary'
 import type { Entry, Glossary } from './glossary'
 
@@ -19,7 +19,11 @@ function cloneGlossary(data: Glossary): Glossary {
   }
   return {
     ...data, terms,
-    ...(data.focus_history && { focus_history: data.focus_history.map(row => ({ ...row })) }),
+    ...(data.focus_history && { focus_history: data.focus_history.map(row => ({
+      ...row,
+      ...(row.actions && { actions: [...row.actions] }),
+      ...(row.unrequested && { unrequested: [...row.unrequested] }),
+    })) }),
     ...(data.focus_schedule && { focus_schedule: { ...data.focus_schedule } }),
     ...(data.haiku_usage && { haiku_usage: data.haiku_usage.map(row => ({ ...row })) }),
   }
@@ -32,11 +36,20 @@ function readFocusData(value: Record<string, unknown>, data: Glossary): void {
   if (Array.isArray(value.focus_history)) {
     data.focus_history = value.focus_history.slice(-FOCUS_HISTORY_LIMIT).flatMap(row => {
       if (!row || !Number.isFinite(row.time) || row.time < 0 || row.time > 8.64e15 ||
-          (row.kind !== 'note' && row.kind !== 'question') || typeof row.file !== 'string' ||
-          typeof row.lines !== 'string' || typeof row.text !== 'string') return []
+          (row.kind !== 'note' && row.kind !== 'question') || typeof row.text !== 'string') return []
+      const hasLocation = typeof row.file === 'string' && typeof row.lines === 'string'
+      if (!hasLocation && (row.file !== undefined || row.lines !== undefined || row.kind === 'question')) return []
       const text = clean(row.text, row.kind === 'note' ? 60 : 160)
-      const file = cleanCodeLine(row.file), lines = clean(row.lines, 20)
-      return text && file && lines ? [{ time: row.time, kind: row.kind, file, lines, text }] : []
+      const file = hasLocation ? cleanCodeLine(row.file) : '', lines = hasLocation ? clean(row.lines, 20) : ''
+      if (!text || (hasLocation && (!file || !lines))) return []
+      const actions = focusActions(row.actions)
+      const unrequested = Array.isArray(row.unrequested) ? row.unrequested
+        .filter((name): name is string => typeof name === 'string' && basename(name) === name)
+        .map(cleanCodeLine).filter(Boolean).slice(0, UNREQUESTED_LIMIT) : []
+      return [{
+        time: row.time, kind: row.kind, text, ...(hasLocation && { file, lines }),
+        ...(actions.length > 0 && { actions }), ...(unrequested.length > 0 && { unrequested }),
+      }]
     })
   }
   const schedule = value.focus_schedule as Partial<NonNullable<Glossary['focus_schedule']>> | undefined

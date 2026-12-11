@@ -262,7 +262,7 @@ Windows 原生支持完整核心功能：提供与 macOS 相同的 19 款主题�
 - **Muse 额度：** Muse 本地没有额度文件。`usage` 会先执行不调用模型的 `muse usage --json`（Muse 1.4.13 起支持），将返回额度存到 `~/.usage/muse_quota.json`；读不到才退回在空文件夹使用 Muse 自己的登录执行 `muse exec`（带 `--no-session-log`），这会连接 Muse 发送一次小模型调用，消耗少量 Muse 额度。安装 Muse 且有对话时会获取第一份快照。快照超过 5 分钟后，最多每 5 分钟重新运行一次 `muse usage --json`；只有快照超过 30 分钟、又有更新的 Muse 对话，才可能退回 `muse exec`。`muse exec` 失败后至少等 30 分钟，还要有新的 Muse 用量才重试。`muse usage --json` 报告账号没有订阅额度时，`usage` 会删除快照，额度卡随之消失。可在“隐藏区块”关闭 Muse 额度卡。
 - **Codex 额度重置：** 装有 Codex CLI 时，`usage` 最多每 30 分钟启动一次 `codex app-server`，向它查询你的额度重置（`account/rateLimits/read`），由它从你的 Codex 账号读取。不调用模型、不消耗额度。结果保存在 `~/.usage/codex_reset_credits.json`。
 - **其他后台网络活动：** 用于标记故障的 Claude 与 Codex 公开状态页、用于估算费用的公开模型价格表（离线时使用内置价格），以及偶尔在 GitHub 检查新版本。
-- **新手模式**仅在你开启时才会联网：通过你自己的 Claude Code 登录将 Claude Code 最新一条回答发送给 Claude Haiku 挑术语。Claude 修改文件时，也会发送本轮改动的代码片段（最多 4,000 字符）和本轮的要求（最多 6,000 字符），让 Haiku 挑一项改动说明。你的术语、重点记录和 Haiku 用量保存在 `~/.usage/glossary.json`。
+- **新手模式**仅在你开启时才会联网：通过你自己的 Claude Code 登录将 Claude Code 最新一条回答发送给 Claude Haiku 挑术语。为了选出本轮重点，Haiku 也会收到本轮改动的代码片段（最多 4,000 字符），以及 Claude 本轮运行的非只读命令（最多 1,500 字符）。Claude 修改文件或运行这类命令时，还会发送你本轮的要求（最多 6,000 字符）。你的术语、重点记录和 Haiku 用量保存在 `~/.usage/glossary.json`。
 - **长期记录**：Claude Code 默认会删除 30 天前的对话记录。app 运行时，`usage` 每 6 小时把每日总量存入 `~/.usage/usage_snapshot.json` 和 `~/.usage/year_ledger.json`，报表才能看到更早的日子。这些文件只存在本机。换电脑时，记得把整个 `~/.usage/` 文件夹一起搬过去。
 
 <details>

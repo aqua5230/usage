@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { ModelCompleteRequest, On, ToolResultOf } from 'claude-code'
-import { changeOf, changesExcerpt, focusKind, parseTurnReply } from './focus'
+import { changeOf, changesExcerpt, commandsExcerpt, focusKind, keptCommand, parseTurnReply } from './focus'
 
 const path = '/test/main.ts'
 const glossaryPath = '/test/.usage/glossary.json'
@@ -43,6 +43,38 @@ test('changes excerpt includes its truncation marker within 4000 characters', ()
   expect(long).toHaveLength(4000)
   expect(long).toBe('x'.repeat(2000) + '\n' + 'x'.repeat(1987) + '…(truncated)')
   expect(changesExcerpt([{ file: path, diff: 'x'.repeat(3987) + '😀'.repeat(10) }])).toBe('x'.repeat(3987) + '…(truncated)')
+})
+
+test('filters listed read-only commands, including quoted shell separators', () => {
+  const commands = ['ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd', 'echo',
+    'which', 'file', 'stat', 'du', 'df', 'git status', 'git log', 'git diff', 'git show', 'sed -n']
+  for (const command of commands) expect(keptCommand(`  ${command} /test/file`)).toBeUndefined()
+  expect(keptCommand('git status && cat /test/file; sed -n \'1;2p\' /test/file | head')).toBeUndefined()
+  expect(keptCommand('echo "a && b; c | d" && echo \\;')).toBeUndefined()
+  expect(keptCommand('cd /test/dir && ls')).toBeUndefined()
+  expect(keptCommand('cd /test/dir && rm old.txt')).toBe('cd /test/dir && rm old.txt')
+  expect(keptCommand('  \n')).toBeUndefined()
+})
+
+test('retains a whole compound command if any segment can change something', () => {
+  for (const command of [
+    'ls && rm /test/old.txt', 'git status; git push', 'cat /test/input | tee /test/output',
+    'git status || npm install', 'ls\npython /test/update.py', 'sed -i s/a/b/ /test/file',
+    'echo "{}" > /test/config.json', 'git diff --output=/test/changes.patch', 'find /test -delete',
+    'sed -n -i s/a/b/p /test/file', 'echo "$(python /test/write.py)"',
+  ]) expect(keptCommand(command)).toBe(command)
+  const long = 'echo ' + 'x'.repeat(300) + '; git push'
+  expect(keptCommand(long)).toBe(long.slice(0, 300))
+  expect(keptCommand('python ' + 'x'.repeat(292) + '😀')).toBe('python ' + 'x'.repeat(292))
+})
+
+test('command excerpts cap the joined text including the truncation marker', () => {
+  const commands = Array.from({ length: 5 }, () => 'x'.repeat(299))
+  expect(commandsExcerpt(commands)).toBe(commands.join('\n'))
+  const long = commandsExcerpt([...commands, 'other'])
+  expect(long).toHaveLength(1500)
+  expect(long).toBe(commands.join('\n').slice(0, 1488) + '…(truncated)')
+  expect(commandsExcerpt(['x'.repeat(1487) + '😀'.repeat(10)])).toBe('x'.repeat(1487) + '…(truncated)')
 })
 
 test('focus reply accepts an object, fenced object and legacy term array', () => {
@@ -124,6 +156,27 @@ test('invalid focus leaves grounded terms available', () => {
   }
 })
 
+test('unrequested accepts only exact changed basenames, up to three distinct files', () => {
+  const changes = [changeOf(edit)!, ...['C:\\work\\config.json', '/test/settings.yml', '/test/notes.md'].map(file => ({ file, diff: '' }))]
+  const reply = JSON.stringify({ terms: [], focus: { ...focus, unrequested: [
+    '/test/main.ts', null, 'absent.ts', 'Config.json', 'config.json', 'config.json', 'notes.md', 'settings.yml', 'main.ts',
+  ] } })
+  expect(parseTurnReply(reply, changes).focus?.unrequested).toEqual(['config.json', 'notes.md', 'settings.yml'])
+})
+
+test('actions require retained commands and are cleaned and capped independently', () => {
+  const reply = JSON.stringify({ terms: [], focus: {
+    ...focus, before: '  Give the same   number ', after: '字'.repeat(31),
+    actions: [null, 'Fixed a b\u200bug', '\u200b', '  Installed   a tool  ', '字'.repeat(31), 'Removed old files'],
+  } })
+  const changes = [changeOf(edit)!]
+  expect(parseTurnReply(reply, changes).focus?.actions).toBeUndefined()
+  const card = parseTurnReply(reply, changes, true).focus
+  expect(card?.actions).toEqual(['Installed a tool', '字'.repeat(29) + '…'])
+  expect(card?.before).toBe('Give the same number')
+  expect(card?.after).toBe('字'.repeat(29) + '…')
+})
+
 test('focus note is capped and the preview keeps at most four changed lines at the requested range', () => {
   const lines = ['-last old line', ...Array.from({ length: 11 }, (_, i) => `+    line ${i}`)]
   const change = changeOf({ ...edit, structuredPatch: [{ ...patch, oldLines: 1, newLines: 11, lines }] })!
@@ -142,7 +195,7 @@ test('risky changes always show notes and the persisted skip count gives the 4/1
   expect(focusKind(true, 28, reduced)).toBe('note')
 })
 
-function setup($: Engine, on: On, beforeEdit?: () => Promise<void>) {
+function setup($: Engine, on: On, beforeEdit?: () => Promise<void>, bashDiff?: ToolResultOf<'Bash'>['bashEditDiff']) {
   let replyText = JSON.stringify({ terms: [term], focus })
   let now = 1_000_000
   const files = new Map([[glossaryPath, '{"version":1,"terms":{}}']])
@@ -163,6 +216,11 @@ function setup($: Engine, on: On, beforeEdit?: () => Promise<void>) {
   on('tool.call', { tool: 'Write' }, (_$, e) => ({ result: {
     type: 'create', filePath: e.file_path, content: e.content, originalFile: null, structuredPatch: [],
   } }))
+  on('tool.call', { tool: 'Bash' }, (_$, e) => {
+    if (e.command === 'rm /test/denied') return { deny: 'denied' }
+    if (e.command.endsWith('/test/missing')) return { isError: true, result: 'file missing' }
+    return { result: { stdout: '', stderr: '', interrupted: false, ...(bashDiff && { bashEditDiff: bashDiff }) } }
+  })
   on('model.complete', (_$, e) => {
     calls.push(e)
     return { value: { isAnswered: true, text: replyText, usage } }
@@ -182,12 +240,23 @@ function setup($: Engine, on: On, beforeEdit?: () => Promise<void>) {
     const input = { tool: 'Edit' as const, file_path, old_string: 'return x', new_string: 'return x + 1', agentId }
     return $.tool.call(input)
   }
+  const callBash = (command: string, agentId?: string) => {
+    const input = { tool: 'Bash' as const, command, agentId }
+    return $.tool.call(input)
+  }
   return {
-    files, calls, start, complete, callEdit, band,
+    files, calls, start, complete, callEdit, callBash, band,
     saved: () => JSON.parse(files.get(glossaryPath)!),
     reply: (text: object) => { replyText = JSON.stringify(text) },
     tick: () => { now++ },
     mount: (props = band) => $.ui.mount({ plugin: 'usage-beginner', surface: 'terminal', component: 'AbovePrompt', props }),
+    mountHistory: async () => {
+      await $.command.run({ command: 'terms', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 100 } })
+      return $.ui.mount({
+        plugin: 'usage-beginner', surface: 'terminal', component: 'Pane', requestId: 'usage-beginner-terms',
+        props: { title: 'Term history', isFocused: true, bodyColumns: 100, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} },
+      })
+    },
   }
 }
 
@@ -236,6 +305,81 @@ test('subagent Edit result cannot contribute code to a main turn', async ($, on)
   await settle()
   expect(h.calls).toHaveLength(0)
   expect(h.saved().focus_schedule).toBeUndefined()
+})
+
+test('main Bash and edits share one call with at most ten commands from the current turn', async ($, on) => {
+  const h = setup($, on)
+  await h.start('old')
+  await h.callBash('rm /test/old')
+  await h.start('main', 'Update main.ts')
+  await h.callBash('rm /test/child', 'agent-1')
+  await h.callBash('rm /test/denied')
+  await h.callBash('git status')
+  await h.callEdit()
+  const commands = ['rm /test/one && cat /test/missing', ...Array.from({ length: 11 }, (_, i) => `ls && rm /test/file-${i}`)]
+  for (const command of commands) await h.callBash(command)
+  await h.complete('main')
+  await settle()
+  expect(h.calls).toHaveLength(1)
+  expect(h.calls[0]!.prompt).toContain('<changes>\n' + changeOf(edit)!.diff + '\n</changes>')
+  expect(h.calls[0]!.prompt).toContain('<commands>\n' + commands.slice(0, 10).join('\n') + '\n</commands>')
+  expect(h.calls[0]!.system).toContain('If <commands> shows file deletion, uploading changes')
+  expect(h.calls[0]!.system).toContain('Use only <commands> as evidence')
+  expect(h.saved().focus_schedule.turns).toBe(1)
+})
+
+test('commands alone show a note and actions without a toggle, and survive in history', async ($, on) => {
+  const h = setup($, on)
+  h.files.set(glossaryPath, JSON.stringify({ version: 1, terms: {}, focus_schedule: { turns: 3, unopened: 0 } }))
+  const note = 'Claude removed the old files.'
+  const action = 'Removed three files'
+  h.reply({ terms: [], focus: { note, actions: [action] } })
+  await h.start('commands')
+  await h.callBash('rm /test/one /test/two /test/three')
+  await h.complete('commands', '')
+  const ui = await h.mount()
+  for (let i = 0; i < 30 && !(await ui.find({ text: note })); i++) await ui.redraw()
+  expect(await ui.find({ text: 'This turn’s highlight' })).toBeDefined()
+  expect(await ui.find({ text: 'Also this turn  ' + action })).toBeDefined()
+  expect(await ui.find({ key: 'focus-toggle' })).toBeUndefined()
+  expect(await ui.find({ text: 'Your turn to think' })).toBeUndefined()
+  expect(h.calls).toHaveLength(1)
+  expect(h.calls[0]!.prompt).toContain('<commands>\nrm /test/one /test/two /test/three\n</commands>')
+  await settle()
+  expect(h.saved().focus_schedule).toEqual({ turns: 4, unopened: 0 })
+  expect(h.saved().focus_history).toEqual([{ time: 1_000_000, kind: 'note', text: note, actions: [action] }])
+  const history = await h.mountHistory()
+  expect(await history.find({ text: 'Also this turn  ' + action })).toBeDefined()
+})
+
+test('uses Bash-reported changed filenames even when only some code is available', async ($, on) => {
+  const h = setup($, on, undefined, {
+    files: [{ filePath: path, hunks: [patch] }], moreFiles: 1, changedFiles: [path, '/test/config.json'],
+  })
+  h.reply({ terms: [], focus: { ...focus, unrequested: ['config.json', 'fake.json'] } })
+  await h.start('main', 'Update main.ts')
+  await h.callBash('python /test/write-files.py')
+  await h.complete('main')
+  const ui = await h.mount()
+  for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
+  expect(h.calls[0]!.prompt).toContain('<changes>\n' + changeOf(edit)!.diff + '\n--- /test/config.json\n+++ /test/config.json\n</changes>')
+  expect(await ui.find({ text: 'It also changed files you didn’t mention: config.json' })).toBeDefined()
+  await settle()
+  const history = await h.mountHistory()
+  expect(await history.find({ text: 'It also changed files you didn’t mention: config.json' })).toBeDefined()
+})
+
+test('commands sent to Haiku are clipped individually and together', async ($, on) => {
+  const h = setup($, on)
+  await h.start('main')
+  for (let i = 0; i < 6; i++) await h.callBash(`python /test/script.py ${'x'.repeat(300)} OMIT`)
+  await h.complete('main')
+  await settle()
+  const commands = h.calls[0]!.prompt.split('<commands>\n')[1]!.split('\n</commands>')[0]!
+  expect(commands).toHaveLength(1500)
+  expect(commands.split('\n')[0]).toHaveLength(300)
+  expect(commands.endsWith('…(truncated)')).toBe(true)
+  expect(commands).not.toContain('OMIT')
 })
 
 test('an Edit returning after the next main turn starts cannot leak into it', async ($, on) => {
@@ -293,6 +437,65 @@ test('focus renders above terms, toggles its code with 7, and 0 dismisses both',
   await ui.press({ key: 'dismiss' })
   expect(await ui.find({ key: 'focus-toggle' })).toBeUndefined()
   expect(await ui.find({ key: 'example-0' })).toBeUndefined()
+})
+
+test('localized before and after appear before the file, with actions and filenames always visible', async ($, on) => {
+  const h = setup($, on)
+  h.files.set(configPath, JSON.stringify({ lang: 'zh-TW', strings: {
+    claude_beginner_focus_before: '之前', claude_beginner_focus_after: '現在',
+    claude_beginner_focus_actions: '這輪也做了', claude_beginner_focus_unrequested: '你沒提到，但它也改了：{files}',
+    claude_beginner_focus_line: '第 {line} 行',
+  } }))
+  const before = '之前  找不到檔案，程式就停住'
+  const after = '現在  找不到檔案，當作沒東西，繼續跑'
+  const actions = '這輪也做了  刪了 3 個檔案'
+  const files = '你沒提到，但它也改了：config.json'
+  h.reply({ terms: [], focus: {
+    ...focus, before: before.slice(4), after: after.slice(4), actions: ['刪了 3 個檔案'], unrequested: ['config.json'],
+  } })
+  await $.session.start({ cwd: '/test', surface: 'terminal', isInteractive: false })
+  await h.start('main', '更新 main.ts')
+  await h.callEdit()
+  await h.callEdit('/test/config.json')
+  await h.callBash('rm /test/one /test/two /test/three')
+  await h.complete('main')
+  const ui = await h.mount()
+  for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
+  expect(await ui.find({ text: actions })).toBeDefined()
+  expect(await ui.find({ text: files })).toBeDefined()
+  expect(await ui.find({ text: before })).toBeUndefined()
+  expect(await ui.find({ text: after })).toBeUndefined()
+  await ui.press({ key: 'focus-toggle' })
+  const rows = (await ui.findAll({ type: 'Text' })).map(node => node.text)
+  const expected = [focus.note, actions, files, before, after, 'main.ts 第 40 行', 'Removed  return x']
+  const positions = expected.map(row => rows.indexOf(row))
+  expect(positions.every((position, i) => position >= 0 && (i === 0 || position > positions[i - 1]!))).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^之前$/ }))?.props.dimColor).toBe(true)
+  expect((await ui.find({ type: 'Text', text: /^現在$/ }))?.props.dimColor).toBe(true)
+})
+
+test('judgment in either comparison row leaves the other row, code, actions and filenames visible', async ($, on) => {
+  const h = setup($, on)
+  for (const field of ['before', 'after'] as const) {
+    h.reply({ terms: [], focus: {
+      ...focus, before: 'It gave the same number', after: 'It gives one more',
+      [field]: 'It fixed a b\u200bug', actions: ['Updated the settings'], unrequested: ['settings.json'],
+    } })
+    await h.start(field)
+    await h.callEdit()
+    await h.callEdit('/test/settings.json')
+    await h.callBash('python /test/settings.py')
+    await h.complete(field)
+    const ui = await h.mount()
+    for (let i = 0; i < 30 && !(await ui.find({ key: 'focus-toggle' })); i++) await ui.redraw()
+    await ui.press({ key: 'focus-toggle' })
+    expect(await ui.find({ text: focus.note })).toBeDefined()
+    expect(await ui.find({ text: field === 'before' ? 'Before' : 'Now' })).toBeUndefined()
+    expect(await ui.find({ text: field === 'before' ? 'Now  It gives one more' : 'Before  It gave the same number' })).toBeDefined()
+    expect(await ui.find({ text: 'Added    return x + 1' })).toBeDefined()
+    expect(await ui.find({ text: 'Also this turn  Updated the settings' })).toBeDefined()
+    expect(await ui.find({ text: 'It also changed files you didn’t mention: settings.json' })).toBeDefined()
+  }
 })
 
 test('localized focus uses a Windows basename and aligns explanations after truncating code', async ($, on) => {

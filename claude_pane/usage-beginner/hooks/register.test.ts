@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { RenderPropsOf } from 'claude-code'
+import type { ModelCompleteRequest, RenderPropsOf } from 'claude-code'
 
 const normalizePath = (path: string) => path.replaceAll('\\','/').replace(/^[A-Za-z]:/, '')
 const band: RenderPropsOf['AbovePrompt'] = {
@@ -242,6 +242,36 @@ test('the answer is framed as data, and a reply with no array logs what Haiku sa
   await $.turn.complete({ reason: 'answer', answer: 'Want me to rebase now? '.repeat(10), durationMs: 1, isAborted: false, turnId: 'prose' })
   await done
   expect(logs[0]).toContain('Expected a JSON array (30 chars, 9 tokens): "Sure, I can rebase it for you."')
+})
+
+test('a read-only Bash turn sends the exact same Haiku request as a turn with no tools', async ($, on) => {
+  const calls: ModelCompleteRequest[] = []
+  const answer = 'API '.repeat(51)
+  let data = '{"version":1,"terms":{}}'
+  on('env.get', () => ({ value: '/test' }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', (_$, e) => ({ value: normalizePath(e.path) === '/test/.usage/glossary.json' ? data : '{}' }))
+  on('fs.write', (_$, e) => { data = e.text; return { value: undefined } })
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_$, e) => ({ text: e.answer }))
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false } }))
+  on('model.complete', (_$, e) => {
+    calls.push(e)
+    return { value: { isAnswered: true, text: '[]', usage: {
+      input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0,
+    } } }
+  })
+  for (const turnId of ['no-tools', 'read-only']) {
+    await $.turn.start({ text: 'Check the files', turnId })
+    if (turnId === 'read-only') await $.tool.call({ tool: 'Bash', command: 'git status && cat /test/config.json | head' })
+    await $.turn.complete({ reason: 'answer', answer, durationMs: 1, isAborted: false, turnId })
+    await settle()
+  }
+  expect(calls).toHaveLength(2)
+  expect(calls[1]).toEqual(calls[0])
+  expect(calls[1]!.prompt).toBe(`<answer>\n${answer}\n</answer>\n\nList the terms from the answer above. Return ONLY the JSON array.`)
+  expect(JSON.parse(data).focus_schedule).toBeUndefined()
 })
 
 test('a new conversation draws the day\'s quiz once and grades the answer', async ($, on) => {
