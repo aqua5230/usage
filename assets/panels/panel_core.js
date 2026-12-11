@@ -981,10 +981,11 @@
 
     function fitTitleNotes() {
       for (const [title, note] of titleNotes) {
-        const { base, long, short, percent, head } = note;
-        setRowTitle(title, `${base} · ${long}`);
+        const { base, long, short, standalone, percent, head } = note;
+        const compose = (text) => (standalone ? text : `${base} · ${text}`);
+        setRowTitle(title, compose(long));
         if (long !== short && titleOverflows(title, percent, head)) {
-          setRowTitle(title, `${base} · ${short}`);
+          setRowTitle(title, compose(short));
         }
       }
     }
@@ -1062,6 +1063,7 @@
       if (data.titleNote) {
         titleNotes.set(title, {
           base, long: data.titleNote, short: data.titleNoteCompact || data.titleNote,
+          standalone: data.titleNoteStandalone === true,
           percent, head: el.querySelector(".row-head"),
         });
       } else {

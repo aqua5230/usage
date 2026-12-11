@@ -615,21 +615,32 @@ def test_weekly_note_priority_and_payload() -> None:
 
     def note_values(noted: state.QuotaRowState) -> list[object]:
         payload = _row_payload(noted)
-        return [payload[key] for key in ("titleNote", "titleNoteCompact", "titleNoteWarning")]
+        return [
+            payload[key]
+            for key in (
+                "titleNote",
+                "titleNoteCompact",
+                "titleNoteWarning",
+                "titleNoteStandalone",
+            )
+        ]
 
     assert note_values(reset_notes.note_row(row, event, "en", now, credits)) == [
         "Reset early",
         "Early",
         False,
+        False,
     ]
     assert note_values(reset_notes.note_row(row, event, "en", now + DAY, credits)) == [
         "Usage reset expires 12/26",
-        "12/26",
+        "Expires 12/26",
+        True,
         True,
     ]
     assert note_values(reset_notes.note_row(row, None, "en", soon, credits)) == [
         "Usage reset expires 12/28",
-        "12/28",
+        "Expires 12/28",
+        True,
         True,
     ]
     assert note_values(
@@ -640,7 +651,7 @@ def test_weekly_note_priority_and_payload() -> None:
             now,
             codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
         )
-    ) == ["Usage reset ×1", "↻1", False]
+    ) == ["Usage reset ×1", "Reset ×1", False, True]
     # Without usage near the limit, an unexpired reset is not worth a note.
     assert note_values(
         reset_notes.note_row(
@@ -651,14 +662,20 @@ def test_weekly_note_priority_and_payload() -> None:
             codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
             nearly_out=False,
         )
-    ) == ["", "", False]
+    ) == ["", "", False, False]
     assert note_values(
         reset_notes.note_row(row, None, "en", soon - DAY, credits, nearly_out=False)
-    ) == ["Usage reset expires 12/26", "12/26", True]
-    assert note_values(reset_notes.note_row(row, None, "en", later, credits)) == ["", "", False]
+    ) == ["Usage reset expires 12/26", "Expires 12/26", True, True]
+    assert note_values(reset_notes.note_row(row, None, "en", later, credits)) == [
+        "",
+        "",
+        False,
+        False,
+    ]
     assert note_values(reset_notes.note_row(row, None, "en", now - DAY, credits)) == [
         "Usage reset expires 12/26",
-        "12/26",
+        "Expires 12/26",
+        True,
         True,
     ]
 
@@ -769,7 +786,7 @@ def test_codex_failed_read_at_rollover_does_not_swallow_next_early_reset(
 
 @pytest.mark.parametrize(
     ("session_percent", "weekly_percent", "note"),
-    [(10.0, 29.0, ""), (85.0, 29.0, "Usage reset ×1"), (10.0, 80.0, "Usage reset ×1")],
+    [(10.0, 29.0, ""), (85.0, 29.0, ""), (10.0, 80.0, "Usage reset ×1")],
 )
 def test_codex_reset_note_only_near_the_limit(
     monkeypatch: pytest.MonkeyPatch, session_percent: float, weekly_percent: float, note: str
