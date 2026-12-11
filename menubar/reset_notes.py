@@ -18,6 +18,7 @@ from quota import early_reset
 from usage_common.i18n import _t
 from usage_common.time_utils import parse_iso8601_utc_or_raise
 
+CREDIT_NOTE_PERCENT = 80.0
 _agy_windows: dict[str, early_reset.WeeklyWindow] = {}
 
 
@@ -29,6 +30,7 @@ def note_row(
     credits: codex_reset_credits.ResetCredits | None = None,
     *,
     account: str | None = None,
+    nearly_out: bool = True,
 ) -> QuotaRowState:
     event = window.active_event(now, account=account) if window is not None else None
     if event is not None:
@@ -46,13 +48,22 @@ def note_row(
             return replace(row, title_note="", title_note_compact="", title_note_warning=False)
         return row
     first = min(expiries)
-    if first - now <= reset_notifications.EXPIRY_WARNING_SECONDS:
+    expiring = first - now <= reset_notifications.EXPIRY_WARNING_SECONDS
+    if not expiring and not nearly_out:
+        # An unused reset is only worth a glance when it is about to expire or needed.
+        if row.title_note or row.title_note_compact or row.title_note_warning:
+            return replace(row, title_note="", title_note_compact="", title_note_warning=False)
+        return row
+    if expiring:
         expiry = datetime.fromtimestamp(first)
         date = _t(language, "weekly_note_month_day", month=expiry.month, day=expiry.day)
         return replace(
             row,
             title_note=_t(language, "weekly_note_expiring", date=date),
-            title_note_compact=_t(language, "weekly_note_expiring_compact", date=date),
+            # Compact cards only fit a numeric date in every language.
+            title_note_compact=_t(
+                language, "weekly_note_expiring_compact", date=f"{expiry.month}/{expiry.day}"
+            ),
             title_note_warning=True,
         )
     return replace(
@@ -125,7 +136,10 @@ def update_codex_rows(
             reset_notifications.collect_credit_expiry(notices, credits, now)
     if not has_weekly:
         return rows
-    noted = note_row(row, current, language, now, credits, account=account)
+    nearly_out = any(
+        r.percent is not None and r.percent >= CREDIT_NOTE_PERCENT for r in (session, weekly)
+    )
+    noted = note_row(row, current, language, now, credits, account=account, nearly_out=nearly_out)
     return (session, noted) if row is weekly else (noted, weekly)
 
 
