@@ -1,11 +1,19 @@
 import { clean } from './clean'
+import type { FocusRecord, FocusSchedule, HaikuUsage } from './focus'
 
 export type Term = { term: string; plain: string; example: string }
 export type Candidate = Term & { sourceTerm: string }
 export type Entry = Term & {
   first_seen: number; last_seen?: number; seen_count: number; known: boolean; review_at?: number; reviews?: number; user_typed_at?: number; aliases?: string[]
 }
-export type Glossary = { version: 1; terms: Record<string, Entry>; quizzed_at?: number }
+export type Glossary = {
+  version: 1
+  terms: Record<string, Entry>
+  quizzed_at?: number
+  focus_history?: FocusRecord[]
+  focus_schedule?: FocusSchedule
+  haiku_usage?: HaikuUsage[]
+}
 export type Quiz = { key: string; term: string; options: string[]; answer: number }
 export type IdeaIndex = Map<string, string[]>
 export const keyOf = (term: string): string => term.trim().toLowerCase()

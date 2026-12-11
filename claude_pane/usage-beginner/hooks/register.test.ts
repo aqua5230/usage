@@ -231,6 +231,7 @@ test('the answer is framed as data, and a reply with no array logs what Haiku sa
   on('fs.exists', () => ({ value: false }))
   on('fs.read', () => ({ value: '{}' }))
   on('ui.log', (_$, e) => { logs.push(e.text); logged(); return { value: undefined } })
+  on('fs.write', () => ({ value: undefined }))
   on('model.complete', async (_$, e) => {
     expect(e.prompt).toContain('<answer>\nWant me to rebase now? ')
     expect(e.prompt).toMatch(/<\/answer>\n\nList the terms from the answer above\. Return ONLY the JSON array\.$/)
@@ -270,7 +271,7 @@ test('a new conversation draws the day\'s quiz once and grades the answer', asyn
   expect(await ui.find({ key: 'quiz-close' })).toBeUndefined()
 })
 
-test('a single message avoids redundant write-path read when nothing changes and recognizes typed aliases', async ($, on) => {
+test('a single message records usage without rewriting known terms and recognizes typed aliases', async ($, on) => {
   const path = '/test/.usage/glossary.json'
   let data = JSON.stringify({
     version: 1,
@@ -295,6 +296,7 @@ test('a single message avoids redundant write-path read when nothing changes and
   expect(JSON.parse(data).terms.branch.user_typed_at).toBe(123)
   await $.turn.complete({ reason: 'answer', answer: 'SQLite '.repeat(40), durationMs: 1, isAborted: false, turnId: 'one' })
   await settle()
-  expect(reads).toBe(2)
-  expect(writes).toBe(1)
+  expect(reads).toBe(3)
+  expect(writes).toBe(2)
+  expect(JSON.parse(data).haiku_usage).toHaveLength(1)
 })
