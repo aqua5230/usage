@@ -55,6 +55,14 @@ test('focus reply accepts an object, fenced object and legacy term array', () =>
   expect(parseTurnReply(JSON.stringify([term]), changes)).toEqual({ terms, focus: undefined })
 })
 
+test('a file written then edited previews the newest change', () => {
+  const lines = ['+import time', '+    time.sleep(1)']
+  const written = { file: path, diff: `--- /dev/null\n+++ ${path}\n@@ -0,0 +1,2 @@\n${lines.join('\n')}` }
+  const edited = { file: path, diff: `--- ${path}\n+++ ${path}\n@@ -2,1 +2,1 @@\n-    time.sleep(1)\n+    time.sleep(2 ** attempt)` }
+  const reply = JSON.stringify({ terms: [], focus: { ...focus, file: path, lines: '2' } })
+  expect(parseTurnReply(reply, [written, edited]).focus?.preview).toEqual(['-    time.sleep(1)', '+    time.sleep(2 ** attempt)'])
+})
+
 test('invalid focus leaves grounded terms available', () => {
   for (const bad of [
     { file: '/unknown' }, { lines: '39' }, { lines: '42-40' }, { lines: '1:2' },

@@ -78,7 +78,8 @@ function focusOf(value: unknown, changes: Change[]) {
   if (!note || JUDGMENT.test(row.note) || JUDGMENT.test(note) || !question || !range) return
   const start = Number(range[1]), end = Number(range[2] ?? range[1])
   if (start > end) return
-  for (const change of changes) {
+  // Newest first: a file written and then edited in one turn must preview the edit.
+  for (const change of [...changes].reverse()) {
     if (change.file !== row.file) continue
     const preview = changePreview(change.diff, start, end)
     const emptyCreation = change.diff === `--- /dev/null\n+++ ${change.file}`
