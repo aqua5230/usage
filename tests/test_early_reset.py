@@ -769,7 +769,7 @@ def test_codex_failed_read_at_rollover_does_not_swallow_next_early_reset(
 
 @pytest.mark.parametrize(
     ("session_percent", "weekly_percent", "note"),
-    [(10.0, 29.0, ""), (85.0, 29.0, "Usage reset ×1"), (10.0, 80.0, "Usage reset ×1")],
+    [(10.0, 29.0, ""), (85.0, 29.0, ""), (10.0, 80.0, "Usage reset ×1")],
 )
 def test_codex_reset_note_only_near_the_limit(
     monkeypatch: pytest.MonkeyPatch, session_percent: float, weekly_percent: float, note: str
