@@ -332,7 +332,6 @@ window.webkit.messageHandlers.usage = {
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
         item.mode ? { mode: item.mode } :
-        item.key ? { key: item.key } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
         if (item.radio) {

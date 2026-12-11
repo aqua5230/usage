@@ -26,7 +26,6 @@ type CheckKey = Literal[
     "hide_muse",
     "launch_at_login",
     "quota_notifications",
-    "reset_notification",
     "window_keeper",
     "session_resume",
     "terse_mode",
