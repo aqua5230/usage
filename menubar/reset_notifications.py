@@ -17,7 +17,7 @@ from pathlib import Path
 
 from loaders.cache_quarantine import quarantine
 from loaders.codex_reset_credits import ResetCredits
-from menubar.prefs import _quota_notifications_enabled, reset_notification_enabled
+from menubar.prefs import _quota_notifications_enabled
 from menubar.state import _format_percent
 from quota.early_reset import WeeklyWindow
 from quota.notifications import channel_hide_pref_key
@@ -214,16 +214,9 @@ def deliver(
             return
         for notice in notices:
             with ignore_errors("delivery"):
-                if isinstance(notice, EarlyResetNotice):
-                    key = "quota_notify_early_reset"
-                    channel = notice.channel
-                else:
-                    key = "quota_notify_credit_expiring"
-                    channel = "codex_weekly"
+                channel = notice.channel if isinstance(notice, EarlyResetNotice) else "codex_weekly"
                 hide_key = channel_hide_pref_key(channel)
-                if not reset_notification_enabled(key, prefs) or (
-                    hide_key is not None and prefs.get(hide_key) is True
-                ):
+                if hide_key is not None and prefs.get(hide_key) is True:
                     continue
 
                 title, body = _message(language, notice)

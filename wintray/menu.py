@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-from menubar.prefs import QUOTA_THRESHOLD_PRESETS, RESET_NOTIFICATION_KEYS
+from menubar.prefs import QUOTA_THRESHOLD_PRESETS
 from usage_common.usage_lang import LANGUAGE_CHOICES
 
 type MenuSurface = Literal["panel", "tray"]
@@ -227,18 +227,6 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
                     surfaces=_BOTH,
                     checked_by="quota_notifications",
                     keep_menu_open=True,
-                ),
-                *(
-                    MenuCommand(
-                        key,
-                        "toggle_reset_notification",
-                        surfaces=_BOTH,
-                        checked_by="reset_notification",
-                        argument_name="key",
-                        argument_value=key,
-                        keep_menu_open=True,
-                    )
-                    for key in RESET_NOTIFICATION_KEYS
                 ),
                 MenuSeparator(_BOTH),
                 MenuCommand(

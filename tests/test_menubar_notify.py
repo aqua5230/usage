@@ -218,34 +218,6 @@ def test_simple_notification_uses_default_sound(monkeypatch: pytest.MonkeyPatch)
     assert len(sent) == 1
 
 
-def test_reset_notification_menu_saves_both_checks() -> None:
-    from menubar import app, menu
-    from menubar.prefs import RESET_NOTIFICATION_KEYS
-    from usage_common.prefs import _load_preferences
-
-    delegate = app.AppDelegate.alloc().initWithMock_interval_(True, 60)
-    delegate.language = "en"
-
-    def items() -> dict[str, Any]:
-        submenu = menu.build_quota_notifications_menu(delegate).submenu()
-        return {
-            str(item.representedObject()): item
-            for item in submenu.itemArray()
-            if item.action() == "toggleResetNotification:"
-        }
-
-    initial = items()
-    assert tuple(initial) == RESET_NOTIFICATION_KEYS
-    for key, item in initial.items():
-        assert item.title() == _t("en", key)
-        assert item.state() == 1
-        delegate.toggleResetNotification_(item)
-        assert item.state() == 0
-        assert _load_preferences()[key] is False
-    rebuilt = items()
-    assert all(item.state() == 0 for item in rebuilt.values())
-
-
 def test_mac_refresh_applies_panel_when_reset_notification_raises(
     monkeypatch: pytest.MonkeyPatch, quota_state: PopoverState
 ) -> None:
