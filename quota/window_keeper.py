@@ -196,7 +196,7 @@ def _ping_evidence(stdout: str) -> tuple[dict[str, Any], str | None]:
     """Pick the server's answer out of the ping's stream-json output.
 
     Returns the evidence to store and the reply text (``None`` when no result
-    event arrived), so failure messages keep showing text instead of JSON.
+    event carried any), so failure messages keep showing text instead of JSON.
     """
     evidence: dict[str, Any] = {"rate_limits": []}
     reply: str | None = None
@@ -216,7 +216,11 @@ def _ping_evidence(stdout: str) -> tuple[dict[str, Any], str | None]:
         elif kind == "result":
             evidence["is_error"] = message.get("is_error")
             evidence["model_usage"] = message.get("modelUsage")
-            reply = str(message.get("result") or "")
+            errors = message.get("errors")
+            text = message.get("result") or (
+                "; ".join(map(str, errors)) if isinstance(errors, list) else ""
+            )
+            reply = str(text) if text else None
     evidence["rate_limits"] = evidence["rate_limits"][-5:]
     return evidence, reply
 

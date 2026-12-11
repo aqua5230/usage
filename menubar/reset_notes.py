@@ -156,7 +156,7 @@ def update_codex_rows(
             reset_notifications.collect_credit_expiry(notices, credits, now)
     if not has_weekly:
         return rows
-    nearly_out = weekly.percent is not None and weekly.percent >= CREDIT_NOTE_PERCENT
+    nearly_out = row.percent is not None and row.percent >= CREDIT_NOTE_PERCENT
     noted = note_row(row, current, language, now, credits, account=account, nearly_out=nearly_out)
     return (session, noted) if row is weekly else (noted, weekly)
 
