@@ -194,6 +194,15 @@ headDisplay = 'flex';
 vm.runInContext('fitTitleNotes()', context);
 assert.equal(title.textContent, 'Weekly · 12/26');
 headRight = 140;
+// A usage reset is not about this week, so its note replaces the title.
+context.data.titleNoteStandalone = true;
+title.scrollWidth = 101;
+vm.runInContext('renderRow("codex", "weekly", data); fitTitleNotes()', context);
+assert.equal(title.textContent, 'Reset ends 12/26');
+title.scrollWidth = 102;
+vm.runInContext('fitTitleNotes()', context);
+assert.equal(title.textContent, '12/26');
+delete context.data.titleNoteStandalone;
 delete context.data.titleNote;
 vm.runInContext('renderRow("codex", "weekly", data); fitTitleNotes()', context);
 assert.equal(title.textContent, 'Weekly');

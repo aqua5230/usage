@@ -83,6 +83,7 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
             "titleNote": "",
             "titleNoteCompact": "",
             "titleNoteWarning": False,
+            "titleNoteStandalone": False,
         },
         "weekly": {
             "percent": 50.0,
@@ -99,6 +100,7 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
             "titleNote": "",
             "titleNoteCompact": "",
             "titleNoteWarning": False,
+            "titleNoteStandalone": False,
         },
         "groupName": "GEMINI MODELS",
         "groupSwitchable": False,
@@ -150,6 +152,7 @@ def test_state_payload_includes_available_grok_card_data() -> None:
         "titleNote",
         "titleNoteCompact",
         "titleNoteWarning",
+        "titleNoteStandalone",
     }
 
 

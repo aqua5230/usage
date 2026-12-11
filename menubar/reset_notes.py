@@ -40,19 +40,37 @@ def note_row(
             datetime.fromtimestamp(event.detected_at).date() == datetime.fromtimestamp(now).date()
         )
         title = compact if event.kind == "early_reset" and not same_day else _t(language, key)
-        return replace(row, title_note=title, title_note_compact=compact, title_note_warning=False)
+        return replace(
+            row,
+            title_note=title,
+            title_note_compact=compact,
+            title_note_warning=False,
+            title_note_standalone=False,
+        )
 
     expiries = credits.available(now) if credits is not None else ()
     if not expiries:
         if row.title_note or row.title_note_compact or row.title_note_warning:
-            return replace(row, title_note="", title_note_compact="", title_note_warning=False)
+            return replace(
+                row,
+                title_note="",
+                title_note_compact="",
+                title_note_warning=False,
+                title_note_standalone=False,
+            )
         return row
     first = min(expiries)
     expiring = first - now <= reset_notifications.EXPIRY_WARNING_SECONDS
     if not expiring and not nearly_out:
         # An unused reset is only worth a glance when it is about to expire or needed.
         if row.title_note or row.title_note_compact or row.title_note_warning:
-            return replace(row, title_note="", title_note_compact="", title_note_warning=False)
+            return replace(
+                row,
+                title_note="",
+                title_note_compact="",
+                title_note_warning=False,
+                title_note_standalone=False,
+            )
         return row
     if expiring:
         expiry = datetime.fromtimestamp(first)
@@ -65,12 +83,14 @@ def note_row(
                 language, "weekly_note_expiring_compact", date=f"{expiry.month}/{expiry.day}"
             ),
             title_note_warning=True,
+            title_note_standalone=True,
         )
     return replace(
         row,
         title_note=_t(language, "weekly_note_credits", n=len(expiries)),
         title_note_compact=_t(language, "weekly_note_credits_compact", n=len(expiries)),
         title_note_warning=False,
+        title_note_standalone=True,
     )
 
 
