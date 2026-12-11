@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 AGY_WINDOW_KEEPER_STATE_PATH = Path(os.path.expanduser("~/.usage/agy_window_keeper.json"))
 PING_COOLDOWN_SECONDS = 5 * 3600
 PING_TIMEOUT_SECONDS = 180
-AGY_MODEL = "gemini-3.8-flash-low"
+AGY_MODEL = "gemini-4-hydrogen-low"
 _AGY_BIN_FALLBACKS = (
     "~/.local/bin/agy",
     "~/AppData/Local/agy/bin/agy.exe",

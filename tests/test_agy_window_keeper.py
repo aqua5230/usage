@@ -332,7 +332,7 @@ def test_run_agy_ping_uses_verified_noninteractive_command(
         "-p",
         "ok",
         "--model",
-        "gemini-3.8-flash-low",
+        "gemini-4-hydrogen-low",
     ]
     assert captured["stdin"] is subprocess.DEVNULL
     assert captured["capture_output"] is True

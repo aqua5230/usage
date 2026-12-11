@@ -18,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Windows: the panel's settings menu stays open after you change a setting.** Turning on a switch or picking a language, tray icon or number mode used to close the menu, so changing several settings meant reopening it each time. The tick moves as soon as you click and is corrected once the setting is applied, or put back if applying it fails. Switching panels, Blog, Check for Updates and Report Issue still close the menu.
 
 ### Fixed
+- **Antigravity auto-start no longer spends your Claude and GPT quota.** The keeper asked Antigravity for Gemini 3.8 Flash (Low), which it no longer offers, so Antigravity fell back to your default model (for example Claude Sonnet 5.5 High) and the ping failed once that group's weekly quota ran out. It now uses Gemini 4 Hydrogen (Low), which counts against the Gemini group.
 - **Windows: closed animated panels no longer use CPU.** Closing the tray panel only hid its window, so the page still thought it was on screen and kept drawing its animations. With Snow Village, Phoenix or Plush Pals selected, usage kept using a third of a CPU core or more while the panel was closed. The panel now tells its web view when it is hidden, so animations stop until you open it again.
 
 ## [0.35.6] - 2026-12-09
