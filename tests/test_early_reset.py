@@ -1,0 +1,753 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import sys
+from dataclasses import replace
+from datetime import UTC, datetime
+from hashlib import sha256
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from loaders import agy_quota_probe, cache_quarantine, claude_usage, codex_reset_credits
+from loaders.agy_quota_probe import AgyQuotaGroup, AgyQuotaResult, AgyQuotaWindow, _probe_via_cli
+from loaders.claude_usage import PollOutcome, PollState, UsageSnapshot
+from menubar import agy, grok, muse, refresh, reset_notes, reset_notifications, state
+from panels.payload import _row_payload
+from quota import (
+    agy_window_keeper,
+    codex_window_keeper,
+    early_reset,
+    keeper_outcome,
+    model_registry,
+    quota_snapshot,
+    window_keeper,
+)
+from quota.burn_rate import BurnRateTracker
+from usage_common import service_status
+from wintray import app as wintray
+
+NOW = 1_800_000_000
+HOUR = 3600
+DAY = 24 * HOUR
+PREVIOUS = early_reset.WeeklyWindow(NOW + 2 * DAY)
+
+
+def test_first_observation_only_sets_boundary() -> None:
+    assert early_reset.observe(None, PREVIOUS.resets_at, NOW) == PREVIOUS
+
+
+def test_unknown_account_keeps_identity_for_later_switch() -> None:
+    previous = replace(PREVIOUS, account="a")
+    unknown = early_reset.observe(previous, previous.resets_at + DAY, NOW)
+    assert unknown is not None and unknown.account == "a"
+    switched = early_reset.observe(unknown, unknown.resets_at + DAY, NOW, account="b")
+    assert switched is not None and switched.event is None
+
+
+@pytest.mark.parametrize("key", ["claude", "codex", "agy:Gemini"])
+@pytest.mark.parametrize("change", [-DAY, 60, DAY])
+def test_first_changed_observation_after_account_switch_only_confirms_baseline(
+    key: str, change: int
+) -> None:
+    previous = replace(PREVIOUS, account="a")
+    switched = early_reset.observe(
+        previous, previous.resets_at, NOW, account="b", pending_on_account_change=True
+    )
+    assert switched is not None and switched.baseline_pending
+    early_reset.save_windows({key: switched})
+    confirmed = early_reset.observe(
+        early_reset.load_windows()[key], previous.resets_at + change, NOW + 1, account="b"
+    )
+    assert confirmed is not None
+    assert confirmed.resets_at == previous.resets_at + change
+    assert not confirmed.baseline_pending
+    assert confirmed.event is None
+    current = early_reset.observe(confirmed, confirmed.resets_at + DAY, NOW + 2, account="b")
+    assert current is not None and current.event == early_reset.ResetEvent("early_reset", NOW + 2)
+
+
+@pytest.mark.parametrize("source", ["claude", "codex", "agy"])
+@pytest.mark.parametrize("account", ["b", None])
+def test_old_account_event_is_hidden_without_new_weekly_time(
+    monkeypatch: pytest.MonkeyPatch, source: str, account: str | None
+) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    event = early_reset.ResetEvent("early_reset", NOW - 1)
+    key = "agy:Gemini" if source == "agy" else source
+    early_reset.save_windows({key: replace(PREVIOUS, event=event, account="a")})
+    panel = state._empty_state("en")
+    pending = reset_notifications.ResetNoticeBatch()
+    if source == "codex":
+        expiry = codex_reset_credits.ResetCredit(NOW + DAY, "credit")
+        current = codex_reset_credits.ResetCredits(NOW, (expiry,), account)
+        monkeypatch.setattr(
+            codex_reset_credits, "load", lambda **_: codex_reset_credits.CreditReading(current)
+        )
+        _, row = reset_notes.update_codex_rows(
+            (panel.codex_session, replace(panel.codex_weekly, resets_at=None)),
+            "en",
+            stale=False,
+            notices=pending,
+        )
+    else:
+        panel.agy_group_name = "Gemini"
+        quota = (
+            AgyQuotaResult([AgyQuotaGroup("Gemini", [], None, None)], "", account=account)
+            if source == "agy"
+            else None
+        )
+        claude = (
+            UsageSnapshot(None, None, 4, None, "", NOW, account_uuid=account)
+            if source == "claude"
+            else None
+        )
+        reset_notes.apply_other_notes(
+            panel, claude, agy.AgyRefreshResult(None, False, quota), pending
+        )
+        row = panel.agy_weekly if source == "agy" else panel.claude_weekly
+    assert row.title_note == ""
+    assert pending.ready() == []
+
+
+@pytest.mark.parametrize("cache_tag", ["a", None, "missing"])
+def test_claude_loader_passes_new_account_without_using_unverified_quota(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cache_tag: str | None
+) -> None:
+    status_path = tmp_path / "status.json"
+    config_path = tmp_path / "claude.json"
+    monkeypatch.setattr(claude_usage, "STATUS_FILE", str(status_path))
+    monkeypatch.setattr(claude_usage, "_claude_json_file", lambda: str(config_path))
+    monkeypatch.setattr(claude_usage, "time", SimpleNamespace(time=lambda: NOW))
+    status_path.write_text(
+        json.dumps(
+            {
+                "_rate_limits_account_uuid": "a",
+                "rate_limits": {"seven_day": {"used_percentage": 30, "resets_at": NOW + DAY}},
+            }
+        )
+    )
+    config: dict[str, object] = {"oauthAccount": {"accountUuid": "b"}}
+    if cache_tag != "missing":
+        config["cachedUsageUtilization"] = {
+            "accountUuid": cache_tag,
+            "fetchedAtMs": NOW * 1000,
+            "utilization": {
+                "seven_day": {
+                    "utilization": 30,
+                    "resets_at": datetime.fromtimestamp(NOW + DAY, UTC).isoformat(),
+                }
+            },
+        }
+    config_path.write_text(json.dumps(config))
+
+    outcome = asyncio.run(claude_usage.ClaudeUsageClient().fetch_once())
+    assert outcome.state == PollState.LOADING
+    assert outcome.snapshot is None
+    assert outcome.account == "b"
+
+
+@pytest.mark.parametrize(
+    ("change", "now", "stale", "expected_kind"),
+    [
+        (DAY, NOW, False, "early_reset"),
+        (1801, NOW, False, "early_reset"),
+        (1800, NOW, False, None),
+        (1, NOW, False, None),
+        (DAY, PREVIOUS.resets_at - 1800, False, None),
+        (DAY, PREVIOUS.resets_at, False, None),
+        (DAY, NOW, True, None),
+        (0, NOW, False, None),
+        (-DAY, NOW, False, None),
+        (-3 * DAY, NOW, False, None),
+        (DAY, PREVIOUS.resets_at + DAY, False, None),
+    ],
+)
+def test_observation_rules(change: int, now: float, stale: bool, expected_kind: str | None) -> None:
+    new_reset = PREVIOUS.resets_at + change
+    current = early_reset.observe(PREVIOUS, new_reset, now, stale=stale)
+    assert current is not None
+    if expected_kind is not None:
+        assert current.event == early_reset.ResetEvent("early_reset", now)
+    else:
+        assert current.event is None
+    assert current.resets_at == (
+        new_reset if not stale and new_reset > max(now, PREVIOUS.resets_at) else PREVIOUS.resets_at
+    )
+
+
+def test_old_session_does_not_rewind_boundary_or_replay_event() -> None:
+    current = early_reset.observe(PREVIOUS, PREVIOUS.resets_at + DAY, NOW)
+    assert current is not None
+    assert early_reset.observe(current, PREVIOUS.resets_at, NOW + 1) == current
+    assert early_reset.observe(current, current.resets_at, NOW + 2) == current
+    assert current.active_event(NOW + DAY - 1) == current.event
+    assert current.active_event(NOW + DAY) is None
+
+
+def test_saved_events_and_boundaries_survive_reload() -> None:
+    current = early_reset.observe(
+        PREVIOUS, PREVIOUS.resets_at + DAY, NOW, account="one", credit_used=True
+    )
+    assert current == early_reset.WeeklyWindow(
+        PREVIOUS.resets_at + DAY, early_reset.ResetEvent("credit_used", NOW), "one"
+    )
+    early_reset.save_windows({"codex": current, "claude": PREVIOUS})
+    assert json.loads(early_reset.STATE_PATH.read_text())["schema_version"] == 1
+    assert early_reset.load_windows() == {"codex": current, "claude": PREVIOUS}
+
+
+def test_old_weekly_state_is_ignored_without_quarantine() -> None:
+    early_reset.STATE_PATH.parent.mkdir()
+    early_reset.STATE_PATH.write_text(
+        json.dumps({"schema_version": 2, "windows": {"codex": {"resets_at": PREVIOUS.resets_at}}})
+    )
+    assert early_reset.load_windows() == {}
+    assert early_reset.STATE_PATH.exists()
+    assert not cache_quarantine.QUARANTINE_DIR.exists()
+
+
+def test_codex_records_credit_id_disappearance_before_weekly_jump(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = NOW
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: now))
+    monkeypatch.setattr(
+        codex_reset_credits, "time", SimpleNamespace(time=lambda: now, monotonic=lambda: now)
+    )
+    expiry = NOW + 5 * DAY
+    first = codex_reset_credits.ResetCredit(expiry, "used")
+    replacement = codex_reset_credits.ResetCredit(expiry, "new")
+    readings = iter([(first,), (replacement,), (replacement,)])
+    monkeypatch.setattr(
+        codex_reset_credits,
+        "probe",
+        lambda: codex_reset_credits.ResetCredits(now, next(readings), "a"),
+    )
+    codex_reset_credits.load(force=True)  # Seed the cache with the last successful probe.
+    panel = state._empty_state("en")
+    weekly = replace(panel.codex_weekly, resets_at=PREVIOUS.resets_at)
+    reset_notes.update_codex_rows((panel.codex_session, weekly), "en", stale=False)
+    now += HOUR
+    codex_reset_credits.load(force=True)  # A periodic probe sees the ID disappear.
+    now += 60
+    jittered = replace(weekly, resets_at=PREVIOUS.resets_at + 60)
+    reset_notes.update_codex_rows((panel.codex_session, jittered), "en", stale=False)
+    now += HOUR
+    weekly = replace(weekly, resets_at=PREVIOUS.resets_at + DAY)
+    _, noted = reset_notes.update_codex_rows((panel.codex_session, weekly), "en", stale=False)
+    assert noted.title_note == "Reset used"
+    assert early_reset.load_windows()["codex"].event == early_reset.ResetEvent("credit_used", now)
+
+
+@pytest.mark.parametrize(
+    ("old_expiry", "next_account", "use_detected", "kind"),
+    [
+        (NOW + DAY, "a", NOW + 1, "credit_used"),
+        (NOW + DAY, "a", NOW - 1, "credit_used"),
+        (NOW + DAY, "a", NOW + HOUR - DAY, "credit_used"),
+        (NOW + DAY, "a", NOW + HOUR - DAY - 1, "early_reset"),
+        (NOW + 1, "a", NOW + 1, "early_reset"),
+        (NOW + DAY, "b", NOW + 1, "early_reset"),
+    ],
+)
+def test_codex_jump_only_counts_same_account_credits_spent_within_24_hours(
+    monkeypatch: pytest.MonkeyPatch,
+    old_expiry: int,
+    next_account: str,
+    use_detected: int,
+    kind: str,
+) -> None:
+    now = use_detected
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: now))
+    monkeypatch.setattr(
+        codex_reset_credits, "time", SimpleNamespace(time=lambda: now, monotonic=lambda: now)
+    )
+    early_reset.save_windows({"codex": replace(PREVIOUS, account="a")})
+    readings = iter(
+        [
+            codex_reset_credits.ResetCredits(
+                use_detected - 10, (codex_reset_credits.ResetCredit(old_expiry, "a"),), "a"
+            ),
+            codex_reset_credits.ResetCredits(use_detected, (), next_account),
+            codex_reset_credits.ResetCredits(NOW + HOUR, (), "a"),
+        ]
+    )
+    monkeypatch.setattr(codex_reset_credits, "probe", lambda: next(readings))
+    codex_reset_credits.load(force=True)
+    codex_reset_credits.load(force=True)
+    now = NOW + HOUR
+    base = state._empty_state("en")
+    weekly = replace(base.codex_weekly, resets_at=PREVIOUS.resets_at + DAY)
+    notices = reset_notifications.ResetNoticeBatch()
+    session_result, weekly_result = reset_notes.update_codex_rows(
+        (base.codex_session, weekly), "en", stale=False, notices=notices
+    )
+    event = early_reset.load_windows()["codex"].event
+    assert event is not None and event.kind == kind
+    assert session_result is base.codex_session
+    assert weekly_result.title_note == ("Reset used" if kind == "credit_used" else "Reset early")
+    if kind == "credit_used":
+        assert notices.ready() == []
+    else:
+        assert notices.ready() == [reset_notifications.EarlyResetNotice("codex", now, None)]
+
+
+def test_codex_rollover_is_not_early_and_needs_no_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    at_reset = PREVIOUS.resets_at
+    early_reset.save_windows({"codex": PREVIOUS})
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: at_reset))
+    forced: list[bool] = []
+
+    def read(*, force: bool) -> codex_reset_credits.CreditReading:
+        forced.append(force)
+        return codex_reset_credits.CreditReading(None)
+
+    monkeypatch.setattr(codex_reset_credits, "load", read)
+    base = state._empty_state("en")
+    weekly = replace(base.codex_weekly, resets_at=at_reset + DAY)
+    rows = (base.codex_session, weekly)
+    assert reset_notes.update_codex_rows(rows, "en", stale=True) == rows
+    assert early_reset.load_windows()["codex"] == PREVIOUS
+    assert reset_notes.update_codex_rows(rows, "en", stale=False) == rows
+    rolled = early_reset.load_windows()["codex"]
+    assert rolled.event is None and not rolled.baseline_pending
+    assert rolled.resets_at == at_reset + DAY
+    # A window that ran its course needs no fresh read: it cannot have reset early.
+    assert forced == [False, False]
+
+
+def test_codex_account_switch_clears_event_and_rebases(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    base = state._empty_state("en")
+    start = PREVIOUS.resets_at
+    forced: list[bool] = []
+    account_id = "a"
+
+    def read(*, force: bool) -> codex_reset_credits.CreditReading:
+        forced.append(force)
+        current = codex_reset_credits.ResetCredits(NOW, (), account_id)
+        return codex_reset_credits.CreditReading(current, fresh=True)
+
+    monkeypatch.setattr(codex_reset_credits, "load", read)
+    for account_id, resets, note in [
+        ("a", start, ""),
+        ("a", start + DAY, "Reset early"),
+        ("b", start + 2 * DAY, ""),
+        ("a", start + DAY, ""),
+        ("a", start + 2 * DAY, ""),
+        ("a", start + 3 * DAY, "Reset early"),
+    ]:
+        weekly = replace(base.codex_weekly, resets_at=resets)
+        _, noted = reset_notes.update_codex_rows((base.codex_session, weekly), "en", stale=False)
+        current = early_reset.load_windows()["codex"]
+        assert (current.account, current.resets_at, noted.title_note) == (account_id, resets, note)
+    assert forced == [False, True, True, False, False, True]
+
+
+@pytest.mark.parametrize("cached_account", ["a", "b", None])
+def test_codex_failed_forced_read_only_sets_pending_baseline(
+    monkeypatch: pytest.MonkeyPatch, cached_account: str | None
+) -> None:
+    early_reset.save_windows({"codex": replace(PREVIOUS, account="a")})
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+
+    def read(*, force: bool) -> codex_reset_credits.CreditReading:
+        assert force
+        cached = (
+            codex_reset_credits.ResetCredits(NOW, (), cached_account)
+            if cached_account is not None
+            else None
+        )
+        return codex_reset_credits.CreditReading(cached)
+
+    monkeypatch.setattr(codex_reset_credits, "load", read)
+    base = state._empty_state("en")
+    weekly = replace(base.codex_weekly, resets_at=PREVIOUS.resets_at + DAY)
+    notices = reset_notifications.ResetNoticeBatch()
+    _, noted = reset_notes.update_codex_rows(
+        (base.codex_session, weekly), "en", stale=False, notices=notices
+    )
+    assert noted.title_note == ""
+    assert notices.ready() == []
+    assert early_reset.load_windows()["codex"] == early_reset.WeeklyWindow(
+        PREVIOUS.resets_at + DAY, account="a", baseline_pending=True
+    )
+
+
+def test_full_agy_fallback_does_not_observe_sliding_weekly_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = NOW
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: now))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    monkeypatch.setattr(agy_quota_probe, "_weekly_reset_times", set())
+    monkeypatch.setattr(agy_quota_probe, "_seconds_until", lambda _: 7 * DAY)
+    panel = state._empty_state("en")
+
+    def refresh(fraction: float) -> None:
+        resets_at = datetime.fromtimestamp(now + 7 * DAY, UTC).isoformat()
+        group = agy_quota_probe._gemini_group_from_models(
+            {
+                "models": {
+                    "gemini-pro": {
+                        "quotaInfo": {"remainingFraction": fraction, "resetTime": resets_at}
+                    }
+                }
+            }
+        )
+        assert group is not None and group.weekly is not None
+        panel.agy_group_name = group.name
+        quota = AgyQuotaResult([group], "", account="a")
+        notices = reset_notifications.ResetNoticeBatch()
+        reset_notes.apply_other_notes(
+            panel, None, agy.AgyRefreshResult(None, False, quota), notices
+        )
+        assert notices.ready() == []
+        assert panel.agy_weekly.title_note == ""
+
+    refresh(1)
+    assert early_reset.load_windows() == {}
+    now += 31 * 60
+    refresh(0.9)
+    windows = early_reset.load_windows()
+    assert windows[f"agy:{panel.agy_group_name}"].resets_at == now + 7 * DAY
+    for _ in range(2):
+        now += 31 * 60
+        refresh(1)
+        assert early_reset.load_windows() == windows
+
+
+@pytest.mark.parametrize("use_uuid", [True, False])
+def test_claude_account_switch_clears_event_and_rebases(
+    monkeypatch: pytest.MonkeyPatch, use_uuid: bool
+) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    base = state._empty_state("en")
+    agy_result = agy.AgyRefreshResult(None, True)
+    start = PREVIOUS.resets_at
+    for account, resets, note in [
+        ("a", start, ""),
+        ("a", start + DAY, "Reset early"),
+        ("b", start + 2 * DAY, ""),
+        ("a", start + DAY, ""),
+        ("a", start + 2 * DAY, "Reset early"),
+    ]:
+        snapshot = UsageSnapshot(
+            None,
+            None,
+            10,
+            resets,
+            "",
+            NOW,
+            account_uuid=account if use_uuid else None,
+            org="shared-org" if use_uuid else account,
+        )
+        reset_notes.apply_other_notes(base, snapshot, agy_result)
+        current = early_reset.load_windows()["claude"]
+        assert (current.account, current.resets_at, base.claude_weekly.title_note) == (
+            account,
+            resets,
+            note,
+        )
+
+
+def test_agy_account_switch_clears_event_and_rebases(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/test/agy")
+    monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", _probe_via_cli)
+    monkeypatch.setattr(agy_quota_probe, "_cli_retry_after_monotonic", 0.0)
+    monkeypatch.setattr(agy_quota_probe, "_CLI_LOG_PATH", tmp_path / "agy.log")
+    monkeypatch.setattr(
+        agy_quota_probe, "_resolve_access_token", lambda _: pytest.fail("must use local credential")
+    )
+    base = state._empty_state("en")
+    base.agy_group_name = "GEMINI MODELS"
+    start = PREVIOUS.resets_at
+    for index, (refresh_token, resets, note) in enumerate(
+        [
+            ("fake-refresh-a", start, ""),
+            ("fake-refresh-a", start + DAY, "Reset early"),
+            ("fake-refresh-b", start + 2 * DAY, ""),
+            ("fake-refresh-a", start + DAY, ""),
+            ("fake-refresh-a", start + 2 * DAY, "Reset early"),
+        ]
+    ):
+        access_token = f"fake-access-{index}"
+        fetched = datetime.fromtimestamp(NOW, UTC).isoformat()
+        window = AgyQuotaWindow(60, "48h", 2880, datetime.fromtimestamp(resets, UTC).isoformat())
+        result = AgyQuotaResult([AgyQuotaGroup(base.agy_group_name, [], window, None)], fetched)
+        monkeypatch.setattr(
+            agy_quota_probe,
+            "_read_stored_token",
+            lambda refresh_token=refresh_token, access_token=access_token: {
+                "refresh_token": refresh_token,
+                "access_token": access_token,
+            },
+        )
+        monkeypatch.setattr(agy_quota_probe, "_run_usage_command", lambda *_, result=result: result)
+        quota = agy_quota_probe.load_quota(max_age_minutes=-1)
+        expected_account = sha256(refresh_token.encode()).hexdigest()[:16]
+        assert quota is not None and quota.account == expected_account
+        assert agy_quota_probe._read_cache() == quota
+        assert refresh_token not in agy_quota_probe.CACHE_PATH.read_text()
+        assert access_token not in agy_quota_probe.CACHE_PATH.read_text()
+        reset_notes.apply_other_notes(base, None, agy.AgyRefreshResult(None, False, quota))
+        current = early_reset.load_windows()["agy:GEMINI MODELS"]
+        assert (current.account, current.resets_at, base.agy_weekly.title_note) == (
+            expected_account,
+            resets,
+            note,
+        )
+
+
+@pytest.mark.parametrize(
+    "platform",
+    [
+        pytest.param(
+            "macos", marks=pytest.mark.skipif(sys.platform != "darwin", reason="requires PyObjC")
+        ),
+        "windows",
+    ],
+)
+@pytest.mark.parametrize("debug", ["0", "1"])
+def test_reset_note_errors_leave_refresh_rows_intact(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, platform: str, debug: str
+) -> None:
+    monkeypatch.setenv("USAGE_DEBUG", debug)
+    base = state._empty_state("en")
+    codex_weekly = replace(base.codex_weekly, percent=25.0)
+    agy_weekly = replace(base.agy_weekly, percent=60.0)
+    rows = (base.codex_session, codex_weekly)
+    projection = agy.AgyQuotaProjection("Gemini", base.agy_session, agy_weekly, None, None)
+    monkeypatch.setattr(
+        agy, "load_refresh_result", lambda *_: agy.AgyRefreshResult(projection, False)
+    )
+    monkeypatch.setattr(grok, "load_refresh_result", lambda *_: grok.GrokRefreshResult(None, True))
+    monkeypatch.setattr(
+        muse, "load_refresh_result", lambda *_, **__: muse.MuseRefreshResult(None, True)
+    )
+    monkeypatch.setattr(keeper_outcome, "notify_failures", lambda *_: None)
+    for keeper in (window_keeper, agy_window_keeper, codex_window_keeper):
+        monkeypatch.setattr(keeper, "maybe_ping", lambda *_: None)
+    failures: list[str] = []
+
+    def fail_codex(*args: object, **kwargs: object) -> None:
+        failures.append("codex")
+        raise RuntimeError("cannot annotate Codex")
+
+    def fail_other(*args: object, **kwargs: object) -> None:
+        failures.append("other")
+        raise RuntimeError("cannot annotate Claude and agy")
+
+    async def fetch() -> PollOutcome:
+        return PollOutcome(PollState.SUCCESS, UsageSnapshot(None, None, 45, NOW + DAY, "", NOW))
+
+    monkeypatch.setattr(reset_notes, "update_codex_rows", fail_codex)
+    monkeypatch.setattr(reset_notes, "apply_other_notes", fail_other)
+    if platform == "macos":
+        monkeypatch.setattr(
+            refresh,
+            "get_service_status",
+            lambda config: service_status.ServiceStatus(
+                config.service_name, False, "operational", "", "cache"
+            ),
+        )
+        monkeypatch.setattr(quota_snapshot, "write_snapshot", lambda: None)
+        monkeypatch.setattr(model_registry, "update", lambda **_: None)
+        delegate = SimpleNamespace(
+            mock=False,
+            language="en",
+            latest_state=base,
+            tracker=SimpleNamespace(group=lambda: 0),
+            burn_rate_trackers={
+                "claude_session": BurnRateTracker(),
+                "claude_weekly": BurnRateTracker(),
+            },
+            _history_load_error_key=None,
+            _load_codex_refresh_result=lambda: {"codex_rows": rows, "codex_5h_pct": None},
+            _load_history_entries=lambda: [],
+            _fetch=fetch,
+        )
+        result = refresh.build_result(delegate, refresh.load_sources(delegate))["state"]
+    else:
+        controller = wintray._WindowsTrayController(mock=False, interval=60)
+        controller.language = "en"
+        monkeypatch.setattr(state, "codex_rows", lambda **_: (rows, None, "codex", None, None))
+        monkeypatch.setattr(
+            controller, "_history_source_scan", lambda: state.HistorySourceScan((), (), ())
+        )
+        monkeypatch.setattr(
+            controller, "_load_entries", lambda _scan: wintray._RefreshData([], None)
+        )
+        monkeypatch.setattr(controller, "_fetch", fetch)
+        monkeypatch.setattr(controller, "_service_statuses", lambda: ())
+        result = controller._build_state()
+
+    assert failures == ["codex", "other"]
+    assert result.codex_weekly == codex_weekly
+    assert result.agy_weekly == agy_weekly
+    assert result.claude_weekly.percent == 45.0
+    assert result.claude_weekly.title_note == ""
+    warnings = [
+        record for record in caplog.records if "reset notes refresh failed" in record.message
+    ]
+    assert len(warnings) == (2 if debug == "1" else 0)
+    assert all(record.exc_info for record in warnings)
+
+
+def test_weekly_note_priority_and_payload() -> None:
+    now = datetime(2026, 12, 24, 10).timestamp()
+    soon = int(datetime(2026, 12, 26, 10).timestamp())
+    later = int(now + 4 * DAY)
+    credits = codex_reset_credits.ResetCredits(
+        now, (codex_reset_credits.ResetCredit(later), codex_reset_credits.ResetCredit(soon))
+    )
+    row = state._empty_state("en").codex_weekly
+    event = early_reset.WeeklyWindow(now + DAY, early_reset.ResetEvent("early_reset", now))
+
+    def note_values(noted: state.QuotaRowState) -> list[object]:
+        payload = _row_payload(noted)
+        return [payload[key] for key in ("titleNote", "titleNoteCompact", "titleNoteWarning")]
+
+    assert note_values(reset_notes.note_row(row, event, "en", now, credits)) == [
+        "Reset early",
+        "Early",
+        False,
+    ]
+    assert note_values(reset_notes.note_row(row, event, "en", now + DAY, credits)) == [
+        "Reset ends 12/26",
+        "12/26",
+        True,
+    ]
+    assert note_values(reset_notes.note_row(row, None, "en", soon, credits)) == [
+        "Reset ends 12/28",
+        "12/28",
+        True,
+    ]
+    assert note_values(
+        reset_notes.note_row(
+            row,
+            None,
+            "en",
+            now,
+            codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
+        )
+    ) == ["1 reset", "+1", False]
+    assert note_values(reset_notes.note_row(row, None, "en", later, credits)) == ["", "", False]
+    assert note_values(reset_notes.note_row(row, None, "en", now - DAY, credits)) == [
+        "Reset ends 12/26",
+        "12/26",
+        True,
+    ]
+
+
+def test_yesterday_early_reset_uses_short_wording() -> None:
+    detected = datetime(2026, 12, 24, 23, 50).timestamp()
+    now = detected + 20 * 60
+    row = state._empty_state("zh-TW").claude_weekly
+    window = early_reset.WeeklyWindow(now + DAY, early_reset.ResetEvent("early_reset", detected))
+    assert reset_notes.note_row(row, window, "zh-TW", detected).title_note == "今天提早重置"
+    assert reset_notes.note_row(row, window, "zh-TW", now).title_note == "提早重置"
+
+
+def test_agy_pools_independent_and_carried_samples_ignored(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def iso(timestamp: float) -> str:
+        return datetime.fromtimestamp(timestamp, UTC).isoformat()
+
+    def group(name: str, resets: float, *, carried: bool = False) -> AgyQuotaGroup:
+        weekly = AgyQuotaWindow(60.0, "48h", 2880, resets_at=iso(resets))
+        return AgyQuotaGroup(name, [], weekly, None, iso(NOW - HOUR) if carried else None)
+
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    monkeypatch.setattr(agy, "time", SimpleNamespace(time=lambda: NOW))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    base = state._empty_state("en")
+    gems = "GEMINI MODELS"
+    argon = "GEMINI 4 ARGON"
+    claude_gpt = "CLAUDE AND GPT MODELS"
+    base.agy_group_name = gems
+    start = PREVIOUS.resets_at
+    initial = AgyQuotaResult(
+        [group(gems, start), group(argon, start + HOUR), group(claude_gpt, start)], iso(NOW)
+    )
+    claude_initial = UsageSnapshot(None, None, 10, start, "", NOW)
+    reset_notes.apply_other_notes(base, claude_initial, agy.AgyRefreshResult(None, False, initial))
+    assert len(early_reset.load_windows()) == 4
+    assert base.agy_weekly.title_note == ""
+    assert base.claude_weekly.title_note == ""
+
+    updated = AgyQuotaResult(
+        [
+            group(gems, start + DAY),
+            group(argon, start + DAY),
+            group(claude_gpt, start + DAY, carried=True),
+        ],
+        iso(NOW),
+        carried_groups=frozenset({argon}),
+    )
+    claude_stale = replace(claude_initial, weekly_reset_at=start + DAY, is_stale=True)
+    reset_notes.apply_other_notes(base, claude_stale, agy.AgyRefreshResult(None, False, updated))
+    assert base.claude_weekly.title_note == ""
+    assert base.agy_weekly.title_note == "Reset early"
+    assert base.agy_session.title_note == ""
+    windows = early_reset.load_windows()
+    assert windows[f"agy:{claude_gpt}"] == PREVIOUS
+    assert windows[f"agy:{argon}"] == early_reset.WeeklyWindow(start + HOUR)
+    assert windows["claude"] == PREVIOUS
+
+    monkeypatch.setattr(agy, "_last_quota", updated)
+    monkeypatch.setattr(agy, "_agy_quota_group", lambda: "argon")
+    projection = agy.reproject_cached_quota("en", {})
+    assert projection is not None
+    assert projection.weekly.title_note == ""
+    monkeypatch.setattr(agy, "_agy_quota_group", lambda: "gemini")
+    projection = agy.reproject_cached_quota("en", {})
+    assert projection is not None
+    assert projection.weekly.title_note == "Reset early"
+
+
+def test_reliable_account_switch_needs_no_confirmation() -> None:
+    """Claude and agy report the signed-in account, so its time is trusted at once."""
+    previous = replace(PREVIOUS, account="a")
+    switched = early_reset.observe(previous, previous.resets_at + DAY, NOW, account="b")
+    assert switched is not None and not switched.baseline_pending and switched.event is None
+    current = early_reset.observe(switched, switched.resets_at + DAY, NOW + 1, account="b")
+    assert current is not None and current.event == early_reset.ResetEvent("early_reset", NOW + 1)
+
+
+def test_codex_failed_read_at_rollover_does_not_swallow_next_early_reset(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    at_reset = PREVIOUS.resets_at
+    early_reset.save_windows({"codex": replace(PREVIOUS, account="a")})
+    clock = {"now": at_reset}
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: clock["now"]))
+    fresh = {"ok": False}
+
+    def read(*, force: bool) -> codex_reset_credits.CreditReading:
+        if not fresh["ok"]:
+            return codex_reset_credits.CreditReading(None)
+        current = codex_reset_credits.ResetCredits(clock["now"], (), "a")
+        return codex_reset_credits.CreditReading(current, fresh=True)
+
+    monkeypatch.setattr(codex_reset_credits, "load", read)
+    base = state._empty_state("en")
+    rolled = replace(base.codex_weekly, resets_at=at_reset + 7 * DAY)
+    reset_notes.update_codex_rows((base.codex_session, rolled), "en", stale=False)
+    assert not early_reset.load_windows()["codex"].baseline_pending
+    clock["now"] = at_reset + DAY
+    fresh["ok"] = True
+    early = replace(base.codex_weekly, resets_at=at_reset + 9 * DAY)
+    reset_notes.update_codex_rows((base.codex_session, early), "en", stale=False)
+    event = early_reset.load_windows()["codex"].event
+    assert event is not None and event.kind == "early_reset"

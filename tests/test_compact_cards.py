@@ -63,7 +63,7 @@ def test_compact_toggle_and_render() -> None:
     toggle = source.split("      const visibleQuotaCards =", 1)[1].split("      applyCardOrder", 1)[
         0
     ]
-    render = source.split("    function renderRow(", 1)[1].split("    function isCriticalRow", 1)[0]
+    render = source.split("    const titleNotes", 1)[1].split("    function isCriticalRow", 1)[0]
     result = subprocess.run(
         [
             node,
@@ -74,24 +74,41 @@ const vm = require('node:vm');
 const classes = new Set();
 const nodes = Object.fromEntries(['.row-title', '.percent', '.reset', '.fill'].map(k =>
   [k, {style: {}, dataset: {}}]));
+let headDisplay = 'flex';
+let headRight = 140;
+const head = {getBoundingClientRect: () => ({right: headRight})};
+nodes['.row-head'] = head;
 const rowEl = {dataset: {rowReady: 'true'}, closest: () => ({}),
   querySelector: k => nodes[k]};
 let hasCards = true;
+let textRects = [];
+let zoomChanged;
+let titleFrame;
+const listeners = {};
+const title = nodes['.row-title'];
+Object.assign(title, {scrollWidth: 100, clientWidth: 100});
+nodes['.percent'].getBoundingClientRect = () => ({left: 100, right: 120, top: 0, bottom: 20});
 const context = vm.createContext({
   QUOTA_CARD_IDS: ['claude', 'codex', 'agy', 'grok', 'muse'],
-  root: {classList: {toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
+  root: {style: {}, classList: {toggle: (key, on) => on ? classes.add(key) : classes.delete(key),
     contains: key => classes.has(key)}},
   document: {querySelector: selector => selector.includes('[data-row=')
-    ? rowEl : hasCards ? {} : null},
-  getComputedStyle: () => ({getPropertyValue: () => 'red'}),
+    ? rowEl : hasCards ? {} : null, querySelectorAll: () => [],
+    createRange: () => ({selectNodeContents() {}, getClientRects: () => textRects})},
+  getComputedStyle: el => ({
+    getPropertyValue: () => 'red', display: el === head ? headDisplay : 'block',
+  }),
   window: {PanelHooks: {
     accentFallback: () => 'red', percentColor: (accent) => accent, applyFillVisual() {},
-  }},
+  }, addEventListener: (event, callback) => listeners[event] = callback},
+  ResizeObserver: class { observe() {} },
+  MutationObserver: class { constructor(callback) { zoomChanged = callback; } observe() {} },
+  requestAnimationFrame: callback => { titleFrame = callback; return 1; },
   colorFor: () => 'red', labels: () => ({session: 'Session'}), t: key => key,
 });
 const toggle = 'function toggle(state) { const visibleQuotaCards =' + process.argv[1] + '}';
 vm.runInContext(toggle, context);
-vm.runInContext('function renderRow(' + process.argv[2], context);
+vm.runInContext('const titleNotes' + process.argv[2], context);
 for (const hidden of ['Claude', 'Codex', 'Agy', 'Grok', 'Muse']) {
   context.state = {};
   vm.runInContext('toggle(state)', context);
@@ -122,6 +139,65 @@ for (const compact of [true, false, true]) {
     assert.equal(nodes['.percent'].textContent, 'unavailable');
   }
 }
+context.data = {
+  title: 'Weekly', titleNote: 'Reset ends 12/26', titleNoteCompact: '12/26',
+  titleNoteWarning: true,
+};
+vm.runInContext('renderRow("codex", "weekly", data); fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · Reset ends 12/26');
+title.scrollWidth = 102;
+vm.runInContext('fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · 12/26');
+assert.equal(title.dataset.noteWarning, 'true');
+title.scrollWidth = 101;
+vm.runInContext('toggle({hideGrok:true,hideMuse:true}); fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · Reset ends 12/26');
+for (const rects of [
+  [{left: 15, right: 105, top: 0, bottom: 15}],
+  [{left: 15, right: 70, top: 0, bottom: 15}, {left: 15, right: 70, top: 17, bottom: 32}],
+]) {
+  textRects = rects;
+  listeners.resize();
+  titleFrame();
+  assert.equal(title.textContent, 'Weekly · 12/26');
+}
+textRects = [];
+title.scrollWidth = 102;
+listeners.resize();
+titleFrame();
+assert.equal(title.textContent, 'Weekly · 12/26');
+title.scrollWidth = 101;
+context.root.style.zoom = '1.1';
+zoomChanged();
+titleFrame();
+assert.equal(title.textContent, 'Weekly · Reset ends 12/26');
+// Win95 keeps both siblings on one line. The title fits and does not touch
+// the percentage, but the long note pushes the percentage past the row.
+textRects = [{left: 15, right: 132, top: 0, bottom: 15}];
+nodes['.percent'].getBoundingClientRect = () => ({
+  left: 135, right: 176, top: 0, bottom: 20,
+});
+vm.runInContext('fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · 12/26');
+nodes['.percent'].getBoundingClientRect = () => ({
+  left: 135, right: 141, top: 0, bottom: 20,
+});
+vm.runInContext('fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · Reset ends 12/26');
+// Sketchbook and Heart Monitor lay the head out with display: contents, which
+// measures as an empty box; that must not force the short note.
+headDisplay = 'contents';
+headRight = 0;
+vm.runInContext('fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · Reset ends 12/26');
+headDisplay = 'flex';
+vm.runInContext('fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly · 12/26');
+headRight = 140;
+delete context.data.titleNote;
+vm.runInContext('renderRow("codex", "weekly", data); fitTitleNotes()', context);
+assert.equal(title.textContent, 'Weekly');
+assert.equal(title.dataset.noteWarning, undefined);
 """,
             toggle,
             render,

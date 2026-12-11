@@ -220,6 +220,9 @@
     document.head.appendChild(switchHostStyle);
     const compactCardsStyle = document.createElement("style");
     compactCardsStyle.textContent = `
+      .row-title[data-note-warning="true"] {
+        color: var(--warning, #ff9500);
+      }
       html.compact-cards .card:is([data-card="claude"], [data-card="codex"], [data-card="agy"], [data-card="grok"], [data-card="muse"]) {
         padding: 9px 13px 10px;
         min-height: 0;
@@ -485,6 +488,7 @@
           document.body.append(dim, frame);
           frame.append(card);
           card.style.zoom = String(zoom);
+          queueTitleFit();
           card.classList.add("hold");
           // Only the motion between layouts uses a transform. The resting card has no transform.
           const animateFrom = (from, effectiveZoom) => {
@@ -517,6 +521,7 @@
             frame.replaceWith(card);
             card.classList.remove("hold");
             card.style.zoom = "";
+            queueTitleFit();
             setTimeout(() => dim.remove(), 300);
             if (!still) await animateFrom(current, z).finished;
             resolve();
@@ -950,11 +955,77 @@
       return percent >= 80 ? cssVar("--danger") : fallback;
     }
 
+    const titleNotes = new Map();
+    const titleFitWidths = new WeakMap();
+    let titleFitFrame = null;
+
+    function setRowTitle(title, text) {
+      if (title.textContent !== text) title.textContent = text;
+    }
+
+    function titleOverflows(title, percent, head) {
+      if (title.scrollWidth > title.clientWidth + 1) return true;
+      const percentBox = percent.getBoundingClientRect();
+      // A display: contents head has no box of its own to compare against.
+      if (head && getComputedStyle(head).display !== "contents"
+        && percentBox.right > head.getBoundingClientRect().right + 1) return true;
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const textRects = Array.from(range.getClientRects());
+      return textRects.some((rect) =>
+        Math.abs(rect.top - textRects[0].top) > 1
+        || (rect.left < percentBox.right && rect.right > percentBox.left
+          && rect.top < percentBox.bottom && rect.bottom > percentBox.top)
+      );
+    }
+
+    function fitTitleNotes() {
+      for (const [title, note] of titleNotes) {
+        const { base, long, short, percent, head } = note;
+        setRowTitle(title, `${base} · ${long}`);
+        if (long !== short && titleOverflows(title, percent, head)) {
+          setRowTitle(title, `${base} · ${short}`);
+        }
+      }
+    }
+
+    function queueTitleFit() {
+      if (titleNotes.size === 0 || titleFitFrame !== null) return;
+      titleFitFrame = requestAnimationFrame(() => {
+        titleFitFrame = null;
+        fitTitleNotes();
+      });
+    }
+
+    const titleFitResize = new ResizeObserver((entries) => {
+      for (const { target, contentRect } of entries) {
+        if (titleFitWidths.get(target) !== contentRect.width) {
+          titleFitWidths.set(target, contentRect.width);
+          queueTitleFit();
+        }
+      }
+    });
+    for (const card of document.querySelectorAll("[data-card]")) {
+      titleFitResize.observe(card);
+    }
+    let titleFitZoom = root.style.zoom;
+    new MutationObserver(() => {
+      if (root.style.zoom === titleFitZoom) return;
+      titleFitZoom = root.style.zoom;
+      queueTitleFit();
+    }).observe(root, { attributes: true, attributeFilter: ["style"] });
+    window.addEventListener("resize", queueTitleFit);
+    window.visualViewport?.addEventListener("resize", queueTitleFit);
+    document.fonts?.ready.then(queueTitleFit);
+
     function renderRow(card, key, row) {
       const el = document.querySelector(`[data-card="${card}"] [data-row="${key}"]`);
       if (!el) return;
       el.hidden = card === "codex" && !row;
-      if (el.hidden) return;
+      if (el.hidden) {
+        titleNotes.delete(el.querySelector(".row-title"));
+        return;
+      }
       const cardEl = el.closest(".card");
       if (!cardEl) return;
       const data = row || {
@@ -987,7 +1058,21 @@
       const reset = el.querySelector(".reset");
       const fill = el.querySelector(".fill");
       if (!title || !percent || !reset || !fill) return;
-      title.textContent = data.title != null ? data.title : labels()[key];
+      const base = data.title != null ? data.title : labels()[key];
+      if (data.titleNote) {
+        titleNotes.set(title, {
+          base, long: data.titleNote, short: data.titleNoteCompact || data.titleNote,
+          percent, head: el.querySelector(".row-head"),
+        });
+      } else {
+        titleNotes.delete(title);
+        setRowTitle(title, base);
+      }
+      if (data.titleNote && data.titleNoteWarning === true) {
+        title.dataset.noteWarning = "true";
+      } else {
+        delete title.dataset.noteWarning;
+      }
       const compact = root.classList.contains("compact-cards");
       percent.textContent = data.percentText || "--";
       reset.textContent = (compact ? data.resetTextCompact : data.resetText)
@@ -1254,6 +1339,7 @@
       renderGrok(state.grok);
       renderMuse(state.muse);
       markSingleRowCards();
+      fitTitleNotes();
       renderHistoryLoadError(state.historyError);
       latestState = state;
       renderProjects(

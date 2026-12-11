@@ -514,6 +514,9 @@ class AppDelegate(NSObject):
     def selectQuotaThreshold_(self, sender: Any) -> None:
         menubar_menu.select_quota_threshold(self, sender)
 
+    def toggleResetNotification_(self, sender: Any) -> None:
+        menubar_menu.toggle_reset_notification_item(self, sender)
+
     def openNotificationSettings_(self, sender: Any) -> None:
         menubar_notify.open_notification_settings(self)
 
@@ -773,6 +776,9 @@ class AppDelegate(NSObject):
             self.codex_model = codex_model
             self.latest_state = manual_refresh.finish_mac(self, state)
             self._process_quota_notifications(state)
+            menubar_notify.deliver_reset_notifications(
+                state.language, result.get("reset_notices", ())
+            )
             if self._panel_window_is_visible():
                 self.popover_controller.setState_(self.latest_state)
             self._set_panel_window_size(_popover_size(state, self.active_panel), restored=True)
@@ -869,37 +875,7 @@ class AppDelegate(NSObject):
                 logger.warning("quota notification processing failed", exc_info=True)
 
     def _send_quota_notification(self, event: NotificationEvent, state: PopoverState) -> None:
-        try:
-            center, _constants = menubar_notify.user_notification_center()
-            content_cls, request_cls, sound_cls = menubar_notify.user_notification_classes()
-            row = menubar_notify.notification_row(state, event.channel)
-            title_key = f"notif_{event.kind}_title"
-            body_key = f"notif_{event.kind}_body"
-            content = content_cls.alloc().init()
-            content.setTitle_(_t(self.language, title_key))
-            content.setBody_(
-                _t(
-                    self.language,
-                    body_key,
-                    tool=menubar_notify.notification_tool(event.channel),
-                    # row.title carries the window-aware label (e.g. Codex free
-                    # plan shows "Monthly"); fall back to the slot's scope text.
-                    scope=row.title
-                    or menubar_notify.notification_scope(self.language, event.channel),
-                    pct=_format_percent(row.percent or event.threshold or 0.0),
-                    reset=row.reset_text,
-                )
-            )
-            content.setSound_(menubar_notify.notification_sound(sound_cls, event.kind))
-            request = request_cls.requestWithIdentifier_content_trigger_(
-                f"usage.{event.channel}.{event.kind}.{int(time.time() * 1000)}",
-                content,
-                None,
-            )
-            center.addNotificationRequest_withCompletionHandler_(request, lambda error: None)
-        except Exception:
-            if os.environ.get("USAGE_DEBUG") == "1":
-                logger.warning("send quota notification failed", exc_info=True)
+        menubar_notify.send_quota_notification(self.language, event, state)
 
     def _inject_web_language(self, language: str) -> None:
         content_view = self.popover_controller.currentContentView()

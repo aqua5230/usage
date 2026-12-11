@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **Early resets and Codex reset credits on the weekly row.** When Claude Code, Codex or an Antigravity model group gets its weekly limit reset before the scheduled time, the weekly row's title reads "Weekly · Reset early" for 24 hours and a notification tells you once. If you spent one of your own Codex reset credits, the row says "Reset used" instead and no notification is sent. Codex rows also show how many reset credits you have left; three days before the first one expires, the note turns orange and you get one reminder. Switching accounts does not count as a reset. The note shortens itself when the panel is too narrow for it. Both notifications can be turned off under Usage Alert Notifications. Reset credits are read with the Codex CLI's own `codex app-server`, which uses no model call and no quota; if it is unavailable, the count simply does not show.
 - **A Phoenix panel.** A watercolor of a red sun, clouds and waves fills the panel behind translucent rice-paper cards, with a cherry branch resting on each card's top edge and petals drifting down. The phoenix in the painting flaps its wing, sways its tail and floats; every 24 seconds it flies out in front of the cards for a few seconds, then settles back into the painting. It never blocks clicks or drag-to-reorder. The painting shifts a few pixels with the mouse; the cards never move. Reduce Motion stops all of it.
 
 ### Changed

@@ -180,7 +180,7 @@ def _user_agent() -> str:
 _USER_AGENT = _user_agent()
 
 # In-memory cache of a refreshed access token so each probe does not re-refresh.
-# Holds {"access_token": str, "expires_monotonic": float}.
+# Holds the access token, its monotonic expiry and the account hash.
 _token_cache: dict[str, object] = {}
 
 
@@ -191,6 +191,7 @@ class AgyQuotaWindow:
     remaining_percent: float
     resets_in: str | None
     resets_in_minutes: int | None
+    resets_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +212,8 @@ class AgyQuotaResult:
 
     groups: list[AgyQuotaGroup]
     fetched_at: str
+    carried_groups: frozenset[str] = frozenset()
+    account: str | None = None
 
 
 def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
@@ -222,7 +225,7 @@ def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
         with suppress(OSError):
             AUTH_EXPIRED_PATH.unlink(missing_ok=True)
         return result
-    access_token = _resolve_access_token(timeout_seconds)
+    access_token, account = _resolve_access_token(timeout_seconds)
     if access_token is None:
         return None
     raw = _post_json(_QUOTA_URL, access_token, {}, timeout_seconds)
@@ -239,6 +242,7 @@ def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
         with suppress(OSError):
             AUTH_EXPIRED_PATH.unlink(missing_ok=True)
         _clear_stale_cli_signed_out()
+        return replace(result, account=account)
     return result
 
 
@@ -260,7 +264,9 @@ def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
         # Offline, the CLI would open a browser sign-in page.
         if not google_auth_reachable():
             return None
-        before = _credential_fingerprint()
+        token = _read_stored_token()
+        before = _token_fingerprint(token)
+        account = _credential_account(token)
         log_offset = 0
         with suppress(OSError):
             log_offset = _CLI_LOG_PATH.stat().st_size
@@ -280,7 +286,7 @@ def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
         _cli_retry_after_monotonic = (
             0.0 if result is not None else time.monotonic() + _CLI_FAILURE_COOLDOWN_SECONDS
         )
-        return result
+        return replace(result, account=account) if result is not None else None
     finally:
         BACKGROUND_AGY_LOCK.release()
 
@@ -341,6 +347,13 @@ def load_quota(max_age_minutes: float = 5) -> AgyQuotaResult | None:
     probed = probe_quota()
     if probed is None:
         return cached
+    if (
+        cached is not None
+        and cached.account is not None
+        and probed.account is not None
+        and cached.account != probed.account
+    ):
+        cached = None
     probed = _carry_missing_weekly(probed, cached)
     probed = _carry_missing_groups(probed, cached)
     _write_cache(probed)
@@ -388,8 +401,8 @@ def _carry_missing_weekly(probed: AgyQuotaResult, cached: AgyQuotaResult | None)
             and window.resets_in_minutes is not None
         ):
             resets_at = (
-                _parse_timestamp(old.weekly_resets_at)
-                if old.weekly_resets_at is not None
+                _parse_timestamp(absolute_reset)
+                if (absolute_reset := old.weekly_resets_at or window.resets_at) is not None
                 else cached_at + timedelta(minutes=window.resets_in_minutes)
             )
             if _matches_cached_weekly_reset(group.five_hour, probed_at, resets_at):
@@ -463,11 +476,10 @@ def _carry_missing_groups(probed: AgyQuotaResult, cached: AgyQuotaResult | None)
     ]
     order = {group.name: index for index, group in enumerate(cached.groups)}
     groups = sorted([*probed.groups, *missing], key=lambda group: order.get(group.name, 0))
-    return AgyQuotaResult(groups=groups, fetched_at=probed.fetched_at)
+    return replace(probed, groups=groups, carried_groups=frozenset(group.name for group in missing))
 
 
-def _credential_fingerprint() -> str | None:
-    """Hash only the stored credential, without resolving or refreshing a token."""
+def _read_stored_token() -> dict[str, Any] | None:
     token_data: object = None
     if sys.platform == "darwin":
         token_data = _read_macos_credential()
@@ -476,55 +488,71 @@ def _credential_fingerprint() -> str | None:
     if not _has_usable_token(token_data) and sys.platform == "win32":
         token_data = _read_windows_credential()
     token = token_data.get("token") if isinstance(token_data, dict) else None
-    if not isinstance(token, dict):
+    return token if isinstance(token, dict) else None
+
+
+def _token_fingerprint(token: dict[str, Any] | None) -> str | None:
+    if token is None:
         return None
     return hashlib.sha256(json.dumps(token, sort_keys=True).encode()).hexdigest()
 
 
-def _resolve_access_token(timeout: float) -> str | None:
-    """Return a usable access token, refreshing when stale.
+def _credential_fingerprint() -> str | None:
+    """Hash only the stored credential, without resolving or refreshing a token."""
+    return _token_fingerprint(_read_stored_token())
+
+
+def _credential_account(token: dict[str, Any] | None) -> str | None:
+    """Identify the account using the stored refresh token across access token renewals."""
+    refresh_token = token.get("refresh_token") if token is not None else None
+    if isinstance(refresh_token, str) and refresh_token:
+        return hashlib.sha256(refresh_token.encode(errors="surrogatepass")).hexdigest()[:16]
+    return None
+
+
+def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
+    """Return the usable access token and its account hash.
 
     Prefer a refreshed token still held in memory, then the on-disk token if its
     expiry is comfortably in the future, otherwise refresh via the token
     endpoint. Falls back to the on-disk access token (possibly expired) only if a
     refresh is impossible, so a 401 surfaces naturally.
     """
-    cached_token = _token_cache.get("access_token")
-    cached_expiry = _token_cache.get("expires_monotonic")
+    token = _read_stored_token()
+    account = _credential_account(token)
+    cached = _token_cache.copy()
+    cached_token = cached.get("access_token")
+    cached_expiry = cached.get("expires_monotonic")
+    cached_account = cached.get("account")
     if (
         isinstance(cached_token, str)
         and isinstance(cached_expiry, (int, float))
         and time.monotonic() < float(cached_expiry) - 60
+        and (token is None or account == cached_account)
     ):
-        return cached_token
+        return cached_token, account
 
-    token_data: object = None
-    if sys.platform == "darwin":
-        token_data = _read_macos_credential()
-    if not _has_usable_token(token_data):
-        token_data = _read_token_file()
-    if not _has_usable_token(token_data) and sys.platform == "win32":
-        token_data = _read_windows_credential()
-    if not isinstance(token_data, dict):
-        return None
-    token = token_data.get("token")
-    if not isinstance(token, dict):
-        return None
+    if token is None:
+        return None, None
     access_token = token.get("access_token")
+    access_token = access_token if isinstance(access_token, str) else None
     expiry = token.get("expiry")
-    if isinstance(access_token, str) and isinstance(expiry, str) and _seconds_until(expiry) > 60:
-        return access_token
+    if access_token is not None and isinstance(expiry, str) and _seconds_until(expiry) > 60:
+        return access_token, account
 
     refresh_token = token.get("refresh_token")
     if not isinstance(refresh_token, str) or not refresh_token:
-        return access_token if isinstance(access_token, str) else None
+        return access_token, account
     refreshed = _refresh_token(refresh_token, timeout)
     if refreshed is None:
-        return access_token if isinstance(access_token, str) else None
+        return access_token, account
     new_token, expires_in = refreshed
-    _token_cache["access_token"] = new_token
-    _token_cache["expires_monotonic"] = time.monotonic() + float(expires_in)
-    return new_token
+    _token_cache.update(
+        account=account,
+        access_token=new_token,
+        expires_monotonic=time.monotonic() + float(expires_in),
+    )
+    return new_token, account
 
 
 def _read_token_file() -> object:
@@ -956,7 +984,7 @@ def _bucket_to_window(bucket: dict[str, object]) -> AgyQuotaWindow | None:
     if minutes is None:
         return AgyQuotaWindow(remaining, None, None)
     minutes = max(0, minutes)
-    return AgyQuotaWindow(remaining, _format_resets_in(minutes), minutes)
+    return AgyQuotaWindow(remaining, _format_resets_in(minutes), minutes, resets_at=reset_time)
 
 
 def _remaining_fraction(bucket: dict[str, object]) -> float | None:
@@ -1109,6 +1137,8 @@ def _write_cache(result: AgyQuotaResult) -> None:
 def _result_to_payload(result: AgyQuotaResult) -> dict[str, object]:
     return {
         "fetched_at": result.fetched_at,
+        **({"account": result.account} if result.account is not None else {}),
+        **({"carried_groups": sorted(result.carried_groups)} if result.carried_groups else {}),
         "groups": [
             {
                 "name": group.name,
@@ -1136,6 +1166,7 @@ def _window_to_payload(
         "remaining_percent": window.remaining_percent,
         "resets_in": window.resets_in,
         "resets_in_minutes": window.resets_in_minutes,
+        **({"resets_at": window.resets_at} if window.resets_at is not None else {}),
     }
 
 
@@ -1144,9 +1175,14 @@ def _result_from_payload(payload: object) -> AgyQuotaResult | None:
         return None
     fetched_at = payload.get("fetched_at")
     raw_groups = payload.get("groups")
+    carried_groups = payload.get("carried_groups", [])
     if not isinstance(fetched_at, str) or _parse_timestamp(fetched_at) is None:
         return None
     if not isinstance(raw_groups, list) or not raw_groups:
+        return None
+    if not isinstance(carried_groups, list) or not all(
+        isinstance(name, str) for name in carried_groups
+    ):
         return None
     groups: list[AgyQuotaGroup] = []
     for raw_group in raw_groups:
@@ -1154,7 +1190,13 @@ def _result_from_payload(payload: object) -> AgyQuotaResult | None:
         if group is None:
             return None
         groups.append(group)
-    return AgyQuotaResult(groups=groups, fetched_at=fetched_at)
+    account = payload.get("account")
+    return AgyQuotaResult(
+        groups=groups,
+        fetched_at=fetched_at,
+        carried_groups=frozenset(carried_groups),
+        account=account if isinstance(account, str) else None,
+    )
 
 
 def _group_from_payload(payload: object) -> AgyQuotaGroup | None:
@@ -1206,12 +1248,17 @@ def _window_from_payload(payload: object) -> AgyQuotaWindow | None:
     remaining_percent = payload.get("remaining_percent")
     resets_in = payload.get("resets_in")
     resets_in_minutes = payload.get("resets_in_minutes")
+    resets_at = payload.get("resets_at")
     if (
         not isinstance(remaining_percent, (int, float))
         or isinstance(remaining_percent, bool)
         or not 0 <= float(remaining_percent) <= 100
         or (resets_in is not None and not isinstance(resets_in, str))
         or (resets_in_minutes is not None and not isinstance(resets_in_minutes, int))
+        or (
+            resets_at is not None
+            and (not isinstance(resets_at, str) or _parse_timestamp(resets_at) is None)
+        )
     ):
         return None
     if (resets_in is None) != (resets_in_minutes is None):
@@ -1220,4 +1267,5 @@ def _window_from_payload(payload: object) -> AgyQuotaWindow | None:
         remaining_percent=float(remaining_percent),
         resets_in=resets_in,
         resets_in_minutes=resets_in_minutes,
+        resets_at=resets_at,
     )

@@ -89,12 +89,13 @@ def _isolate_muse_sessions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
 
 
 @pytest.fixture(autouse=True)
-def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     """Keep shared startup workers out of the user's real config directories."""
     from analyzer import diagnosis_snapshot, history_persist, reporter, subscription, usage_snapshot
     from installer import claude_pane, session_hooks, setup_hook
-    from loaders import cache_quarantine, history_loader
-    from quota import model_registry, quota_snapshot
+    from loaders import cache_quarantine, codex_reset_credits, history_loader
+    from menubar import reset_notifications
+    from quota import early_reset, model_registry, quota_snapshot
     from usage_common import prefs, pricing, service_status
     from usage_hooks import usage_quota_aware, usage_session_resume
 
@@ -113,6 +114,14 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     monkeypatch.setattr(reporter, "YEAR_LEDGER_PATH", state_dir / "year_ledger.json")
     monkeypatch.setattr(reporter, "YEAR_CACHE_PATH", state_dir / "year_cache.json")
     monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", state_dir / "quarantine")
+    monkeypatch.setattr(codex_reset_credits, "CACHE_PATH", state_dir / "codex_reset_credits.json")
+    monkeypatch.setattr(codex_reset_credits, "resolve_cli", lambda _name, _fallbacks: None)
+    monkeypatch.setattr(codex_reset_credits, "_last_attempt", None)
+    monkeypatch.setattr(codex_reset_credits, "_active_probe", None)
+    monkeypatch.setattr(early_reset, "STATE_PATH", state_dir / "early_reset_state.json")
+    monkeypatch.setattr(
+        reset_notifications, "STATE_PATH", state_dir / "reset_notification_state.json"
+    )
     monkeypatch.setattr(quota_snapshot, "SNAPSHOT_PATH", state_dir / "quota_snapshot.json")
     monkeypatch.setattr(usage_quota_aware, "QUOTA_SNAPSHOT", state_dir / "quota_snapshot.json")
     monkeypatch.setattr(
@@ -172,6 +181,10 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
             cache_path=state_dir / "openai-status-cache.json",
         ),
     )
+    yield
+    # Wait for any credit probe before restoring the paths and CLI lookup.
+    if (pending := codex_reset_credits._active_probe) is not None:
+        pending.result(timeout=3)
 
 
 @pytest.fixture(autouse=True)

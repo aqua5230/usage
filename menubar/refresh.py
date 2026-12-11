@@ -13,7 +13,7 @@ import logging
 import os
 import time
 from collections.abc import Coroutine
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 import quota.agy_window_keeper as agy_window_keeper
@@ -24,6 +24,7 @@ from loaders.history_loader import UsageEntry
 from menubar import agy as menubar_agy
 from menubar import grok as menubar_grok
 from menubar import muse as menubar_muse
+from menubar import reset_notes
 from menubar import state as menubar_state
 from menubar.prefs import (
     _hide_agy_enabled,
@@ -33,6 +34,7 @@ from menubar.prefs import (
     _hide_muse_enabled,
     _quota_card_order,
 )
+from menubar.reset_notifications import ResetNoticeBatch
 from quota import model_registry, quota_snapshot
 from quota.burn_rate import BurnRateTracker
 from quota.usage_rate import UsageRateTracker
@@ -81,6 +83,7 @@ class RefreshSources:
     debug_timing: bool
     muse_result: menubar_muse.MuseRefreshResult
     muse_projection: menubar_muse.MuseQuotaProjection
+    reset_notices: ResetNoticeBatch = field(default_factory=ResetNoticeBatch)
 
     def measure(self, stage: str, started_at: float) -> None:
         if self.debug_timing:
@@ -92,6 +95,18 @@ def load_sources(app: _RefreshApp) -> RefreshSources:
     debug_timing = os.environ.get("USAGE_DEBUG") == "1"
     started_at = time.monotonic() if debug_timing else 0.0
     codex_result = app._load_codex_refresh_result()
+    reset_notices = ResetNoticeBatch()
+    if not app.mock:
+        try:
+            codex_result["codex_rows"] = reset_notes.update_codex_rows(
+                codex_result["codex_rows"],
+                app.language,
+                stale=codex_result.get("codex_stale") is not None,
+                notices=reset_notices,
+            )
+        except Exception:
+            if os.environ.get("USAGE_DEBUG") == "1":
+                logger.warning("Codex reset notes refresh failed", exc_info=True)
     history_scan = codex_result.get("_history_scan")
     if debug_timing:
         elapsed_ms = (time.monotonic() - started_at) * 1000
@@ -124,6 +139,7 @@ def load_sources(app: _RefreshApp) -> RefreshSources:
         muse_projection=muse_projection,
         grok_projection=grok_projection,
         debug_timing=debug_timing,
+        reset_notices=reset_notices,
     )
 
 
@@ -186,6 +202,7 @@ def build_result(app: _RefreshApp, sources: RefreshSources) -> dict[str, Any]:
     except Exception:
         if os.environ.get("USAGE_DEBUG") == "1":
             logger.warning("local usage refresh failed", exc_info=True)
+    outcome: PollOutcome | None = None
     try:
         started_at = time.monotonic() if sources.debug_timing else 0.0
         outcome = asyncio.run(app._fetch())
@@ -301,10 +318,22 @@ def build_result(app: _RefreshApp, sources: RefreshSources) -> dict[str, Any]:
 
     state.today_share_agy_tokens = today_share_agy_tokens
     if not app.mock:
+        try:
+            reset_notes.apply_other_notes(
+                state,
+                outcome.snapshot if outcome else None,
+                agy_result,
+                sources.reset_notices,
+                claude_account=outcome.account if outcome else None,
+            )
+        except Exception:
+            if os.environ.get("USAGE_DEBUG") == "1":
+                logger.warning("Claude and agy reset notes refresh failed", exc_info=True)
         quota_snapshot.write_snapshot()
         model_registry.update(entries=all_entries)
     return {
         "state": state,
         "codex_5h_pct": codex_5h_pct,
         "codex_model": codex_model,
+        "reset_notices": sources.reset_notices.ready(),
     }
