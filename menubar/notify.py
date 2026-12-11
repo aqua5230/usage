@@ -7,13 +7,16 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
+from collections.abc import Sequence
 from typing import Any
 
 import objc
 
-from menubar.state import PopoverState, QuotaRowState
-from quota.notifications import quota_reading
+from menubar import reset_notifications
+from menubar.state import PopoverState, QuotaRowState, _format_percent
+from quota.notifications import NotificationEvent, quota_reading
 from usage_common.i18n import _t
 
 
@@ -248,6 +251,53 @@ def open_notification_settings(app: Any) -> None:
     NSWorkspace.sharedWorkspace().openURL_(
         NSURL.URLWithString_("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
     )
+
+
+def _send_quota_message(identifier: str, kind: str, title: str, body: str) -> None:
+    center, _ = user_notification_center()
+    content_cls, request_cls, sound_cls = user_notification_classes()
+    content = content_cls.alloc().init()
+    content.setTitle_(title)
+    content.setBody_(body)
+    content.setSound_(notification_sound(sound_cls, kind))
+    request = request_cls.requestWithIdentifier_content_trigger_(identifier, content, None)
+
+    def completed(error: Any) -> None:
+        if error is not None and os.environ.get("USAGE_DEBUG") == "1":
+            logger.warning("send quota notification failed: %s", error)
+
+    center.addNotificationRequest_withCompletionHandler_(request, completed)
+
+
+def send_quota_notification(language: str, event: NotificationEvent, state: PopoverState) -> None:
+    try:
+        row = notification_row(state, event.channel)
+        _send_quota_message(
+            f"usage.{event.channel}.{event.kind}.{int(time.time() * 1000)}",
+            event.kind,
+            _t(language, f"notif_{event.kind}_title"),
+            _t(
+                language,
+                f"notif_{event.kind}_body",
+                tool=notification_tool(event.channel),
+                # The row's label may differ from the slot, e.g. Codex free plan's Monthly.
+                scope=row.title or notification_scope(language, event.channel),
+                pct=_format_percent(row.percent or event.threshold or 0.0),
+                reset=row.reset_text,
+            ),
+        )
+    except Exception:
+        if os.environ.get("USAGE_DEBUG") == "1":
+            logger.warning("send quota notification failed", exc_info=True)
+
+
+def deliver_reset_notifications(
+    language: str, notices: Sequence[reset_notifications.ResetNotice]
+) -> None:
+    def send(title: str, body: str) -> None:
+        _send_quota_message(f"usage.reset.{time.time_ns()}", "restored", title, body)
+
+    reset_notifications.deliver(notices, language, send)
 
 
 def send_simple_notification(title: str, body: str) -> None:

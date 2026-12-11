@@ -309,12 +309,17 @@ def test_fetch_once_uses_claude_json_when_status_is_missing(
     monkeypatch.setattr(usage_client, "_claude_json_file", lambda: str(claude_json_path))
     monkeypatch.setattr("loaders.claude_usage.time.time", lambda: fetched_at + 1)
     _write_claude_json(claude_json_path, fetched_at)
+    payload = json.loads(claude_json_path.read_text())
+    payload["oauthAccount"] = {"organizationUuid": "test-org"}
+    claude_json_path.write_text(json.dumps(payload))
 
     outcome = asyncio.run(usage_client.ClaudeUsageClient(mock=False).fetch_once())
 
     assert outcome.state is usage_client.PollState.SUCCESS
     assert outcome.snapshot is not None
     assert outcome.snapshot.data_source == "claude-json"
+    assert outcome.snapshot.account_uuid is None
+    assert outcome.snapshot.org == "test-org"
     assert outcome.snapshot.current_percent == 3
     assert outcome.snapshot.weekly_percent == 99
     assert outcome.snapshot.current_reset_at == pytest.approx(

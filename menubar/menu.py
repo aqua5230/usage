@@ -12,10 +12,11 @@ from AppKit import NSMakePoint, NSMenu, NSMenuItem
 
 from installer import claude_pane, login_item, session_hooks
 from installer.statusline_settings import _statusline_enabled
-from menubar import notify
+from menubar import notify, reset_notifications
 from menubar.new_badge import apply_badge
 from menubar.prefs import (
     QUOTA_THRESHOLD_PRESETS,
+    RESET_NOTIFICATION_KEYS,
     _hide_agy_enabled,
     _hide_claude_enabled,
     _hide_codex_enabled,
@@ -24,7 +25,9 @@ from menubar.prefs import (
     _quota_notification_thresholds,
     _quota_notifications_enabled,
     _window_keeper_enabled,
+    reset_notification_enabled,
     toggle_quota_threshold,
+    toggle_reset_notification,
 )
 from usage_common.i18n import _t
 
@@ -332,6 +335,17 @@ def build_quota_notifications_menu(app: Any) -> Any:
         )
         item.setEnabled_(True)
         submenu.addItem_(item)
+    for key in RESET_NOTIFICATION_KEYS:
+        submenu.addItem_(
+            build_menu_item(
+                app.language,
+                key,
+                "toggleResetNotification:",
+                target=app,
+                represented=key,
+                state=reset_notification_enabled(key),
+            )
+        )
     submenu.addItem_(NSMenuItem.separatorItem())
     header = build_menu_item(app.language, "quota_threshold_header", "", target=app)
     header.setEnabled_(False)
@@ -357,3 +371,11 @@ def select_quota_threshold(app: Any, sender: Any) -> None:
     app._mark_switch_menu_action()
     if toggle_quota_threshold(sender.representedObject(), app._quota_notifier):
         sender.setState_(1 if sender.representedObject() in app._quota_notifier.thresholds else 0)
+
+
+def toggle_reset_notification_item(app: Any, sender: Any) -> None:
+    app._mark_switch_menu_action()
+    with reset_notifications.ignore_errors("preference update"):
+        enabled = toggle_reset_notification(sender.representedObject())
+        if enabled is not None:
+            sender.setState_(1 if enabled else 0)

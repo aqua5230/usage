@@ -80,6 +80,9 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
             "emptyAt": None,
             "available": True,
             "title": "Session",
+            "titleNote": "",
+            "titleNoteCompact": "",
+            "titleNoteWarning": False,
         },
         "weekly": {
             "percent": 50.0,
@@ -93,6 +96,9 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
             "emptyAt": None,
             "available": True,
             "title": "Weekly",
+            "titleNote": "",
+            "titleNoteCompact": "",
+            "titleNoteWarning": False,
         },
         "groupName": "GEMINI MODELS",
         "groupSwitchable": False,
@@ -141,6 +147,9 @@ def test_state_payload_includes_available_grok_card_data() -> None:
         "emptyAt",
         "available",
         "title",
+        "titleNote",
+        "titleNoteCompact",
+        "titleNoteWarning",
     }
 
 

@@ -10,7 +10,7 @@ import sys
 import wave
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -216,6 +216,72 @@ def test_simple_notification_uses_default_sound(monkeypatch: pytest.MonkeyPatch)
     notify.send_simple_notification("title", "body")
     assert content == {"title": "title", "body": "body", "sound": "default"}
     assert len(sent) == 1
+
+
+def test_reset_notification_menu_saves_both_checks() -> None:
+    from menubar import app, menu
+    from menubar.prefs import RESET_NOTIFICATION_KEYS
+    from usage_common.prefs import _load_preferences
+
+    delegate = app.AppDelegate.alloc().initWithMock_interval_(True, 60)
+    delegate.language = "en"
+
+    def items() -> dict[str, Any]:
+        submenu = menu.build_quota_notifications_menu(delegate).submenu()
+        return {
+            str(item.representedObject()): item
+            for item in submenu.itemArray()
+            if item.action() == "toggleResetNotification:"
+        }
+
+    initial = items()
+    assert tuple(initial) == RESET_NOTIFICATION_KEYS
+    for key, item in initial.items():
+        assert item.title() == _t("en", key)
+        assert item.state() == 1
+        delegate.toggleResetNotification_(item)
+        assert item.state() == 0
+        assert _load_preferences()[key] is False
+    rebuilt = items()
+    assert all(item.state() == 0 for item in rebuilt.values())
+
+
+def test_mac_refresh_applies_panel_when_reset_notification_raises(
+    monkeypatch: pytest.MonkeyPatch, quota_state: PopoverState
+) -> None:
+    from menubar import app, reset_notifications, title
+
+    updates: list[object] = []
+    sent: list[str] = []
+
+    def fail_delivery(_identifier: str, _kind: str, title: str, _body: str) -> None:
+        sent.append(title)
+        raise RuntimeError("test notification failure")
+
+    monkeypatch.setattr(notify, "_send_quota_message", fail_delivery)
+    monkeypatch.setattr(app, "_popover_size", lambda *_args: None)
+    monkeypatch.setattr(title, "_set_button_title", lambda *_args: None)
+    delegate = SimpleNamespace(
+        _refresh_queued=False,
+        latest_state=None,
+        _process_quota_notifications=lambda _state: None,
+        _panel_window_is_visible=lambda: True,
+        popover_controller=SimpleNamespace(setState_=updates.append),
+        active_panel=None,
+        _set_panel_window_size=lambda *_args, **_kwargs: None,
+        _inject_web_language=lambda _language: None,
+    )
+    app.AppDelegate._applyRefreshResult_(
+        cast(Any, delegate),
+        {
+            "state": quota_state,
+            "codex_5h_pct": 89,
+            "reset_notices": [reset_notifications.EarlyResetNotice("claude", 1000, 5)],
+        },
+    )
+    assert sent == [_t("en", "notif_early_reset_title")]
+    assert updates == [quota_state]
+    assert delegate._refresh_in_flight is False
 
 
 def _macos_process_notifications(

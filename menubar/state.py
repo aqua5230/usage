@@ -113,6 +113,9 @@ class QuotaRowState:
     empty_text: str | None = None
     empty_seconds: float | None = None
     empty_at: float | None = None
+    title_note: str = ""
+    title_note_compact: str = ""
+    title_note_warning: bool = False
     paused_by_weekly: bool = field(default=False, kw_only=True)
 
     # Keep percent unchanged for quota notifications; renderers use display_percent.

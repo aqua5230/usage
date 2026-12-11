@@ -60,6 +60,7 @@ class UsageSnapshot:
     is_stale: bool = False
     data_source: str = "hook"
     account_uuid: str | None = None
+    org: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +68,7 @@ class _ClaudeJson:
     account: str | None = None
     org: str | None = None
     snapshot: UsageSnapshot | None = None
+    snapshot_account: str | None = None
 
 
 @dataclass(slots=True)
@@ -76,6 +78,7 @@ class PollOutcome:
     message: str | None = None
     _mtime: float | None = None
     _status_path: str | None = None
+    account: str | None = None
 
 
 @dataclass(slots=True)
@@ -237,6 +240,7 @@ def _read_claude_json() -> _ClaudeJson:
         seven_pct = 0
 
     polled_at = fetched_at_ms / 1000
+    snapshot_account = _account_uuid(cached_account)
     snapshot = UsageSnapshot(
         current_percent=five_pct,
         current_reset_at=five_reset,
@@ -246,9 +250,10 @@ def _read_claude_json() -> _ClaudeJson:
         polled_at=polled_at,
         is_stale=(now - polled_at) > STALE_SECONDS,
         data_source="claude-json",
-        account_uuid=_account_uuid(cached_account) or current_account,
+        account_uuid=snapshot_account or current_account,
+        org=config.org,
     )
-    return replace(config, snapshot=snapshot)
+    return replace(config, snapshot=snapshot, snapshot_account=snapshot_account)
 
 
 def _time_adjusted(snapshot: UsageSnapshot) -> UsageSnapshot:
@@ -278,6 +283,7 @@ def _time_adjusted(snapshot: UsageSnapshot) -> UsageSnapshot:
         is_stale=(now - snapshot.polled_at) > STALE_SECONDS,
         data_source=snapshot.data_source,
         account_uuid=snapshot.account_uuid,
+        org=snapshot.org,
     )
 
 
@@ -472,6 +478,7 @@ def _desktop_snapshot(
         is_stale=now - desktop.polled_at > claude_desktop.STALE_SECONDS,
         data_source="claude-desktop",
         account_uuid=account_uuid,
+        org=desktop.org,
     )
 
 
@@ -536,7 +543,8 @@ class ClaudeUsageClient:
                 self._cached_data = None
                 self._cached_path = None
                 self._cached_mtime = None
-                fallback_snapshot = read_quota_fallback(self._read_claude_json_cached())
+                config = self._read_claude_json_cached()
+                fallback_snapshot = read_quota_fallback(config)
                 if fallback_snapshot is not None:
                     return self._success_outcome(fallback_snapshot)
                 message_key = "usage_status_missing"
@@ -550,6 +558,7 @@ class ClaudeUsageClient:
                 return PollOutcome(
                     state=PollState.TOKEN_ERROR,
                     message=_t(detect_lang(), message_key),
+                    account=config.account or config.org,
                 )
 
             data, source_path, mtime = result
@@ -560,7 +569,12 @@ class ClaudeUsageClient:
         config = self._read_claude_json_cached()
         account_mismatch = _hook_account_mismatch(data, config.account)
         if account_mismatch or not _has_rate_limits(data):
-            fallback_snapshot = config.snapshot if account_mismatch else read_quota_fallback(config)
+            if account_mismatch:
+                fallback_snapshot = (
+                    config.snapshot if config.snapshot_account == config.account else None
+                )
+            else:
+                fallback_snapshot = read_quota_fallback(config)
             if fallback_snapshot is not None:
                 return self._success_outcome(fallback_snapshot)
             outcome = PollOutcome(
@@ -568,6 +582,7 @@ class ClaudeUsageClient:
                 message="awaiting_rate_limits",
                 _mtime=mtime,
                 _status_path=source_path,
+                account=config.account or config.org,
             )
             self._last_outcome = outcome
             return outcome
@@ -579,6 +594,7 @@ class ClaudeUsageClient:
                 message=_t(detect_lang(), "usage_status_no_quota"),
                 _mtime=mtime,
                 _status_path=source_path,
+                account=config.account or config.org,
             )
             self._last_outcome = outcome
             return outcome
@@ -587,6 +603,7 @@ class ClaudeUsageClient:
         # shares that account's notification history instead of starting a new one.
         if snapshot.account_uuid is None:
             snapshot.account_uuid = config.account
+        snapshot.org = config.org
         override = _quota_override(data, snapshot, config, time.time())
         if override is not None:
             return self._success_outcome(override)

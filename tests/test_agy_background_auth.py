@@ -34,7 +34,7 @@ def isolate_background(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Itera
     monkeypatch.setattr(probe, "_group_seen_at", {})
     monkeypatch.setattr(probe, "BACKGROUND_AGY_LOCK", threading.Lock())
     monkeypatch.setattr(probe, "find_agy", lambda: "/fake/agy")
-    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: None)
+    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: (None, None))
     monkeypatch.setattr(keeper, "_resolve_agy_bin", lambda: "/fake/agy")
     monkeypatch.setattr(keeper, "_ping_in_flight", False)
     monkeypatch.setattr(
@@ -238,7 +238,7 @@ def test_weekly_survives_failed_or_skipped_cli_and_stays_stale(
             subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess([], 1, b"", b"")
         )
     # The credential gate skips the CLI; the fallback still resolves the token.
-    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: "fake-access-token")
+    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: ("fake-access-token", None))
 
     def post(url: str, *args: object) -> object:
         if url == probe._QUOTA_URL:
@@ -540,7 +540,7 @@ def test_f2_transient_keychain_reads_reopen_unchanged_credential(
 
 
 def _write_fallback_api_mocks(monkeypatch: pytest.MonkeyPatch, *, succeed: bool = True) -> None:
-    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: "valid-token")
+    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: ("valid-token", None))
     summary = {"groups": [{"displayName": "Claude and GPT models", "buckets": []}]}
     models = {
         "models": {
@@ -595,7 +595,7 @@ def test_fallback_api_failure_keeps_stale_signed_out_marker(
     )
     probe.mark_cli_signed_out(probe._credential_fingerprint())
     if failure == "no_token":
-        monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: None)
+        monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: (None, None))
     else:
         _write_fallback_api_mocks(monkeypatch, succeed=False)
 

@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from typing import Literal
 
 from quota.notifications import NotificationEvent, QuotaNotifier, channel_hide_pref_key
 from usage_common.prefs import _load_preferences, _save_preferences
@@ -16,6 +17,11 @@ DEFAULT_PANEL_FLAVOR = "mocha"
 PANEL_FLAVORS = ("latte", "frappe", "macchiato", "mocha")
 QUOTA_THRESHOLD_PRESETS = (50, 70, 80, 90, 95)
 AGY_QUOTA_GROUPS = ("gemini", "claude_gpt", "argon")
+type ResetNotificationKey = Literal["quota_notify_early_reset", "quota_notify_credit_expiring"]
+RESET_NOTIFICATION_KEYS: tuple[ResetNotificationKey, ...] = (
+    "quota_notify_early_reset",
+    "quota_notify_credit_expiring",
+)
 
 
 def _resolved_preferences(prefs: Mapping[str, object] | None = None) -> Mapping[str, object]:
@@ -134,6 +140,20 @@ def _valid_quota_card_order(value: object) -> tuple[str, ...] | None:
 def _quota_notifications_enabled(prefs: Mapping[str, object] | None = None) -> bool:
     data = _resolved_preferences(prefs)
     return data.get("quota_notifications") is not False
+
+
+def reset_notification_enabled(key: str, prefs: Mapping[str, object] | None = None) -> bool:
+    return _resolved_preferences(prefs).get(key) is not False
+
+
+def toggle_reset_notification(key: object) -> bool | None:
+    if not isinstance(key, str) or key not in RESET_NOTIFICATION_KEYS:
+        return None
+    prefs = _load_preferences()
+    enabled = not reset_notification_enabled(key, prefs)
+    prefs[key] = enabled
+    _save_preferences(prefs)
+    return enabled
 
 
 def _window_keeper_enabled(prefs: Mapping[str, object] | None = None) -> bool:

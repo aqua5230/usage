@@ -74,6 +74,7 @@ class AgyRefreshResult:
 
     projection: AgyQuotaProjection | None
     hide_agy: bool
+    quota: AgyQuotaResult | None = None
 
 
 def project_quota(
@@ -222,7 +223,7 @@ def load_refresh_result(
     except Exception:
         _last_quota = None
         projection = None
-    return AgyRefreshResult(projection=projection, hide_agy=projection is None)
+    return AgyRefreshResult(projection=projection, hide_agy=projection is None, quota=_last_quota)
 
 
 def reproject_cached_quota(
@@ -231,11 +232,26 @@ def reproject_cached_quota(
     """Change groups from the last loaded snapshot without probing the network."""
     burn_rate_trackers["agy_session"] = BurnRateTracker()
     burn_rate_trackers["agy_weekly"] = BurnRateTracker()
-    return project_quota(
-        _last_quota,
+    quota = _last_quota
+    projection = project_quota(
+        quota,
         language,
         burn_rate_trackers=burn_rate_trackers,
         group_preference=_agy_quota_group(),
+    )
+    if projection is None:
+        return None
+    from menubar.reset_notes import agy_note
+
+    return replace(
+        projection,
+        weekly=agy_note(
+            projection.weekly,
+            projection.group_name,
+            language,
+            time.time(),
+            account=quota.account if quota is not None else None,
+        ),
     )
 
 

@@ -34,7 +34,7 @@ from loaders.claude_usage import ClaudeUsageClient, PollState
 from loaders.history_loader import UsageEntry, load_entries
 from menubar import agy as menubar_agy
 from menubar import grok as menubar_grok
-from menubar import manual_refresh
+from menubar import manual_refresh, reset_notes, reset_notifications
 from menubar import muse as menubar_muse
 from menubar import state as menubar_state
 from menubar.prefs import (
@@ -52,7 +52,9 @@ from menubar.prefs import (
     _save_panel_flavor,
     _save_quota_card_order,
     _window_keeper_enabled,
+    reset_notification_enabled,
     toggle_quota_threshold,
+    toggle_reset_notification,
     visible_notification_events,
 )
 from panels.catalog import PANEL_SPECS
@@ -332,6 +334,7 @@ window.webkit.messageHandlers.usage = {
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
         item.mode ? { mode: item.mode } :
+        item.key ? { key: item.key } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
         if (item.radio) {
@@ -1727,9 +1730,11 @@ class _WindowsTrayController:
 
         while True:
             try:
+                notices = reset_notifications.ResetNoticeBatch()
                 state = self._build_state(
                     measure=measure,
                     debug_timing=debug_timing,
+                    notices=notices,
                 )
                 with self.refresh_lock:
                     self.latest_state = manual_refresh.finish(
@@ -1740,6 +1745,7 @@ class _WindowsTrayController:
                     history = self._cached_history
                     model_registry.update(entries=history.entries if history else None)
                 self._process_quota_notifications(self.latest_state)
+                self._queue_reset_notifications(notices.ready())
                 started_at = time.monotonic() if debug_timing else 0.0
                 self._update_tray()
                 measure("update_tray", started_at)
@@ -1768,6 +1774,15 @@ class _WindowsTrayController:
                 self._refresh_in_flight = False
                 self._refresh_thread = None
                 return
+
+    def _queue_reset_notifications(self, notices: list[reset_notifications.ResetNotice]) -> None:
+        if notices:
+            with reset_notifications.ignore_errors("Windows dispatch"):
+                self._dispatch_window_mutation(
+                    lambda: reset_notifications.deliver(
+                        notices, self.language, self._send_quota_message
+                    )
+                )
 
     def _load_entries(self, scan: menubar_state.HistorySourceScan) -> _RefreshData:
         if self.mock:
@@ -1815,6 +1830,7 @@ class _WindowsTrayController:
         *,
         measure: Any = lambda _stage, _started_at: None,
         debug_timing: bool = False,
+        notices: reset_notifications.ResetNoticeBatch | None = None,
     ) -> menubar_state.PopoverState:
         started_at = time.monotonic() if debug_timing else 0.0
         scan = self._history_source_scan()
@@ -1824,6 +1840,14 @@ class _WindowsTrayController:
             burn_rate_trackers=self.burn_rate_trackers,
             jsonl_candidates=scan.codex_rate_limit_candidates,
         )
+        if not self.mock:
+            try:
+                codex_rows = reset_notes.update_codex_rows(
+                    codex_rows, self.language, stale=codex_stale is not None, notices=notices
+                )
+            except Exception:
+                if os.environ.get("USAGE_DEBUG") == "1":
+                    logger.warning("Codex reset notes refresh failed", exc_info=True)
         measure("codex_load", started_at)
         started_at = time.monotonic() if debug_timing else 0.0
         agy_result = menubar_agy.load_refresh_result(self.language, self.burn_rate_trackers)
@@ -1884,7 +1908,7 @@ class _WindowsTrayController:
         notify_failures(
             self.language, _quota_notifications_enabled(), self.mock, send_keeper_notification
         )
-        return menubar_state.build_popover_state(
+        state = menubar_state.build_popover_state(
             outcome=outcome,
             codex_rows=codex_rows,
             agy_rows=(agy.session, agy.weekly),
@@ -1928,6 +1952,15 @@ class _WindowsTrayController:
             ),
             service_statuses=service_statuses,
         )
+        if not self.mock:
+            try:
+                reset_notes.apply_other_notes(
+                    state, outcome.snapshot, agy_result, notices, claude_account=outcome.account
+                )
+            except Exception:
+                if os.environ.get("USAGE_DEBUG") == "1":
+                    logger.warning("Claude and agy reset notes refresh failed", exc_info=True)
+        return state
 
     def _service_statuses(self) -> tuple[service_status.ServiceStatus, ...]:
         statuses: list[service_status.ServiceStatus] = []
@@ -2207,6 +2240,11 @@ class _WindowsTrayController:
         if self.icon is not None:
             self.icon.update_menu()
 
+    def toggle_reset_notification(self, key: object) -> None:
+        with reset_notifications.ignore_errors("preference update"):
+            if toggle_reset_notification(key) is not None and self.icon is not None:
+                self.icon.update_menu()
+
     def toggle_window_keeper(self, _icon: Any = None, _item: Any = None) -> None:
         preferences = _load_preferences()
         enabled = not _window_keeper_enabled(preferences)
@@ -2423,6 +2461,9 @@ class _WindowsTrayController:
             reset=row.reset_text,
         )
         title = _t(self.language, f"notif_{event.kind}_title")
+        self._send_quota_message(title, message)
+
+    def _send_quota_message(self, title: str, message: str) -> None:
         if not self._show_interactive_toast(title, message):
             self._show_balloon_notification(title, message)
 
@@ -2663,6 +2704,8 @@ class _WindowsTrayController:
                 self.toggle_login()
             elif action == "toggle_quota_notifications":
                 self.toggle_quota_notifications()
+            elif action == "toggle_reset_notification":
+                self.toggle_reset_notification(payload.get("key"))
             elif action == "select_quota_threshold":
                 percent = payload.get("percent")
                 if type(percent) is int and percent in QUOTA_THRESHOLD_PRESETS:
@@ -2829,6 +2872,7 @@ def _menu_check_value(
         "hide_muse": _hide_muse_enabled,
         "launch_at_login": win_login_item.is_enabled,
         "quota_notifications": _quota_notifications_enabled,
+        "reset_notification": lambda: argument is not None and reset_notification_enabled(argument),
         "window_keeper": _window_keeper_enabled,
         "session_resume": _session_resume_enabled,
         "terse_mode": _terse_mode_enabled,

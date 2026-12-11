@@ -105,6 +105,9 @@ def _row_payload(row: QuotaRowState) -> dict[str, object]:
         "emptyAt": empty_at,
         "available": row.available,
         "title": row.title,
+        "titleNote": row.title_note,
+        "titleNoteCompact": row.title_note_compact,
+        "titleNoteWarning": row.title_note_warning,
     }
 
 
