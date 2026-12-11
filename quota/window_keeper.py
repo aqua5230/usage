@@ -18,7 +18,11 @@ only one opened a window. The 06:33 ping lines up with an 11:30 reset; the 17:00
 one did not open anything — the next window began only when the user typed into
 Claude Code at 18:30. The user confirmed no claude.ai/mobile activity that
 morning, so the 06:33 window is not explained away by another device. Not a
-model issue (the docs say plan windows are shared across all models).
+model issue (the docs say plan windows are shared across all models). The same
+happened on Windows on 2026-12-11 (08:39 ping succeeded, window began at 13:20).
+So each ping now runs with ``stream-json`` output and keeps the server's
+rate-limit events in ``last_ping_evidence``, to compare pings that opened a
+window with pings that did not.
 
 That ping runs headless, so Claude Code's statusLine hook never fires and
 ``usage-status.json`` keeps reporting the boundary we already handled. A
@@ -32,6 +36,7 @@ dispatches a one-line call into :func:`maybe_ping`.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -39,6 +44,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 from menubar.prefs import _window_keeper_enabled
 from quota import keeper_outcome
@@ -162,6 +168,9 @@ def _run_claude_ping(claude_bin: str) -> subprocess.CompletedProcess[str]:
             "ok",
             "--model",
             "haiku",
+            "--output-format",
+            "stream-json",
+            "--verbose",
             "--settings",
             str(KEEPER_CLAUDE_SETTINGS_PATH),
             # No tools or MCP servers keeps the ping small; no persistence keeps
@@ -183,11 +192,47 @@ def _run_claude_ping(claude_bin: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _ping_evidence(stdout: str) -> tuple[dict[str, Any], str | None]:
+    """Pick the server's answer out of the ping's stream-json output.
+
+    Returns the evidence to store and the reply text (``None`` when no result
+    event arrived), so failure messages keep showing text instead of JSON.
+    """
+    evidence: dict[str, Any] = {"rate_limits": []}
+    reply: str | None = None
+    for line in stdout.splitlines():
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(message, dict):
+            continue
+        kind = message.get("type")
+        if kind == "rate_limit_event":
+            evidence["rate_limits"].append(message.get("rate_limit_info"))
+        elif kind == "system" and message.get("subtype") == "init":
+            evidence["model"] = message.get("model")
+            evidence["api_key_source"] = message.get("apiKeySource")
+        elif kind == "result":
+            evidence["is_error"] = message.get("is_error")
+            evidence["model_usage"] = message.get("modelUsage")
+            reply = str(message.get("result") or "")
+    evidence["rate_limits"] = evidence["rate_limits"][-5:]
+    return evidence, reply
+
+
 def _ping_worker(started_at: float) -> None:
     try:
         binary = _resolve_claude_bin()
         result = _run_claude_ping(binary) if binary is not None else FileNotFoundError()
+        evidence: dict[str, Any] | None = None
+        if isinstance(result, subprocess.CompletedProcess):
+            evidence, reply = _ping_evidence(result.stdout or "")
+            if reply is not None:
+                result.stdout = reply
         fields = keeper_outcome.classify(result)
+        if evidence is not None:
+            fields["last_ping_evidence"] = evidence | {"at": time.time()}
     except Exception as exc:
         fields = keeper_outcome.classify(exc)
     try:

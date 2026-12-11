@@ -38,6 +38,9 @@ def test_run_claude_ping_skips_user_hooks(monkeypatch: pytest.MonkeyPatch, tmp_p
         "ok",
         "--model",
         "haiku",
+        "--output-format",
+        "stream-json",
+        "--verbose",
         "--settings",
         str(settings_path),
         "--tools",
@@ -51,6 +54,57 @@ def test_run_claude_ping_skips_user_hooks(monkeypatch: pytest.MonkeyPatch, tmp_p
     assert captured["capture_output"] is True
     assert captured["encoding"] == "utf-8"
     assert captured["timeout"] == window_keeper.PING_TIMEOUT_SECONDS
+
+
+def _stream(*messages: dict[str, Any]) -> str:
+    return "\n".join(json.dumps(message) for message in messages) + "\n"
+
+
+def test_ping_worker_keeps_server_evidence(
+    monkeypatch: pytest.MonkeyPatch, isolated_state: Path
+) -> None:
+    limit = {"status": "allowed", "resetsAt": 1797000000, "rateLimitType": "five_hour"}
+    stdout = _stream(
+        {"type": "system", "subtype": "init", "model": "claude-haiku", "apiKeySource": "none"},
+        {"type": "rate_limit_event", "rate_limit_info": limit},
+        {"type": "result", "is_error": False, "result": "ok", "modelUsage": {"claude-haiku": {}}},
+    )
+    monkeypatch.setattr(window_keeper, "_resolve_claude_bin", lambda: "/fake/claude")
+    monkeypatch.setattr(
+        window_keeper,
+        "_run_claude_ping",
+        lambda binary: subprocess.CompletedProcess([binary], 0, stdout, ""),
+    )
+    assert window_keeper._try_acquire()
+
+    window_keeper._ping_worker(time.time())
+
+    state = json.loads(isolated_state.read_text(encoding="utf-8"))
+    assert state["last_result"] == "ok"
+    evidence = state["last_ping_evidence"]
+    assert evidence["rate_limits"] == [limit]
+    assert evidence["model"] == "claude-haiku"
+    assert evidence["api_key_source"] == "none"
+    assert evidence["model_usage"] == {"claude-haiku": {}}
+
+
+def test_ping_worker_failure_detail_is_reply_text(
+    monkeypatch: pytest.MonkeyPatch, isolated_state: Path
+) -> None:
+    stdout = _stream({"type": "result", "is_error": True, "result": "Not logged in"})
+    monkeypatch.setattr(window_keeper, "_resolve_claude_bin", lambda: "/fake/claude")
+    monkeypatch.setattr(
+        window_keeper,
+        "_run_claude_ping",
+        lambda binary: subprocess.CompletedProcess([binary], 1, stdout, ""),
+    )
+    assert window_keeper._try_acquire()
+
+    window_keeper._ping_worker(time.time())
+
+    state = json.loads(isolated_state.read_text(encoding="utf-8"))
+    assert state["last_error_detail"] == "exit 1: Not logged in"
+    assert state["last_ping_evidence"]["is_error"] is True
 
 
 def test_resolve_claude_bin_uses_windows_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
