@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
-import subprocess
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -20,13 +18,10 @@ from loaders.agy_quota_probe import AgyQuotaGroup, AgyQuotaResult, AgyQuotaWindo
 from loaders.claude_usage import UsageSnapshot
 from menubar import agy, reset_notes, state
 from menubar import reset_notifications as notifications
-from menubar.prefs import RESET_NOTIFICATION_KEYS
 from quota import early_reset, model_registry, quota_snapshot
 from usage_common.i18n import _t
-from usage_common.prefs import _load_preferences, _save_preferences
+from usage_common.prefs import _save_preferences
 from wintray import app as wintray
-from wintray import login_item as win_login_item
-from wintray import menu as wintray_menu
 
 NOW = 1_800_000_000
 DAY = 86400
@@ -274,8 +269,12 @@ def test_notification_delivery_waits_for_background_isolation(
 @pytest.mark.parametrize(
     ("pref", "value", "expected_titles"),
     [
-        (RESET_NOTIFICATION_KEYS[0], False, ["notif_credit_expiring_title"]),
-        (RESET_NOTIFICATION_KEYS[1], False, ["notif_early_reset_title"]),
+        # The per-kind switches were removed; a value saved by an older build is ignored.
+        (
+            "quota_notify_early_reset",
+            False,
+            ["notif_early_reset_title", "notif_credit_expiring_title"],
+        ),
         ("quota_notifications", False, []),
         ("hide_codex_section", True, []),
     ],
@@ -343,109 +342,3 @@ def test_windows_dispatches_to_ui_and_panel_refresh_survives_notification_failur
         record for record in caplog.records if "Reset notification delivery" in record.message
     ]
     assert len(warnings) == (1 if debug == "1" else 0)
-
-
-def test_windows_reset_menu_items_save_and_reload(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.language = "en"
-    group = next(
-        entry
-        for entry in wintray._menu_model()
-        if isinstance(entry, wintray_menu.MenuGroup)
-        and entry.i18n_key == "quota_notifications_menu"
-    )
-    commands = [
-        entry
-        for entry in group.children
-        if isinstance(entry, wintray_menu.MenuCommand)
-        and entry.action == "toggle_reset_notification"
-    ]
-    assert tuple(command.i18n_key for command in commands) == RESET_NOTIFICATION_KEYS
-
-    def fake_item(label: str, action: Any, **kwargs: Any) -> SimpleNamespace:
-        return SimpleNamespace(label=label, action=action, **kwargs)
-
-    for command in commands:
-        key = command.i18n_key
-        assert wintray_menu.TRAY in command.surfaces and wintray_menu.PANEL in command.surfaces
-        item = wintray._tray_menu_entry(SimpleNamespace(MenuItem=fake_item), controller, command)
-        assert item.label == _t("en", key)
-        assert item.checked(None) is True
-        assert wintray._panel_menu_entry(controller, command)["checked"] is True
-        controller.handle_panel_message({"action": command.action, "key": key})
-        assert _load_preferences()[key] is False
-        assert wintray._panel_menu_entry(controller, command)["checked"] is False
-        assert item.checked(None) is False
-        item.action(None, None)
-        assert _load_preferences()[key] is True
-
-
-def test_windows_shim_clicks_change_both_reset_preferences(monkeypatch: pytest.MonkeyPatch) -> None:
-    node = shutil.which("node")
-    if node is None:
-        pytest.skip("node is required to run the Windows panel JavaScript")
-    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.language = "en"
-    menu_data = controller._panel_menu_data()
-    group = next(item for item in menu_data if item.get("i18nKey") == "quota_notifications_menu")
-    children = group["children"]
-    assert isinstance(children, list)
-    labels = [
-        item["label"] for item in children if item.get("action") == "toggle_reset_notification"
-    ]
-    script = r"""
-const vm = require('node:vm');
-const [shim, items, labels] = process.argv.slice(1).map(JSON.parse);
-const messages = [];
-const listeners = {};
-function element() {
-  return {
-    children: [], handlers: {},
-    set textContent(value) { this.text = value; this.children = []; },
-    get textContent() { return this.text; },
-    appendChild(child) { this.children.push(child); },
-    querySelector() { return this.children[0]; },
-    setAttribute() {},
-    addEventListener(event, handler) { this.handlers[event] = handler; },
-  };
-}
-const body = element();
-const document = {
-  body, createElement: element,
-  addEventListener(event, handler) { listeners[event] = handler; },
-};
-const window = {pywebview: {api: {postMessage(raw) {
-  const message = JSON.parse(raw);
-  if (message.action === 'open_menu') return items;
-  messages.push(message);
-}}}};
-vm.runInNewContext(shim, {window, document});
-listeners.click({
-  target: {closest: () => ({})}, preventDefault() {}, stopImmediatePropagation() {},
-});
-setImmediate(() => {
-  const menu = body.children[0].children[0];
-  const group = items.find(item => item.i18nKey === 'quota_notifications_menu');
-  const button = label => menu.children.find(
-    row => row.children.some(child => child.textContent === label)
-  );
-  button(group.label + '  ›').handlers.click();
-  for (const label of labels) button(label).handlers.click();
-  console.log(JSON.stringify(messages));
-});
-"""
-    shim = wintray.JS_SHIM.split("<script>", 1)[1].split("</script>", 1)[0]
-    result = subprocess.run(
-        [node, "-e", script, json.dumps(shim), json.dumps(menu_data), json.dumps(labels)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    messages = json.loads(result.stdout)
-    assert len(messages) == len(RESET_NOTIFICATION_KEYS)
-    for message, key in zip(messages, RESET_NOTIFICATION_KEYS, strict=True):
-        assert _load_preferences().get(key, True) is True
-        controller.handle_panel_message(message)
-        assert _load_preferences().get(key) is False

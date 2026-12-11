@@ -514,9 +514,6 @@ class AppDelegate(NSObject):
     def selectQuotaThreshold_(self, sender: Any) -> None:
         menubar_menu.select_quota_threshold(self, sender)
 
-    def toggleResetNotification_(self, sender: Any) -> None:
-        menubar_menu.toggle_reset_notification_item(self, sender)
-
     def openNotificationSettings_(self, sender: Any) -> None:
         menubar_notify.open_notification_settings(self)
 

@@ -52,9 +52,7 @@ from menubar.prefs import (
     _save_panel_flavor,
     _save_quota_card_order,
     _window_keeper_enabled,
-    reset_notification_enabled,
     toggle_quota_threshold,
-    toggle_reset_notification,
     visible_notification_events,
 )
 from panels.catalog import PANEL_SPECS
@@ -334,7 +332,6 @@ window.webkit.messageHandlers.usage = {
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
         item.mode ? { mode: item.mode } :
-        item.key ? { key: item.key } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
         if (item.radio) {
@@ -2240,11 +2237,6 @@ class _WindowsTrayController:
         if self.icon is not None:
             self.icon.update_menu()
 
-    def toggle_reset_notification(self, key: object) -> None:
-        with reset_notifications.ignore_errors("preference update"):
-            if toggle_reset_notification(key) is not None and self.icon is not None:
-                self.icon.update_menu()
-
     def toggle_window_keeper(self, _icon: Any = None, _item: Any = None) -> None:
         preferences = _load_preferences()
         enabled = not _window_keeper_enabled(preferences)
@@ -2704,8 +2696,6 @@ class _WindowsTrayController:
                 self.toggle_login()
             elif action == "toggle_quota_notifications":
                 self.toggle_quota_notifications()
-            elif action == "toggle_reset_notification":
-                self.toggle_reset_notification(payload.get("key"))
             elif action == "select_quota_threshold":
                 percent = payload.get("percent")
                 if type(percent) is int and percent in QUOTA_THRESHOLD_PRESETS:
@@ -2872,7 +2862,6 @@ def _menu_check_value(
         "hide_muse": _hide_muse_enabled,
         "launch_at_login": win_login_item.is_enabled,
         "quota_notifications": _quota_notifications_enabled,
-        "reset_notification": lambda: argument is not None and reset_notification_enabled(argument),
         "window_keeper": _window_keeper_enabled,
         "session_resume": _session_resume_enabled,
         "terse_mode": _terse_mode_enabled,
