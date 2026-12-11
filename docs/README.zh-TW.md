@@ -92,6 +92,7 @@ uvx usage-cli
 - **Grok CLI 卡片：** 讀 Grok CLI 寫在本機的除錯紀錄，算出每週額度百分比。它的 token 也會算進花費與專案總計。
 - **Muse Code 卡片：** 顯示 5 小時（Session）與每週額度、重置倒數。15 款額度主題都有，支援選單列項目，以及可選的快用完、已用完與已恢復通知。沒裝 Muse 就自動隱藏。token 與花費仍計入今日花費、專案總計、報表與 CLI。
 - **故障警示：** Claude Code、Claude API 或 Codex API 故障或效能降級時，會顯示橘紅警示橫幅，資料讀自官方公開狀態頁。
+- **提早重置與 Codex 額度重置：** 週額度比預定時間早重置時，那一列會顯示「今天提早重置」24 小時。Codex 週額度用到 80%，或有一次沒用的 Codex 額度重置剩 3 天到期時，Codex 週額度那列會顯示你有幾次（「有 1 次額度重置」）。
 - **上下文與快取提醒：** 對話窗快膨脹前，狀態列會提醒你 `/clear` 或 `/compact`，也會說出提示快取為什麼失效。
 - **隱藏用不到的：** 一鍵把 Claude Code、Codex、Grok CLI、Antigravity 或 Muse Code 從選單列及面板上隱藏。
 
@@ -121,7 +122,7 @@ uvx usage-cli
 
 - **上下文顏色：** 上下文數字在 50% 或 200K token 時變黃，80% 或 400K token 時變紅，以先達到的為準。提醒在 70% 出現，填得快時會提早。變色時，狀態列會顯示圖片數與「檔案與指令輸出」的估計佔比。
 - **提示快取：** 命中率需要 Claude Code 2.1.251 以上。快取失效後 10 分鐘內，狀態列會說出原因，例如換了模型、工具換了、閒置超過 5 分鐘；這需要 2.1.260 以上。舊版不會出現這些段落。
-- **系統通知：** 可自選開啟，在接近門檻或額度恢復時提醒。提醒門檻在 **用量提醒通知 → 提醒門檻** 選：50%、70%、80%、90% 或 95%（預設 90%）。
+- **系統通知：** 可自選開啟，在接近門檻或額度恢復時提醒。提醒門檻在 **用量提醒通知 → 提醒門檻** 選：50%、70%、80%、90% 或 95%（預設 90%）。週額度提早重置，或沒用的 Codex 額度重置剩 3 天到期時，也會各通知一次。
 - **Antigravity 卡片：** 每幾分鐘自動刷新。除了 World Cup 2026（維持兩隊對戰 HUD），每款主題都有這張卡片。
 - **故障警示：** Antigravity 沒有公開狀態頁，所以不在範圍內。
 - **Token 浪費健檢：** 也會抓出污染目錄與吵雜的 Bash 輸出。
@@ -259,6 +260,7 @@ Windows 可完整使用核心功能：系統匣 UI（與 macOS 相同的 19 款�
 - **Claude 桌面版：** 沒裝 Claude Code CLI、也沒設定狀態列時，保持 Claude 桌面版開啟，`usage` 會讀它的本機額度歷史。不需要 Cookie、登入權杖或 API 呼叫。重置時間只在本機快取能確認時才顯示，不推測。
 - **Antigravity** 需要連網，而且只有你真的使用它才會發生：額度先用 `agy -p /usage` 問 Antigravity CLI（不呼叫模型）；失敗時才用 Antigravity CLI 登入後存下的 OAuth 憑證，向 Google 官方額度端點查詢——依 CLI 版本不同，這個憑證讀自 macOS Keychain、Windows 認證管理員，或本機 token 檔。`usage` 只讀取這個憑證而不寫回，任何刷新後的 access token 也只留在記憶體中；這個呼叫本身讀取額度資訊。
 - **Muse 額度：** Muse 本機沒有額度檔。`usage` 會先執行不呼叫模型的 `muse usage --json`（Muse 1.4.13 起支援），把回傳額度存到 `~/.usage/muse_quota.json`；讀不到才退回在空資料夾用 Muse 自己的登入執行 `muse exec`（帶 `--no-session-log`），這會連到 Muse 送一次小模型呼叫，用掉一點 Muse 額度。裝了 Muse 且有對話時會取得第一份快照。快照超過 5 分鐘後，最多每 5 分鐘重跑一次 `muse usage --json`；只有快照超過 30 分鐘、又有更新的 Muse 對話，才可能退回 `muse exec`。`muse exec` 失敗後至少等 30 分鐘，還要有新的 Muse 用量才重試。`muse usage --json` 回報帳號沒有訂閱額度時，`usage` 會刪掉快照，額度卡隨之消失。可在「隱藏區塊」關掉 Muse 額度卡。
+- **Codex 額度重置：** 有裝 Codex CLI 時，`usage` 最多每 30 分鐘啟動一次 `codex app-server`，向它查你的額度重置（`account/rateLimits/read`），由它從你的 Codex 帳號讀回。不呼叫模型、不耗額度。結果存在 `~/.usage/codex_reset_credits.json`。
 - **其他背景連網：** 用來標示故障的 Claude 與 Codex 公開狀態頁、估算成本用的公開價格表（斷網會用內建預設），以及偶爾檢查 GitHub 版本更新。
 - **新手模式**只有你打開才會連網：它透過你自己的 Claude Code 登入，把 Claude Code 最新一則回答送給 Claude Haiku 挑名詞。你的名詞紀錄存在 `~/.usage/glossary.json`。
 - **長期紀錄**：Claude Code 預設會刪掉 30 天前的對話紀錄。app 開著時，`usage` 每 6 小時把每日總量存進 `~/.usage/usage_snapshot.json` 和 `~/.usage/year_ledger.json`，報表才看得到更早的日子。這些檔只存在本機。換電腦時，記得把整個 `~/.usage/` 資料夾一起搬過去。
