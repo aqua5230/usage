@@ -132,7 +132,7 @@ def test_windows_threshold_submenu(
     toggle, early_reset, credit_expiring, separator, header, *items = parent.action.items
     assert toggle.label == "開啟通知"
     assert toggle.options["checked"](None) is enabled
-    assert (early_reset.label, credit_expiring.label) == ("提早重置", "重置卷快過期")
+    assert (early_reset.label, credit_expiring.label) == ("提早重置", "額度重置快到期")
     assert separator is TrayMenu.SEPARATOR
     assert header.label == "提醒門檻"
     assert header.options["enabled"] is False
@@ -205,7 +205,7 @@ def test_windows_panel_threshold_submenu(
         "keepOpen": True,
         "checked": enabled,
     }
-    assert (early_reset["label"], credit_expiring["label"]) == ("提早重置", "重置卷快過期")
+    assert (early_reset["label"], credit_expiring["label"]) == ("提早重置", "額度重置快到期")
     assert separator == {"type": "separator"}
     assert header == {
         "i18nKey": "quota_threshold_header",
@@ -272,7 +272,7 @@ def test_macos_threshold_submenu_and_selector(
     assert toggle.title == "開啟通知"
     assert toggle.action == "toggleQuotaNotifications:"
     assert toggle.state == int(enabled)
-    assert (early_reset.title, credit_expiring.title) == ("提早重置", "重置卷快過期")
+    assert (early_reset.title, credit_expiring.title) == ("提早重置", "額度重置快到期")
     assert separator.title == "---"
     assert header.title == "提醒門檻"
     assert header.enabled is False

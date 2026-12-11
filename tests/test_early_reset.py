@@ -623,12 +623,12 @@ def test_weekly_note_priority_and_payload() -> None:
         False,
     ]
     assert note_values(reset_notes.note_row(row, event, "en", now + DAY, credits)) == [
-        "Reset ends 12/26",
+        "Usage reset expires 12/26",
         "12/26",
         True,
     ]
     assert note_values(reset_notes.note_row(row, None, "en", soon, credits)) == [
-        "Reset ends 12/28",
+        "Usage reset expires 12/28",
         "12/28",
         True,
     ]
@@ -640,10 +640,24 @@ def test_weekly_note_priority_and_payload() -> None:
             now,
             codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
         )
-    ) == ["1 reset", "+1", False]
+    ) == ["Usage reset ×1", "↻1", False]
+    # Without usage near the limit, an unexpired reset is not worth a note.
+    assert note_values(
+        reset_notes.note_row(
+            row,
+            None,
+            "en",
+            now,
+            codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
+            nearly_out=False,
+        )
+    ) == ["", "", False]
+    assert note_values(
+        reset_notes.note_row(row, None, "en", soon - DAY, credits, nearly_out=False)
+    ) == ["Usage reset expires 12/26", "12/26", True]
     assert note_values(reset_notes.note_row(row, None, "en", later, credits)) == ["", "", False]
     assert note_values(reset_notes.note_row(row, None, "en", now - DAY, credits)) == [
-        "Reset ends 12/26",
+        "Usage reset expires 12/26",
         "12/26",
         True,
     ]
@@ -751,3 +765,26 @@ def test_codex_failed_read_at_rollover_does_not_swallow_next_early_reset(
     reset_notes.update_codex_rows((base.codex_session, early), "en", stale=False)
     event = early_reset.load_windows()["codex"].event
     assert event is not None and event.kind == "early_reset"
+
+
+@pytest.mark.parametrize(
+    ("session_percent", "weekly_percent", "note"),
+    [(10.0, 29.0, ""), (85.0, 29.0, "Usage reset ×1"), (10.0, 80.0, "Usage reset ×1")],
+)
+def test_codex_reset_note_only_near_the_limit(
+    monkeypatch: pytest.MonkeyPatch, session_percent: float, weekly_percent: float, note: str
+) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    credits = codex_reset_credits.ResetCredits(
+        NOW, (codex_reset_credits.ResetCredit(int(NOW + 10 * DAY)),)
+    )
+    monkeypatch.setattr(
+        codex_reset_credits,
+        "load",
+        lambda *, force: codex_reset_credits.CreditReading(credits, fresh=True),
+    )
+    base = state._empty_state("en")
+    session = replace(base.codex_session, percent=session_percent)
+    weekly = replace(base.codex_weekly, percent=weekly_percent, resets_at=PREVIOUS.resets_at)
+    _, noted = reset_notes.update_codex_rows((session, weekly), "en", stale=False)
+    assert noted.title_note == note
