@@ -3069,6 +3069,9 @@ def run_app(
         _show_already_running_notice()
         return
 
+    from wintray.unblock import unblock_bundled_dlls
+
+    unblock_bundled_dlls()
     import webview
 
     controller = _WindowsTrayController(mock, interval)
