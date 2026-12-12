@@ -18,6 +18,7 @@ from usage_common.i18n import _load_i18n_bundle, _t
 if TYPE_CHECKING:
     from menubar.state import PeriodTotal, PopoverState, QuotaRowState
 
+IDLE_SCRIPT_FILENAME = "panels/panel_idle.js"
 CORE_SCRIPT_FILENAME = "panels/panel_core.js"
 
 
@@ -53,14 +54,22 @@ def _load_panel_html(filename: str) -> str:
         _embed_assets(html)
         .replace("{{CLAUDE_ICON}}", _data_uri("claude.webp"))
         .replace("{{CODEX_ICON}}", _data_uri("codex.webp"))
+        .replace("{{IDLE_SCRIPT}}", _load_idle_script())
         .replace("{{CORE_SCRIPT}}", _load_core_script())
         .replace("{{I18N_BUNDLE}}", json.dumps(_load_i18n_bundle(), ensure_ascii=False))
     )
 
 
 @lru_cache(maxsize=1)
+def _load_idle_script() -> str:
+    return _embed_assets(Path(resolve_resource(IDLE_SCRIPT_FILENAME)).read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def _load_core_script() -> str:
-    return _embed_assets(Path(resolve_resource(CORE_SCRIPT_FILENAME)).read_text(encoding="utf-8"))
+    idle = _load_idle_script()
+    core = _embed_assets(Path(resolve_resource(CORE_SCRIPT_FILENAME)).read_text(encoding="utf-8"))
+    return f"{idle}\n{core}"
 
 
 def _embed_assets(source: str) -> str:

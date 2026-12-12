@@ -708,6 +708,7 @@
 
   <script type="application/json" id="i18n-data">{{I18N_BUNDLE}}</script>
   <script>
+{{IDLE_SCRIPT}}
     function loadI18nBundle() {
       const fallback = {
         "zh-TW": {
@@ -826,21 +827,28 @@
       if (codexScore) codexScore.textContent = codexActive ? cleanScore(codexText) : "--";
     }
 
-    function updateDuel(
-      key,
-      claudePct,
-      claudeText,
-      claudeReset,
-      claudeWarning,
-      claudeAvailable,
-      codexPct,
-      codexText,
-      codexReset,
-      codexWarning,
-      codexAvailable
-    ) {
-      const safeClaude = clampPercent(claudePct);
-      const safeCodex = clampPercent(codexPct);
+    // The duel label is shared by both teams, so each team's note leads its own reset line:
+    // a note about the reset itself first, otherwise a note about its usage resets.
+    function renderResetLine(node, data, accentColor) {
+      const resetText = data.resetTextCompact || data.resetText || t("reset_placeholder");
+      const resetNote = data.resetNoteCompact || data.resetNote;
+      const titleNote = data.titleNoteCompact || data.titleNote;
+      if (resetNote || titleNote) {
+        const note = document.createElement("span");
+        note.className = "reset-note";
+        note.textContent = resetNote || titleNote;
+        note.style.color = !resetNote && data.titleNoteWarning === true ? cssVar("--warn") : accentColor;
+        const rest = resetNote && data.warning !== true ? data.resetNextText || resetText : resetText;
+        node.replaceChildren(note, ` · ${rest}`);
+      } else {
+        node.textContent = resetText;
+      }
+      node.dataset.warning = data.warning === true ? "true" : "false";
+    }
+
+    function updateDuel(key, claudeRow, codexRow) {
+      const claude = claudeRow || {};
+      const codex = codexRow || {};
       const claudeFill = document.getElementById(`claude-${key}-fill`);
       const codexFill = document.getElementById(`codex-${key}-fill`);
       const claudePercent = document.getElementById(`claude-${key}-percent`);
@@ -849,22 +857,26 @@
       const codexResetNode = document.getElementById(`codex-${key}-reset`);
       if (!claudeFill || !codexFill || !claudePercent || !codexPercent || !claudeResetNode || !codexResetNode) return;
 
-      const claudeActive = claudeAvailable === true && typeof claudePct === "number";
-      const codexActive = codexAvailable === true && typeof codexPct === "number";
-      const claudeColor = colorFor(safeClaude, cssVar("--claude"));
-      const codexColor = colorFor(safeCodex, cssVar("--codex"));
+      const claudePct = claude.percent ?? 0;
+      const codexPct = codex.percent ?? 0;
+      const safeClaude = clampPercent(claudePct);
+      const safeCodex = clampPercent(codexPct);
+      const claudeActive = claude.available === true && typeof claude.percent === "number";
+      const codexActive = codex.available === true && typeof codex.percent === "number";
+      const claudeAccent = cssVar("--claude");
+      const codexAccent = cssVar("--codex");
+      const claudeColor = colorFor(safeClaude, claudeAccent);
+      const codexColor = colorFor(safeCodex, codexAccent);
       claudeFill.style.width = `${claudeActive ? (safeClaude / 100) * 50 : 0}%`;
       codexFill.style.width = `${codexActive ? (safeCodex / 100) * 50 : 0}%`;
       claudeFill.style.background = claudeColor;
       codexFill.style.background = codexColor;
-      claudePercent.textContent = claudeActive ? (claudeText || "--") : "--";
-      codexPercent.textContent = codexActive ? (codexText || "--") : "--";
+      claudePercent.textContent = claudeActive ? (claude.percentText || "--") : "--";
+      codexPercent.textContent = codexActive ? (codex.percentText || "--") : "--";
       claudePercent.style.color = claudeActive ? claudeColor : "";
       codexPercent.style.color = codexActive ? codexColor : "";
-      claudeResetNode.textContent = claudeReset || t("reset_placeholder");
-      codexResetNode.textContent = codexReset || t("reset_placeholder");
-      claudeResetNode.dataset.warning = claudeWarning === true ? "true" : "false";
-      codexResetNode.dataset.warning = codexWarning === true ? "true" : "false";
+      renderResetLine(claudeResetNode, claude, claudeAccent);
+      renderResetLine(codexResetNode, codex, codexAccent);
     }
 
     function checkGoal(claudePct, codexPct) {
@@ -994,24 +1006,8 @@
         claudeSessionActive,
         codexSessionActive
       );
-      updateDuel(
-        "session",
-        claudeSession.percent ?? 0, claudeSession.percentText ?? "--",
-        claudeSession.resetTextCompact ?? claudeSession.resetText ?? t("reset_placeholder"), claudeSession.warning,
-        claudeSession.available,
-        codexSession.percent ?? 0, codexSession.percentText ?? "--",
-        codexSession.resetTextCompact ?? codexSession.resetText ?? t("reset_placeholder"), codexSession.warning,
-        codexSession.available
-      );
-      updateDuel(
-        "weekly",
-        claudeWeekly.percent ?? 0, claudeWeekly.percentText ?? "--",
-        claudeWeekly.resetTextCompact ?? claudeWeekly.resetText ?? t("reset_placeholder"), claudeWeekly.warning,
-        claudeWeekly.available,
-        codexWeekly.percent ?? 0, codexWeekly.percentText ?? "--",
-        codexWeekly.resetTextCompact ?? codexWeekly.resetText ?? t("reset_placeholder"), codexWeekly.warning,
-        codexWeekly.available
-      );
+      updateDuel("session", claudeSession, codexSession);
+      updateDuel("weekly", claudeWeekly, codexWeekly);
 
       checkGoal(claudeSession.percent ?? 0, codexSession.percent ?? 0);
       latestState = state;
