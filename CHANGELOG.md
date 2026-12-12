@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Antigravity auto-start no longer spends your Claude and GPT quota.** The keeper asked Antigravity for Gemini 3.8 Flash (Low), which it no longer offers, so Antigravity fell back to your default model (for example Claude Sonnet 5.5 High) and the ping failed once that group's weekly quota ran out. It now uses Gemini 4 Hydrogen (Low), which counts against the Gemini group.
+- **Windows: the panel opens when usage was unzipped with Extract All.** Windows marks a zip downloaded in a browser as coming from the internet, and Extract All copies that mark onto every unpacked file. .NET then refused to load the DLLs the panel needs, so the tray icon appeared but clicking it showed an "Unhandled exception in script" error instead of the panel. usage now clears the mark from its own DLLs when it starts.
 - **Windows: closed animated panels no longer use CPU.** Closing the tray panel only hid its window, so the page still thought it was on screen and kept drawing its animations. With Snow Village, Phoenix or Plush Pals selected, usage kept using a third of a CPU core or more while the panel was closed. The panel now tells its web view when it is hidden, so animations stop until you open it again.
 
 ## [0.35.6] - 2026-12-09
