@@ -200,6 +200,7 @@ UIから直接 **19種類のビジュアルテーマ**を切り替えられま�
   <img src="skyline.en.png" width="24%" align="top" alt="スカイラインテーマ" />
   <img src="snow_village.en.png" width="24%" align="top" alt="雪国の小さな町テーマ" />
   <img src="firefly_forest.en.png" width="24%" align="top" alt="ホタルの森テーマ" />
+  <img src="phoenix.en.png" width="24%" align="top" alt="鳳凰テーマ" />
 </p>
 
 </details>

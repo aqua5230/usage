@@ -200,6 +200,7 @@ Switch between **19 visual themes** directly from the UI:
   <img src="docs/skyline.en.png" width="24%" align="top" alt="Skyline theme" />
   <img src="docs/snow_village.en.png" width="24%" align="top" alt="Snow Village theme" />
   <img src="docs/firefly_forest.en.png" width="24%" align="top" alt="Firefly Forest theme" />
+  <img src="docs/phoenix.en.png" width="24%" align="top" alt="Phoenix theme" />
 </p>
 
 </details>
