@@ -86,10 +86,10 @@ console.log(JSON.stringify(out));
 
 
 def _pause_block() -> str:
-    core = (ROOT / "assets" / "panels" / "panel_core.js").read_text(encoding="utf-8")
-    start = core.index("(function pauseMotionWhileUnattended")
-    end = core.index("})();", start) + len("})();")
-    return core[start:end]
+    idle = (ROOT / "assets" / "panels" / "panel_idle.js").read_text(encoding="utf-8")
+    start = idle.index("(function pauseMotionWhileUnattended")
+    end = idle.index("})();", start) + len("})();")
+    return idle[start:end]
 
 
 def test_panel_motion_pauses_until_attended(tmp_path: Path) -> None:

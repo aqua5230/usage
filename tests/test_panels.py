@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any, cast
 
@@ -357,25 +359,52 @@ def test_load_panel_html_caches_assembled_markup(monkeypatch: pytest.MonkeyPatch
 
     reads: list[str] = []
     panel_html = "{{CLAUDE_ICON}} {{CODEX_ICON}} {{CORE_SCRIPT}}"
+    idle_script = "/* idle */"
     core_script = "{{I18N_BUNDLE}}"
 
     def read_text(self: Path, *, encoding: str) -> str:
         reads.append(str(self))
-        return core_script if self.name == "panel_core.js" else panel_html
+        if self.name == "panel_idle.js":
+            return idle_script
+        if self.name == "panel_core.js":
+            return core_script
+        return panel_html
 
     monkeypatch.setattr(payload, "resolve_resource", lambda name: f"/tmp/{name}")
     monkeypatch.setattr(Path, "read_text", read_text)
     monkeypatch.setattr(payload, "_data_uri", lambda name: f"data:{name}")
     monkeypatch.setattr(payload, "_load_i18n_bundle", lambda: {"en": {"title": "Usage"}})
     payload._load_panel_html.cache_clear()
+    payload._load_idle_script.cache_clear()
     payload._load_core_script.cache_clear()
 
     try:
         assert payload._load_panel_html("classic.html") == payload._load_panel_html("classic.html")
-        assert reads == ["/tmp/panels/classic.html", "/tmp/panels/panel_core.js"]
+        assert reads == [
+            "/tmp/panels/classic.html",
+            "/tmp/panels/panel_idle.js",
+            "/tmp/panels/panel_core.js",
+        ]
     finally:
         payload._load_panel_html.cache_clear()
+        payload._load_idle_script.cache_clear()
         payload._load_core_script.cache_clear()
+
+
+def test_load_panel_html_injects_idle_and_core_scripts_without_leftover_placeholders() -> None:
+    from panels.payload import _load_panel_html
+
+    world_cup = _load_panel_html("world_cup.html")
+    classic = _load_panel_html("classic.html")
+
+    assert "pauseMotionWhileUnattended" in world_cup
+    assert "{{IDLE_SCRIPT}}" not in world_cup
+    assert "{{CORE_SCRIPT}}" not in world_cup
+
+    assert "pauseMotionWhileUnattended" in classic
+    assert "function renderRow(" in classic
+    assert "{{IDLE_SCRIPT}}" not in classic
+    assert "{{CORE_SCRIPT}}" not in classic
 
 
 def test_html_panel_requires_explicit_card_heights() -> None:
@@ -751,3 +780,124 @@ def test_web_panel_reload_falls_back_to_reload_without_html() -> None:
     assert view._ready is False
     assert view._pending is None
     assert view.reloads == 1
+
+
+def test_world_cup_puts_each_teams_notes_on_its_reset_line() -> None:
+    # The duel label is shared by both teams, so a note about one team's quota must not
+    # replace it; each note leads that team's own reset line instead.
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    html = (Path(__file__).resolve().parents[1] / "assets/panels/world_cup.html").read_text(
+        encoding="utf-8"
+    )
+    assert "innerHTML" not in html
+    body = html.split("    function renderResetLine(", 1)[1].split("    function updateDuel(", 1)[0]
+    code = "    function renderResetLine(" + body
+    script = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+function makeNode() {
+  return {
+    style: {}, dataset: {}, children: [], _text: "",
+    get textContent() { return this._text; },
+    set textContent(v) { this._text = String(v); this.children = [this._text]; },
+    replaceChildren(...items) {
+      this.children = items;
+      this._text = items.map((x) => (typeof x === "string" ? x : x.textContent)).join("");
+    },
+  };
+}
+const context = vm.createContext({
+  document: { createElement: () => makeNode() },
+  cssVar: (name) => ({ "--warn": "#ff5d5d" }[name] || ""),
+  t: (k) => ({ reset_placeholder: "Resets in --" }[k] || k),
+});
+vm.runInContext(process.argv[1], context);
+const line = makeNode();
+
+context.renderResetLine(line, {
+  resetText: "Resets in 6d 20h", resetNote: "Reset early", resetNoteCompact: "Early",
+  resetNextText: "Next in 6d 20h", titleNote: "Usage reset ×1", warning: false,
+}, "#4fc3f7");
+assert.equal(line.textContent, "Early · Next in 6d 20h");
+assert.equal(line.children[0].style.color, "#4fc3f7");
+
+context.renderResetLine(line, {
+  resetText: "Resets in 4d", resetTextCompact: "4d", resetNote: "Reset early",
+  resetNextText: "Next in 4d", warning: true,
+}, "#4fc3f7");
+assert.equal(line.textContent, "Reset early · 4d");
+assert.equal(line.dataset.warning, "true");
+
+context.renderResetLine(line, {
+  resetText: "Resets in 4d", resetTextCompact: "4d", titleNote: "Usage reset expires 12/26",
+  titleNoteCompact: "Expires 12/26", titleNoteWarning: true, warning: false,
+}, "#4fc3f7");
+assert.equal(line.textContent, "Expires 12/26 · 4d");
+assert.equal(line.children[0].style.color, "#ff5d5d");
+
+context.renderResetLine(line, { resetText: "Resets in 2h" }, "#4fc3f7");
+assert.equal(line.textContent, "Resets in 2h");
+assert.equal(line.dataset.warning, "false");
+"""
+    subprocess.run([node, "-e", script, code], check=True)
+
+
+def test_phoenix_idle_fades_foreground_keeps_painted_phoenix_and_restarts_cycle() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    html = (Path(__file__).resolve().parents[1] / "assets/panels/phoenix.html").read_text(
+        encoding="utf-8"
+    )
+    assert "var(--ph-cycle-delay, -15s)" in html
+    assert "html.usage-idle .scene-front" in html
+    assert "html.usage-idle .scene-stage .ph-float" in html
+    assert "transition: opacity" in html
+
+    js_block = html.split("var phoenixRoot = document.documentElement;", 1)[1].split(
+        "  </script>", 1
+    )[0]
+    code = "var phoenixRoot = document.documentElement;" + js_block
+    script = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+const classes = new Set();
+const props = {};
+const events = [];
+let observerCb = null;
+const root = {
+  classList: {
+    contains: (c) => classes.has(c),
+    add: (c) => { classes.add(c); events.push("add:" + c); },
+    remove: (c) => { classes.delete(c); events.push("remove:" + c); },
+  },
+  style: { setProperty: (k, v) => { props[k] = v; events.push("set:" + k + "=" + v); } },
+  get offsetWidth() { events.push("reflow"); return 100; },
+};
+const context = vm.createContext({
+  document: { documentElement: root },
+  phoenixMotionQuery: { matches: false },
+  MutationObserver: class {
+    constructor(cb) { observerCb = cb; }
+    observe() {}
+  },
+});
+vm.runInContext(process.argv[1], context);
+classes.add("usage-idle");
+observerCb();
+assert.equal(events.length, 0);
+assert.equal(props["--ph-cycle-delay"], undefined);
+
+classes.delete("usage-idle");
+observerCb();
+assert.deepEqual(events, [
+  "add:ph-cycle-reset",
+  "set:--ph-cycle-delay=0s",
+  "reflow",
+  "remove:ph-cycle-reset",
+]);
+assert.equal(props["--ph-cycle-delay"], "0s");
+"""
+    subprocess.run([node, "-e", script, code], check=True)
