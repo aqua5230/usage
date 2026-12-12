@@ -129,3 +129,6 @@ warn_unused_ignores = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+# Delete a passing test's tmp_path when it finishes. A full run leaves ~63k
+# files otherwise, and on Windows they slowed sign-in by minutes.
+tmp_path_retention_policy = "failed"
