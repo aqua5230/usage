@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
+import time
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -294,3 +296,37 @@ def test_threshold_labels_are_translated(language: str) -> None:
     assert _t(language, "quota_notifications_toggle") != "quota_notifications_toggle"
     assert _t(language, "quota_threshold_header") != "quota_threshold_header"
     assert "70%" in _t(language, "quota_threshold_item", percent=70)
+
+
+def test_quick_threshold_clicks_keep_both_choices(monkeypatch: pytest.MonkeyPatch) -> None:
+    # pywebview delivers each click on its own worker thread. Without queuing, both
+    # clicks read [90], and the later save dropped the earlier choice.
+    saved: dict[str, object] = {"quota_notifications": True, "quota_notification_thresholds": [90]}
+    guard = threading.Lock()
+
+    def load() -> dict[str, object]:
+        with guard:
+            snapshot = dict(saved)
+        time.sleep(0.1)  # Hold the read open long enough for the other click to arrive.
+        return snapshot
+
+    def save(prefs: dict[str, object]) -> None:
+        with guard:
+            saved.update(prefs)
+
+    monkeypatch.setattr(prefs, "_load_preferences", load)
+    monkeypatch.setattr(prefs, "_save_preferences", save)
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    clicks = [
+        threading.Thread(
+            target=controller.handle_panel_message,
+            args=(json.dumps({"action": "select_quota_threshold", "percent": percent}),),
+        )
+        for percent in (50, 70)
+    ]
+    for click in clicks:
+        click.start()
+    for click in clicks:
+        click.join(5)
+
+    assert saved["quota_notification_thresholds"] == [50.0, 70.0, 90.0]
