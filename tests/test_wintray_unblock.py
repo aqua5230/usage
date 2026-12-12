@@ -45,14 +45,16 @@ def test_clears_the_mark_from_every_bundled_dll(
         assert not os.path.exists(f"{dll}{unblock.ZONE_STREAM}")
 
 
-def test_skips_the_walk_when_the_probe_dll_is_unmarked(
+def test_retries_a_dll_left_marked_by_an_earlier_start(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    _bundle(tmp_path, marked=False)
+    dlls = _bundle(tmp_path, marked=True)
     _frozen(monkeypatch, tmp_path)
-    monkeypatch.setattr(Path, "rglob", lambda *_: pytest.fail("walked an unmarked bundle"))
+    # An earlier start cleared Python.Runtime.dll but could not clear the others.
+    os.remove(f"{dlls[0]}{unblock.ZONE_STREAM}")
 
-    assert unblock.unblock_bundled_dlls() == 0
+    assert unblock.unblock_bundled_dlls() == len(dlls) - 1
+    assert not any(os.path.exists(f"{dll}{unblock.ZONE_STREAM}") for dll in dlls)
 
 
 def test_does_nothing_outside_the_frozen_windows_build(

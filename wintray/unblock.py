@@ -24,11 +24,8 @@ def unblock_bundled_dlls() -> int:
     if sys.platform != "win32" or not getattr(sys, "frozen", False):
         return 0
     root = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
-    # Every file of an Extract All'd bundle carries the mark, so one DLL that
-    # always ships tells whether the walk over the rest is needed.
-    probe = root / "pythonnet" / "runtime" / "Python.Runtime.dll"
-    if not os.path.exists(f"{probe}{ZONE_STREAM}"):
-        return 0
+    # Walk every DLL on every start (about a hundred). Checking one DLL first would skip
+    # the rest for good once that one is clean, even if another failed to clear last time.
     cleared = 0
     for dll in root.rglob("*.dll"):
         try:
