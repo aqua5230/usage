@@ -13,7 +13,7 @@ from loaders import codex_reset_credits
 from loaders.claude_usage import UsageSnapshot
 from menubar import reset_notifications
 from menubar.agy import AgyRefreshResult
-from menubar.state import PopoverState, QuotaRowState
+from menubar.state import PopoverState, QuotaRowState, format_human_time
 from quota import early_reset
 from usage_common.i18n import _t
 from usage_common.time_utils import parse_iso8601_utc_or_raise
@@ -35,18 +35,23 @@ def note_row(
     event = window.active_event(now, account=account) if window is not None else None
     if event is not None:
         key = "weekly_note_" + event.kind
-        compact = _t(language, key + "_compact")
-        same_day = (
-            datetime.fromtimestamp(event.detected_at).date() == datetime.fromtimestamp(now).date()
-        )
-        title = compact if event.kind == "early_reset" and not same_day else _t(language, key)
+        time_to_reset = None if row.resets_at is None else row.resets_at - now
         return replace(
             row,
-            title_note=title,
-            title_note_compact=compact,
+            title_note="",
+            title_note_compact="",
             title_note_warning=False,
             title_note_standalone=False,
+            reset_note=_t(language, key),
+            reset_note_compact=_t(language, key + "_compact"),
+            reset_next_text=(
+                _t(language, "reset_next", time=format_human_time(time_to_reset, language))
+                if time_to_reset is not None and time_to_reset >= 60
+                else ""
+            ),
         )
+    if row.reset_note:
+        row = replace(row, reset_note="", reset_note_compact="", reset_next_text="")
 
     expiries = credits.available(now) if credits is not None else ()
     if not expiries:

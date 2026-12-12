@@ -118,6 +118,11 @@ class QuotaRowState:
     title_note_warning: bool = False
     # The note replaces the row title instead of following it (it is not about this week).
     title_note_standalone: bool = False
+    # A note about the reset itself (an early reset, a redeemed usage reset) leads the reset
+    # line, which then says when the next one is instead of repeating "Resets in".
+    reset_note: str = ""
+    reset_note_compact: str = ""
+    reset_next_text: str = ""
     paused_by_weekly: bool = field(default=False, kw_only=True)
 
     # Keep percent unchanged for quota notifications; renderers use display_percent.

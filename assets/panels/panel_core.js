@@ -1077,8 +1077,19 @@
       }
       const compact = root.classList.contains("compact-cards");
       percent.textContent = data.percentText || "--";
-      reset.textContent = (compact ? data.resetTextCompact : data.resetText)
+      const resetText = (compact ? data.resetTextCompact : data.resetText)
         || data.resetText || t("reset_placeholder");
+      if (data.resetNote) {
+        const note = document.createElement("span");
+        note.className = "reset-note";
+        note.textContent = compact ? data.resetNoteCompact || data.resetNote : data.resetNote;
+        note.style.color = window.PanelHooks.percentColor(accent);
+        // A burn warning outranks "next reset in", so it keeps its own wording.
+        const rest = data.warning === true ? resetText : data.resetNextText || resetText;
+        reset.replaceChildren(note, ` · ${rest}`);
+      } else {
+        reset.textContent = resetText;
+      }
       reset.dataset.warning = data.warning === true ? "true" : "false";
       percent.style.color = available
         ? colorFor(data.percent, window.PanelHooks.percentColor(accent))
