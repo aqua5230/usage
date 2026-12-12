@@ -19,6 +19,7 @@
 ### 修正
 - **Antigravity 自動開計時不再扣 Claude 與 GPT 額度。** 自動開計時原本指定 Gemini 3.8 Flash (Low)，但 Antigravity 已不提供這個模型，於是改用你的預設模型（例如 Claude Sonnet 5.5 High）；那組週額度用完時，開計時就會失敗。現在改用 Gemini 4 Hydrogen (Low)，扣的是 Gemini 那組額度。
 - **Windows：用「解壓縮全部」解開的 usage 也能打開面板。** 用瀏覽器下載的 zip 會被 Windows 標記為「來自網路」，「解壓縮全部」會把這個標記複製到每個解出來的檔案。.NET 因此拒絕載入面板需要的 DLL，系統匣圖示會出現，但點了只跳出「Unhandled exception in script」錯誤，面板打不開。現在 usage 啟動時會先清掉自己 DLL 上的這個標記。
+- **Windows：usage.exe 比較不會被 Defender 誤判。** Windows Defender 曾把 usage.exe 判成 `Trojan:Win32/Sabsik.EN.A!ml`（#509）。結尾的 `!ml` 代表這是機器學習的猜測，不是找到已知病毒：所有用 PyInstaller 打包的 app，開頭都是同一段啟動程式，有些惡意程式也用它。現在 usage.exe 的啟動程式改成從原始碼為 usage 自己編譯，也不再用 UPX 壓縮。這能降低誤判機率，但沒辦法保證完全不會；受信任的程式碼簽章憑證還在申請中。
 - **Windows：關掉的動畫面板不再吃 CPU。** 以前關掉系統匣面板只是把視窗藏起來，網頁以為自己還在畫面上，動畫照樣一直畫。選了雪國小鎮、鳳凰或絨毛小夥伴這類面板時，面板關著也會吃掉三分之一顆以上的 CPU 核心。現在面板隱藏時會通知網頁，動畫會停下，等你再打開才繼續。
 
 ## [0.35.6] - 2026-12-09

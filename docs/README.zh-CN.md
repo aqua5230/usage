@@ -200,6 +200,7 @@ uvx usage-cli
   <img src="skyline.en.png" width="24%" align="top" alt="天际线主题" />
   <img src="snow_village.en.png" width="24%" align="top" alt="雪国小镇主题" />
   <img src="firefly_forest.en.png" width="24%" align="top" alt="萤火森林主题" />
+  <img src="phoenix.en.png" width="24%" align="top" alt="凤凰主题" />
 </p>
 
 </details>
