@@ -109,6 +109,9 @@ def _row_payload(row: QuotaRowState) -> dict[str, object]:
         "titleNoteCompact": row.title_note_compact,
         "titleNoteWarning": row.title_note_warning,
         "titleNoteStandalone": row.title_note_standalone,
+        "resetNote": row.reset_note,
+        "resetNoteCompact": row.reset_note_compact or row.reset_note,
+        "resetNextText": row.reset_next_text,
     }
 
 

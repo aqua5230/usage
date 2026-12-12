@@ -92,7 +92,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 - **Grok CLI card:** The weekly credit percentage from Grok CLI's local debug log. Its tokens also count toward cost and project totals.
 - **Muse Code card:** Shows 5-hour (Session) and weekly quota with reset countdowns. Available in all 15 quota themes, with a menu bar item and optional low, exhausted, and recovered quota notifications. Hidden automatically when Muse is not installed. Tokens and cost still count toward today's cost, project totals, reports, and the CLI.
 - **Outage alerts:** An orange-red banner when Claude Code, Claude API, or Codex API is down or degraded, read from their public status pages.
-- **Early resets and Codex usage resets:** When a weekly quota resets before its scheduled time, its row reads "Reset early" for 24 hours. When Codex weekly usage reaches 80%, or an unused Codex usage reset is three days from expiring, the Codex weekly row shows how many usage resets you have ("Usage reset ×1").
+- **Early resets and Codex usage resets:** When a weekly quota resets before its scheduled time, its reset line reads "Reset early · Next in …" for 24 hours. When Codex weekly usage reaches 80%, or an unused Codex usage reset is three days from expiring, the Codex weekly row shows how many usage resets you have ("Usage reset ×1").
 - **Context and cache warnings:** The status line nudges you to `/clear` or `/compact` before the context window bloats, and says why the prompt cache missed.
 - **Hide what you don't use:** Hide the Claude Code, Codex, Grok CLI, Antigravity, or Muse Code section from the menu bar and panels in one click.
 

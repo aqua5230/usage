@@ -109,7 +109,7 @@ def test_old_account_event_is_hidden_without_new_weekly_time(
             panel, claude, agy.AgyRefreshResult(None, False, quota), pending
         )
         row = panel.agy_weekly if source == "agy" else panel.claude_weekly
-    assert row.title_note == ""
+    assert row.reset_note == ""
     assert pending.ready() == []
 
 
@@ -239,7 +239,7 @@ def test_codex_records_credit_id_disappearance_before_weekly_jump(
     now += HOUR
     weekly = replace(weekly, resets_at=PREVIOUS.resets_at + DAY)
     _, noted = reset_notes.update_codex_rows((panel.codex_session, weekly), "en", stale=False)
-    assert noted.title_note == "Reset used"
+    assert noted.reset_note == "Reset used"
     assert early_reset.load_windows()["codex"].event == early_reset.ResetEvent("credit_used", now)
 
 
@@ -289,7 +289,7 @@ def test_codex_jump_only_counts_same_account_credits_spent_within_24_hours(
     event = early_reset.load_windows()["codex"].event
     assert event is not None and event.kind == kind
     assert session_result is base.codex_session
-    assert weekly_result.title_note == ("Reset used" if kind == "credit_used" else "Reset early")
+    assert weekly_result.reset_note == ("Reset used" if kind == "credit_used" else "Reset early")
     if kind == "credit_used":
         assert notices.ready() == []
     else:
@@ -344,7 +344,7 @@ def test_codex_account_switch_clears_event_and_rebases(monkeypatch: pytest.Monke
         weekly = replace(base.codex_weekly, resets_at=resets)
         _, noted = reset_notes.update_codex_rows((base.codex_session, weekly), "en", stale=False)
         current = early_reset.load_windows()["codex"]
-        assert (current.account, current.resets_at, noted.title_note) == (account_id, resets, note)
+        assert (current.account, current.resets_at, noted.reset_note) == (account_id, resets, note)
     assert forced == [False, True, True, False, False, True]
 
 
@@ -371,7 +371,7 @@ def test_codex_failed_forced_read_only_sets_pending_baseline(
     _, noted = reset_notes.update_codex_rows(
         (base.codex_session, weekly), "en", stale=False, notices=notices
     )
-    assert noted.title_note == ""
+    assert noted.reset_note == ""
     assert notices.ready() == []
     assert early_reset.load_windows()["codex"] == early_reset.WeeklyWindow(
         PREVIOUS.resets_at + DAY, account="a", baseline_pending=True
@@ -407,7 +407,7 @@ def test_full_agy_fallback_does_not_observe_sliding_weekly_time(
             panel, None, agy.AgyRefreshResult(None, False, quota), notices
         )
         assert notices.ready() == []
-        assert panel.agy_weekly.title_note == ""
+        assert panel.agy_weekly.reset_note == ""
 
     refresh(1)
     assert early_reset.load_windows() == {}
@@ -449,7 +449,7 @@ def test_claude_account_switch_clears_event_and_rebases(
         )
         reset_notes.apply_other_notes(base, snapshot, agy_result)
         current = early_reset.load_windows()["claude"]
-        assert (current.account, current.resets_at, base.claude_weekly.title_note) == (
+        assert (current.account, current.resets_at, base.claude_weekly.reset_note) == (
             account,
             resets,
             note,
@@ -501,7 +501,7 @@ def test_agy_account_switch_clears_event_and_rebases(
         assert access_token not in agy_quota_probe.CACHE_PATH.read_text()
         reset_notes.apply_other_notes(base, None, agy.AgyRefreshResult(None, False, quota))
         current = early_reset.load_windows()["agy:GEMINI MODELS"]
-        assert (current.account, current.resets_at, base.agy_weekly.title_note) == (
+        assert (current.account, current.resets_at, base.agy_weekly.reset_note) == (
             expected_account,
             resets,
             note,
@@ -595,7 +595,7 @@ def test_reset_note_errors_leave_refresh_rows_intact(
     assert result.codex_weekly == codex_weekly
     assert result.agy_weekly == agy_weekly
     assert result.claude_weekly.percent == 45.0
-    assert result.claude_weekly.title_note == ""
+    assert result.claude_weekly.reset_note == ""
     warnings = [
         record for record in caplog.records if "reset notes refresh failed" in record.message
     ]
@@ -625,9 +625,23 @@ def test_weekly_note_priority_and_payload() -> None:
             )
         ]
 
-    assert note_values(reset_notes.note_row(row, event, "en", now, credits)) == [
+    # An early reset is about the reset itself: it leads the reset line, not the title.
+    early = reset_notes.note_row(
+        replace(row, resets_at=now + 6 * DAY + 20 * 3600), event, "en", now
+    )
+    assert note_values(early) == ["", "", False, False]
+    payload = _row_payload(early)
+    assert [payload["resetNote"], payload["resetNoteCompact"], payload["resetNextText"]] == [
         "Reset early",
         "Early",
+        "Next in 6d 20h",
+    ]
+    # Once the event is gone, a reused row drops the reset note again.
+    cleared = _row_payload(reset_notes.note_row(early, None, "en", now))
+    assert [cleared["resetNote"], cleared["resetNextText"]] == ["", ""]
+    assert note_values(reset_notes.note_row(row, event, "en", now, credits)) == [
+        "",
+        "",
         False,
         False,
     ]
@@ -680,13 +694,15 @@ def test_weekly_note_priority_and_payload() -> None:
     ]
 
 
-def test_yesterday_early_reset_uses_short_wording() -> None:
+def test_early_reset_wording_does_not_name_the_day() -> None:
+    # Detection can lag the reset itself (20:59 reset, seen after midnight), and the note
+    # lasts 24 hours, so it never says "today".
     detected = datetime(2026, 12, 24, 23, 50).timestamp()
     now = detected + 20 * 60
     row = state._empty_state("zh-TW").claude_weekly
     window = early_reset.WeeklyWindow(now + DAY, early_reset.ResetEvent("early_reset", detected))
-    assert reset_notes.note_row(row, window, "zh-TW", detected).title_note == "今天提早重置"
-    assert reset_notes.note_row(row, window, "zh-TW", now).title_note == "提早重置"
+    assert reset_notes.note_row(row, window, "zh-TW", detected).reset_note == "已提早重置"
+    assert reset_notes.note_row(row, window, "zh-TW", now).reset_note == "已提早重置"
 
 
 def test_agy_pools_independent_and_carried_samples_ignored(
@@ -714,8 +730,8 @@ def test_agy_pools_independent_and_carried_samples_ignored(
     claude_initial = UsageSnapshot(None, None, 10, start, "", NOW)
     reset_notes.apply_other_notes(base, claude_initial, agy.AgyRefreshResult(None, False, initial))
     assert len(early_reset.load_windows()) == 4
-    assert base.agy_weekly.title_note == ""
-    assert base.claude_weekly.title_note == ""
+    assert base.agy_weekly.reset_note == ""
+    assert base.claude_weekly.reset_note == ""
 
     updated = AgyQuotaResult(
         [
@@ -728,9 +744,9 @@ def test_agy_pools_independent_and_carried_samples_ignored(
     )
     claude_stale = replace(claude_initial, weekly_reset_at=start + DAY, is_stale=True)
     reset_notes.apply_other_notes(base, claude_stale, agy.AgyRefreshResult(None, False, updated))
-    assert base.claude_weekly.title_note == ""
-    assert base.agy_weekly.title_note == "Reset early"
-    assert base.agy_session.title_note == ""
+    assert base.claude_weekly.reset_note == ""
+    assert base.agy_weekly.reset_note == "Reset early"
+    assert base.agy_session.reset_note == ""
     windows = early_reset.load_windows()
     assert windows[f"agy:{claude_gpt}"] == PREVIOUS
     assert windows[f"agy:{argon}"] == early_reset.WeeklyWindow(start + HOUR)
@@ -740,11 +756,11 @@ def test_agy_pools_independent_and_carried_samples_ignored(
     monkeypatch.setattr(agy, "_agy_quota_group", lambda: "argon")
     projection = agy.reproject_cached_quota("en", {})
     assert projection is not None
-    assert projection.weekly.title_note == ""
+    assert projection.weekly.reset_note == ""
     monkeypatch.setattr(agy, "_agy_quota_group", lambda: "gemini")
     projection = agy.reproject_cached_quota("en", {})
     assert projection is not None
-    assert projection.weekly.title_note == "Reset early"
+    assert projection.weekly.reset_note == "Reset early"
 
 
 def test_reliable_account_switch_needs_no_confirmation() -> None:

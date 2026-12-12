@@ -164,10 +164,10 @@ def test_weekly_state_write_failure_keeps_note_and_suppresses_all_early_notices(
     _, noted = reset_notes.update_codex_rows(
         (panel.codex_session, codex), "en", stale=False, notices=pending
     )
-    assert noted.title_note == "Reset early"
+    assert noted.reset_note == "Reset early"
     snapshot = UsageSnapshot(None, None, 4, NOW + 3 * DAY, "", NOW)
     reset_notes.apply_other_notes(panel, snapshot, agy.AgyRefreshResult(None, True), pending)
-    assert panel.claude_weekly.title_note == "Reset early"
+    assert panel.claude_weekly.reset_note == "Reset early"
     assert pending.ready() == []
     assert early_reset.load_windows()["claude"].event is None
 
