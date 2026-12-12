@@ -11,7 +11,7 @@ import os
 import threading
 import time
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as datetime_time
 from itertools import islice
@@ -124,6 +124,8 @@ class QuotaRowState:
     reset_note_compact: str = ""
     reset_next_text: str = ""
     paused_by_weekly: bool = field(default=False, kw_only=True)
+    codex_limit_id: str = field(default="codex", kw_only=True)
+    suppress_restored: bool = field(default=False, kw_only=True)
 
     # Keep percent unchanged for quota notifications; renderers use display_percent.
 
@@ -896,6 +898,12 @@ def codex_rows(
         if rate_limits.has_credits
         else None
     )
+    if rate_limits.limit_id and rate_limits.limit_id != "codex":
+        session, weekly = rows
+        rows = (
+            replace(session, codex_limit_id=rate_limits.limit_id),
+            replace(weekly, codex_limit_id=rate_limits.limit_id),
+        )
     return rows, codex_5h_pct, model, codex_stale, credits
 
 
@@ -946,7 +954,7 @@ def build_popover_state(
     claude_account = ""
     if outcome.state == PollState.SUCCESS and outcome.snapshot is not None:
         snapshot = outcome.snapshot
-        claude_account = snapshot.account_uuid or ""
+        claude_account = snapshot.quota_account or ""
         if snapshot.current_percent is not None:
             burn_rate_trackers["claude_session"].record(
                 snapshot.polled_at,

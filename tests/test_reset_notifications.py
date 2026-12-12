@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -35,7 +36,7 @@ def test_weekly_notifications_cover_inactive_agy_pools_and_deduplicate(
     monkeypatch.setattr(
         credits,
         "load",
-        lambda **_: credits.CreditReading(credits.ResetCredits(NOW, ()), fresh=True),
+        lambda **_: credits.CreditReading(credits.ResetCredits(NOW, (), "a"), fresh=True),
     )
     panel = state._empty_state("en")
     panel.agy_group_name = "Gemini"
@@ -116,7 +117,11 @@ def test_credit_expiry_reminds_once_per_earliest_credit(monkeypatch: pytest.Monk
     refresh(first, next_credit)
     refresh(first, next_credit)
     assert len(sent) == 2
-    assert sent[1] == expected
+    second_expiry = datetime.fromtimestamp(next_credit.expires_at)
+    second_date = _t(
+        "en", "weekly_note_month_day", month=second_expiry.month, day=second_expiry.day
+    )
+    assert sent[1] == _t("en", "notif_credit_expiring_body", n=2, date=second_date)
     assert json.loads(notifications.STATE_PATH.read_text())["credit_ids"] == ["first", "next"]
 
 
@@ -316,7 +321,7 @@ def test_windows_dispatches_to_ui_and_panel_refresh_survives_notification_failur
         )
         return panel
 
-    def toast(title: str, _body: str) -> bool:
+    def toast(title: str, _body: str, **_: object) -> bool:
         sent.append(title)
         if len(sent) == 1:
             raise RuntimeError("test notification failure")
@@ -342,3 +347,130 @@ def test_windows_dispatches_to_ui_and_panel_refresh_survives_notification_failur
         record for record in caplog.records if "Reset notification delivery" in record.message
     ]
     assert len(warnings) == (1 if debug == "1" else 0)
+
+
+@pytest.mark.parametrize("platform", ["windows", "macos"])
+@pytest.mark.parametrize("scenario", ["early", "credit", "pending", "normal"])
+def test_codex_depleted_recovery_only_notifies_for_the_classified_reset(
+    monkeypatch: pytest.MonkeyPatch, scenario: str, platform: str
+) -> None:
+    now = NOW
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: now))
+
+    def read(*, force: bool) -> credits.CreditReading:
+        used = (credits.CreditUse("used", now, "a"),) if scenario == "credit" else ()
+        return credits.CreditReading(
+            credits.ResetCredits(now, (), "a"), fresh=force and scenario != "pending", used=used
+        )
+
+    monkeypatch.setattr(credits, "load", read)
+    controller: Any
+    if platform == "macos":
+        if sys.platform != "darwin":
+            pytest.skip("macOS notification code requires PyObjC")
+        from menubar import app
+
+        controller = app.AppDelegate.alloc().initWithMock_interval_(False, 60)
+        monkeypatch.setattr(app, "_quota_notifications_enabled", lambda: True)
+    else:
+        controller = wintray._WindowsTrayController(mock=False, interval=60)
+        monkeypatch.setattr(wintray, "_quota_notifications_enabled", lambda: True)
+    sent: list[str] = []
+    monkeypatch.setattr(
+        controller, "_send_quota_notification", lambda event, _: sent.append(event.kind)
+    )
+    panel = state._empty_state("en")
+    weekly = panel.codex_weekly
+    first_at = NOW + 2 * DAY
+
+    def update(percent: float, resets_at: float) -> None:
+        batch = notifications.ResetNoticeBatch()
+        panel.codex_session, panel.codex_weekly = reset_notes.update_codex_rows(
+            (
+                panel.codex_session,
+                replace(weekly, percent=percent, resets_at=resets_at, available=True),
+            ),
+            "en",
+            stale=False,
+            notices=batch,
+        )
+        controller._process_quota_notifications(panel)
+        notifications.deliver(batch.ready(), "en", lambda title, _: sent.append(title))
+
+    update(100, first_at)
+    assert sent == ["depleted"]
+    sent.clear()
+    now = first_at if scenario == "normal" else NOW + 60
+    update(1, NOW + 7 * DAY)
+    expected = {
+        "early": [_t("en", "notif_early_reset_title")],
+        "credit": [],
+        "pending": [],
+        "normal": ["restored"],
+    }
+    assert sent == expected[scenario]
+
+
+@pytest.mark.parametrize(
+    "notice",
+    [
+        notifications.CreditExpiryNotice("credit", NOW + DAY, 1),
+        notifications.EarlyResetNotice("codex", NOW, 1),
+    ],
+)
+@pytest.mark.parametrize("raise_error", [True, False])
+def test_windows_failed_reset_notification_retries_until_accepted(
+    monkeypatch: pytest.MonkeyPatch, notice: notifications.ResetNotice, raise_error: bool
+) -> None:
+    controller = wintray._WindowsTrayController(mock=False, interval=60)
+    monkeypatch.setattr(controller, "_show_interactive_toast", lambda *_, **__: False)
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    accepted: list[str] = []
+    accepting = False
+
+    def notify(_message: str, title: str) -> bool:
+        if not accepting:
+            if raise_error:
+                raise OSError("test Windows notification rejected")
+            return False
+        accepted.append(title)
+        return True
+
+    controller.icon = SimpleNamespace(notify=notify)
+    controller._queue_reset_notifications([notice])
+    assert notifications._load_sent() == ({}, [])
+    accepting = True
+    controller._queue_reset_notifications([notice])
+    controller._queue_reset_notifications([notice])
+    assert len(accepted) == 1
+
+
+def test_windows_toast_failure_callback_reopens_reset_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    shown: list[Any] = []
+    monkeypatch.setitem(
+        sys.modules,
+        "windows_toasts",
+        SimpleNamespace(
+            Toast=lambda **_: SimpleNamespace(AddAction=lambda _: None),
+            ToastButton=lambda **_: None,
+        ),
+    )
+    monkeypatch.setattr(
+        wintray, "_create_toast_backend", lambda: SimpleNamespace(show_toast=shown.append)
+    )
+    controller = wintray._WindowsTrayController(mock=False, interval=60)
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    notice = notifications.EarlyResetNotice("codex", NOW, 1)
+    controller._queue_reset_notifications([notice])
+    assert len(shown) == 1
+    assert callable(getattr(shown[0], "on_failed", None))
+    shown[0].on_failed(SimpleNamespace(error_code=1))
+    assert notifications._load_sent() == ({}, [])
+
+    controller._queue_reset_notifications([notice])
+    assert len(shown) == 2
+    shown[0].on_failed(SimpleNamespace(error_code=1))
+    controller._queue_reset_notifications([notice])
+    assert len(shown) == 2

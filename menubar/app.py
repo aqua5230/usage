@@ -153,7 +153,7 @@ from panels.dynamic_height import clamp_content_height
 from panels.panel_window import PanelWindow
 from panels.panel_window_state import save_panel_window_top_left
 from quota.burn_rate import BurnRateTracker
-from quota.notifications import NotificationEvent, QuotaNotifier
+from quota.notifications import NotificationEvent, QuotaNotifier, should_send_quota_event
 from quota.usage_rate import UsageRateTracker
 from updates import checker as update_checker
 from updates import gate as update_gate
@@ -866,7 +866,8 @@ class AppDelegate(NSObject):
             )
             if _quota_notifications_enabled() and not self.mock:
                 for event in visible_notification_events(events):
-                    self._send_quota_notification(event, state)
+                    if should_send_quota_event(event, state):
+                        self._send_quota_notification(event, state)
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("quota notification processing failed", exc_info=True)

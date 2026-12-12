@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Literal
 from quota.burn_rate import RESET_DROP_PERCENT
 
 if TYPE_CHECKING:
-    from menubar.state import QuotaRowState
+    from menubar.state import PopoverState, QuotaRowState
 
 
 def quota_reading(row: QuotaRowState, available: bool = True) -> tuple[float | None, bool]:
@@ -59,6 +59,13 @@ class NotificationEvent:
     kind: NotificationKind
     channel: str
     threshold: float | None
+
+
+def should_send_quota_event(event: NotificationEvent, state: PopoverState) -> bool:
+    if event.kind != "restored":
+        return True
+    row: QuotaRowState = getattr(state, event.channel)
+    return not row.suppress_restored
 
 
 @dataclass(slots=True)

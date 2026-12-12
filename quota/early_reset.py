@@ -32,6 +32,9 @@ class WeeklyWindow:
     event: ResetEvent | None = None
     account: str | None = None
     baseline_pending: bool = False
+    inactive: bool = False
+    pending_at: float | None = None
+    consumed_credits: tuple[tuple[str, str], ...] = ()
 
     def matches_account(self, account: str | None) -> bool:
         return self.account is None or self.account == account
@@ -70,6 +73,14 @@ def observe(
     verified: bool = True,
     pending_on_account_change: bool = False,
 ) -> WeeklyWindow | None:
+    if previous is not None and (pending_at := previous.pending_at) is not None:
+        if now - pending_at >= EVENT_SECONDS:
+            previous = replace(previous, baseline_pending=False, pending_at=None)
+        elif account is None or account == previous.account:
+            if not verified or account is None:
+                return previous
+            confirmed = ResetEvent("credit_used" if credit_used else "early_reset", pending_at)
+            return replace(previous, event=confirmed, baseline_pending=False, pending_at=None)
     if stale or resets_at is None or not _is_future(resets_at, now):
         return previous
     if previous is None:
@@ -90,7 +101,9 @@ def observe(
             # A window that ran its course cannot have reset early.
             return WeeklyWindow(resets_at, event, recorded_account)
         if not verified or not same_account:
-            return WeeklyWindow(resets_at, account=recorded_account, baseline_pending=True)
+            return WeeklyWindow(
+                resets_at, account=recorded_account, baseline_pending=True, pending_at=now
+            )
         event = ResetEvent("credit_used" if credit_used else "early_reset", now)
     return WeeklyWindow(resets_at, event, recorded_account)
 
@@ -124,11 +137,24 @@ def load_windows() -> dict[str, WeeklyWindow]:
             if kind in ("early_reset", "credit_used") and detected_at is not None:
                 event = ResetEvent(kind, detected_at)
         account = raw.get("account")
+        consumed = raw.get("consumed_credits", [])
         windows[key] = WeeklyWindow(
             resets_at,
             event,
             account if isinstance(account, str) else None,
             baseline_pending,
+            raw.get("inactive") is True,
+            _epoch(raw.get("pending_at")),
+            tuple(
+                (pair[0], pair[1])
+                for pair in consumed
+                if isinstance(pair, list)
+                and len(pair) == 2
+                and isinstance(pair[0], str)
+                and isinstance(pair[1], str)
+            )
+            if isinstance(consumed, list)
+            else (),
         )
     return windows
 
