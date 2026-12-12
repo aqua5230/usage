@@ -1,3 +1,10 @@
+param(
+    # Rebuild PyInstaller's bootloader from its sdist before packaging. The
+    # prebuilt bootloader in the PyPI wheel is shared by every PyInstaller app,
+    # malware included, so Defender's ML models flag it (#509). Needs MSVC.
+    [switch]$CompileBootloader
+)
+
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
@@ -15,12 +22,22 @@ Remove-Item $BuildDir -Recurse -Force -ErrorAction SilentlyContinue
 
 Push-Location $RepoRoot
 try {
+    if ($CompileBootloader) {
+        $PyInstallerVersion = uv run --no-sync python -c "import PyInstaller; print(PyInstaller.__version__)"
+        $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
+        uv pip install --reinstall --no-deps --no-cache --no-binary pyinstaller "pyinstaller==$PyInstallerVersion"
+        if ($LASTEXITCODE -ne 0) {
+            throw "compiling the PyInstaller bootloader failed"
+        }
+    }
+
     $VersionFile = Join-Path $SpecDir "usage-version-info.txt"
     uv run --no-sync python scripts/make_version_file.py $VersionFile
 
     uv run --no-sync python -m PyInstaller `
         --noconfirm `
         --clean `
+        --noupx `
         --windowed `
         --onedir `
         --name usage `
