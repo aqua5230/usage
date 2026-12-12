@@ -1504,6 +1504,9 @@ def test_fallback_files_weekly_bucket_not_as_five_hour_after_cli_success(
     monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", _real_probe_via_cli)
     monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/bin/agy")
     monkeypatch.setattr(
+        agy_quota_probe, "_read_stored_token", lambda: {"refresh_token": "rt-secret"}
+    )
+    monkeypatch.setattr(
         "loaders.agy_quota_probe.subprocess.run",
         lambda command, **kwargs: subprocess.CompletedProcess(
             command, 0, json.dumps(cli_payload).encode(), b""
@@ -1522,7 +1525,7 @@ def test_fallback_files_weekly_bucket_not_as_five_hour_after_cli_success(
     )
     monkeypatch.setattr(agy_quota_probe, "_cli_retry_after_monotonic", time.monotonic() + 1800)
     monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", None)
+        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", _DEFAULT_ACCOUNT)
     )
     fallback_reset = (weekly_reset + timedelta(minutes=drift_minutes)).isoformat()
 
@@ -1567,10 +1570,11 @@ def test_fallback_keeps_five_hour_when_reset_outside_weekly_tolerance(
             )
         ],
         now.isoformat(),
+        account=_DEFAULT_ACCOUNT,
     )
     agy_quota_probe._write_cache(cached)
     monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", None)
+        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", _DEFAULT_ACCOUNT)
     )
 
     def post(url: str, *args: object) -> object:
@@ -1610,10 +1614,11 @@ def test_fallback_100_percent_sliding_reset_does_not_override_spent_weekly(
             )
         ],
         now.isoformat(),
+        account=_DEFAULT_ACCOUNT,
     )
     agy_quota_probe._write_cache(cached)
     monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", None)
+        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", _DEFAULT_ACCOUNT)
     )
 
     def post(url: str, *args: object) -> object:
@@ -1637,3 +1642,82 @@ def test_fallback_100_percent_sliding_reset_does_not_override_spent_weekly(
     assert gemini.five_hour is not None and gemini.five_hour.remaining_percent == 100.0
     assert gemini.weekly is not None and gemini.weekly.remaining_percent == 30.0
     assert gemini.weekly_fetched_at == now.isoformat()
+
+
+def test_fallback_does_not_carry_weekly_after_unreadable_credential_and_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = datetime.now(UTC)
+    token_a = {"refresh_token": "fake-a"}
+    token_b = {"refresh_token": "fake-b"}
+    credentials = iter([token_a, None, token_b])
+    monkeypatch.setattr(agy_quota_probe, "_read_stored_token", lambda: next(credentials))
+    monkeypatch.setattr(agy_quota_probe, "_refresh_token", lambda token, timeout: (token, 3600))
+
+    models_url = agy_quota_probe._MODELS_URL
+    model_quota = {"remainingFraction": 0.15, "resetTime": (now + timedelta(days=2)).isoformat()}
+    urlopen, visited = _build_urlopen(
+        {
+            _QUOTA_URL: _groups_payload([{"name": "Claude and GPT models", "buckets": []}]),
+            models_url: {"models": {"gemini-flash": {"quotaInfo": model_quota}}},
+        }
+    )
+    monkeypatch.setattr(agy_quota_probe, "urlopen", urlopen)
+
+    first = agy_quota_probe.load_quota(max_age_minutes=-1)
+    unreadable = agy_quota_probe.load_quota(max_age_minutes=-1)
+    model_quota.update(remainingFraction=0.55, resetTime=(now + timedelta(hours=1)).isoformat())
+    switched = agy_quota_probe.load_quota(max_age_minutes=-1)
+
+    assert first is not None and first.account == agy_quota_probe._credential_account(token_a)
+    assert first.groups[0].weekly is not None and first.groups[0].weekly.remaining_percent == 15
+    assert switched is not None and switched.account == agy_quota_probe._credential_account(token_b)
+    gemini = switched.groups[0]
+    assert gemini.five_hour is not None and gemini.five_hour.remaining_percent == pytest.approx(55)
+    assert gemini.weekly is None
+    assert gemini.weekly_fetched_at is None and gemini.weekly_resets_at is None
+    assert agy_quota_probe._read_cache() == switched
+    assert unreadable is not None and unreadable.account == first.account
+    assert [auth for url, auth in visited if url == models_url] == [
+        "Bearer fake-a",
+        "Bearer fake-a",
+        "Bearer fake-b",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("cached_account", "probed_account"),
+    [(_DEFAULT_ACCOUNT, None), (None, _DEFAULT_ACCOUNT), (None, None)],
+)
+def test_load_quota_does_not_carry_weekly_with_unknown_account(
+    monkeypatch: pytest.MonkeyPatch, cached_account: str | None, probed_account: str | None
+) -> None:
+    now = datetime.now(UTC)
+    weekly = AgyQuotaWindow(15, "48h", 2880)
+    session = AgyQuotaWindow(55, "1h", 60)
+    cached = AgyQuotaResult(
+        [
+            AgyQuotaGroup("GEMINI MODELS", [], weekly, session),
+            AgyQuotaGroup("CLAUDE AND GPT MODELS", [], weekly, session),
+        ],
+        (now - timedelta(minutes=1)).isoformat(),
+        account=cached_account,
+    )
+    agy_quota_probe._write_cache(cached)
+    monkeypatch.setattr(agy_quota_probe, "_group_seen_at", {"CLAUDE AND GPT MODELS": now})
+    partial = AgyQuotaResult(
+        [AgyQuotaGroup("GEMINI MODELS", [], None, session)], now.isoformat(), account=probed_account
+    )
+    monkeypatch.setattr(agy_quota_probe, "probe_quota", lambda: partial)
+
+    result = agy_quota_probe.load_quota(max_age_minutes=-1)
+
+    assert result is not None and result.account == probed_account
+    assert result.groups[0].five_hour == session
+    assert result.carried_groups == {"CLAUDE AND GPT MODELS"}
+    assert result.groups[1].five_hour is not None
+    assert all(
+        group.weekly is None and group.weekly_fetched_at is None and group.weekly_resets_at is None
+        for group in result.groups
+    )
+    assert agy_quota_probe._read_cache() == result

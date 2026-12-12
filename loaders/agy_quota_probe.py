@@ -347,13 +347,18 @@ def load_quota(max_age_minutes: float = 5) -> AgyQuotaResult | None:
     probed = probe_quota()
     if probed is None:
         return cached
-    if (
-        cached is not None
-        and cached.account is not None
-        and probed.account is not None
-        and cached.account != probed.account
-    ):
-        cached = None
+    if cached is not None:
+        if cached.account is None or probed.account is None:
+            # Missing groups can carry a weekly window too.
+            cached = replace(
+                cached,
+                groups=[
+                    replace(group, weekly=None, weekly_fetched_at=None, weekly_resets_at=None)
+                    for group in cached.groups
+                ],
+            )
+        elif cached.account != probed.account:
+            cached = None
     probed = _carry_missing_weekly(probed, cached)
     probed = _carry_missing_groups(probed, cached)
     _write_cache(probed)
@@ -530,7 +535,7 @@ def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
         and time.monotonic() < float(cached_expiry) - 60
         and (token is None or account == cached_account)
     ):
-        return cached_token, account
+        return cached_token, cached_account if isinstance(cached_account, str) else None
 
     if token is None:
         return None, None
