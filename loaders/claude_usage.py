@@ -62,6 +62,12 @@ class UsageSnapshot:
     account_uuid: str | None = None
     org: str | None = None
 
+    @property
+    def quota_account(self) -> str | None:
+        if self.account_uuid and self.org:
+            return json.dumps([self.account_uuid, self.org])
+        return self.account_uuid or self.org
+
 
 @dataclass(frozen=True, slots=True)
 class _ClaudeJson:

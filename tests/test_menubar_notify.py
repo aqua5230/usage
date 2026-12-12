@@ -226,7 +226,9 @@ def test_mac_refresh_applies_panel_when_reset_notification_raises(
     updates: list[object] = []
     sent: list[str] = []
 
-    def fail_delivery(_identifier: str, _kind: str, title: str, _body: str) -> None:
+    def fail_delivery(
+        _identifier: str, _kind: str, title: str, _body: str, _completed: object
+    ) -> None:
         sent.append(title)
         raise RuntimeError("test notification failure")
 
@@ -336,3 +338,41 @@ def test_macos_all_provider_hide_prefs_suppress_quota_notifications(
     setattr(quota_state, channel, QuotaRowState("Session", 95.0, "95%", "", (0.0, 0.0, 0.0)))
     delegate._process_quota_notifications(quota_state)
     assert sent == []
+
+
+def test_mac_reset_notification_waits_for_os_and_retries_after_rejection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import Callable
+
+    from menubar import reset_notifications
+
+    complete: list[Callable[[object], None]] = []
+    center = SimpleNamespace(
+        addNotificationRequest_withCompletionHandler_=lambda _request, callback: complete.append(
+            callback
+        )
+    )
+    content = SimpleNamespace(
+        setTitle_=lambda _: None, setBody_=lambda _: None, setSound_=lambda _: None
+    )
+    content_cls = SimpleNamespace(alloc=lambda: SimpleNamespace(init=lambda: content))
+    request_cls = SimpleNamespace(requestWithIdentifier_content_trigger_=lambda *args: args)
+    monkeypatch.setattr(notify, "user_notification_center", lambda: (center, {}))
+    monkeypatch.setattr(
+        notify, "user_notification_classes", lambda: (content_cls, request_cls, _FakeSound)
+    )
+    notice = reset_notifications.EarlyResetNotice("claude", 1000, 5)
+
+    notify.deliver_reset_notifications("en", [notice])
+    notify.deliver_reset_notifications("en", [notice])
+    assert len(complete) == 1
+    complete[0]("test macOS notification rejected")
+    assert reset_notifications._load_sent() == ({}, [])
+
+    notify.deliver_reset_notifications("en", [notice])
+    assert len(complete) == 2
+    complete[1](None)
+    assert reset_notifications._load_sent() == ({"claude": [1000]}, [])
+    notify.deliver_reset_notifications("en", [notice])
+    assert len(complete) == 2

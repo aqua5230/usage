@@ -111,43 +111,112 @@ def update_codex_rows(
     row = weekly if weekly.title == weekly_title else session
     has_weekly = row.title == weekly_title
     windows = early_reset.load_windows()
-    previous = windows.get("codex")
+    limit_id = row.codex_limit_id
+    key = "codex" if limit_id == "codex" else f"codex:{limit_id}"
     resets_at = row.resets_at if has_weekly else None
+    if resets_at is None:
+        # An unavailable row has no pool ID. Keep retrying the last observed pool.
+        for pool, window in windows.items():
+            if _is_codex_pool(pool) and not window.inactive and window.pending_at is not None:
+                key = pool
+                limit_id = pool.partition(":")[2] or "codex"
+                break
+    stored = windows.get(key)
+    previous = stored if stored is not None and not stored.inactive else None
     observed_at = time.time()
-    force = (
+    pending_at = previous.pending_at if previous is not None else None
+    if pending_at is not None and observed_at - pending_at >= early_reset.EVENT_SECONDS:
+        assert previous is not None
+        previous = replace(previous, baseline_pending=False, pending_at=None)
+        pending_at = None
+    force = pending_at is not None or (
         not stale
         and previous is not None
-        and not previous.baseline_pending
-        and early_reset.jumped_forward(previous, resets_at, observed_at)
-        and observed_at < previous.resets_at - early_reset.JUMP_SECONDS
+        and resets_at is not None
+        and resets_at > observed_at
+        and (
+            resets_at < previous.resets_at
+            or (
+                not previous.baseline_pending
+                and early_reset.jumped_forward(previous, resets_at, observed_at)
+                and observed_at < previous.resets_at - early_reset.JUMP_SECONDS
+            )
+        )
     )
     reading = codex_reset_credits.load(force=force)
     now = time.time()
-    verified = not force or (reading.fresh and reading.current is not None)
-    credits = reading.current if verified else None
+    credits = reading.current if not force or reading.fresh or reading.account_only_fresh else None
     account = credits.account_id if credits is not None else None
-    credit_used = (
-        force
-        and verified
-        and any(
-            abs(use.detected_at - observed_at) <= early_reset.EVENT_SECONDS
-            and use.account_id == account
-            for use in reading.used
-        )
+    expected_reset = (
+        previous.resets_at if previous is not None and pending_at is not None else resets_at
     )
+    reported_resets = credits.weekly_resets if credits is not None else None
+    reported_reset = reported_resets.get(limit_id) if reported_resets is not None else None
+    verified = (
+        reading.fresh
+        and account is not None
+        and credits is not None
+        and credits.credits is not None
+        and (reported_reset is None or reported_reset == expected_reset)
+    )
+    if (
+        previous is not None
+        and previous.account is None
+        and account is not None
+        and (resets_at != previous.resets_at or pending_at is not None)
+    ):
+        # The first background lookup cannot identify a different week's log row.
+        previous = None
+    used_credit = None
+    if verified and account is not None:
+        credit_time = pending_at if pending_at is not None else observed_at
+        consumed = {
+            pair
+            for pool, window in windows.items()
+            if _is_codex_pool(pool)
+            for pair in window.consumed_credits
+        }
+        match = min(
+            (
+                use
+                for use in reading.used
+                if use.account_id == account
+                and (account, use.id) not in consumed
+                and abs(use.detected_at - credit_time) <= early_reset.EVENT_SECONDS
+            ),
+            key=lambda use: abs(use.detected_at - credit_time),
+            default=None,
+        )
+        if match is not None:
+            used_credit = (account, match.id)
     current = early_reset.observe(
         previous,
         resets_at,
-        now,
+        observed_at,
         account=account,
         stale=stale,
-        credit_used=credit_used,
+        credit_used=used_credit is not None,
         verified=verified,
         # Codex rows can still come from the previous account's session log.
         pending_on_account_change=True,
     )
-    if current is not None and current != previous:
-        windows["codex"] = current
+    if current is not None:
+        consumed_credits = stored.consumed_credits if stored is not None else ()
+        if (
+            used_credit is not None
+            and current.event is not None
+            and current.event.kind == "credit_used"
+            and (previous is None or current.event is not previous.event)
+        ):
+            consumed_credits = (*consumed_credits, used_credit)
+        current = replace(current, consumed_credits=consumed_credits)
+    if current is not None and current != stored:
+        if previous is None:
+            # Switching back also starts with a new baseline for the selected pool.
+            for pool, window in windows.items():
+                if pool != key and _is_codex_pool(pool):
+                    windows[pool] = replace(window, inactive=True)
+        windows[key] = current
         if not early_reset.save_windows(windows) and notices is not None:
             notices.windows_saved = False
     if current is not None and not current.matches_account(account):
@@ -155,15 +224,51 @@ def update_codex_rows(
     if notices is not None:
         with reset_notifications.ignore_errors("Codex early reset detection"):
             reset_notifications.collect_early_reset(
-                notices, "codex", current, row.percent if has_weekly else None, now, account=account
+                notices, key, current, row.percent if has_weekly else None, now, account=account
             )
         with reset_notifications.ignore_errors("Codex credit detection"):
             reset_notifications.collect_credit_expiry(notices, credits, now)
     if not has_weekly:
         return rows
+    if (
+        credits is None
+        or account is None
+        or resets_at is None
+        or credits.weekly_resets is None
+        or credits.weekly_resets.get(row.codex_limit_id) != resets_at
+    ):
+        credits = None
     nearly_out = row.percent is not None and row.percent >= CREDIT_NOTE_PERCENT
     noted = note_row(row, current, language, now, credits, account=account, nearly_out=nearly_out)
+    if current is not None and (
+        _suppress_restored(stored, current, resets_at, now, account)
+        or (stored is None and any(_is_codex_pool(pool) and pool != key for pool in windows))
+        or (stored is not None and stored.inactive)
+    ):
+        noted = replace(noted, suppress_restored=True)
     return (session, noted) if row is weekly else (noted, weekly)
+
+
+def _is_codex_pool(key: str) -> bool:
+    return key == "codex" or key.startswith("codex:")
+
+
+def _suppress_restored(
+    previous: early_reset.WeeklyWindow | None,
+    current: early_reset.WeeklyWindow,
+    resets_at: float | None,
+    now: float,
+    account: str | None,
+) -> bool:
+    if current.resets_at != resets_at:
+        return False
+    if current.baseline_pending or (previous is not None and current.account != previous.account):
+        return True
+    return current.active_event(now, account=account) is not None and (
+        previous is None
+        or current.resets_at == previous.resets_at
+        or current.event != previous.event
+    )
 
 
 def apply_other_notes(
@@ -180,9 +285,12 @@ def apply_other_notes(
     original = windows.copy()
 
     if claude is not None:
-        claude_account = claude.account_uuid or claude.org or claude_account
+        claude_account = claude.quota_account or claude_account
+        previous = windows.get("claude")
+        if previous is not None and previous.account is None and claude_account is not None:
+            previous = None
         weekly = early_reset.observe(
-            windows.get("claude"),
+            previous,
             claude.weekly_reset_at,
             now,
             account=claude_account,
@@ -212,9 +320,17 @@ def apply_other_notes(
 
     if windows != original and not early_reset.save_windows(windows) and notices is not None:
         notices.windows_saved = False
+    claude_window = windows.get("claude")
+    if claude_window is not None and claude_window.account != claude_account:
+        claude_window = None
     claude_row = note_row(
-        state.claude_weekly, windows.get("claude"), state.language, now, account=claude_account
+        state.claude_weekly, claude_window, state.language, now, account=claude_account
     )
+    if claude is not None and claude_window is not None:
+        suppressed = _suppress_restored(
+            original.get("claude"), claude_window, claude.weekly_reset_at, now, claude_account
+        )
+        claude_row = replace(claude_row, suppress_restored=suppressed)
     agy_row = note_row(
         state.agy_weekly,
         windows.get(_agy_key(state.agy_group_name)),
@@ -231,7 +347,7 @@ def apply_other_notes(
         reset_notifications.collect_early_reset(
             notices,
             "claude",
-            windows.get("claude"),
+            claude_window,
             claude_row.percent,
             now,
             account=claude_account,

@@ -61,7 +61,12 @@ from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
 from panels.payload import _load_panel_html, _state_payload, resolve_resource
 from quota import model_registry, quota_snapshot
 from quota.burn_rate import BurnRateTracker
-from quota.notifications import NotificationEvent, QuotaNotifier, quota_reading
+from quota.notifications import (
+    NotificationEvent,
+    QuotaNotifier,
+    quota_reading,
+    should_send_quota_event,
+)
 from quota.usage_rate import UsageRateTracker
 from updates import checker as update_checker
 from updates import gate as update_gate
@@ -188,6 +193,21 @@ def _tray_icon_class() -> type[Any]:
         def _on_taskbarcreated(self, wparam: Any, lparam: Any) -> None:
             with self._native_icon_lock:
                 super()._on_taskbarcreated(wparam, lparam)
+
+        def notify_with_result(self, message: str, title: str) -> bool:
+            from pystray._util import win32
+
+            # pystray's public notify() drops the Shell_NotifyIcon return value.
+            with self._native_icon_lock:
+                data = win32.NOTIFYICONDATAW(
+                    cbSize=ctypes.sizeof(win32.NOTIFYICONDATAW),
+                    hWnd=self._hwnd,
+                    hID=id(self),
+                    uFlags=win32.NIF_INFO,
+                    szInfo=message,
+                    szInfoTitle=title or self.title or "",
+                )
+                return bool(win32.Shell_NotifyIcon(win32.NIM_MODIFY, data))
 
     return _WindowsTrayIcon
 
@@ -1786,8 +1806,8 @@ class _WindowsTrayController:
         if notices:
             with reset_notifications.ignore_errors("Windows dispatch"):
                 self._dispatch_window_mutation(
-                    lambda: reset_notifications.deliver(
-                        notices, self.language, self._send_quota_message
+                    lambda: reset_notifications.deliver_with_result(
+                        notices, self.language, self._send_reset_quota_message
                     )
                 )
 
@@ -2423,7 +2443,8 @@ class _WindowsTrayController:
             )
             if _quota_notifications_enabled() and not self.mock:
                 for event in visible_notification_events(events):
-                    self._send_quota_notification(event, state)
+                    if should_send_quota_event(event, state):
+                        self._send_quota_notification(event, state)
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows quota notification processing failed", exc_info=True)
@@ -2465,9 +2486,27 @@ class _WindowsTrayController:
         title = _t(self.language, f"notif_{event.kind}_title")
         self._send_quota_message(title, message)
 
-    def _send_quota_message(self, title: str, message: str) -> None:
-        if not self._show_interactive_toast(title, message):
-            self._show_balloon_notification(title, message)
+    def _send_quota_message(self, title: str, message: str) -> bool:
+        return self._show_interactive_toast(title, message) or self._show_balloon_notification(
+            title, message
+        )
+
+    def _send_reset_quota_message(
+        self, title: str, message: str, completed: reset_notifications.DeliveryResult
+    ) -> None:
+        toast_failed = threading.Event()
+        toast_accepted = False
+
+        def failed(_error: Any) -> None:
+            toast_failed.set()
+            if toast_accepted:
+                completed(False)
+
+        toast_accepted = self._show_interactive_toast(title, message, on_failed=failed)
+        if toast_accepted:
+            completed(not toast_failed.is_set())
+        else:
+            completed(self._show_balloon_notification(title, message))
 
     def _toast_toaster(self) -> Any:
         if self._toast_backend_attempted:
@@ -2480,7 +2519,9 @@ class _WindowsTrayController:
                 logger.warning("Windows interactive toast backend unavailable", exc_info=True)
         return self._toast_backend
 
-    def _show_interactive_toast(self, title: str, message: str) -> bool:
+    def _show_interactive_toast(
+        self, title: str, message: str, *, on_failed: Callable[[Any], None] | None = None
+    ) -> bool:
         toaster = self._toast_toaster()
         if toaster is None:
             return False
@@ -2495,8 +2536,9 @@ class _WindowsTrayController:
                 )
             )
             toast.on_activated = self._on_toast_activated
-            toaster.show_toast(toast)
-            return True
+            if on_failed is not None:
+                toast.on_failed = on_failed
+            return toaster.show_toast(toast) is not False
         except Exception:
             self._toast_backend = None
             if os.environ.get("USAGE_DEBUG") == "1":
@@ -2512,14 +2554,16 @@ class _WindowsTrayController:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows toast panel activation failed", exc_info=True)
 
-    def _show_balloon_notification(self, title: str, message: str) -> None:
+    def _show_balloon_notification(self, title: str, message: str) -> bool:
         if self.icon is None or not hasattr(self.icon, "notify"):
-            return
+            return False
         try:
-            self.icon.notify(message, title)
+            send = getattr(self.icon, "notify_with_result", self.icon.notify)
+            return send(message, title) is not False
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows balloon notification failed", exc_info=True)
+            return False
 
     def check_update(self, _icon: Any = None, _item: Any = None) -> None:
         threading.Thread(
