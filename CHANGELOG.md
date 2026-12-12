@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Antigravity auto-start no longer spends your Claude and GPT quota.** The keeper asked Antigravity for Gemini 3.8 Flash (Low), which it no longer offers, so Antigravity fell back to your default model (for example Claude Sonnet 5.5 High) and the ping failed once that group's weekly quota ran out. It now uses Gemini 4 Hydrogen (Low), which counts against the Gemini group.
+- **Windows: fewer Defender false alarms on usage.exe.** Windows Defender flagged usage.exe as `Trojan:Win32/Sabsik.EN.A!ml` (#509). The `!ml` ending means its machine-learning model guessed, not that it found known malware: every app packaged with PyInstaller starts with the same launcher, which some malware also uses. usage.exe now ships with a launcher compiled from source for usage alone, and without UPX compression. This lowers the chance of a false alarm but cannot rule one out; a trusted code-signing certificate is still pending.
 - **Windows: closed animated panels no longer use CPU.** Closing the tray panel only hid its window, so the page still thought it was on screen and kept drawing its animations. With Snow Village, Phoenix or Plush Pals selected, usage kept using a third of a CPU core or more while the panel was closed. The panel now tells its web view when it is hidden, so animations stop until you open it again.
 
 ## [0.35.6] - 2026-12-09
