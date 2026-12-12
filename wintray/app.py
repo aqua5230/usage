@@ -924,6 +924,15 @@ class _JSApi:
         return self._controller.handle_panel_message(message)
 
 
+def _panel_action(message: object) -> object:
+    if isinstance(message, str) and message.startswith("{"):
+        try:
+            message = json.loads(message)
+        except ValueError:
+            return None
+    return message.get("action") if isinstance(message, dict) else None
+
+
 class _WindowsTrayController:
     def __init__(self, mock: bool, interval: int) -> None:
         self.mock = mock
@@ -981,6 +990,7 @@ class _WindowsTrayController:
         self._window_mutations: deque[Callable[[], None]] = deque()
         self._window_mutation_lock = threading.Lock()
         self._window_mutation_scheduled = False
+        self._panel_action_lock = threading.Lock()
 
     def _empty_state(self) -> menubar_state.PopoverState:
         missing = menubar_state._missing_row
@@ -2626,6 +2636,16 @@ class _WindowsTrayController:
         return int(windll.user32.MessageBoxW(0, text, "usage", style))
 
     def handle_panel_message(self, message: object) -> list[dict[str, object]] | None:
+        # pywebview runs each JS call on its own worker thread and the panel menu stays
+        # open, so two quick clicks would each load, change and save the preferences, and
+        # the later save would drop the earlier change. Actions run one at a time; opening
+        # the menu and reporting the height never write, so they skip the queue.
+        if _panel_action(message) in {"open_menu", "content_height"}:
+            return self._handle_panel_message_now(message)
+        with self._panel_action_lock:
+            return self._handle_panel_message_now(message)
+
+    def _handle_panel_message_now(self, message: object) -> list[dict[str, object]] | None:
         if self.stopping.is_set():
             return None
         payload: object = message
