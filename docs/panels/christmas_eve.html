@@ -863,10 +863,16 @@
       transition: opacity 450ms ease, filter 260ms ease;
     }
 
-    .xmas-bulb {
-      transform-box: fill-box;
-      transform-origin: center top;
-      animation: xmas-bulb-breathe var(--xmas-dur, 4.8s) ease-in-out var(--xmas-delay, 0s) infinite;
+    .xmas-lights > svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
+    .xmas-lights-layer {
+      visibility: hidden;
     }
 
     .xmas-bulb-glow {
@@ -899,15 +905,10 @@
 
     [data-xmas-card-crit="self"] .xmas-bulb {
       opacity: 0.08;
-      animation: none;
     }
 
     [data-xmas-card-crit="self"] .xmas-bulb-glow {
       opacity: 0.0;
-    }
-
-    [data-xmas-card-crit="self"] .xmas-bulb.xmas-bulb-survivor {
-      animation: xmas-bulb-faint var(--xmas-dur, 3.6s) ease-in-out var(--xmas-delay, 0s) infinite;
     }
 
     [data-xmas-card-crit="self"] .xmas-bulb.xmas-bulb-survivor .xmas-bulb-glow {
@@ -916,11 +917,6 @@
 
     [data-xmas-wave-lit]:not([data-xmas-card-crit]) .xmas-lights {
       filter: brightness(1.55) drop-shadow(0 0 4px rgba(255, 214, 130, 0.65));
-    }
-
-    [data-xmas-wave-lit]:not([data-xmas-card-crit]) .xmas-bulb {
-      animation: none;
-      opacity: 1.0;
     }
 
     [data-xmas-wave-lit]:not([data-xmas-card-crit]) .xmas-bulb-glow {
@@ -933,14 +929,33 @@
       transition: none;
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+      html:not([data-xmas-story]) :is(:not([data-xmas-card-crit], [data-xmas-wave-lit]), [data-xmas-card-crit="other"]) > .xmas-lights .xmas-lights-breathe {
+        visibility: visible;
+        will-change: opacity;
+        animation: xmas-bulb-breathe var(--xmas-dur) ease-in-out var(--xmas-delay) infinite;
+      }
+
+      html:not([data-xmas-story]) [data-xmas-card-crit="self"] > .xmas-lights .xmas-lights-survivors {
+        visibility: visible;
+        will-change: opacity;
+        animation: xmas-bulb-faint var(--xmas-dur) ease-in-out var(--xmas-delay) infinite;
+      }
+
+      html:not([data-xmas-story]) :is(:not([data-xmas-card-crit], [data-xmas-wave-lit]), [data-xmas-card-crit="other"]) > .xmas-lights .xmas-bulbs-group,
+      html:not([data-xmas-story]) [data-xmas-card-crit="self"] > .xmas-lights .xmas-bulbs-group .xmas-bulb-survivor {
+        visibility: hidden;
+      }
+
+      [data-xmas-card-crit="self"] .xmas-lights-survivors .xmas-bulb {
+        opacity: 1.0;
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .xmas-lights,
       .xmas-bulb-glow {
         transition: none;
-      }
-      .xmas-bulb,
-      [data-xmas-card-crit="self"] .xmas-bulb.xmas-bulb-survivor {
-        animation: none;
       }
     }
   </style>
@@ -1332,12 +1347,26 @@
     }
 
     function xmasCreateStringSvg(hostEl, hostIndex, isFirst) {
+      var lights = document.createElement("div");
+      lights.className = "xmas-lights";
+      lights.setAttribute("aria-hidden", "true");
+      lights.dataset.xmasHostIndex = String(hostIndex);
+
       var svg = document.createElementNS(xmasSvgNs, "svg");
-      svg.setAttribute("class", "xmas-lights");
-      svg.setAttribute("aria-hidden", "true");
       svg.setAttribute("viewBox", "0 0 332 15");
       svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
-      svg.dataset.xmasHostIndex = String(hostIndex);
+      lights.appendChild(svg);
+
+      for (var layerIndex = 0; layerIndex < 4; layerIndex++) {
+        var layer = svg.cloneNode(false);
+        layer.setAttribute("class", "xmas-lights-layer " +
+          (layerIndex === 3 ? "xmas-lights-survivors" : "xmas-lights-breathe"));
+        var dur = 3.8 + ((layerIndex * 1.37 + hostIndex * 0.91) % 2.6);
+        var delay = -((layerIndex * 1.73 + hostIndex * 1.19) % 5.5);
+        layer.style.setProperty("--xmas-dur", dur.toFixed(2) + "s");
+        layer.style.setProperty("--xmas-delay", delay.toFixed(2) + "s");
+        lights.appendChild(layer);
+      }
 
       var defs = document.createElementNS(xmasSvgNs, "defs");
       for (var p = 0; p < xmasSvgPalette.length; p++) {
@@ -1389,12 +1418,11 @@
       bulbsGroup.setAttribute("class", "xmas-bulbs-group");
       svg.appendChild(bulbsGroup);
 
-      hostEl.appendChild(svg);
-      xmasPopulateStringSvg(svg, hostIndex, isFirst);
-      return svg;
+      hostEl.appendChild(lights);
+      xmasPopulateStringSvg(lights, hostIndex, isFirst);
     }
 
-    function xmasPopulateStringSvg(svg, hostIndex, isFirst) {
+    function xmasPopulateStringSvg(lights, hostIndex, isFirst) {
       var swags = (hostIndex % 2 === 0) ? 3 : 4;
       var bulbCount = 9 + (hostIndex % 3);
       var xStart = 4.0;
@@ -1413,14 +1441,16 @@
         pathParts.push("Q", mx.toFixed(1), cy.toFixed(1), bx.toFixed(1), pegY.toFixed(1));
       }
       var dStr = pathParts.join(" ");
-      var wireBase = svg.querySelector(".xmas-wire-base");
-      var wireHi = svg.querySelector(".xmas-wire-hi");
-      if (wireBase) wireBase.setAttribute("d", dStr);
-      if (wireHi) wireHi.setAttribute("d", dStr);
+      lights.querySelector(".xmas-wire-base").setAttribute("d", dStr);
+      lights.querySelector(".xmas-wire-hi").setAttribute("d", dStr);
 
-      var group = svg.querySelector(".xmas-bulbs-group");
-      if (!group) return;
-      while (group.firstChild) group.removeChild(group.firstChild);
+      // Keep the original paint order for still frames and the strand-wide wave filter.
+      var group = lights.querySelector(".xmas-bulbs-group");
+      var layers = lights.querySelectorAll(".xmas-lights-breathe");
+      var survivors = lights.querySelector(".xmas-lights-survivors");
+      group.replaceChildren();
+      layers.forEach(function (layer) { layer.replaceChildren(); });
+      survivors.replaceChildren();
 
       var colorOrder = [0, 1, 3, 0, 2, 4, 1, 5, 0, 2, 3];
       var survivorA = 2;
@@ -1442,10 +1472,6 @@
         var g = document.createElementNS(xmasSvgNs, "g");
         var isSurvivor = (i === survivorA || i === survivorB);
         g.setAttribute("class", isSurvivor ? "xmas-bulb xmas-bulb-survivor" : "xmas-bulb");
-        var dur = 3.8 + ((i * 1.37 + hostIndex * 0.91) % 2.6);
-        var delay = -((i * 1.73 + hostIndex * 1.19) % 5.5);
-        g.style.setProperty("--xmas-dur", dur.toFixed(2) + "s");
-        g.style.setProperty("--xmas-delay", delay.toFixed(2) + "s");
 
         var glow = document.createElementNS(xmasSvgNs, "circle");
         glow.setAttribute("class", "xmas-bulb-glow");
@@ -1482,6 +1508,8 @@
         g.appendChild(hi);
 
         group.appendChild(g);
+        layers[i % layers.length].appendChild(g.cloneNode(true));
+        if (isSurvivor) survivors.appendChild(g.cloneNode(true));
       }
     }
 
@@ -1494,7 +1522,7 @@
 
       for (var i = 0; i < hosts.length; i++) {
         var el = hosts[i];
-        if (!el.querySelector(".xmas-lights")) {
+        if (!el.querySelector(":scope > .xmas-lights")) {
           xmasCreateStringSvg(el, i, false);
         }
         if (getComputedStyle(el).display === "none") continue;
@@ -1519,11 +1547,8 @@
         var prevFirst = h.dataset.xmasFirst === "1";
         if (isFirst !== prevFirst) {
           h.dataset.xmasFirst = isFirst ? "1" : "0";
-          var svg = h.querySelector(".xmas-lights");
-          if (svg) {
-            var idx = parseInt(svg.dataset.xmasHostIndex || String(j), 10);
-            xmasPopulateStringSvg(svg, idx, isFirst);
-          }
+          var lights = h.querySelector(":scope > .xmas-lights");
+          xmasPopulateStringSvg(lights, Number(lights.dataset.xmasHostIndex), isFirst);
         }
 
         if (!critActive) {
