@@ -308,6 +308,12 @@ export const register: Register = (on) => {
     const tasks = liveBgTasks(await read($, bgTasks), now)
     const jobs = backgroundCount(shown, agentList, tasks)
     const running = shown.filter(r => r.end === null).length + tasks.length
+    // The terminal draws a border as a whole row, so a header can sit on it. Desktop draws a
+    // thin line instead, and a header laid over it would cover the box's first row.
+    const onBorder = e.surface === 'terminal'
+    const quotaHead = [<Button key="quota" plain label={`[ ${fold.quota ? '▸' : '▾'} ${t('quota')} ]`} onPress={() => update($, collapsed, v => ({ ...v, quota: !v.quota }))} />]
+    const sessionsHead = [<Button key="sessions" plain label={`[ ${fold.sessions ? '▸' : '▾'} ${t('sessions')} ]`} onPress={() => update($, collapsed, v => ({ ...v, sessions: !v.sessions }))} />, <Text key="busy">{' '}<Text dimColor>{t('busy_count', { count: list.filter(s => isBusy(s)).length, total: list.length })}</Text>{' '}</Text>]
+    const runsHead = [<Button key="runs" plain label={`[ ${fold.runs ? '▸' : '▾'} ${t('runs')} ]`} onPress={() => update($, collapsed, v => ({ ...v, runs: !v.runs }))} />, <Text key="jobs">{' '}<Text color={jobs > 0 ? 'yellow' : undefined} dimColor={jobs === 0}>{jobs}</Text>{' '}</Text>]
     if (e.props.placement === 'inline') {
       return <Box flexDirection="column">
         {compactLines(data,list,running,now,last).map((line,i) => <Text key={String(i)} wrap="wrap">
@@ -315,9 +321,10 @@ export const register: Register = (on) => {
         </Text>)}
       </Box>
     }
-    return <Box flexDirection="column">
+    return <Box flexDirection="column" gap={onBorder ? 0 : 'xs'}>
       <Box flexDirection="column">
       <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
+      {!onBorder && <Box justifyContent="space-between">{quotaHead}</Box>}
       {!fold.quota && <Box flexDirection="column">
         {byTightest(data, ['claude-code','codex','antigravity','grok','muse'], now, last === null ? 0 : (now-last)/1000).map(key => {
           const agent = data.agents[key]
@@ -343,16 +350,17 @@ export const register: Register = (on) => {
         {qe && <Text color="red">{qe}</Text>}
       </Box>}
       </Box>
-      <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between"><Button key="quota" plain label={`[ ${fold.quota ? '▸' : '▾'} ${t('quota')} ]`} onPress={() => update($, collapsed, v => ({ ...v, quota: !v.quota }))} /></Box>
+      {onBorder && <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">{quotaHead}</Box>}
       </Box>
       <Box flexDirection="column">
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
+      {!onBorder && <Box justifyContent="space-between">{sessionsHead}</Box>}
       {!fold.sessions && <Box flexDirection="column">
         {list.slice(0,expanded ? list.length : 4).map(s => {
           const waiting = s.status === 'waiting' || isWaiting({ waiting: s.waiting, updatedAt: s.waitingUpdatedAt ?? 0 }, now), mark = sessionMark(s, waiting, now)
           return <Box key={s.id} flexDirection="column">
-            <Box justifyContent="space-between"><Box flexShrink={1}><Text wrap="truncate-end"><Text color={mark.color} dimColor={!mark.color}>{mark.text}</Text><Text dimColor>{` ${s.source}${s.source ? ' ' : ''}`}</Text>{s.id === current && <Text color="cyan">{t('here')}</Text>}{s.title || t('untitled')}</Text></Box>{s.contextPercent !== undefined && <Box flexShrink={0} marginLeft={1}><Text color={contextColor(s.contextPercent, s.contextTokens)} dimColor={contextColor(s.contextPercent, s.contextTokens) === undefined}>{`${s.contextPercent}%`}</Text></Box>}</Box>
-            {(waiting || s.preview) && <Box justifyContent="space-between"><Box flexShrink={1}><Text wrap="truncate-end">{'    '}{waiting && <Text color="yellow">{waitingText(s.waitingFor)}</Text>}{s.preview && <Text dimColor>{`${waiting ? ' · ' : ''}${s.preview}`}</Text>}</Text></Box></Box>}
+            <Box justifyContent="space-between"><Box flexShrink={1} minWidth={0}><Text wrap="truncate-end"><Text color={mark.color} dimColor={!mark.color}>{mark.text}</Text><Text dimColor>{` ${s.source}${s.source ? ' ' : ''}`}</Text>{s.id === current && <Text color="cyan">{t('here')}</Text>}{s.title || t('untitled')}</Text></Box>{s.contextPercent !== undefined && <Box flexShrink={0} marginLeft={1}><Text color={contextColor(s.contextPercent, s.contextTokens)} dimColor={contextColor(s.contextPercent, s.contextTokens) === undefined}>{`${s.contextPercent}%`}</Text></Box>}</Box>
+            {(waiting || s.preview) && <Box justifyContent="space-between"><Box flexShrink={1} minWidth={0}><Text wrap="truncate-end">{'    '}{waiting && <Text color="yellow">{waitingText(s.waitingFor)}</Text>}{s.preview && <Text dimColor>{`${waiting ? ' · ' : ''}${s.preview}`}</Text>}</Text></Box></Box>}
           </Box>
         })}
         {!list.length && <Text dimColor>{t('none')}</Text>}
@@ -360,13 +368,11 @@ export const register: Register = (on) => {
         {se && <Text color="red">{se}</Text>}
       </Box>}
       </Box>
-      <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">
-        <Button key="sessions" plain label={`[ ${fold.sessions ? '▸' : '▾'} ${t('sessions')} ]`} onPress={() => update($, collapsed, v => ({ ...v, sessions: !v.sessions }))} />
-        <Text>{' '}<Text dimColor>{t('busy_count', { count: list.filter(s => isBusy(s)).length, total: list.length })}</Text>{' '}</Text>
-      </Box>
+      {onBorder && <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">{sessionsHead}</Box>}
       </Box>
       <Box flexDirection="column">
       <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
+      {!onBorder && <Box justifyContent="space-between">{runsHead}</Box>}
       {!fold.runs && <Box flexDirection="column">
         {visibleRuns(shown, runsExpanded, tasks).rows.map(r => {
           const done = r.end !== null
@@ -380,10 +386,7 @@ export const register: Register = (on) => {
         {!shown.length && !agentList.length && !tasks.length && <Text dimColor>{t('none')}</Text>}
       </Box>}
       </Box>
-      <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">
-        <Button key="runs" plain label={`[ ${fold.runs ? '▸' : '▾'} ${t('runs')} ]`} onPress={() => update($, collapsed, v => ({ ...v, runs: !v.runs }))} />
-        <Text>{' '}<Text color={jobs > 0 ? 'yellow' : undefined} dimColor={jobs === 0}>{jobs}</Text>{' '}</Text>
-      </Box>
+      {onBorder && <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">{runsHead}</Box>}
       </Box>
       <Box justifyContent="flex-end"><Text dimColor>{refreshedAgo(now, last)}</Text></Box>
     </Box>
