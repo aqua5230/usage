@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Added
+- **A Christmas Eve panel.** Look out through fir branches at a full moon over a snowy village. Every so often Santa's sleigh crosses the moon: gold dust drifts up to the hanging star, light runs down the branches, and the village windows brighten one by one. When a quota is nearly used up, the lights and windows go out bit by bit until it recovers. Reduce Motion shows a still scene.
 - **A Sun Moon Lake panel.** The whole panel is a live lake: the sky and the island sit behind the first card, their reflection behind the second, and light flickers down the water to the bottom. The sky follows your Mac or PC clock, from morning mist to a moonlit night with a lit pagoda and fireflies. When a quota is nearly used up, rain moves in until it recovers. Reduce Motion shows a still scene, and the animation pauses after 30 seconds unattended like every other panel.
 
 ## [0.35.7] - 2026-12-13

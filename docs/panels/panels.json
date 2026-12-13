@@ -264,6 +264,18 @@
     }
   },
   {
+    "id": "christmas_eve",
+    "width": 364.0,
+    "height": 1324.0,
+    "names": {
+      "en": "Christmas Eve",
+      "zh-TW": "聖誕夜",
+      "zh-CN": "圣诞夜",
+      "ja": "クリスマスイブ",
+      "ko": "크리스마스이브"
+    }
+  },
+  {
     "id": "sun_moon_lake",
     "width": 364.0,
     "height": 1324.0,
