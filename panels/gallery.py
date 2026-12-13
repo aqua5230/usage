@@ -41,6 +41,10 @@ window.usagePreviewMode = true;
   }
 })();
 </script>
+<style>
+  /* Panels stop overscroll at their root; a preview must pass the wheel on to the gallery. */
+  html, body { overscroll-behavior: auto !important; }
+</style>
 """.strip()
 
 
@@ -95,6 +99,7 @@ def handle_gallery_message(
     update: Callable[[], object],
     apply: Callable[[str], object],
     close: Callable[[], object],
+    preview: Callable[[str], str] | None = None,
 ) -> None:
     action = message.get("action")
     if action == "gallery_close":
@@ -104,7 +109,7 @@ def handle_gallery_message(
     if not isinstance(panel_id, str) or panel_id not in PANEL_BY_ID:
         return
     if action == "gallery_preview":
-        html = build_preview_html(panel_id)
+        html = (preview or build_preview_html)(panel_id)
         if state.mark_seen(panel_id) and PANEL_BY_ID[panel_id].recent:
             update()
         send(f"window.usageGalleryPreview({json.dumps(panel_id)}, {json.dumps(html)})")

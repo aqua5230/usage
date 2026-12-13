@@ -60,6 +60,7 @@ from panels.dynamic_height import clamp_content_height, inject_content_height_sc
 from panels.gallery import (
     GALLERY_FILENAME,
     GALLERY_HEIGHT,
+    build_preview_html,
     gallery_init_script,
     handle_gallery_message,
 )
@@ -865,6 +866,13 @@ def draw_tray_icon(used_percent: float | None, mode: TrayValueMode = "left") -> 
 def _without_power_glyph(text: str) -> str:
     """Windows fonts lack U+23FB."""
     return text.replace("⏻ ", "")
+
+
+def _gallery_preview_html(panel_id: str) -> str:
+    """The panel's Windows treatment, minus the bridge that would post to the host."""
+    html = build_preview_html(panel_id)
+    html = html.replace("<head>", '<head>\n<script>window.usageHost = "windows";</script>', 1)
+    return _without_power_glyph(html)
 
 
 def panel_html(filename: str) -> str:
@@ -2784,6 +2792,7 @@ class _WindowsTrayController:
                     update=self._send_gallery_init,
                     apply=self._schedule_panel_switch,
                     close=lambda: self._schedule_panel_navigation(self._close_gallery),
+                    preview=_gallery_preview_html,
                 )
             return None
         if isinstance(payload, dict):

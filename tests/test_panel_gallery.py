@@ -141,3 +141,4 @@ def test_preview_html_installs_shim_before_panel_code(storage: Path) -> None:
     assert html.index("window.usagePreviewMode") < html.index("usageApplyStateWithDynamicHeight")
     assert "macchiato" in html
     assert "{{PANEL_FLAVOR}}" not in html
+    assert "html, body { overscroll-behavior: auto !important; }" in html

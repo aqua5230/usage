@@ -1982,6 +1982,17 @@ def test_panel_body_keeps_refresh_and_quit_escape_controls(
     assert 'data-action="quit"' in html
 
 
+@pytest.mark.parametrize("panel_id,_key,_filename", wintray.WINDOWS_PANELS)
+def test_gallery_preview_matches_the_windows_panel(
+    panel_id: str, _key: str, _filename: str
+) -> None:
+    html = wintray._gallery_preview_html(panel_id)
+
+    assert "⏻" not in html
+    assert html.index('window.usageHost = "windows"') < html.index("window.usagePreviewMode")
+    assert "pywebviewready" not in html
+
+
 @pytest.mark.parametrize("_panel_id,_key,filename", wintray.WINDOWS_PANELS)
 def test_panel_html_removes_the_power_glyph(_panel_id: str, _key: str, filename: str) -> None:
     html = wintray.panel_html(filename)
@@ -5087,7 +5098,7 @@ def test_windows_unhiding_provider_does_not_replay_old_notifications(
 def test_windows_gallery_navigation_and_bridge(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    from panels import gallery, payload
+    from panels import payload
     from panels.gallery_state import SEEN_KEY
 
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "gallery-prefs.json")
@@ -5100,7 +5111,9 @@ def test_windows_gallery_navigation_and_bridge(
         lambda name: str(page) if name == "panels/gallery.html" else resolve_resource(name),
     )
     monkeypatch.setattr(wintray, "_load_panel_html", payload._load_panel_html.__wrapped__)
-    monkeypatch.setattr(gallery, "build_preview_html", lambda panel_id: f"<html>{panel_id}</html>")
+    monkeypatch.setattr(
+        wintray, "_gallery_preview_html", lambda panel_id: f"<html>{panel_id}</html>"
+    )
 
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     controller.visible = True

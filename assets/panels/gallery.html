@@ -361,6 +361,8 @@
     }
 
     .stage iframe {
+      /* The frame's scheme becomes the panel's prefers-color-scheme; follow the system like the real panel. */
+      color-scheme: light dark;
       border: 0;
       width: 364px;
       display: block;
@@ -782,6 +784,14 @@
       }
 
       $("frame").addEventListener("load", onFrameLoad);
+
+      // A mouse wheel only scrolls vertically; turn it sideways so every category stays reachable.
+      $("chips").addEventListener("wheel", (event) => {
+        const chips = event.currentTarget;
+        if (event.deltaX || chips.scrollWidth <= chips.clientWidth) return;
+        chips.scrollLeft += event.deltaY;
+        event.preventDefault();
+      }, { passive: false });
 
       function onFrameLoad() {
         if (!inPreview || !pendingSrcdoc) return;
