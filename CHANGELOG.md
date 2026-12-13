@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **A Sun Moon Lake panel.** The whole panel is a live lake: the sky and the island sit behind the first card, their reflection behind the second, and light flickers down the water to the bottom. The sky follows your Mac or PC clock, from morning mist to a moonlit night with a lit pagoda and fireflies. When a quota is nearly used up, rain moves in until it recovers. Reduce Motion shows a still scene, and the animation pauses after 30 seconds unattended like every other panel.
+
 ## [0.35.7] - 2026-12-13
 
 ### Added

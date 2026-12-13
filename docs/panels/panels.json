@@ -262,5 +262,17 @@
       "ja": "鳳凰",
       "ko": "봉황"
     }
+  },
+  {
+    "id": "sun_moon_lake",
+    "width": 364.0,
+    "height": 1324.0,
+    "names": {
+      "en": "Sun Moon Lake",
+      "zh-TW": "日月潭",
+      "zh-CN": "日月潭",
+      "ja": "日月潭",
+      "ko": "르웨탄 호수"
+    }
   }
 ]
