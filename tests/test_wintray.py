@@ -2069,6 +2069,19 @@ def test_panel_menu_actions_dispatch_to_controller_methods(
     assert calls == [expected]
 
 
+def test_switching_to_the_current_panel_does_not_reload_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.active_panel_id = "matrix"
+    calls: list[str] = []
+    monkeypatch.setattr(controller, "_schedule_panel_switch", calls.append)
+
+    controller.handle_panel_message(json.dumps({"action": "switch_panel", "panel_id": "matrix"}))
+
+    assert calls == []
+
+
 @pytest.mark.parametrize(
     ("action", "method"),
     [

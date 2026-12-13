@@ -2828,7 +2828,9 @@ class _WindowsTrayController:
                     self.inject_state(force=True)
             elif action == "switch_panel":
                 panel_id = payload.get("panel_id")
-                if isinstance(panel_id, str):
+                # Reloading the same URL leaves pywebview waiting for a load event that never comes,
+                # and every later bridge call hangs; the panel is already showing, so skip it.
+                if isinstance(panel_id, str) and panel_id != self.active_panel_id:
                     self._schedule_panel_switch(panel_id)
             elif action == "set_language":
                 self.set_language(payload.get("language"))
