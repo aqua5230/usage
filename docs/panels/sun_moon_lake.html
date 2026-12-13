@@ -978,20 +978,25 @@
     var lakeProgram = null;
     var lakeUniforms = null;
     var lakeTextures = {};
+    var lakeGlGeneration = 0;
     var lakeLoadedCount = 0;
     var lakeHasTextures = 0;
-    var lakeReady = false;
     var lakeFailed = false;
+    var lakeLayoutDirty = true;
+    var lakeWeatherDirty = true;
     var lakeWaterline = 214.0;
     var lakeCssWidth = 364.0;
     var lakeCssHeight = 1200.0;
     var lakeDpr = 1.0;
     var lakeTime = 0.0;
+    var lakeRainRows = [0.0, 0.0];
     var lakeLastTickMs = 0.0;
     var lakeLastDrawMs = 0.0;
     var lakeRafId = 0;
     var lakeMinuteTimer = 0;
     var lakeRainCurrent = 0.0;
+    var lakeRainTarget = 0.0;
+    var lakeFallbackPending = false;
     var lakeMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
 
     var lakeKeyframes = [
@@ -1093,15 +1098,21 @@
       return "rgb(" + r + ", " + g + ", " + b + ")";
     }
 
+    function lakeSetCssColor(name, color) {
+      if (lakeRoot.style.getPropertyValue(name) !== color) {
+        lakeRoot.style.setProperty(name, color);
+      }
+    }
+
     function lakeSyncCssFallback(atmo, rain) {
       var rainSky = [0.28 - 0.17 * atmo.night, 0.32 - 0.19 * atmo.night, 0.36 - 0.18 * atmo.night];
       var rainWatTop = [0.22 - 0.13 * atmo.night, 0.28 - 0.15 * atmo.night, 0.32 - 0.14 * atmo.night];
       var rainWatDeep = [0.16 - 0.10 * atmo.night, 0.21 - 0.12 * atmo.night, 0.25 - 0.11 * atmo.night];
-      lakeRoot.style.setProperty("--lake-sky-top", lakeToCssRgb(lakeLerpVec3(atmo.skyTop, rainSky, rain * 0.72)));
-      lakeRoot.style.setProperty("--lake-sky-mid", lakeToCssRgb(lakeLerpVec3(atmo.skyMid, rainSky, rain * 0.72)));
-      lakeRoot.style.setProperty("--lake-sky-horizon", lakeToCssRgb(lakeLerpVec3(atmo.skyHor, rainSky, rain * 0.68)));
-      lakeRoot.style.setProperty("--lake-water-top", lakeToCssRgb(lakeLerpVec3(atmo.watTop, rainWatTop, rain * 0.72)));
-      lakeRoot.style.setProperty("--lake-water-deep", lakeToCssRgb(lakeLerpVec3(atmo.watDeep, rainWatDeep, rain * 0.72)));
+      lakeSetCssColor("--lake-sky-top", lakeToCssRgb(lakeLerpVec3(atmo.skyTop, rainSky, rain * 0.72)));
+      lakeSetCssColor("--lake-sky-mid", lakeToCssRgb(lakeLerpVec3(atmo.skyMid, rainSky, rain * 0.72)));
+      lakeSetCssColor("--lake-sky-horizon", lakeToCssRgb(lakeLerpVec3(atmo.skyHor, rainSky, rain * 0.68)));
+      lakeSetCssColor("--lake-water-top", lakeToCssRgb(lakeLerpVec3(atmo.watTop, rainWatTop, rain * 0.72)));
+      lakeSetCssColor("--lake-water-deep", lakeToCssRgb(lakeLerpVec3(atmo.watDeep, rainWatDeep, rain * 0.72)));
     }
 
     function lakeTargetRain() {
@@ -1118,6 +1129,7 @@
     }
 
     function lakeMeasureLayout() {
+      lakeLayoutDirty = false;
       if (!lakeCanvas) return;
       var canvasRect = lakeCanvas.getBoundingClientRect();
       if (canvasRect.width > 0 && canvasRect.height > 0) {
@@ -1125,32 +1137,32 @@
         lakeCssHeight = canvasRect.height;
       }
       lakeDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      var wrap = lakeWrap;
+      if (wrap) {
+        var zoom = parseFloat(getComputedStyle(lakeRoot).zoom) || 1.0;
+        var paddingTop = parseFloat(getComputedStyle(document.body).paddingTop) || 0.0;
+        var gap = parseFloat(getComputedStyle(wrap).rowGap) || 14.0;
+        var contentTop = wrap.getBoundingClientRect().top - paddingTop * zoom - canvasRect.top;
+        var items = wrap.querySelectorAll(":scope > .card, :scope > .footer");
+        for (var i = 0; i < items.length; i++) {
+          var height = items[i].getBoundingClientRect().height;
+          if (height <= 0) continue;
+          // The first visible item starts at the top of the wrap, even while
+          // its drag transform lifts it. Clamp before applying the scroll offset.
+          // Keep the lower limit inside a compact card's gap and cap tall cards.
+          var firstBottom = paddingTop * zoom + height;
+          var gapLimit = firstBottom + gap * 0.9 * zoom;
+          var horizon = Math.max(120.0 * zoom, firstBottom + 10.0 * zoom);
+          lakeWaterline = contentTop + Math.min(horizon, gapLimit, 260.0 * zoom);
+          break;
+        }
+      }
+
       var targetW = Math.max(1, Math.round(lakeCssWidth * lakeDpr));
       var targetH = Math.max(1, Math.round(lakeCssHeight * lakeDpr));
       if (lakeCanvas.width !== targetW || lakeCanvas.height !== targetH) {
         lakeCanvas.width = targetW;
         lakeCanvas.height = targetH;
-      }
-
-      var items = document.querySelectorAll(".wrap > .card, .wrap > .footer");
-      var minTop = null;
-      var firstBottom = null;
-      for (var i = 0; i < items.length; i++) {
-        var el = items[i];
-        if (el.classList.contains("is-dragging")) continue;
-        if (getComputedStyle(el).display === "none") continue;
-        var rect = el.getBoundingClientRect();
-        if (rect.height <= 0) continue;
-        var relTop = rect.top - canvasRect.top;
-        if (minTop === null || relTop < minTop) {
-          minTop = relTop;
-          firstBottom = rect.bottom - canvasRect.top;
-        }
-      }
-      // The horizon sits in the gap under the first card, so the sky and the island fill
-      // the space behind that card. Capped for a tall first card such as Projects.
-      if (firstBottom !== null && Number.isFinite(firstBottom)) {
-        lakeWaterline = Math.max(120.0, Math.min(firstBottom + 10.0, 260.0));
       }
     }
 
@@ -1172,6 +1184,7 @@
       "uniform float uDpr;",
       "uniform float uWaterline;",
       "uniform float uTime;",
+      "uniform vec2 uRainRows;",
       "uniform float uRain;",
       "uniform float uNightAmt;",
       "uniform float uFogDensity;",
@@ -1251,6 +1264,27 @@
       "  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);",
       "}",
       "",
+      "// Close each animation loop over the same 360 seconds as uTime.",
+      "float loopCycles(float rate) {",
+      "  return floor(rate * 360.0 + 0.5) * (uTime / 360.0);",
+      "}",
+      "",
+      "float loopAngle(float rate) {",
+      "  return loopCycles(rate / 6.2831853) * 6.2831853;",
+      "}",
+      "",
+      "float movingNoise1(float x, float speed) {",
+      "  float n = vnoise1(x + speed * uTime);",
+      "  if (uTime < 352.0) return n;",
+      "  return mix(n, vnoise1(x + speed * (uTime - 360.0)), smoothstep(352.0, 360.0, uTime));",
+      "}",
+      "",
+      "float movingNoise2(vec2 p, vec2 speed) {",
+      "  float n = vnoise2(p + speed * uTime);",
+      "  if (uTime < 352.0) return n;",
+      "  return mix(n, vnoise2(p + speed * (uTime - 360.0)), smoothstep(352.0, 360.0, uTime));",
+      "}",
+      "",
       "vec3 gradeSprite(vec3 texRgb, float alpha, float fogMix, vec3 skyAmbient) {",
       "  vec3 straight = texRgb / max(alpha, 0.005);",
       "  float lum = dot(straight, vec3(0.299, 0.587, 0.114));",
@@ -1292,7 +1326,7 @@
       "    col += uGlitterColor * glow * max(uSunVis, uSunDiscVis * 0.8) * (1.0 - uRain * 0.88);",
       "    if (uSunDiscVis > 0.01) {",
       "      float sunRad = (7.2 + 1.2 * fogDen) * s;",
-      "      float disc = smoothstep(sunRad + 3.2 * s, sunRad * 0.45, dSun);",
+      "      float disc = (1.0 - smoothstep(sunRad * 0.45, sunRad + 3.2 * s, dSun));",
       "      vec3 sunCore = mix(vec3(1.0, 0.96, 0.84), uGlitterColor, 0.50);",
       "      sunCore = mix(sunCore, fogCol + vec3(0.18, 0.12, 0.02), fogDen * 0.22);",
       "      col = mix(col, sunCore, disc * uSunDiscVis * (0.94 - 0.12 * fogDen) * (1.0 - uRain * 0.82));",
@@ -1301,7 +1335,7 @@
       "",
       "  // Subtle clouds / misty sky wisps (sky only)",
       "  if (isRefl < 0.5) {",
-      "    float cloudN = vnoise2(vec2(sp.x * 0.009 - uTime * 0.008, sp.y * 0.036));",
+      "    float cloudN = movingNoise2(vec2(sp.x * 0.009, sp.y * 0.036), vec2(-0.008, 0.0));",
       "    float cloudMask = smoothstep(0.44, 0.82, cloudN) * (1.0 - skyT * 0.45);",
       "    col = mix(col, mix(skyHor, fogCol, 0.5), cloudMask * (0.12 + 0.18 * uRain) * (1.0 - uNightAmt * 0.55));",
       "  }",
@@ -1315,8 +1349,8 @@
       "    if (rnd.x > 0.74) {",
       "      vec2 starPos = (starCell + 0.2 + 0.6 * rnd) * (18.0 * s);",
       "      float sd = length(sp - starPos);",
-      "      float twinkle = 0.55 + 0.45 * sin(uTime * (1.2 + rnd.y * 2.0) + rnd.x * 40.0);",
-      "      float star = smoothstep(1.05 * s, 0.15 * s, sd) * twinkle;",
+      "      float twinkle = 0.55 + 0.45 * sin(loopAngle(1.2 + rnd.y * 2.0) + rnd.x * 40.0);",
+      "      float star = (1.0 - smoothstep(0.15 * s, 1.05 * s, sd)) * twinkle;",
       "      col += vec3(0.92, 0.96, 1.0) * star * starVis * 0.92;",
       "    }",
       "  }",
@@ -1327,7 +1361,7 @@
       "    float md = length(sp - moonPos);",
       "    float halo = exp(-md / (26.0 * s)) * 0.28 + exp(-md / (9.0 * s)) * 0.24;",
       "    col += vec3(0.74, 0.85, 1.0) * halo * moonVis;",
-      "    float disc = smoothstep(9.2 * s, 7.6 * s, md);",
+      "    float disc = (1.0 - smoothstep(7.6 * s, 9.2 * s, md));",
       "    float crater = vnoise2(sp * 0.35 / s) * 0.10;",
       "    col = mix(col, vec3(0.98, 0.96, 0.89) - crater, disc * moonVis);",
       "  }",
@@ -1335,7 +1369,8 @@
       "  // 4 ink-wash layered distant mountain ridges (up to 70% sky height, sharp peaks, misty foothills)",
       "  float h = wl - sp.y;",
       "  float ms = s * clamp(wl / (112.0 * s), 1.0, 2.0);",
-      "  float coveSaddle = 1.0 - 0.18 * exp(-pow((sp.x - W * 0.57) / (W * 0.18), 2.0));",
+      "  float coveSaddleDist = (sp.x - W * 0.57) / (W * 0.18);",
+      "  float coveSaddle = 1.0 - 0.18 * exp(-(coveSaddleDist * coveSaddleDist));",
       "  for (int i = 0; i < 4; i++) {",
       "    float fi = float(i);",
       "    float depthFrac = fi / 3.0;",
@@ -1344,7 +1379,7 @@
       "    float baseH = (30.0 - fi * 7.6) * ms;",
       "    float ampH = (42.0 - fi * 7.0) * ms;",
       "    float ridgeH = (baseH + ampH * ridgedMtn(sp.x * freq + seed)) * coveSaddle;",
-      "    float mMask = smoothstep(ridgeH + 1.1 * s, ridgeH - 0.7 * s, h);",
+      "    float mMask = (1.0 - smoothstep(ridgeH - 0.7 * s, ridgeH + 1.1 * s, h));",
       "    if (mMask > 0.005) {",
       "      vec3 mBase = mix(uMtnFar, uMtnNear, depthFrac);",
       "      mBase = mix(mBase, rainSkyHor * 0.55, uRain * 0.70);",
@@ -1358,7 +1393,7 @@
       "      col = mix(col, mCol, mMask);",
       "    }",
       "    if (isRefl < 0.5 && h < 34.0 * ms) {",
-      "      float mistN = vnoise2(vec2(sp.x * 0.014 / s - uTime * (0.018 + fi * 0.006), fi * 5.1 + h * 0.03 / s));",
+      "      float mistN = movingNoise2(vec2(sp.x * 0.014 / s, fi * 5.1 + h * 0.03 / s), vec2(-(0.018 + fi * 0.006), 0.0));",
       "      float mistBand = exp(-max(h, 0.0) / ((7.5 + fogDen * 17.0) * ms)) * (0.35 + 0.65 * mistN);",
       "      col = mix(col, fogCol, clamp(mistBand * (0.14 + 0.44 * fogDen), 0.0, 0.80));",
       "    }",
@@ -1373,7 +1408,7 @@
       "    float pY0 = wl + 0.8 * s - pH;",
       "    vec2 pUv = vec2((sp.x - pX0) / pW, (sp.y - pY0) / pH);",
       "    if (pUv.x >= 0.34 && pUv.x <= 1.0 && pUv.y >= 0.0 && pUv.y <= 1.0) {",
-      "      float tailSink = pow(clamp((0.48 - pUv.x) / 0.14, 0.0, 1.0), 1.45) * 0.42;",
+      "      float tailSink = pow(max(clamp((0.48 - pUv.x) / 0.14, 0.0, 1.0), 1e-4), 1.45) * 0.42;",
       "      float pV = pUv.y - tailSink;",
       "      if (pV >= 0.0) {",
       "        vec4 pTex = texture2D(uPagodaTex, vec2(pUv.x, pV));",
@@ -1382,13 +1417,14 @@
       "          if (uNightAmt > 0.02) {",
       "            vec3 straightP = pTex.rgb / max(pTex.a, 0.005);",
       "            float warmth = clamp((straightP.r - straightP.g * 0.72) * 2.4, 0.0, 1.0);",
-      "            float pagX = exp(-pow((pUv.x - 0.788) / 0.032, 2.0));",
-      "            float pagY = smoothstep(0.05, 0.14, pV) * smoothstep(0.48, 0.38, pV);",
+      "            float pagXDist = (pUv.x - 0.788) / 0.032;",
+      "            float pagX = exp(-(pagXDist * pagXDist));",
+      "            float pagY = smoothstep(0.05, 0.14, pV) * (1.0 - smoothstep(0.38, 0.48, pV));",
       "            float tierPulse = 0.7 + 0.3 * sin(pV * 85.0);",
       "            float lanternGlow = pagX * pagY * (0.45 + 0.55 * warmth) * tierPulse;",
       "            pLit += vec3(1.0, 0.66, 0.28) * lanternGlow * uNightAmt * 1.15;",
       "          }",
-      "          float shore = smoothstep(1.0, 0.93, pV);",
+      "          float shore = (1.0 - smoothstep(0.93, 1.0, pV));",
       "          pLit = mix(mix(uWaterTop, fogCol, 0.50), pLit, 0.40 + 0.60 * shore);",
       "          col = mix(col, pLit, pTex.a);",
       "        }",
@@ -1412,7 +1448,7 @@
       "      vec4 iTex = texture2D(uIslandTex, iUv);",
       "      if (iTex.a > 0.01) {",
       "        vec3 iLit = gradeSprite(iTex.rgb, iTex.a, 0.04 + fogDen * 0.24, amb);",
-      "        float dockContact = smoothstep(1.0, 0.90, iUv.y);",
+      "        float dockContact = (1.0 - smoothstep(0.90, 1.0, iUv.y));",
       "        iLit = mix(iLit * 0.76, iLit, 0.40 + 0.60 * dockContact);",
       "        col = mix(col, iLit, iTex.a);",
       "      }",
@@ -1421,11 +1457,11 @@
       "    // Drifting sampan boat in open cove between island and pagoda (width ~34px, back-and-forth with turn fade)",
       "    float bW = 34.0 * s;",
       "    float bH = bW * (79.0 / 300.0);",
-      "    float bPhase = uTime * 0.1745329 + 1.2;",
+      "    float bPhase = loopAngle(0.1745329) + 1.2;",
       "    float bParam = 0.5 - 0.5 * cos(bPhase);",
       "    float bVel = sin(bPhase);",
       "    float bX0 = mix(204.0 * s, 232.0 * s, bParam);",
-      "    float bY0 = wl + 0.8 * s + 0.35 * sin(uTime * 1.35) * s - bH;",
+      "    float bY0 = wl + 0.8 * s + 0.35 * sin(loopAngle(1.35)) * s - bH;",
       "    vec2 bUv = vec2((sp.x - bX0) / bW, (sp.y - bY0) / bH);",
       "    if (bUv.x >= 0.0 && bUv.x <= 1.0 && bUv.y >= 0.0 && bUv.y <= 1.0) {",
       "      float flipX = (bVel >= 0.0) ? (1.0 - bUv.x) : bUv.x;",
@@ -1461,12 +1497,14 @@
       "        vec2 nb = cell + vec2(float(i), float(j));",
       "        vec2 rnd = hash22(nb + fl * 37.0);",
       "        if (rnd.x > 0.22) {",
-      "          float t = fract(uTime * (0.70 + 0.42 * rnd.x) + rnd.y);",
+      "          float t = fract(loopCycles(0.70 + 0.42 * rnd.x) + rnd.y);",
       "          vec2 center = (nb + 0.12 + 0.76 * rnd) * cellSz;",
       "          float dist = length(wp - center);",
       "          float radius = t * (9.5 + 8.5 * rnd.x) * s;",
-      "          float ring1 = exp(-pow((dist - radius) / (0.85 * s), 2.0));",
-      "          float ring2 = exp(-pow((dist - radius * 0.62) / (0.75 * s), 2.0)) * 0.45;",
+      "          float ring1Dist = (dist - radius) / (0.85 * s);",
+      "          float ring1 = exp(-(ring1Dist * ring1Dist));",
+      "          float ring2Dist = (dist - radius * 0.62) / (0.75 * s);",
+      "          float ring2 = exp(-(ring2Dist * ring2Dist)) * 0.45;",
       "          float life = sin(t * 3.14159) * (1.0 - t);",
       "          acc += (ring1 + ring2) * life;",
       "        }",
@@ -1484,19 +1522,19 @@
       "    float fl = float(l);",
       "    float xStep = (l == 0) ? 11.0 * s : 17.0 * s;",
       "    float yStep = (l == 0) ? 92.0 * s : 134.0 * s;",
-      "    float speed = (l == 0) ? 560.0 * s : 740.0 * s;",
+      "    float rainRows = (l == 0) ? uRainRows.x : uRainRows.y;",
       "    float colIdx = floor(tilted.x / xStep);",
-      "    float colOff = hash11(colIdx + fl * 91.3) * yStep;",
+      "    float colOff = hash11(colIdx + fl * 91.3);",
       "    float localX = fract(tilted.x / xStep) - 0.5;",
       "    float xJit = (hash11(colIdx * 3.1 + fl * 17.0) - 0.5) * 0.55;",
-      "    float yCoord = tilted.y - uTime * speed + colOff;",
-      "    float rowIdx = floor(yCoord / yStep);",
+      "    float yCoord = tilted.y / yStep - rainRows + colOff;",
+      "    float rowIdx = mod(floor(yCoord) + 64.0, 128.0) - 64.0;",
       "    float rowRnd = hash21(vec2(colIdx, rowIdx + fl * 53.0));",
       "    if (rowRnd > 0.45) {",
-      "      float localY = fract(yCoord / yStep);",
+      "      float localY = fract(yCoord);",
       "      float streakLen = 0.26 + 0.22 * rowRnd;",
-      "      float yMask = smoothstep(0.0, 0.07, localY) * smoothstep(streakLen, streakLen - 0.15, localY);",
-      "      float xMask = smoothstep(0.06, 0.0, abs(localX - xJit));",
+      "      float yMask = smoothstep(0.0, 0.07, localY) * (1.0 - smoothstep(streakLen - 0.15, streakLen, localY));",
+      "      float xMask = (1.0 - smoothstep(0.0, 0.06, abs(localX - xJit)));",
       "      acc += xMask * yMask * (l == 0 ? 0.15 : 0.22);",
       "    }",
       "  }",
@@ -1521,7 +1559,7 @@
       "      // Keep the sun and moon discs bright; they stay in the header, clear of any text",
       "      vec2 celPos = mix(vec2(W * uSunPos.x, wl * uSunPos.y), vec2(W * 0.64, wl * 0.185), step(0.5, uNightAmt));",
       "      float celVis = max(uSunDiscVis, step(0.5, uNightAmt)) * (1.0 - uRain * 0.85);",
-      "      float cel = smoothstep(10.0 * s, 6.0 * s, length(p - celPos)) * celVis;",
+      "      float cel = (1.0 - smoothstep(6.0 * s, 10.0 * s, length(p - celPos))) * celVis;",
       "      col = mix(skySoft, col * 1.12, cel);",
       "    }",
       "  } else {",
@@ -1529,17 +1567,17 @@
       "    float waterH = max(H - wl, 1.0);",
       "    float dFrac = clamp(d / waterH, 0.0, 1.0);",
       "    float perspY = mix(0.28, 0.62, dFrac);",
-      "    float rScale = mix(0.55, 2.35, pow(dFrac, 0.78));",
+      "    float rScale = mix(0.55, 2.35, pow(max(dFrac, 1e-4), 0.78));",
       "",
       "    // Crisp horizontal elongated water ripples (smaller near horizon, larger in foreground)",
       "    float yC1 = d / (rScale * 1.9 * s);",
       "    float yC2 = d / (rScale * 3.1 * s);",
-      "    float xMod1 = vnoise1(p.x * 0.018 / (rScale * s) + floor(yC1 * 0.35) * 3.7 + uTime * 0.12);",
-      "    float xMod2 = vnoise1(p.x * 0.025 / (rScale * s) - floor(yC2 * 0.35) * 5.1 - uTime * 0.09);",
-      "    float rW1 = sin(yC1 * 2.2 - uTime * 1.45 + xMod1 * 4.2);",
-      "    float rW2 = sin(yC2 * 2.6 - uTime * 1.15 + xMod2 * 3.6);",
-      "    float dash1 = smoothstep(0.18, 0.78, vnoise2(vec2(p.x * 0.016 / (rScale * s) + uTime * 0.07, d * 0.28 / (rScale * s))));",
-      "    float dash2 = smoothstep(0.20, 0.80, vnoise2(vec2(p.x * 0.024 / (rScale * s) - uTime * 0.05, d * 0.20 / (rScale * s))));",
+      "    float xMod1 = movingNoise1(p.x * 0.018 / (rScale * s) + floor(yC1 * 0.35) * 3.7, 0.12);",
+      "    float xMod2 = movingNoise1(p.x * 0.025 / (rScale * s) - floor(yC2 * 0.35) * 5.1, -0.09);",
+      "    float rW1 = sin(yC1 * 2.2 - loopAngle(1.45) + xMod1 * 4.2);",
+      "    float rW2 = sin(yC2 * 2.6 - loopAngle(1.15) + xMod2 * 3.6);",
+      "    float dash1 = smoothstep(0.18, 0.78, movingNoise2(vec2(p.x * 0.016 / (rScale * s), d * 0.28 / (rScale * s)), vec2(0.07, 0.0)));",
+      "    float dash2 = smoothstep(0.20, 0.80, movingNoise2(vec2(p.x * 0.024 / (rScale * s), d * 0.20 / (rScale * s)), vec2(-0.05, 0.0)));",
       "    float rippleSlope = rW1 * dash1 * 0.62 + rW2 * dash2 * 0.38;",
       "",
       "    // Colored lake water base across entire panel (bottom brightness >= 60% of top)",
@@ -1564,7 +1602,7 @@
       "      float dispY = (rW1 + rW2) * (0.4 + d * 0.015) * s;",
       "      float refY = min(wl - 0.1, wl - d / 1.85 + dispY);",
       "      vec3 refl = sampleAboveWater(vec2(p.x + dispX, refY), 1.0);",
-      "      float refFade = exp(-d / (142.0 * s)) * smoothstep(235.0 * s, 125.0 * s, d);",
+      "      float refFade = exp(-d / (142.0 * s)) * (1.0 - smoothstep(125.0 * s, 235.0 * s, d));",
       "      float fresnel = mix(0.46, 0.80, exp(-d / (52.0 * s)));",
       "      float rippleSlice = 0.86 + 0.14 * rippleSlope;",
       "      col = mix(col, refl * rippleSlice, refFade * fresnel * (1.0 - uRain * 0.36));",
@@ -1576,22 +1614,24 @@
       "",
       "    // Sun / moon glitter column: horizontal little bright flecks from waterline to bottom",
       "    float activeCelX = mix(W * uSunPos.x, W * 0.64, smoothstep(0.35, 0.70, uNightAmt));",
-      "    float glitCenter = activeCelX + sin(d * 0.016 / s - uTime * 0.32) * 5.0 * s;",
-      "    float glitHalfW = mix(22.0 * s, 118.0 * s, pow(dFrac, 0.72));",
-      "    float glitEnv = exp(-pow((p.x - glitCenter) / glitHalfW, 2.0));",
+      "    float glitCenter = activeCelX + sin(d * 0.016 / s - loopAngle(0.32)) * 5.0 * s;",
+      "    float glitHalfW = mix(22.0 * s, 118.0 * s, pow(max(dFrac, 1e-4), 0.72));",
+      "    float glitEnvDist = (p.x - glitCenter) / glitHalfW;",
+      "    float glitEnv = exp(-(glitEnvDist * glitEnvDist));",
       "    float gx = p.x / (rScale * 5.2 * s);",
       "    float gy = d / (rScale * 1.55 * s);",
-      "    float gWave = sin(gy * 2.9 - uTime * 1.8 + vnoise1(gx * 0.45 + floor(gy) * 2.3) * 5.2);",
-      "    float gCell = vnoise2(vec2(gx * 0.85 + uTime * 0.24, gy * 0.42 - uTime * 0.42));",
-      "    float gFine = vnoise2(vec2(gx * 1.65 - uTime * 0.30, gy * 0.65 + uTime * 0.28));",
-      "    float fleck = smoothstep(0.48, 0.92, gWave * 0.5 + 0.5) * pow(clamp(gCell * gFine * 2.65, 0.0, 1.0), 3.3);",
+      "    float gWave = sin(gy * 2.9 - loopAngle(1.8) + vnoise1(gx * 0.45 + floor(gy) * 2.3) * 5.2);",
+      "    float gCell = movingNoise2(vec2(gx * 0.85, gy * 0.42), vec2(0.24, -0.42));",
+      "    float gFine = movingNoise2(vec2(gx * 1.65, gy * 0.65), vec2(-0.30, 0.28));",
+      "    float fleck = smoothstep(0.48, 0.92, gWave * 0.5 + 0.5) * pow(max(clamp(gCell * gFine * 2.65, 0.0, 1.0), 1e-4), 3.3);",
       "    float glitDepth = mix(0.86, 0.60, dFrac);",
       "    float glitAmt = min(glitEnv * fleck * uGlitterStrength * glitDepth * (1.0 - uRain * 0.88), 0.54);",
       "    col += uGlitterColor * glitAmt;",
       "",
       "    // Warm pagoda reflection shimmer below pagoda at night",
       "    if (uNightAmt > 0.05 && d < 185.0 * s) {",
-      "      float pagGlitX = exp(-pow((p.x - W * 0.92) / (18.0 * s), 2.0));",
+      "      float pagGlitXDist = (p.x - W * 0.92) / (18.0 * s);",
+      "      float pagGlitX = exp(-(pagGlitXDist * pagGlitXDist));",
       "      float pagFleck = smoothstep(0.50, 0.92, gWave * 0.5 + 0.5) * pow(clamp(gCell * 1.55, 0.0, 1.0), 3.0);",
       "      col += vec3(1.0, 0.64, 0.26) * pagGlitX * pagFleck * exp(-d / (115.0 * s)) * 0.36 * uNightAmt * (1.0 - uRain * 0.6);",
       "    }",
@@ -1623,12 +1663,12 @@
       "        wl + baseY * s",
       "      );",
       "      vec2 drift = vec2(",
-      "        sin(uTime * (0.45 + 0.12 * ff) + ff * 2.1) * 14.0 * s,",
-      "        cos(uTime * (0.38 + 0.10 * ff) + ff * 3.4) * 7.0 * s",
+      "        sin(loopAngle(0.45 + 0.12 * ff) + ff * 2.1) * 14.0 * s,",
+      "        cos(loopAngle(0.38 + 0.10 * ff) + ff * 3.4) * 7.0 * s",
       "      );",
-      "      float pulse = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (1.5 + 0.32 * ff) + ff * 1.9), 2.2);",
+      "      float pulse = 0.25 + 0.75 * pow(max(0.5 + 0.5 * sin(loopAngle(1.5 + 0.32 * ff) + ff * 1.9), 1e-4), 2.2);",
       "      float fd = length(p - (base + drift));",
-      "      float glow = exp(-fd / (4.8 * s)) * 0.55 + smoothstep(2.2 * s, 0.3 * s, fd) * 0.95;",
+      "      float glow = exp(-fd / (4.8 * s)) * 0.55 + (1.0 - smoothstep(0.3 * s, 2.2 * s, fd)) * 0.95;",
       "      col += vec3(0.86, 1.0, 0.50) * glow * pulse * ffVis;",
       "    }",
       "  }",
@@ -1656,7 +1696,7 @@
       return shader;
     }
 
-    function lakeCreateTexture(gl, dataUri) {
+    function lakeCreateTexture(gl, dataUri, generation) {
       var tex = gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, tex);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -1668,16 +1708,22 @@
 
       var img = new Image();
       img.onload = function () {
-        if (!lakeGl || lakeFailed) return;
+        if (generation !== lakeGlGeneration || lakeFailed || gl.isContextLost()) return;
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        if (gl.getError() !== gl.NO_ERROR) {
+          lakeEnableFallback();
+          return;
+        }
         lakeLoadedCount += 1;
         if (lakeLoadedCount >= 3) {
           lakeHasTextures = 1.0;
-          lakeRenderNow();
-          lakeReady = true;
+          lakeRequestDraw();
         }
+      };
+      img.onerror = function () {
+        if (generation === lakeGlGeneration && !lakeFailed) lakeEnableFallback();
       };
       img.src = dataUri;
       return tex;
@@ -1686,13 +1732,12 @@
     function lakeEnableFallback() {
       lakeFailed = true;
       lakeRoot.classList.add("lake-no-webgl");
-      if (lakeRafId) {
-        window.cancelAnimationFrame(lakeRafId);
-        lakeRafId = 0;
-      }
+      lakeWeatherDirty = true;
+      lakeSyncMotionMode();
     }
 
     function lakeInitGl() {
+      var generation = ++lakeGlGeneration;
       if (!lakeCanvas) {
         lakeEnableFallback();
         return false;
@@ -1736,7 +1781,7 @@
       gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
       var names = [
-        "uCssSize", "uDpr", "uWaterline", "uTime", "uRain",
+        "uCssSize", "uDpr", "uWaterline", "uTime", "uRainRows", "uRain",
         "uNightAmt", "uFogDensity", "uSunPos", "uSunDiscVis", "uSunVis",
         "uSkyTop", "uSkyMid", "uSkyHorizon",
         "uWaterTop", "uWaterDeep", "uFogColor",
@@ -1751,11 +1796,12 @@
 
       lakeLoadedCount = 0;
       lakeHasTextures = 0.0;
-      lakeTextures.island = lakeCreateTexture(gl, lakeArtIsland);
-      lakeTextures.pagoda = lakeCreateTexture(gl, lakeArtPagoda);
-      lakeTextures.boat = lakeCreateTexture(gl, lakeArtBoat);
+      lakeTextures.island = lakeCreateTexture(gl, lakeArtIsland, generation);
+      lakeTextures.pagoda = lakeCreateTexture(gl, lakeArtPagoda, generation);
+      lakeTextures.boat = lakeCreateTexture(gl, lakeArtBoat, generation);
       lakeRoot.classList.remove("lake-no-webgl");
       lakeFailed = false;
+      lakeLayoutDirty = true;
       return true;
     }
 
@@ -1763,8 +1809,12 @@
       var stepDt = typeof dt === "number" ? dt : 0.0;
       var hour = lakeCurrentHour();
       var atmo = lakeSampleAtmosphere(hour);
-      var targetRain = lakeTargetRain();
-      if (lakeMotionQuery && lakeMotionQuery.matches) {
+      if (lakeWeatherDirty) {
+        lakeRainTarget = lakeTargetRain();
+        lakeWeatherDirty = false;
+      }
+      var targetRain = lakeRainTarget;
+      if (lakeFailed || (lakeMotionQuery && lakeMotionQuery.matches)) {
         lakeRainCurrent = targetRain;
       } else if (stepDt > 0.0) {
         var maxDelta = stepDt * 0.38;
@@ -1774,12 +1824,15 @@
           lakeRainCurrent = Math.max(targetRain, lakeRainCurrent - maxDelta);
         }
       }
+      if (!lakeFailed && lakeLayoutDirty) lakeMeasureLayout();
       lakeSyncCssFallback(atmo, lakeRainCurrent);
 
       if (lakeFailed || !lakeGl || !lakeProgram) return;
-      if (lakeGl.isContextLost && lakeGl.isContextLost()) return;
+      if (lakeGl.isContextLost()) {
+        lakeEnableFallback();
+        return;
+      }
 
-      lakeMeasureLayout();
       var gl = lakeGl;
       gl.viewport(0, 0, lakeCanvas.width, lakeCanvas.height);
       gl.useProgram(lakeProgram);
@@ -1790,6 +1843,7 @@
       gl.uniform1f(u.uDpr, lakeDpr);
       gl.uniform1f(u.uWaterline, lakeWaterline);
       gl.uniform1f(u.uTime, lakeTime);
+      gl.uniform2f(u.uRainRows, lakeRainRows[0], lakeRainRows[1]);
       gl.uniform1f(u.uRain, lakeRainCurrent);
       gl.uniform1f(u.uNightAmt, atmo.night);
       gl.uniform1f(u.uFogDensity, atmo.fogDen);
@@ -1824,19 +1878,44 @@
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    function lakeFrame(now) {
-      lakeRafId = 0;
+    function lakeRequestDraw() {
       if (document.hidden) return;
-      if (lakeMotionQuery && lakeMotionQuery.matches) return;
-      if (!lakeLastDrawMs || (now - lakeLastDrawMs) >= 32.0) {
+      if (lakeFailed) {
+        if (!lakeFallbackPending) {
+          lakeFallbackPending = true;
+          Promise.resolve().then(function () {
+            lakeFallbackPending = false;
+            if (lakeFailed && !document.hidden) lakeRenderNow(0.0);
+          });
+        }
+      } else if (!lakeRafId) {
+        var frameId = window.requestAnimationFrame(function (now) {
+          if (lakeRafId !== frameId) return;
+          lakeRafId = 0;
+          lakeFrame(now);
+        });
+        lakeRafId = frameId;
+      }
+    }
+
+    function lakeFrame(now) {
+      if (document.hidden || lakeFailed) return;
+      if (lakeMotionQuery && lakeMotionQuery.matches) {
+        lakeRenderNow(0.0);
+        return;
+      }
+      if (lakeLayoutDirty || lakeWeatherDirty || !lakeLastDrawMs || (now - lakeLastDrawMs) >= 32.0) {
         var rawDt = lakeLastTickMs ? (now - lakeLastTickMs) * 0.001 : 0.016;
         var dt = Math.min(0.1, Math.max(0.0, rawDt));
         lakeLastTickMs = now;
         lakeLastDrawMs = now;
-        lakeTime += dt;
+        lakeTime = (lakeTime + dt) % 360.0;
+        // Keep the original speeds in rows per second and repeat the row hash.
+        lakeRainRows[0] = (lakeRainRows[0] + dt * 560.0 / 92.0) % 128.0;
+        lakeRainRows[1] = (lakeRainRows[1] + dt * 740.0 / 134.0) % 128.0;
         lakeRenderNow(dt);
       }
-      lakeRafId = window.requestAnimationFrame(lakeFrame);
+      if (!lakeFailed) lakeRequestDraw();
     }
 
     function lakeSyncMotionMode() {
@@ -1848,24 +1927,25 @@
         window.clearInterval(lakeMinuteTimer);
         lakeMinuteTimer = 0;
       }
-      if (lakeMotionQuery && lakeMotionQuery.matches) {
-        lakeRenderNow(0.0);
-        lakeMinuteTimer = window.setInterval(function () {
-          if (!document.hidden) lakeRenderNow(0.0);
-        }, 60000);
-      } else if (!document.hidden) {
+      if (document.hidden) return;
+      if (lakeFailed || (lakeMotionQuery && lakeMotionQuery.matches)) {
+        lakeMinuteTimer = window.setInterval(lakeRequestDraw, 60000);
+      } else {
         lakeLastTickMs = performance.now();
         lakeLastDrawMs = 0.0;
-        lakeRafId = window.requestAnimationFrame(lakeFrame);
       }
+      lakeRequestDraw();
     }
 
-    function lakeInit() {
-      lakeRainCurrent = lakeTargetRain();
-      lakeMeasureLayout();
-      lakeInitGl();
-      lakeRenderNow(0.0);
-      lakeSyncMotionMode();
+    function lakeInvalidateLayout() {
+      lakeLayoutDirty = true;
+      if (!lakeFailed) lakeRequestDraw();
+    }
+
+    function lakeInvalidateCards() {
+      lakeLayoutDirty = true;
+      lakeWeatherDirty = true;
+      lakeRequestDraw();
     }
 
     if (lakeCanvas) {
@@ -1874,58 +1954,48 @@
         lakeEnableFallback();
       });
       lakeCanvas.addEventListener("webglcontextrestored", function () {
-        if (lakeInitGl()) {
-          lakeRenderNow(0.0);
-          lakeSyncMotionMode();
-        }
+        if (lakeInitGl()) lakeSyncMotionMode();
       });
     }
 
     document.addEventListener("visibilitychange", function () {
       if (!document.hidden) {
-        lakeLastTickMs = performance.now();
-        lakeLastDrawMs = 0.0;
-        lakeRenderNow(0.0);
-        lakeSyncMotionMode();
-      } else if (lakeRafId) {
-        window.cancelAnimationFrame(lakeRafId);
-        lakeRafId = 0;
+        lakeLayoutDirty = true;
+        lakeWeatherDirty = true;
       }
+      lakeSyncMotionMode();
     });
 
     if (lakeMotionQuery && typeof lakeMotionQuery.addEventListener === "function") {
       lakeMotionQuery.addEventListener("change", lakeSyncMotionMode);
     }
 
-    window.addEventListener("resize", function () {
-      lakeMeasureLayout();
-      lakeRenderNow(0.0);
-    });
+    window.addEventListener("resize", lakeInvalidateCards);
+    window.addEventListener("scroll", lakeInvalidateLayout, { capture: true, passive: true });
 
+    var lakeWrap = document.querySelector(".wrap");
     if (typeof ResizeObserver === "function") {
-      var lakeWrapEl = document.querySelector(".wrap");
-      if (lakeWrapEl) {
-        new ResizeObserver(function () {
-          lakeMeasureLayout();
-          lakeRenderNow(0.0);
-        }).observe(lakeWrapEl);
-      }
+      var lakeResizeObserver = new ResizeObserver(lakeInvalidateLayout);
+      if (lakeWrap) lakeResizeObserver.observe(lakeWrap);
+      if (lakeCanvas) lakeResizeObserver.observe(lakeCanvas);
     }
 
     if (typeof MutationObserver === "function") {
-      new MutationObserver(function () {
-        lakeMeasureLayout();
-        lakeRenderNow(0.0);
+      var lakeInlineZoom = lakeRoot.style.zoom;
+      new MutationObserver(function (records) {
+        var zoom = lakeRoot.style.zoom;
+        if (zoom !== lakeInlineZoom || records.some(function (record) {
+          return record.attributeName !== "style";
+        })) {
+          lakeInlineZoom = zoom;
+          lakeInvalidateCards();
+        }
       }).observe(lakeRoot, {
         attributes: true,
-        attributeFilter: ["class", "data-lake-hour", "data-lake-rain"]
+        attributeFilter: ["class", "style", "data-lake-hour", "data-lake-rain"]
       });
-      var lakeWrapObs = document.querySelector(".wrap");
-      if (lakeWrapObs) {
-        new MutationObserver(function () {
-          lakeMeasureLayout();
-          lakeRenderNow(0.0);
-        }).observe(lakeWrapObs, {
+      if (lakeWrap) {
+        new MutationObserver(lakeInvalidateCards).observe(lakeWrap, {
           childList: true,
           subtree: true,
           attributes: true,
@@ -1934,14 +2004,9 @@
       }
     }
 
-    document.addEventListener("pointerup", function () {
-      window.requestAnimationFrame(function () {
-        lakeMeasureLayout();
-        lakeRenderNow(0.0);
-      });
-    }, { passive: true });
-
-    lakeInit();
+    lakeRainCurrent = lakeRainTarget = lakeTargetRain();
+    lakeWeatherDirty = false;
+    if (lakeInitGl()) lakeSyncMotionMode();
   </script>
   <script>
     // The panel window stays on screen after the user clicks into another app, and an
