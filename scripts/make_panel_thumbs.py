@@ -25,11 +25,10 @@ def make_panel_thumbs(fan_dir: Path, thumb_dir: Path) -> None:
     for spec in PANEL_SPECS:
         for suffix in (".webp", ".en.webp"):
             name = f"{spec.id}{suffix}"
-            with Image.open(fan_dir / name) as image:
+            source = fan_dir / name
+            with Image.open(source) as image:
                 if image.width != width or image.height < height:
-                    raise ValueError(
-                        f"{image.filename}: cannot crop {width}×{height} from {image.size}"
-                    )
+                    raise ValueError(f"{source}: cannot crop {width}×{height} from {image.size}")
                 image.crop((0, 0, width, height)).save(thumb_dir / name, quality=85)
 
 
