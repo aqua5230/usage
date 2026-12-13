@@ -505,6 +505,32 @@ def test_newest_eligible_quota_wins_in_app_and_cli(
     assert cli is not None and cli.five_hour_pct == percent
 
 
+@pytest.mark.parametrize(
+    ("cached_age", "desktop_age", "desktop_org", "source", "percent"),
+    [
+        (14 * 86_400, 300, "org-a", "claude-desktop", 55),
+        (14 * 86_400, 300, "org-b", "claude-json", 22),
+        (300, 14 * 86_400, "org-a", "claude-json", 22),
+        (60, 30, "org-a", "claude-json", 22),
+    ],
+)
+def test_desktop_only_user_sees_desktop_over_stale_cache(
+    sources: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cached_age: float,
+    desktop_age: float,
+    desktop_org: str,
+    source: str,
+    percent: int,
+) -> None:
+    # #524: Claude Code in the desktop app writes no hook file and leaves ~/.claude.json stale.
+    _write_cache(sources, age=cached_age, org="org-a")
+    _desktop(monkeypatch, age=desktop_age, org=desktop_org)
+    assert _snapshot(source).current_percent == percent
+    cli = rate_limits.load_rate_limits()
+    assert cli is not None and cli.five_hour_pct == percent
+
+
 def test_polls_reuse_claude_json_and_skip_unknown_or_mismatched_orgs(
     sources: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
