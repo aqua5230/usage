@@ -414,6 +414,12 @@
       color: var(--text);
     }
 
+    /* The title clips its overflow for long names; the padding leaves room for its halo. */
+    .brand h1 {
+      padding: 12px 16px;
+      margin: -12px -16px;
+    }
+
     .row + .row {
       border-top: 1px solid var(--line);
       margin-top: 10px;
