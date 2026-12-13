@@ -8,6 +8,7 @@
 # PyObjC modules do not ship type stubs, and their base classes resolve to Any in mypy.
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import objc
@@ -27,7 +28,11 @@ from menubar.state import PopoverState
 from panels import panel_window_state
 from panels.base import Panel as UsagePanel
 from panels.base import next_panel_eviction_id
+from panels.dynamic_height import clamp_content_height
+from panels.gallery import GALLERY_FILENAME, GALLERY_HEIGHT
 from panels.panel_scale import fit_panel_size, fit_scale
+from panels.payload import _state_payload
+from panels.web_panel import PANEL_WIDTH, HTMLPanel
 
 MAX_CACHED_PANEL_VIEWS = 6
 PANEL_TRANSITION_TIMEOUT_SECONDS = 1.5
@@ -44,6 +49,8 @@ class PopoverViewController(NSViewController):
     latest_state = objc.ivar()
     pending_panel_evictions = objc.ivar()
     panel_scales = objc.ivar()
+    gallery_view = objc.ivar()
+    gallery_height = objc.ivar()
 
     def initWithPanel_delegate_(self, panel: UsagePanel, delegate: Any) -> PopoverViewController:
         self = objc.super(PopoverViewController, self).init()
@@ -57,6 +64,8 @@ class PopoverViewController(NSViewController):
         self.pending_panel_evictions = set()
         self.panel_scales = {}
         self.latest_state = None
+        self.gallery_view = None
+        self.gallery_height = GALLERY_HEIGHT
         self.content_view = panel.build_view(delegate)
         container = NSView.alloc().initWithFrame_(self.content_view.frame())
         container.setWantsLayer_(True)
@@ -72,11 +81,15 @@ class PopoverViewController(NSViewController):
 
     def setState_(self, state: PopoverState) -> None:
         self.latest_state = state
+        if self.gallery_view is not None:
+            self.gallery_view.injectState_(_state_payload(state))
+            return
         self.view().setFrameSize_(_popover_size(state, self.panel))
         self.syncPanelFrames()
         self.panel.apply_state(self.content_view, state)
 
     def switchToPanel_(self, panel: UsagePanel) -> None:
+        self.discardGallery()
         previous = self.content_view
         self.panel = panel
         content_view = self.panel_views.get(panel.id)
@@ -113,7 +126,54 @@ class PopoverViewController(NSViewController):
         self.evictPanelViewsIfNeeded()
 
     def currentContentView(self) -> Any:
-        return self.content_view
+        return self.gallery_view if self.gallery_view is not None else self.content_view
+
+    def showGallery(self) -> None:
+        if self.gallery_view is not None:
+            return
+        gallery = HTMLPanel(
+            "gallery",
+            "gallery_title",
+            GALLERY_FILENAME,
+            height=GALLERY_HEIGHT,
+            claude_card_height=0,
+            codex_card_height=0,
+            dynamic_height=False,
+        )
+        view = gallery.build_view(self.delegate, gallery=self.delegate.gallery_state)
+        if not hasattr(view, "sendGalleryInit"):
+            return
+        self.gallery_view = view
+        self.gallery_height = GALLERY_HEIGHT
+        self.delegate.gallery_state.show(None)
+        self.content_view.setHidden_(True)
+        self.preparePanelView_(view)
+        self.view().addSubview_(view)
+        self.delegate.popover.makeFirstResponder_(view)
+        self.resizeGallery()
+        self.setState_(self.delegate.latest_state)
+
+    def resizeGallery(self) -> None:
+        size = gallery_window_size(self.gallery_height)
+        self.view().setFrameSize_(size)
+        self.gallery_view.setFrame_(self.view().bounds())
+        self.delegate._set_panel_window_size(size)
+
+    def discardGallery(self) -> None:
+        view = self.gallery_view
+        if view is None:
+            return
+        self.gallery_view = None
+        view.teardown()
+        view.removeFromSuperview()
+        self.content_view.setHidden_(False)
+
+    def closeGallery(self) -> None:
+        self.discardGallery()
+        self.delegate.gallery_state.show(self.panel.id)
+        state = self.delegate.latest_state
+        self.setState_(state)
+        self.delegate._set_panel_window_size(_popover_size(state, self.panel), restored=True)
 
     def panelDidFirstPaint_(self, view: Any) -> None:
         if view is self.content_view:
@@ -169,6 +229,7 @@ class PopoverViewController(NSViewController):
         NSAnimationContext.runAnimationGroup_completionHandler_(_fade, _remove)
 
     def teardown(self) -> None:
+        self.discardGallery()
         for panel_id, view in list(self.panel_views.items()):
             self.removeTransitionOverlay_(panel_id)
             if hasattr(view, "teardown"):
@@ -299,3 +360,50 @@ def _invalidate_restored_content_height(panel: Any, view: Any) -> None:
         "window.usageInvalidateContentHeight()",
         None,
     )
+
+
+def gallery_window_size(height: float) -> Any:
+    screen = None if NSApp() is None else NSScreen.mainScreen()
+    if screen is not None:
+        height = min(height, float(screen.visibleFrame().size.height) - 24.0)
+    return NSMakeSize(PANEL_WIDTH, height)
+
+
+def apply_panel_content_height(
+    app: Any, value: object, view: Any, size_for_panel: Callable[..., Any]
+) -> None:
+    controller = app.popover_controller
+    if view is not controller.currentContentView():
+        return
+    height = clamp_content_height(value)
+    if height is None:
+        return
+    if getattr(controller, "gallery_view", None) is not None:
+        controller.gallery_height = height
+        controller.resizeGallery()
+        return
+    panel_window_state.save_panel_content_height(app.active_panel.id, height)
+    size = size_for_panel(app.latest_state, app.active_panel)
+    app._set_panel_window_size(size)
+    controller.view().setFrameSize_(size)
+    controller.syncPanelFrames()
+
+
+def resize_panel_window(app: Any, size: Any, *, restored: bool) -> None:
+    controller = app.popover_controller
+    if restored and getattr(controller, "gallery_view", None) is not None:
+        app.popover.setContentSizeKeepingTopLeft_(gallery_window_size(controller.gallery_height))
+        return
+    app.popover.setContentSizeKeepingTopLeft_(size)
+    if restored and hasattr(controller, "currentContentView"):
+        _invalidate_restored_content_height(app.active_panel, controller.currentContentView())
+
+
+def panel_window_hidden(app: Any) -> None:
+    controller = app.popover_controller
+    if getattr(controller, "gallery_view", None) is not None:
+        controller.discardGallery()
+    state = getattr(app, "gallery_state", None)
+    if state is not None:
+        state.show(None, flush=True)
+    controller.evictInactivePanelViews()

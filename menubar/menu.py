@@ -26,12 +26,14 @@ from menubar.prefs import (
     _window_keeper_enabled,
     toggle_quota_threshold,
 )
+from panels.gallery_state import PANEL_BY_ID, GalleryState
 from usage_common.i18n import _t
 
 
 class _SwitchMenuApp(Protocol):
     language: str
     active_panel: Any
+    gallery_state: GalleryState
     _switch_menu_action_taken: bool
     _beginner_menu_target: Any
     _quota_aware_menu_target: Any
@@ -77,16 +79,18 @@ def build_menu_item(
 
 
 def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
-    import panels
     from menubar.app import _session_resume_enabled, _terse_mode_enabled
 
     menu = NSMenu.alloc().initWithTitle_(_t(app.language, "switch_panel"))
     menu.addItem_(build_menu_item(app.language, "panel_blog", "openBlog:", target=app))
     menu.addItem_(NSMenuItem.separatorItem())
-    # Panel themes live in a submenu so the menu stays short — one "面板主題 ▸"
-    # row that expands on demand instead of fourteen inline rows.
     panel_submenu = NSMenu.alloc().initWithTitle_(_t(app.language, "switch_panel"))
-    for panel in panels.all_panels():
+    header = build_menu_item(app.language, "menu_panels_often", "", target=None)
+    header.setEnabled_(False)
+    panel_submenu.addItem_(header)
+    often, _ = app.gallery_state.usage(app.active_panel.id)
+    for panel_id in often:
+        panel = PANEL_BY_ID[panel_id]
         panel_submenu.addItem_(
             build_menu_item(
                 app.language,
@@ -97,6 +101,10 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
                 state=panel.id == app.active_panel.id,
             )
         )
+    panel_submenu.addItem_(NSMenuItem.separatorItem())
+    more = build_menu_item(app.language, "menu_panels_more", "openPanelGallery:", target=app)
+    more.setTitle_(app.gallery_state.more_title(app.language))
+    panel_submenu.addItem_(more)
     panel_parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
         _t(app.language, "switch_panel"), "", ""
     )

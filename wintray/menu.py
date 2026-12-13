@@ -118,16 +118,21 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
     label_providers += (
         MenuCommand("quota_label_providers_hint", "", surfaces=_BOTH, enabled=False, hint=True),
     )
-    panel_choices: tuple[MenuEntry, ...] = tuple(
-        MenuCommand(
-            i18n_key,
-            "switch_panel",
-            checked_by="active_panel",
-            argument_name="panelId",
-            argument_value=panel_id,
-            radio=True,
-        )
-        for panel_id, i18n_key, _filename in panels
+    panel_choices: tuple[MenuEntry, ...] = (
+        MenuCommand("menu_panels_often", "", enabled=False, hint=True),
+        *(
+            MenuCommand(
+                i18n_key,
+                "switch_panel",
+                checked_by="active_panel",
+                argument_name="panelId",
+                argument_value=panel_id,
+                radio=True,
+            )
+            for panel_id, i18n_key, _filename in panels
+        ),
+        MenuSeparator(_PANEL_ONLY),
+        MenuCommand("menu_panels_more", "open_panel_gallery"),
     )
     hidden_sections: tuple[MenuEntry, ...] = (
         MenuCommand(

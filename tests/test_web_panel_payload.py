@@ -276,6 +276,12 @@ def test_state_payload_includes_stale_grok_card_data() -> None:
     assert grok_payload["stale"] == {"ageText": "about 3 hours ago"}
 
 
+def _script_message(body: str, *, main_frame: bool = True) -> SimpleNamespace:
+    return SimpleNamespace(
+        body=lambda: body, frameInfo=lambda: SimpleNamespace(isMainFrame=lambda: main_frame)
+    )
+
+
 def test_bridge_saves_valid_card_order_and_ignores_invalid_input(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -285,9 +291,7 @@ def test_bridge_saves_valid_card_order_and_ignores_invalid_input(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(
-            body=lambda: '{"action":"set_card_order","order":["agy","claude","codex"]}'
-        ),
+        _script_message('{"action":"set_card_order","order":["agy","claude","codex"]}'),
     )
 
     assert prefs._load_preferences()["quota_card_order"] == [
@@ -300,9 +304,7 @@ def test_bridge_saves_valid_card_order_and_ignores_invalid_input(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(
-            body=lambda: '{"action":"set_card_order","order":["agy","claude","claude"]}'
-        ),
+        _script_message('{"action":"set_card_order","order":["agy","claude","claude"]}'),
     )
 
     assert prefs._load_preferences()["quota_card_order"] == [
@@ -323,13 +325,13 @@ def test_bridge_saves_valid_panel_flavor_and_ignores_invalid_input(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_panel_flavor","flavor":"macchiato"}'),
+        _script_message('{"action":"set_panel_flavor","flavor":"macchiato"}'),
     )
     assert prefs._load_preferences()["panel_flavor"] == "macchiato"
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_panel_flavor","flavor":"latte "}'),
+        _script_message('{"action":"set_panel_flavor","flavor":"latte "}'),
     )
     assert prefs._load_preferences()["panel_flavor"] == "macchiato"
 
@@ -360,7 +362,7 @@ def test_bridge_switches_agy_from_cached_quota(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_agy_quota_group","group":"claude_gpt"}'),
+        _script_message('{"action":"set_agy_quota_group","group":"claude_gpt"}'),
     )
 
     assert prefs._load_preferences()["agy_quota_group"] == "claude_gpt"
@@ -372,7 +374,7 @@ def test_bridge_switches_agy_from_cached_quota(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_agy_quota_group","group":"CLAUDE"}'),
+        _script_message('{"action":"set_agy_quota_group","group":"CLAUDE"}'),
     )
     assert prefs._load_preferences()["agy_quota_group"] == "claude_gpt"
     assert painted == [state]
@@ -390,7 +392,7 @@ def test_bridge_forwards_measured_content_height() -> None:
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"content_height","height":612.5}'),
+        _script_message('{"action":"content_height","height":612.5}'),
     )
 
     assert calls == [(612.5, web_view)]
@@ -406,7 +408,7 @@ def test_bridge_forwards_window_drag() -> None:
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"begin_window_drag"}'),
+        _script_message('{"action":"begin_window_drag"}'),
     )
 
     assert calls == [web_view]
@@ -461,12 +463,8 @@ def test_bridge_switch_updates_argon_weekly_only(
         popover_controller=SimpleNamespace(setState_=lambda _state: None),
     )
     for group, expected in [("argon", True), ("gemini", False)]:
-        bridge.userContentController_didReceiveScriptMessage_(
-            None,
-            SimpleNamespace(
-                body=lambda group=group: '{"action":"set_agy_quota_group","group":"' + group + '"}'
-            ),
-        )
+        message = json.dumps({"action": "set_agy_quota_group", "group": group})
+        bridge.userContentController_didReceiveScriptMessage_(None, _script_message(message))
         assert state.agy_weekly_only is expected
         assert cast(dict[str, object], _state_payload(state)["agy"])["weeklyOnly"] is expected
 
@@ -498,7 +496,7 @@ def test_bridge_hands_share_pal_card_to_the_share_module(monkeypatch: pytest.Mon
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"share_pal_card","target":"copy","name":"zapi"}'),
+        _script_message('{"action":"share_pal_card","target":"copy","name":"zapi"}'),
     )
 
     assert calls == [{"action": "share_pal_card", "target": "copy", "name": "zapi"}]
@@ -523,7 +521,7 @@ def test_bridge_tells_the_page_whether_saving_succeeded(
     bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(None, view)
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"share_pal_card","target":"save","requestId":42}'),
+        _script_message('{"action":"share_pal_card","target":"save","requestId":42}'),
     )
     assert len(scripts) == 1
     assert scripts[0].startswith("window.usageShareCardResult?.(")
@@ -531,3 +529,67 @@ def test_bridge_tells_the_page_whether_saving_succeeded(
         "requestId": 42,
         "success": success is True,
     }
+
+
+def test_mac_gallery_bridge_routes_messages_and_filters_preview_frames(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from panels import gallery, web_panel
+    from panels.gallery_state import SEEN_KEY, GalleryState
+
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "gallery-prefs.json")
+    monkeypatch.setattr(gallery, "build_preview_html", lambda panel_id: f"<html>{panel_id}</html>")
+    state = GalleryState("classic")
+    scripts: list[str] = []
+    events: list[object] = []
+    view = SimpleNamespace(
+        _gallery_state=state,
+        sendGalleryInit=lambda: events.append("init"),
+        evaluateJavaScript_completionHandler_=lambda script, _callback: scripts.append(script),
+    )
+    controller = SimpleNamespace(
+        currentContentView=lambda: view,
+        closeGallery=lambda: events.append("close"),
+    )
+    delegate = SimpleNamespace(
+        popover_controller=controller,
+        gallery_state=state,
+        active_panel=SimpleNamespace(id="classic"),
+        language="en",
+        _set_active_panel_id=events.append,
+        panelContentHeight_forView_=lambda height, _view: events.append(height),
+    )
+    bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, view)
+
+    def post(action: str, main: bool = True, **data: object) -> None:
+        message = json.dumps({"action": action, **data})
+        bridge.userContentController_didReceiveScriptMessage_(
+            None, _script_message(message, main_frame=main)
+        )
+
+    post("content_height", height=760)
+    post("content_height", False, height=540)
+    post("content_height", False, height="unsafe")
+    post("gallery_apply", False, panel_id="phoenix")
+    post("gallery_close", False)
+    assert events == [760]
+    assert len(scripts) == 1
+    assert scripts[0].startswith('window.postMessage({usagePanelHeight: 540.0}, "*")')
+
+    post("gallery_preview", panel_id="phoenix")
+    assert scripts[1] == 'window.usageGalleryPreview("phoenix", "<html>phoenix</html>")'
+    post("gallery_apply", panel_id="unknown")
+    post("gallery_apply", panel_id="christmas_eve")
+    post("gallery_close")
+    assert events == [760, "init", "christmas_eve", "close"]
+    assert set(prefs._load_preferences()[SEEN_KEY]) == {"classic", "phoenix", "christmas_eve"}
+
+    view._ready = True
+    view.delegate_ref = delegate
+    gallery_view = cast(web_panel.WebPanelView, view)
+    web_panel.WebPanelView.sendGalleryInit(gallery_view)
+    assert scripts[-1].startswith("window.usageGalleryInit?.(")
+
+    view._last_injected_payload = None
+    web_panel.WebPanelView.injectState_(gallery_view, {"language": "en"})
+    assert scripts[-1] == 'window.usageApplyState({"language":"en"})'

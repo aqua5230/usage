@@ -435,7 +435,7 @@ def test_panel_html_installs_webkit_shim_without_changing_asset() -> None:
     assert "post('open_menu')" in html
     assert "usage-panel-menu-backdrop" in html
     assert "usage-panel-menu-back" in html
-    assert "usage-panel-menu-grid" in html
+    assert "usage-panel-menu-grid" not in html
     assert "max-height: 80vh" in html
     assert "overflow-y: auto" in html
     assert "event.stopImmediatePropagation()" in html
@@ -1445,7 +1445,7 @@ def test_reset_panel_position_clears_preference_and_repositions_visible_window(
 
     controller.reset_panel_position()
 
-    assert prefs._load_preferences() == {}
+    assert "usage.windowPosition" not in prefs._load_preferences()
     assert calls == [True]
 
 
@@ -1696,8 +1696,7 @@ def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
     assert "usage-panel-menu-back" in html
     assert "menuPath.pop();" in html
     assert "menuPath.push(item.i18nKey);" in html
-    assert "'switch_panel'" in html
-    assert "usage-panel-menu-grid" in html
+    assert "usage-panel-menu-grid" not in html
     assert "expandedGroups" not in html
     assert "usage-panel-menu-submenu" not in html
 
@@ -1764,8 +1763,23 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     ]
     panels = cast(list[dict[str, object]], menu[2]["children"])
     hidden_sections = cast(list[dict[str, object]], menu[3]["children"])
-    assert panels[1]["panelId"] == "matrix"
-    assert panels[1]["checked"] is True
+    assert panels == [
+        {"i18nKey": "menu_panels_often", "label": "Frequently Used", "hint": True},
+        {
+            "i18nKey": "panel_matrix",
+            "label": "Matrix",
+            "action": "switch_panel",
+            "panelId": "matrix",
+            "checked": True,
+            "radio": True,
+        },
+        {"type": "separator"},
+        {
+            "i18nKey": "menu_panels_more",
+            "label": "More Panels…  2 new",
+            "action": "open_panel_gallery",
+        },
+    ]
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
     tray_taskbar = cast(list[dict[str, object]], menu[4]["children"])
     assert tray_taskbar[3]["checked"] is False
@@ -3034,9 +3048,10 @@ def test_tray_provider_defaults_to_claude_for_invalid_preferences(saved: object)
 def test_invalid_tray_provider_does_not_change_saved_selection(provider: object) -> None:
     prefs._save_preferences({"tray_provider": "codex", "usage.activePanelId": "matrix"})
     controller = wintray._WindowsTrayController(mock=True, interval=60)
+    before = prefs._load_preferences()
     controller.handle_panel_message({"action": "set_tray_provider", "provider": provider})
     assert controller.tray_provider == "codex"
-    assert prefs._load_preferences() == {"tray_provider": "codex", "usage.activePanelId": "matrix"}
+    assert prefs._load_preferences() == before
 
 
 def test_tray_provider_switch_updates_immediately_and_survives_restart(
@@ -5067,3 +5082,75 @@ def test_windows_unhiding_provider_does_not_replay_old_notifications(
     state.muse_weekly = replace(state.muse_weekly, percent=92.0, available=True)
     wintray._WindowsTrayController._process_quota_notifications(cast(Any, controller), state)
     assert sent == [("muse_weekly", "warn", 90.0)]
+
+
+def test_windows_gallery_navigation_and_bridge(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from panels import gallery, payload
+    from panels.gallery_state import SEEN_KEY
+
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "gallery-prefs.json")
+    page = tmp_path / "gallery.html"
+    page.write_text("<html><head></head><body>{{I18N_BUNDLE}}</body></html>", encoding="utf-8")
+    resolve_resource = payload.resolve_resource
+    monkeypatch.setattr(
+        payload,
+        "resolve_resource",
+        lambda name: str(page) if name == "panels/gallery.html" else resolve_resource(name),
+    )
+    monkeypatch.setattr(wintray, "_load_panel_html", payload._load_panel_html.__wrapped__)
+    monkeypatch.setattr(gallery, "build_preview_html", lambda panel_id: f"<html>{panel_id}</html>")
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.visible = True
+    controller.language = "en"
+    controller._content_height = 501
+    loads: list[str] = []
+    scripts: list[str] = []
+    queued: list[Callable[[], None]] = []
+    controller.window = _window(load_url=loads.append, evaluate_js=scripts.append)
+    monkeypatch.setattr(controller, "_schedule_panel_navigation", queued.append)
+    monkeypatch.setattr(controller, "_place_window", lambda: None)
+    monkeypatch.setattr(controller, "_sync_quota_label", lambda: None)
+    monkeypatch.setattr(controller, "_update_taskbar_progress", lambda _: None)
+
+    def post(action: str, **params: object) -> None:
+        controller.handle_panel_message(json.dumps({"action": action, **params}))
+
+    def open_gallery() -> None:
+        post("open_panel_gallery")
+        assert len(queued) == 1
+        queued.pop()()
+        assert loads[-1].endswith("usage-gallery.html")
+        assert controller.panel_height() == 760
+        controller.on_loaded()
+
+    open_gallery()
+    html = wintray.panel_html("gallery.html")
+    assert "window.webkit.messageHandlers.usage" in html
+    assert "pywebviewready" in html
+    assert "{{I18N_BUNDLE}}" not in html
+    assert "usageApplyStateWithDynamicHeight" not in html
+    assert scripts[0].startswith("window.usageGalleryInit?.(")
+    assert scripts[1].startswith("window.usageApplyState(")
+
+    post("content_height", height=760)
+    post("gallery_preview", panel_id="phoenix")
+    assert scripts[-1] == 'window.usageGalleryPreview("phoenix", "<html>phoenix</html>")'
+    assert not controller.gallery_state.is_new("phoenix")
+    post("gallery_apply", panel_id="unknown")
+    assert queued == []
+    post("gallery_close")
+    queued.pop()()
+    assert loads[-1].endswith("usage-classic.html")
+    assert controller.panel_height() == 501
+    assert controller.active_panel_id == "classic"
+
+    open_gallery()
+    post("gallery_apply", panel_id="christmas_eve")
+    queued.pop()()
+    assert loads[-1].endswith("usage-christmas_eve.html")
+    assert controller.active_panel_id == "christmas_eve"
+    assert prefs._load_preferences()["usage.activePanelId"] == "christmas_eve"
+    assert set(prefs._load_preferences()[SEEN_KEY]) == {"classic", "phoenix", "christmas_eve"}

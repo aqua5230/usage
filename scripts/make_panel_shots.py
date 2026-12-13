@@ -9,9 +9,10 @@ Chrome 命令列的 --screenshot 用虛擬時間，CSS transition 跑不完，�
 剛開始長的一小截；所以改用 Playwright 開本機的 Chrome，照真實時間等面板畫好再截。
 面板放進 wrapper 的 iframe 裡，量到的內容高度從 postMessage 回報。
 
-用法：uv run --with playwright python scripts/make_panel_shots.py [輸出目錄]
+用法：uv run --with playwright --with pillow python scripts/make_panel_shots.py [輸出目錄]
 預設輸出到 docs/，英文存成 <id>.en.png、繁中存成 <id>.png，沿用既有命名；
 同時用 cwebp 縮成 300 寬，存成 <輸出目錄>/fan/<id>{.en}.webp 給官網用。
+截圖完成後，從 fan 圖檔更新 assets/panels/thumbs/ 的應用程式圖庫縮圖。
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from make_panel_thumbs import make_panel_thumbs
 from playwright.sync_api import Page, sync_playwright
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -116,6 +118,7 @@ def main() -> int:
                 print(f"{out.name}: {height}px, {out.stat().st_size // 1024}KB")
         browser.close()
 
+    make_panel_thumbs(fan_dir, _REPO_ROOT / "assets" / "panels" / "thumbs")
     print(f"{len(panels)} themes x {len(LANGUAGE_SUFFIXES)} languages")
     return 0
 

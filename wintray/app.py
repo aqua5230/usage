@@ -57,6 +57,13 @@ from menubar.prefs import (
 )
 from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
+from panels.gallery import (
+    GALLERY_FILENAME,
+    GALLERY_HEIGHT,
+    gallery_init_script,
+    handle_gallery_message,
+)
+from panels.gallery_state import PANEL_BY_ID, GalleryState
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
 from panels.payload import _load_panel_html, _state_payload, resolve_resource
 from quota import model_registry, quota_snapshot
@@ -266,16 +273,30 @@ _CLSID_TASKBAR_LIST = _GUID.from_string("56FDF344-FD6D-11D0-958A-006097C9A090")
 _IID_ITASKBAR_LIST3 = _GUID.from_string("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF")
 _RPC_E_CHANGED_MODE = -2147417850
 
-JS_SHIM = """
-<script>
+WINDOWS_BRIDGE = """
 // The shared panels read this to hide what needs the macOS app, such as sharing.
 window.usageHost = "windows";
 window.webkit = window.webkit || {};
 window.webkit.messageHandlers = window.webkit.messageHandlers || {};
 window.webkit.messageHandlers.usage = {
-  postMessage: function(message) { return window.pywebview.api.postMessage(message); }
+  postMessage: function(message) {
+    if (window !== window.top || window.usagePreviewMode) return;
+    var api = window.pywebview && window.pywebview.api;
+    if (api && typeof api.postMessage === 'function') {
+      return api.postMessage(message);
+    }
+    return new Promise(function(resolve, reject) {
+      window.addEventListener('pywebviewready', function() {
+        window.pywebview.api.postMessage(message).then(resolve, reject);
+      }, { once: true });
+    });
+  }
 };
+""".strip()
 
+JS_SHIM = (
+    f"<script>\n{WINDOWS_BRIDGE}\n"
+    + """
 // The panel assets are shared with macOS.  On Windows, intercept their
 // built-in switch button and provide the equivalent of the native menu here.
 (function() {
@@ -340,8 +361,10 @@ window.webkit.messageHandlers.usage = {
     var row = document.createElement('button');
     row.type = 'button';
     row.className = 'usage-panel-menu-item';
-    row.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox');
-    row.setAttribute('aria-checked', String(!!item.checked));
+    var checkable = 'checked' in item;
+    var role = item.radio ? 'menuitemradio' : checkable ? 'menuitemcheckbox' : 'menuitem';
+    row.setAttribute('role', role);
+    if (checkable) row.setAttribute('aria-checked', String(!!item.checked));
     row.appendChild(check);
     row.appendChild(label);
     row.disabled = !!item.disabled;
@@ -441,15 +464,8 @@ window.webkit.messageHandlers.usage = {
       menu.appendChild(back);
       menu.appendChild(menuItem({ type: 'separator' }));
     }
-    var container = menu;
-    if (currentGroup && currentGroup.i18nKey === 'switch_panel') {
-      container = document.createElement('div');
-      container.className = 'usage-panel-menu-grid';
-      container.setAttribute('role', 'group');
-      menu.appendChild(container);
-    }
     currentItems.forEach(function(item) {
-      container.appendChild(menuItem(item));
+      menu.appendChild(menuItem(item));
     });
   }
 
@@ -577,14 +593,10 @@ document.addEventListener('DOMContentLoaded', function() {
   white-space: nowrap;
 }
 .usage-panel-menu-back { font-weight: 700; }
-.usage-panel-menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, max-content));
-  column-gap: 4px;
-}
 .usage-panel-menu-separator { height: 1px; margin: 5px 4px; background: rgba(180, 180, 180, .35); }
 </style>
 """.strip()
+)
 
 
 def _winreg() -> Any:
@@ -857,6 +869,8 @@ def _without_power_glyph(text: str) -> str:
 
 def panel_html(filename: str) -> str:
     html = _load_panel_html(filename)
+    if filename == GALLERY_FILENAME:
+        return html.replace("<head>", f"<head>\n<script>\n{WINDOWS_BRIDGE}\n</script>", 1)
     html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
     html = inject_content_height_script(html)
     marker = "<head>"
@@ -959,6 +973,8 @@ class _WindowsTrayController:
         self.interval = max(30, interval)
         self.language = detect_lang()
         self.active_panel_id = _active_panel_id()
+        self.gallery_state = GalleryState(self.active_panel_id)
+        self._gallery_height: int | None = None
         self.tray_provider = load_tray_provider()
         self.tray_value_mode: TrayValueMode = load_tray_value_mode()
         self.quota_label_enabled = label_enabled()
@@ -1010,7 +1026,7 @@ class _WindowsTrayController:
         self._window_mutations: deque[Callable[[], None]] = deque()
         self._window_mutation_lock = threading.Lock()
         self._window_mutation_scheduled = False
-        self._panel_action_lock = threading.Lock()
+        self._panel_action_lock = threading.RLock()
 
     def _empty_state(self) -> menubar_state.PopoverState:
         missing = menubar_state._missing_row
@@ -1061,7 +1077,7 @@ class _WindowsTrayController:
         return next(item[2] for item in WINDOWS_PANELS if item[0] == selected)
 
     def panel_height(self) -> int:
-        return self._content_height or PANEL_HEIGHTS[self.active_panel_id]
+        return self._gallery_height or self._content_height or PANEL_HEIGHTS[self.active_panel_id]
 
     def _apply_content_height(self, value: object) -> None:
         self._apply_content_height_now(value)
@@ -1073,6 +1089,11 @@ class _WindowsTrayController:
         if height is None:
             return
         rounded = int(round(height))
+        if self._gallery_height is not None:
+            self._gallery_height = rounded
+            if self.visible:
+                self._place_window()
+            return
         if rounded == self._content_height:
             # A newly loaded panel can have the same natural height as the
             # previous one. Its first placement may have arrived before the
@@ -1086,6 +1107,8 @@ class _WindowsTrayController:
             self._place_window()
 
     def _apply_panel_zoom(self, scale: float, *, scroll: bool = False) -> bool:
+        if self._gallery_height is not None:
+            return True
         if self.window is None:
             return False
         try:
@@ -1131,6 +1154,8 @@ class _WindowsTrayController:
         # only re-applies after a visible panel switch reloads the document.
         if self.visible and not self.stopping.is_set():
             self._place_window()
+            if self._gallery_height is not None:
+                self._send_gallery_init()
             self.inject_state(force=True)
             # A panel reload can recreate its taskbar button. Reapply the
             # latest value once the visible native window has loaded.
@@ -1445,6 +1470,8 @@ class _WindowsTrayController:
 
     # The legibility floor uses physical pixels: CSS zoom times the rendered scale.
     def _panel_minimum_scale(self) -> float:
+        if self._gallery_height is not None:
+            return 1.0
         return MIN_PANEL_SCALE / (self._content_scale() or 1.0)
 
     def _placement_target(
@@ -1645,6 +1672,8 @@ class _WindowsTrayController:
             # appears mid-wait refreshes promptly instead of after the slow interval.
             # A countdown that just ended still gets one refresh to clear its label.
             while not self.stopping.wait(self.interval):
+                with self._panel_action_lock:
+                    self.gallery_state.tick()
                 waited += self.interval
                 was_fast, fast = fast, self._poll_fast()
                 if not (fast or was_fast) and waited < SLOW_POLL_INTERVAL_S:
@@ -2116,16 +2145,24 @@ class _WindowsTrayController:
         self._last_injected_state = encoded
 
     def show_panel(self, _icon: Any = None, _item: Any = None) -> None:
+        with self._panel_action_lock:
+            self._toggle_panel_visibility()
+
+    def _toggle_panel_visibility(self) -> None:
         if self.stopping.is_set():
             return
         if self.visible:
             self._save_window_position()
             self.visible = False
+            self.gallery_state.show(None, flush=True)
             self._positioned_this_show = False
             self.window.hide()
+            if self._gallery_height is not None:
+                self._close_gallery()
             self._dispatch_window_mutation(self._sync_webview2_visibility)
             return
         self.visible = True
+        self.gallery_state.show(self.active_panel_id if self._gallery_height is None else None)
         self._place_window()
         self._dispatch_window_mutation(self._show_panel_on_ui_thread)
         self._update_taskbar_progress(self._tray_percent())
@@ -2166,6 +2203,9 @@ class _WindowsTrayController:
         # values are near-fullscreen placeholders that would clamp a dragged
         # window's Y position back up to the top of the screen every switch.
         _save_active_panel_id(panel_id)
+        self._gallery_height = None
+        self.gallery_state.mark_seen(panel_id)
+        self.gallery_state.show(panel_id if self.visible else None)
         # A panel reload is initialized from ``latest_state`` in ``on_loaded``.
         # Card order is changed directly by the JS bridge, outside the refresh
         # worker, so refresh this field from the shared preferences before the
@@ -2173,23 +2213,58 @@ class _WindowsTrayController:
         self.latest_state.card_order = _quota_card_order()
         self.window.load_url(url)
 
-    def _deferred_switch_panel(self, panel_id: str) -> None:
-        self._switch_pending = False
-        self.switch_panel(panel_id)
+    def _send_gallery_init(self) -> None:
+        script = gallery_init_script(self.gallery_state, self.active_panel_id, self.language)
+        self.window.evaluate_js(script)
 
-    def _schedule_panel_switch(self, panel_id: str) -> None:
-        if self._switch_pending or panel_id not in {panel[0] for panel in WINDOWS_PANELS}:
+    def _open_gallery(self) -> None:
+        if self.window is None or self._gallery_height is not None:
+            return
+        try:
+            url = _panel_url(GALLERY_FILENAME)
+        except OSError:
+            logger.exception("Unable to load the panel gallery")
+            return
+        self.gallery_state.show(None)
+        self._gallery_height = GALLERY_HEIGHT
+        self.window.load_url(url)
+        if not self.visible:
+            self._activate_panel()
+
+    def _close_gallery(self) -> None:
+        if self._gallery_height is None:
+            return
+        url = _panel_url(self.panel_filename())
+        self._gallery_height = None
+        self.gallery_state.show(self.active_panel_id if self.visible else None)
+        self.window.load_url(url)
+
+    def _schedule_panel_navigation(self, navigate: Callable[[], None]) -> None:
+        if self._switch_pending:
             return
         self._switch_pending = True
-        # postMessage is a pywebview promise. Reloading the document before
-        # that promise resolves destroys its callback and can leave the Edge
-        # WebView as a blank white window. Keep the existing short deferral,
-        # but now reload the panel explicitly chosen from the HTML menu.
-        threading.Timer(0.05, lambda: self._deferred_switch_panel(panel_id)).start()
+
+        def run() -> None:
+            with self._panel_action_lock:
+                try:
+                    if not self.stopping.is_set():
+                        navigate()
+                finally:
+                    self._switch_pending = False
+
+        # Let the pywebview promise resolve before replacing its document.
+        timer = threading.Timer(0.05, run)
+        timer.daemon = True
+        timer.start()
+
+    def _schedule_panel_switch(self, panel_id: str) -> None:
+        if panel_id in PANEL_BY_ID:
+            self._schedule_panel_navigation(lambda: self.switch_panel(panel_id))
 
     def _panel_menu_data(self) -> list[dict[str, object]]:
         """Return fresh, localized data for the HTML panel menu."""
-        entries = wintray_menu.entries_for_surface(_menu_model(), wintray_menu.PANEL)
+        often, _ = self.gallery_state.usage(self.active_panel_id)
+        entries = wintray_menu.entries_for_surface(_menu_model(often), wintray_menu.PANEL)
         return [_panel_menu_entry(self, entry) for entry in entries]
 
     def toggle_login(self, _icon: Any = None, _item: Any = None) -> None:
@@ -2698,8 +2773,24 @@ class _WindowsTrayController:
                 payload = json.loads(message)
             except ValueError:
                 return None
+        if self._gallery_height is not None and (
+            not isinstance(payload, dict) or payload.get("action") != "content_height"
+        ):
+            if isinstance(payload, dict):
+                handle_gallery_message(
+                    payload,
+                    self.gallery_state,
+                    send=self.window.evaluate_js,
+                    update=self._send_gallery_init,
+                    apply=self._schedule_panel_switch,
+                    close=lambda: self._schedule_panel_navigation(self._close_gallery),
+                )
+            return None
         if isinstance(payload, dict):
             action = payload.get("action")
+            if action == "open_panel_gallery":
+                self._schedule_panel_navigation(self._open_gallery)
+                return None
             if action == "open_menu":
                 return self._panel_menu_data()
             if action == "content_height":
@@ -2859,6 +2950,8 @@ class _WindowsTrayController:
 
     def quit(self, _icon: Any = None, _item: Any = None) -> None:
         self.stopping.set()
+        with self._panel_action_lock:
+            self.gallery_state.show(None, flush=True)
         if self.quota_label is not None:
             self.quota_label.close()
             self.quota_label = None
@@ -2896,8 +2989,10 @@ def _menu(controller: _WindowsTrayController) -> Any:
     )
 
 
-def _menu_model() -> tuple[wintray_menu.MenuEntry, ...]:
-    return wintray_menu.windows_menu_model(WINDOWS_PANELS)
+def _menu_model(often: list[str] | None = None) -> tuple[wintray_menu.MenuEntry, ...]:
+    by_id = {item[0]: item for item in WINDOWS_PANELS}
+    panel_ids = ["classic"] if often is None else often
+    return wintray_menu.windows_menu_model(tuple(by_id[panel_id] for panel_id in panel_ids))
 
 
 def _menu_checked(
@@ -2960,6 +3055,8 @@ def _panel_menu_entry(
         "i18nKey": entry.i18n_key,
         "label": _t(controller.language, entry.i18n_key),
     }
+    if entry.i18n_key == "menu_panels_more":
+        data["label"] = controller.gallery_state.more_title(controller.language)
     if entry.i18n_key == "window_keeper_menu" and _window_keeper_enabled():
         from quota.keeper_outcome import failure_tooltip
 
@@ -3171,4 +3268,5 @@ def run_app(
         )
     finally:
         controller.stopping.set()
+        controller.gallery_state.show(None, flush=True)
         _release_single_instance_lock()

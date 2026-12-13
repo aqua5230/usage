@@ -144,6 +144,7 @@ const window = { pywebview: { api: { postMessage(message) {
   if (actionFails) return Promise.reject(new Error('action failed'));
   console.log(message);
 } } } };
+window.top = window;
 """
     click = """
 async function chooseUsed() {

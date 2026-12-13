@@ -80,7 +80,13 @@ from menubar.chrome import (
     _make_alert,
 )
 from menubar.fsevents_watch import FileEventChanges, cleanup_fsevents, setup_fsevents
-from menubar.popover import PopoverViewController, _popover_size
+from menubar.popover import (
+    PopoverViewController,
+    _popover_size,
+    apply_panel_content_height,
+    panel_window_hidden,
+    resize_panel_window,
+)
 from menubar.popover import (
     _invalidate_restored_content_height as _invalidate_restored_content_height,
 )
@@ -149,7 +155,7 @@ from panels.base import (
     load_active_panel_id,
     save_active_panel_id,
 )
-from panels.dynamic_height import clamp_content_height
+from panels.gallery_state import GalleryState
 from panels.panel_window import PanelWindow
 from panels.panel_window_state import save_panel_window_top_left
 from quota.burn_rate import BurnRateTracker
@@ -234,6 +240,7 @@ class AppDelegate(NSObject):
     agy_tracker = objc.ivar()
     latest_state = objc.ivar()
     active_panel = objc.ivar()
+    gallery_state = objc.ivar()
     codex_5h_pct = objc.ivar()
     codex_model = objc.ivar()
     burn_rate_trackers = objc.ivar()
@@ -268,6 +275,7 @@ class AppDelegate(NSObject):
         self.codex_model = "unknown"
         self.latest_state = _empty_state(self.language)
         self.active_panel = panels.get_panel(load_active_panel_id())
+        self.gallery_state = GalleryState(self.active_panel.id)
         self.burn_rate_trackers = {
             "claude_session": BurnRateTracker(),
             "claude_weekly": BurnRateTracker(),
@@ -328,16 +336,7 @@ class AppDelegate(NSObject):
         thread.start()
 
     def panelContentHeight_forView_(self, value: object, view: Any) -> None:
-        if view is not self.popover_controller.currentContentView():
-            return
-        height = clamp_content_height(value)
-        if height is None:
-            return
-        panel_window_state.save_panel_content_height(self.active_panel.id, height)
-        size = _popover_size(self.latest_state, self.active_panel)
-        self._set_panel_window_size(size)
-        self.popover_controller.view().setFrameSize_(size)
-        self.popover_controller.syncPanelFrames()
+        apply_panel_content_height(self, value, view, _popover_size)
 
     def panelBeginWindowDrag_(self, view: Any) -> None:
         if view is not self.popover_controller.currentContentView():
@@ -354,6 +353,7 @@ class AppDelegate(NSObject):
         )
 
     def timerFired_(self, timer: Any) -> None:
+        self.gallery_state.tick()
         self._refresh()
         menubar_update.on_poll_tick(self)
 
@@ -377,10 +377,11 @@ class AppDelegate(NSObject):
         self._reschedule_poll_timer(self.interval)
 
     def _panel_window_did_show(self) -> None:
+        self.gallery_state.show(self.active_panel.id)
         self.refreshNow_(None)
 
     def _panel_window_did_hide(self) -> None:
-        self.popover_controller.evictInactivePanelViews()
+        panel_window_hidden(self)
         self._reschedule_poll_timer(menubar_title.menubar_poll_interval(self, self.latest_state))
 
     def windowDidMove_(self, notification: Any) -> None:
@@ -438,6 +439,7 @@ class AppDelegate(NSObject):
 
     def applicationWillTerminate_(self, notification: Any) -> None:
         self._stop_poll_timer()
+        self.gallery_state.show(None, flush=True)
         cleanup_fsevents(self._fs_stream)
         self._fs_stream = None
         asyncio.run(self._usage_client.aclose())
@@ -458,6 +460,12 @@ class AppDelegate(NSObject):
 
     def switchPanel_(self, sender: Any) -> None:
         menubar_menu.build_switch_menu(self, sender)
+
+    def openPanelGallery_(self, sender: Any) -> None:
+        self._mark_switch_menu_action()
+        if not self._panel_window_is_visible():
+            self.togglePopover_(sender)
+        self.popover_controller.showGallery()
 
     def selectPanel_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
@@ -604,6 +612,8 @@ class AppDelegate(NSObject):
         save_active_panel_id(panel.id)
         self.active_panel = panel
         self.popover_controller.switchToPanel_(panel)
+        self.gallery_state.mark_seen(panel.id)
+        self.gallery_state.show(panel.id if self._panel_window_is_visible() else None)
         self._set_panel_window_size(_popover_size(self.latest_state, panel), restored=True)
 
     def _show_popover_from_button(self, button: Any) -> None:
@@ -637,17 +647,7 @@ class AppDelegate(NSObject):
         self._panel_window_did_show()
 
     def _set_panel_window_size(self, size: Any, restored: bool = False) -> None:
-        self.popover.setContentSizeKeepingTopLeft_(size)
-        if not restored:
-            return
-        controller = self.popover_controller
-        view = (
-            controller.currentContentView() if hasattr(controller, "currentContentView") else None
-        )
-        _invalidate_restored_content_height(
-            self.active_panel,
-            view,
-        )
+        resize_panel_window(self, size, restored=restored)
 
     def _panel_window_is_visible(self) -> bool:
         return bool(self.popover.isVisible())

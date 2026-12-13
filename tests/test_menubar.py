@@ -732,6 +732,8 @@ def test_switch_panel_menu_contains_update_items(
 ) -> None:
     monkeypatch.delenv("USAGE_LANG", raising=False)
     monkeypatch.delenv("TT_LANG", raising=False)
+    # The delegate reads the active panel from NSUserDefaults; keep the test off the real one.
+    monkeypatch.setattr(menubar, "load_active_panel_id", lambda: "classic")
     delegate = menubar.AppDelegate.alloc().initWithMock_interval_(True, 60)
     delegate.language = "en"
     delegate.active_panel = SimpleNamespace(id="classic")
@@ -774,7 +776,14 @@ def test_switch_panel_menu_contains_update_items(
 
     # Panel themes are collapsed into a submenu, not listed inline on the main menu.
     assert "Default" not in main_titles
-    assert [item.title for item in panel_submenu.items] == ["Default", "Matrix"]
+    assert [item.title for item in panel_submenu.items] == [
+        "Frequently Used",
+        "Default",
+        "---",
+        "More Panels…  2 new",
+    ]
+    assert panel_submenu.items[1].state == 1
+    assert panel_submenu.items[-1].action == "openPanelGallery:"
     parent = next(item for item in main_menu.items if item.submenu is panel_submenu)
     assert parent.submenu is panel_submenu
 
@@ -1645,6 +1654,7 @@ def test_js_reported_content_height_does_not_invalidate_webview_measurement(
         syncPanelFrames=lambda: None,
     )
     monkeypatch.setattr(menubar, "_popover_size", lambda state, panel: object())
+    monkeypatch.setattr(panel_window_state, "save_panel_content_height", lambda *_: None)
 
     delegate.panelContentHeight_forView_(456.0, view)
 
