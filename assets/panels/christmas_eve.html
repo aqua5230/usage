@@ -914,16 +914,16 @@
       opacity: 0.60;
     }
 
-    .xmas-wave-lit:not([data-xmas-card-crit]) .xmas-lights {
+    [data-xmas-wave-lit]:not([data-xmas-card-crit]) .xmas-lights {
       filter: brightness(1.55) drop-shadow(0 0 4px rgba(255, 214, 130, 0.65));
     }
 
-    .xmas-wave-lit:not([data-xmas-card-crit]) .xmas-bulb {
+    [data-xmas-wave-lit]:not([data-xmas-card-crit]) .xmas-bulb {
       animation: none;
       opacity: 1.0;
     }
 
-    .xmas-wave-lit:not([data-xmas-card-crit]) .xmas-bulb-glow {
+    [data-xmas-wave-lit]:not([data-xmas-card-crit]) .xmas-bulb-glow {
       opacity: 1.0;
       transform: scale(1.26);
     }
@@ -1090,6 +1090,7 @@
     var xmasTopAlpha = null;
     var xmasBottomAlpha = null;
     var xmasLoadedCount = 0;
+    var xmasGlGeneration = 0;
     var xmasHasTextures = 0.0;
     var xmasFailed = false;
     var xmasCssWidth = 364.0;
@@ -1104,6 +1105,7 @@
     var xmasLastTargetCrit = 0;
     var xmasWaveElapsed = 4.0;
     var xmasStrandLit = new Float32Array(11).fill(1.0);
+    var xmasStrandStart = new Float32Array(11).fill(1.0);
     var xmasShowDuration = 12.0;
     var xmasShowActive = false;
     var xmasShowTime = -1.0;
@@ -1113,6 +1115,7 @@
     var xmasLastShowAttr = null;
     var xmasHostEls = [];
     var xmasHostTopY = [];
+    var xmasLayoutDirty = true;
     var xmasMotionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
     var xmasSvgNs = "http://www.w3.org/2000/svg";
     var xmasSvgPalette = [
@@ -1505,6 +1508,10 @@
       }
 
       var critActive = (critAttr === "1") ? true : (critAttr === "0") ? false : anyRealCritical;
+      if (critActive && xmasShowActive) {
+        xmasAbortShow();
+        xmasSyncCardWave(0.0, 0.0, true);
+      }
 
       for (var j = 0; j < visibleHosts.length; j++) {
         var h = visibleHosts[j];
@@ -1549,7 +1556,10 @@
       xmasHostTopY = [];
       for (var i = 0; i < hosts.length; i++) {
         var el = hosts[i];
-        if (getComputedStyle(el).display === "none") continue;
+        if (getComputedStyle(el).display === "none") {
+          el.removeAttribute("data-xmas-wave-lit");
+          continue;
+        }
         xmasHostEls.push(el);
         xmasHostTopY.push(el.getBoundingClientRect().top);
       }
@@ -1664,7 +1674,7 @@
       "  float sway = sin(uTime * (0.55 + 0.30 * rnd.y) + rnd.x * 24.0) * 0.12;",
       "  vec2 center = vec2(0.50 + (rnd.y - 0.5) * 0.38 + sway, 0.50 + (fract(rnd.x * 7.3) - 0.5) * 0.38);",
       "  float d = length(f - center);",
-      "  return smoothstep(radius, radius * 0.20, d) * (0.45 + 0.40 * rnd.y);",
+      "  return (1.0 - smoothstep(radius * 0.20, radius, d)) * (0.45 + 0.40 * rnd.y);",
       "}",
       "",
       "float branchWaveDist(vec2 tUv) {",
@@ -1696,7 +1706,7 @@
       "  vec2 moonCenter = vec2(200.0 * s, 224.0 * s);",
       "  float moonR = 80.0 * s;",
       "  float dMoon = length(p - moonCenter);",
-      "  float skyZone = smoothstep(0.41, 0.30, pUv.y) * smoothstep(moonR + 6.0 * s, moonR + 18.0 * s, dMoon);",
+      "  float skyZone = (1.0 - smoothstep(0.30, 0.41, pUv.y)) * smoothstep(moonR + 6.0 * s, moonR + 18.0 * s, dMoon);",
       "  if (skyZone > 0.01 && p.y < plateY0 + 0.42 * plateH) {",
       "    float starAcc = 0.0;",
       "    float skyTop = min(30.0 * s, plateY0 + 40.0 * s);",
@@ -1711,7 +1721,7 @@
       "      float sr = (0.85 + 0.65 * hash11(fi * 5.9)) * s;",
       "      if (sd < sr * 3.0) {",
       "        float tw = 0.32 + 0.68 * (0.5 + 0.5 * sin(uTime * (0.42 + 0.38 * hash11(fi * 3.1)) + fi * 2.4));",
-      "        starAcc += (smoothstep(sr * 1.4, 0.15 * s, sd) * 0.72 + exp(-sd / (0.65 * s)) * 0.32) * tw;",
+      "        starAcc += ((1.0 - smoothstep(0.15 * s, sr * 1.4, sd)) * 0.72 + exp(-sd / (0.65 * s)) * 0.32) * tw;",
       "      }",
       "    }",
       "    col += vec3(0.84, 0.90, 1.00) * min(starAcc, 0.90) * skyZone * 0.65;",
@@ -1719,16 +1729,16 @@
       "",
       "  // 6. Town window warm lights (smooth continuous house zones, show ripple, critical shutoff)",
       "  if (pUv.x > 0.13 && pUv.x < 0.99 && pUv.y > 0.51 && pUv.y < 0.65) {",
-      "    float townBox = smoothstep(0.13, 0.16, pUv.x) * smoothstep(0.99, 0.96, pUv.x)",
-      "                  * smoothstep(0.51, 0.525, pUv.y) * smoothstep(0.65, 0.635, pUv.y);",
+      "    float townBox = smoothstep(0.13, 0.16, pUv.x) * (1.0 - smoothstep(0.96, 0.99, pUv.x))",
+      "                  * smoothstep(0.51, 0.525, pUv.y) * (1.0 - smoothstep(0.635, 0.65, pUv.y));",
       "    float warmMask = smoothstep(0.18, 0.38, plateRgb.r - plateRgb.b) * smoothstep(0.36, 0.64, plateRgb.r) * townBox;",
       "    if (warmMask > 0.01) {",
       "      float hId = townNoise(pUv * vec2(18.0, 36.0));",
       "      float dSqTree = length((pUv - vec2(0.591, 0.591)) * vec2(1.0, 2.3));",
-      "      float isSqTree = smoothstep(0.056, 0.028, dSqTree);",
-      "      float sWin1 = smoothstep(0.028, 0.012, length((pUv - vec2(0.796, 0.544)) * vec2(1.0, 2.2)));",
-      "      float sWin2 = smoothstep(0.032, 0.014, length((pUv - vec2(0.474, 0.618)) * vec2(1.0, 2.2)));",
-      "      float sWin3 = smoothstep(0.028, 0.012, length((pUv - vec2(0.863, 0.605)) * vec2(1.0, 2.2)));",
+      "      float isSqTree = (1.0 - smoothstep(0.028, 0.056, dSqTree));",
+      "      float sWin1 = (1.0 - smoothstep(0.012, 0.028, length((pUv - vec2(0.796, 0.544)) * vec2(1.0, 2.2))));",
+      "      float sWin2 = (1.0 - smoothstep(0.014, 0.032, length((pUv - vec2(0.474, 0.618)) * vec2(1.0, 2.2))));",
+      "      float sWin3 = (1.0 - smoothstep(0.012, 0.028, length((pUv - vec2(0.863, 0.605)) * vec2(1.0, 2.2))));",
       "      float isSurvivor = clamp(max(isSqTree, max(sWin1, max(sWin2, sWin3))), 0.0, 1.0);",
       "      float critOff = smoothstep(hId * 0.68, hId * 0.68 + 0.30, uCritical) * (1.0 - isSurvivor);",
       "      float hBreath = 0.80 + 0.20 * sin(uTime * (0.24 + 0.22 * hId) + hId * 6.283);",
@@ -1746,7 +1756,7 @@
       "",
       "  // 3. Moon (warm white, anti-aliased circle mask, soft sky halo)",
       "  if (dMoon < 260.0 * s) {",
-      "    float skyHalo = (exp(-dMoon / (80.0 * s)) * 0.16 + exp(-max(dMoon - moonR, 0.0) / (22.0 * s)) * 0.24) * smoothstep(260.0 * s, 150.0 * s, dMoon);",
+      "    float skyHalo = (exp(-dMoon / (80.0 * s)) * 0.16 + exp(-max(dMoon - moonR, 0.0) / (22.0 * s)) * 0.24) * (1.0 - smoothstep(150.0 * s, 260.0 * s, dMoon));",
       "    col += mix(vec3(0.76, 0.84, 0.96), vec3(0.98, 0.96, 0.91), exp(-dMoon / (45.0 * s))) * skyHalo;",
       "    if (dMoon < moonR + 2.0) {",
       "      vec2 mUv = 0.5 + (p - moonCenter) / (moonR * 2.04);",
@@ -1754,7 +1764,7 @@
       "      float mLum = dot(mRgb, vec3(0.30, 0.59, 0.11));",
       "      mRgb = mix(mRgb, vec3(mLum) * vec3(1.00, 0.97, 0.92), 0.28) * 1.15;",
       "      float aa = max(0.85, 1.15 / uDpr);",
-      "      float moonDisc = smoothstep(moonR + aa, moonR - aa, dMoon);",
+      "      float moonDisc = (1.0 - smoothstep(moonR - aa, moonR + aa, dMoon));",
       "      col = mix(col, mRgb, moonDisc * 0.96);",
       "    }",
       "  }",
@@ -1799,13 +1809,13 @@
       "        dPos.y += (age * 5.0 + age * age * 4.5) * s;",
       "        float dd = length(p - dPos);",
       "        float rad = (1.6 + 1.2 * rnd.y) * s;",
-      "        float fade = smoothstep(0.0, 0.14, age) * smoothstep(2.3, 0.45, age);",
+      "        float fade = smoothstep(0.0, 0.14, age) * (1.0 - smoothstep(0.45, 2.3, age));",
       "        float twink = 0.70 + 0.30 * sin(uTime * 5.2 + fk * 4.1);",
-      "        float spark = exp(-dd / rad) * 0.72 + smoothstep(rad * 1.9, rad * 0.18, dd) * 0.85;",
+      "        float spark = exp(-dd / rad) * 0.72 + (1.0 - smoothstep(rad * 0.18, rad * 1.9, dd)) * 0.85;",
       "        dustSum += spark * fade * twink;",
       "      }",
       "    }",
-      "    float trDim = mix(1.0, 0.45, max(smoothstep(125.0 * s, 70.0 * s, p.x), smoothstep(225.0 * s, 275.0 * s, p.x)));",
+      "    float trDim = mix(1.0, 0.45, max((1.0 - smoothstep(70.0 * s, 125.0 * s, p.x)), smoothstep(225.0 * s, 275.0 * s, p.x)));",
       "    col += vec3(1.0, 0.87, 0.48) * min(dustSum, 1.4) * trDim;",
       "  }",
       "",
@@ -1817,8 +1827,8 @@
       "  if (p.y < giftsY0 + 135.0 * s) {",
       "    float snowFar = snowLayer(p / s, 32.0, 0.36, 0.11, 3.1);",
       "    float snowNear = snowLayer(p / s, 54.0, 0.50, 0.14, 17.7);",
-      "    float colFade = mix(1.0, 0.38, max(smoothstep(126.0 * s, 68.0 * s, p.x), smoothstep(220.0 * s, 276.0 * s, p.x)));",
-      "    float botFade = smoothstep(H - 135.0 * s, H - 175.0 * s, p.y);",
+      "    float colFade = mix(1.0, 0.38, max((1.0 - smoothstep(68.0 * s, 126.0 * s, p.x)), smoothstep(220.0 * s, 276.0 * s, p.x)));",
+      "    float botFade = (1.0 - smoothstep(H - 175.0 * s, H - 135.0 * s, p.y));",
       "    float snowAmt = clamp(snowFar * 0.24 + snowNear * 0.36, 0.0, 0.45) * colFade * (0.45 + 0.55 * botFade);",
       "    col = mix(col, vec3(0.75, 0.84, 0.96), snowAmt);",
       "  }",
@@ -1834,14 +1844,15 @@
       "        vec3 tRgb = tTex.rgb / max(tTex.a, 0.025);",
       "        float mag = max(0.0, min(tRgb.r, tRgb.b) - tRgb.g);",
       "        if (tTex.a < 0.85 && mag > 0.015) {",
-      "          tRgb = mix(tRgb, vec3(0.02, 0.06, 0.08), smoothstep(0.85, 0.15, tTex.a) * smoothstep(0.015, 0.12, mag));",
+      "          tRgb = mix(tRgb, vec3(0.02, 0.06, 0.08), (1.0 - smoothstep(0.15, 0.85, tTex.a)) * smoothstep(0.015, 0.12, mag));",
       "        }",
       "        tRgb *= vec3(0.86, 0.92, 1.00);",
-      "        float tDim = mix(1.0, 0.76, max(smoothstep(132.0 * s, 68.0 * s, p.x), smoothstep(218.0 * s, 276.0 * s, p.x)));",
+      "        float tDim = mix(1.0, 0.76, max((1.0 - smoothstep(68.0 * s, 132.0 * s, p.x)), smoothstep(218.0 * s, 276.0 * s, p.x)));",
       "        tRgb *= tDim;",
       "        if (uWaveAlpha > 0.001) {",
       "          float bDist = branchWaveDist(tSampleUv);",
-      "          float bBand = exp(-pow(bDist - uWaveDist, 2.0) / 0.016) * uWaveAlpha * (1.0 - uCritical);",
+      "          float bOffset = bDist - uWaveDist;",
+      "          float bBand = exp(-(bOffset * bOffset) / 0.016) * uWaveAlpha * (1.0 - uCritical);",
       "          tRgb += vec3(0.20, 0.14, 0.05) * bBand * tDim;",
       "        }",
       "        float tAlpha = smoothstep(0.025, 0.14, tTex.a) * tTex.a;",
@@ -1865,7 +1876,7 @@
       "      q += vec2(sin(fk * 3.1 + uArcU * 9.0), cos(fk * 2.7 + uArcU * 8.0)) * (2.0 * s * (0.2 + 0.8 * (1.0 - ku)));",
       "      float dArc = length(p - q);",
       "      float rad = mix(3.0, 1.2, fk / 6.0) * s;",
-      "      arcSum += (exp(-dArc / rad) * 0.82 + smoothstep(rad * 1.3, 0.4 * s, dArc) * 0.62) * showDot;",
+      "      arcSum += (exp(-dArc / rad) * 0.82 + (1.0 - smoothstep(0.4 * s, rad * 1.3, dArc)) * 0.62) * showDot;",
       "    }",
       "    col += vec3(1.0, 0.88, 0.48) * min(arcSum, 1.35) * uArcAlpha * 0.85;",
       "  }",
@@ -1879,7 +1890,7 @@
       "    float along = dot(p - pivot, starDir);",
       "    float perp = abs(dot(p - pivot, vec2(starDir.y, -starDir.x)));",
       "    if (along >= 0.0 && along <= 12.5 * s && perp < 1.6 * s) {",
-      "      float lineAlpha = smoothstep(0.95 * s, 0.28 * s, perp) * smoothstep(12.6 * s, 10.6 * s, along);",
+      "      float lineAlpha = (1.0 - smoothstep(0.28 * s, 0.95 * s, perp)) * (1.0 - smoothstep(10.6 * s, 12.6 * s, along));",
       "      col = mix(col, vec3(0.92, 0.76, 0.40) * (1.0 + 0.35 * uStarBoost), lineAlpha * 0.90);",
       "    }",
       "  }",
@@ -1887,7 +1898,7 @@
       "  if (dStar < 92.0 * s) {",
       "    float halo = exp(-dStar / (30.0 * s)) * 0.38 + exp(-dStar / (12.0 * s)) * 0.40;",
       "    float burstHalo = (exp(-dStar / (38.0 * s)) * 0.40 + exp(-dStar / (14.0 * s)) * 0.58) * uStarBoost;",
-      "    float haloEdge = smoothstep(92.0 * s, 28.0 * s, dStar);",
+      "    float haloEdge = (1.0 - smoothstep(28.0 * s, 92.0 * s, dStar));",
       "    col += vec3(1.0, 0.85, 0.45) * halo * haloEdge * starBreath;",
       "    col += vec3(1.0, 0.91, 0.62) * burstHalo * haloEdge;",
       "  }",
@@ -1912,8 +1923,8 @@
       "  if (uStarBoost > 0.001 && dStar < 80.0 * s) {",
       "    vec2 dpR = p - starCenter;",
       "    vec2 sd = vec2(dpR.x * uStarRot.x + dpR.y * uStarRot.y, -dpR.x * uStarRot.y + dpR.y * uStarRot.x);",
-      "    float rayH = (exp(-abs(sd.y) / (0.68 * s)) * 0.92 + exp(-abs(sd.y) / (2.2 * s)) * 0.34) * exp(-abs(sd.x) / (32.0 * s)) * smoothstep(66.0 * s, 3.0 * s, abs(sd.x));",
-      "    float rayV = (exp(-abs(sd.x) / (0.68 * s)) * 0.92 + exp(-abs(sd.x) / (2.2 * s)) * 0.34) * exp(-abs(sd.y) / (28.0 * s)) * smoothstep(56.0 * s, 3.0 * s, abs(sd.y));",
+      "    float rayH = (exp(-abs(sd.y) / (0.68 * s)) * 0.92 + exp(-abs(sd.y) / (2.2 * s)) * 0.34) * exp(-abs(sd.x) / (32.0 * s)) * (1.0 - smoothstep(3.0 * s, 66.0 * s, abs(sd.x)));",
+      "    float rayV = (exp(-abs(sd.x) / (0.68 * s)) * 0.92 + exp(-abs(sd.x) / (2.2 * s)) * 0.34) * exp(-abs(sd.y) / (28.0 * s)) * (1.0 - smoothstep(3.0 * s, 56.0 * s, abs(sd.y)));",
       "    float rayCore = exp(-dStar / (7.0 * s)) * 0.72;",
       "    float rays = max(rayH, rayV);",
       "    rayMask = clamp(rays * 1.35 * uStarBoost, 0.0, 1.0);",
@@ -1929,13 +1940,13 @@
       "        vec3 gRgb = gTex.rgb / max(gTex.a, 0.03);",
       "        float gMag = max(0.0, min(gRgb.r, gRgb.b) - gRgb.g);",
       "        if (gTex.a < 0.85 && gMag > 0.015) {",
-      "          gRgb = mix(gRgb, vec3(0.02, 0.05, 0.07), smoothstep(0.85, 0.15, gTex.a) * smoothstep(0.015, 0.12, gMag));",
+      "          gRgb = mix(gRgb, vec3(0.02, 0.05, 0.07), (1.0 - smoothstep(0.15, 0.85, gTex.a)) * smoothstep(0.015, 0.12, gMag));",
       "        }",
       "        gRgb *= vec3(0.90, 0.90, 0.95);",
       "        float gFooterDim = mix(1.0, 0.78, smoothstep(H - 155.0 * s, H - 75.0 * s, p.y));",
       "        gRgb *= gFooterDim;",
       "        if (uGiftGlow > 0.001) {",
-      "          float topRim = smoothstep(0.82, 0.42, gUv.y);",
+      "          float topRim = (1.0 - smoothstep(0.42, 0.82, gUv.y));",
       "          float gLum = dot(gRgb, vec3(0.30, 0.59, 0.11));",
       "          float ribbonHint = smoothstep(0.10, 0.30, gLum) + smoothstep(0.08, 0.25, gRgb.r - gRgb.b) * 0.45;",
       "          gRgb += vec3(0.58, 0.38, 0.12) * clamp(topRim * (0.30 + 0.70 * clamp(ribbonHint, 0.0, 1.0)), 0.0, 1.0) * uGiftGlow * gFooterDim;",
@@ -1993,7 +2004,7 @@
       "  vec2 clip = vec2((pos.x / W) * 2.0 - 1.0, 1.0 - (pos.y / H) * 2.0);",
       "  gl_Position = vec4(clip, 0.0, 1.0);",
       "  float rightAtten = mix(1.0, 0.42, smoothstep(218.0 * s, 272.0 * s, pos.x));",
-      "  float leftAtten = mix(1.0, 0.48, smoothstep(128.0 * s, 68.0 * s, pos.x));",
+      "  float leftAtten = mix(1.0, 0.48, (1.0 - smoothstep(68.0 * s, 128.0 * s, pos.x)));",
       "  vUv = aUv;",
       "  vSide = aSide;",
       "  // Keep the wire and bulbs from crossing in front of the hanging star",
@@ -2018,7 +2029,7 @@
       "  vec4 tTex = (vIsBottom > 0.5) ? texture2D(uBottomTex, clamp(vUv, 0.0, 1.0)) : texture2D(uTopTex, clamp(vUv, 0.0, 1.0));",
       "  if (tTex.a < 0.18) discard;",
       "  float edge = 1.0 - smoothstep(0.40, 1.0, abs(vSide));",
-      "  float hi = smoothstep(-0.10, -0.58, vSide) * (1.0 - smoothstep(-0.58, -0.95, vSide));",
+      "  float hi = (1.0 - smoothstep(-0.58, -0.10, vSide)) * smoothstep(-0.95, -0.58, vSide);",
       "  vec3 wCol = mix(vec3(0.012, 0.024, 0.018), vec3(0.14, 0.20, 0.16), hi * 0.40);",
       "  gl_FragColor = vec4(wCol, edge * 0.44 * tTex.a * vAtten);",
       "}"
@@ -2081,7 +2092,7 @@
       "",
       "  // Attenuate bulbs behind left labels, right numbers/tokens, and footer text",
       "  float rightAtten = mix(1.0, 0.34, smoothstep(218.0 * s, 272.0 * s, pos.x));",
-      "  float leftAtten = mix(1.0, 0.42, smoothstep(128.0 * s, 68.0 * s, pos.x));",
+      "  float leftAtten = mix(1.0, 0.42, (1.0 - smoothstep(68.0 * s, 128.0 * s, pos.x)));",
       "  float botAtten = mix(1.0, 0.52, smoothstep(H - 135.0 * s, H - 70.0 * s, pos.y));",
       "",
       "  float sz = abs(aMeta.w);",
@@ -2121,7 +2132,7 @@
       "  }",
       "  float core = exp(-r * r * mix(84.0, 44.0, vSize));",
       "  float inner = exp(-r * r * mix(16.0, 10.5, vSize)) * 0.65;",
-      "  float outer = exp(-r * 2.35) * smoothstep(1.0, 0.14, r) * 0.44;",
+      "  float outer = exp(-r * 2.35) * (1.0 - smoothstep(0.14, 1.0, r)) * 0.44;",
       "  vec3 coreCol = mix(vColor, vec3(1.0, 0.94, 0.80), 0.65);",
       "  vec3 glowCol = coreCol * core + vColor * (inner + outer);",
       "  gl_FragColor = vec4(min(glowCol * vIntensity * occ, 1.0), 1.0);",
@@ -2163,11 +2174,10 @@
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       var pixel = new Uint8Array([0, 0, 0, 0]);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
-      if (!dataUri) return tex;
-
+      var generation = xmasGlGeneration;
       var img = new Image();
       img.onload = function () {
-        if (!xmasGl || xmasFailed) return;
+        if (generation !== xmasGlGeneration || xmasFailed || gl.isContextLost()) return;
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -2191,7 +2201,11 @@
           xmasRenderNow(0.0);
         }
       };
-      img.onerror = function () {};
+      img.onerror = function () {
+        if (isRequired && generation === xmasGlGeneration && !xmasFailed) {
+          xmasEnableFallback();
+        }
+      };
       img.src = dataUri;
       return tex;
     }
@@ -2203,9 +2217,16 @@
         window.cancelAnimationFrame(xmasRafId);
         xmasRafId = 0;
       }
+      if (xmasMinuteTimer) {
+        window.clearInterval(xmasMinuteTimer);
+        xmasMinuteTimer = 0;
+      }
+      xmasAbortShow();
+      xmasSyncCardWave(0.0, 0.0, true);
     }
 
     function xmasInitGl() {
+      xmasGlGeneration += 1;
       if (!xmasCanvas) {
         xmasEnableFallback();
         return false;
@@ -2300,6 +2321,7 @@
       xmasTextures.sleigh = xmasCreateTexture(gl, xmasArtSleigh, false, "sleigh");
       xmasRoot.classList.remove("xmas-no-webgl");
       xmasFailed = false;
+      xmasLayoutDirty = true;
       return true;
     }
 
@@ -2320,10 +2342,17 @@
       var val = xmasRoot.getAttribute("data-xmas-show");
       if (val === null || val === xmasLastShowAttr) return;
       xmasLastShowAttr = val;
-      if (xmasTargetCritical() > 0.5) return;
+      if (xmasFailed || xmasTargetCritical() > 0.5) return;
       if (xmasMotionQuery && xmasMotionQuery.matches) return;
       xmasShowActive = true;
       xmasShowTime = 0.0;
+    }
+
+    function xmasAbortShow() {
+      if (!xmasShowActive) return;
+      xmasShowActive = false;
+      xmasShowTime = -1.0;
+      xmasNextWait = 1.5;
     }
 
     function xmasSyncCardWave(waveCssY, waveAlpha, critActive) {
@@ -2333,47 +2362,36 @@
         var el = xmasHostEls[i];
         var topY = xmasHostTopY[i];
         var shouldLit = waveOn && waveCssY >= topY - 45.0 * s && waveCssY <= topY + 150.0 * s;
-        var hasLit = el.classList.contains("xmas-wave-lit");
-        if (shouldLit !== hasLit) {
-          if (shouldLit) {
-            el.classList.add("xmas-wave-lit");
-          } else {
-            el.classList.remove("xmas-wave-lit");
-          }
-        }
+        el.toggleAttribute("data-xmas-wave-lit", shouldLit);
       }
     }
 
-    function xmasUpdateShowState(stepDt) {
-      var storyT = xmasStoryTime();
-      var reduced = !!(xmasMotionQuery && xmasMotionQuery.matches);
-      var critNow = xmasTargetCritical() > 0.5;
+    function xmasUpdateShowState(showDt, storyT, reduced, target, critical) {
+      var critNow = target > 0.5;
       var activeT = -1.0;
 
-      if (storyT !== null) {
+      if (critNow) {
+        if (showDt > 0.0) xmasAbortShow();
+      } else if (storyT !== null) {
         activeT = (storyT >= 0.0 && storyT <= xmasShowDuration) ? storyT : -1.0;
       } else if (!reduced) {
-        if (xmasShowActive) {
-          if (stepDt > 0.0) xmasShowTime += stepDt;
+        if (xmasShowActive && showDt > 0.0) {
+          xmasShowTime += showDt;
           if (xmasShowTime >= xmasShowDuration) {
+            xmasNextWait = 45.0 - (xmasShowTime - xmasShowDuration);
             xmasShowActive = false;
             xmasShowTime = -1.0;
             xmasHasPlayedOnce = true;
             xmasLastEndMs = performance.now();
-            xmasNextWait = 45.0;
           }
-        } else if (!critNow) {
-          if (stepDt > 0.0) xmasNextWait -= stepDt;
+        } else if (showDt > 0.0) {
+          xmasNextWait -= showDt;
           if (xmasNextWait <= 0.0) {
             xmasShowActive = true;
-            xmasShowTime = 0.0;
+            xmasShowTime = -xmasNextWait;
           }
         }
         activeT = xmasShowActive ? xmasShowTime : -1.0;
-      } else {
-        xmasShowActive = false;
-        xmasShowTime = -1.0;
-        activeT = -1.0;
       }
 
       var s = xmasCssWidth / 364.0;
@@ -2444,51 +2462,40 @@
         if (activeT >= 10.00 && activeT <= 11.80) {
           var gRise = xmasSmoothstep(10.00, 10.60, activeT);
           var gFall = 1.0 - xmasSmoothstep(10.75, 11.80, activeT);
-          state.giftGlow = gRise * gFall * (1.0 - xmasCritCurrent);
+          state.giftGlow = gRise * gFall * (1.0 - critical);
         }
       }
 
-      xmasSyncCardWave(cardWaveY, cardWaveAlpha, critNow || xmasCritCurrent > 0.5);
+      xmasSyncCardWave(cardWaveY, cardWaveAlpha, critNow || critical > 0.5);
       return state;
     }
 
-    function xmasUpdateCriticalState(stepDt) {
-      var target = xmasTargetCritical();
+    function xmasUpdateCriticalState(stepDt, target) {
+      if (stepDt <= 0.0) return;
       var targetInt = target > 0.5 ? 1 : 0;
       if (targetInt !== xmasLastTargetCrit) {
         xmasLastTargetCrit = targetInt;
         xmasWaveElapsed = 0.0;
+        xmasStrandStart.set(xmasStrandLit);
       }
 
-      if ((xmasMotionQuery && xmasMotionQuery.matches) || (xmasStoryTime() !== null && stepDt === 0.0)) {
-        xmasCritCurrent = target;
-        xmasWaveElapsed = 4.0;
-        for (var m = 0; m < xmasStrandCount; m++) {
-          xmasStrandLit[m] = targetInt ? 0.0 : 1.0;
-        }
-        return;
+      var maxDelta = stepDt * 0.25; // ~4s transition
+      if (xmasCritCurrent < target) {
+        xmasCritCurrent = Math.min(target, xmasCritCurrent + maxDelta);
+      } else if (xmasCritCurrent > target) {
+        xmasCritCurrent = Math.max(target, xmasCritCurrent - maxDelta);
       }
-
-      if (stepDt > 0.0) {
-        var maxDelta = stepDt * 0.25; // ~4s transition
-        if (xmasCritCurrent < target) {
-          xmasCritCurrent = Math.min(target, xmasCritCurrent + maxDelta);
-        } else if (xmasCritCurrent > target) {
-          xmasCritCurrent = Math.max(target, xmasCritCurrent - maxDelta);
-        }
-        xmasWaveElapsed = Math.min(4.0, xmasWaveElapsed + stepDt);
-      }
+      xmasWaveElapsed = Math.min(4.0, xmasWaveElapsed + stepDt);
 
       // Critical turns off from tips (k=0) toward star (k=10); recovery reverses (k=10 out to k=0)
-      var stepRate = stepDt > 0.0 ? stepDt * 1.45 : 0.0;
+      var stepRate = stepDt * 1.45;
       for (var k = 0; k < xmasStrandCount; k++) {
         var order = targetInt ? k : (xmasStrandCount - 1 - k);
         var tStart = (order / xmasStrandCount) * 3.15;
         var waveFrac = xmasSmoothstep(tStart, tStart + 0.85, xmasWaveElapsed);
-        var desired = targetInt ? (1.0 - waveFrac) : waveFrac;
-        if (stepRate <= 0.0) {
-          xmasStrandLit[k] = desired;
-        } else if (xmasStrandLit[k] < desired) {
+        var start = xmasStrandStart[k];
+        var desired = start + ((1.0 - target) - start) * waveFrac;
+        if (xmasStrandLit[k] < desired) {
           xmasStrandLit[k] = Math.min(desired, xmasStrandLit[k] + stepRate);
         } else if (xmasStrandLit[k] > desired) {
           xmasStrandLit[k] = Math.max(desired, xmasStrandLit[k] - stepRate);
@@ -2496,19 +2503,25 @@
       }
     }
 
-    function xmasRenderNow(dt) {
-      var stepDt = typeof dt === "number" ? dt : 0.0;
-      xmasUpdateCriticalState(stepDt);
-      var show = xmasUpdateShowState(stepDt);
-
+    function xmasRenderNow(showDt) {
       if (xmasFailed || !xmasGl || !xmasBgProgram || !xmasWireProgram || !xmasLightsProgram) return;
       if (xmasGl.isContextLost && xmasGl.isContextLost()) return;
 
-      xmasMeasureLayout();
+      if (xmasLayoutDirty) {
+        xmasLayoutDirty = false;
+        xmasMeasureLayout();
+        xmasMeasureHosts();
+      }
       var gl = xmasGl;
       gl.viewport(0, 0, xmasCanvas.width, xmasCanvas.height);
 
       var reduced = !!(xmasMotionQuery && xmasMotionQuery.matches);
+      var storyT = xmasStoryTime();
+      var still = reduced || storyT !== null;
+      var target = xmasTargetCritical();
+      if (!still) xmasUpdateCriticalState(Math.min(showDt, 0.1), target);
+      var critical = still ? target : xmasCritCurrent;
+      var show = xmasUpdateShowState(showDt, storyT, reduced, target, critical);
       var swayTime = reduced ? 0.0 : xmasTime;
       var starAngle = reduced ? 0.0 : 0.0349 * Math.sin(xmasTime * 0.62);
       var starCos = Math.cos(starAngle);
@@ -2526,7 +2539,7 @@
       gl.uniform1f(u.uDpr, xmasDpr);
       gl.uniform1f(u.uTime, xmasTime);
       gl.uniform1f(u.uSwayTime, swayTime);
-      gl.uniform1f(u.uCritical, xmasCritCurrent);
+      gl.uniform1f(u.uCritical, critical);
       gl.uniform1f(u.uHasTextures, xmasHasTextures);
       gl.uniform4f(u.uSleighPose, show.sleighX, show.sleighY, show.sleighCos, show.sleighSin);
       gl.uniform1f(u.uSleighAlpha, show.sleighAlpha);
@@ -2629,7 +2642,7 @@
         gl.uniform1f(lu.uDpr, xmasDpr);
         gl.uniform1f(lu.uTime, xmasTime);
         gl.uniform1f(lu.uSwayTime, swayTime);
-        gl.uniform1fv(lu.uStrandLit, xmasStrandLit);
+        gl.uniform1fv(lu.uStrandLit, still ? xmasStrandLit.map(function () { return 1.0 - target; }) : xmasStrandLit);
         gl.uniform1f(lu.uWaveDist, show.waveDist);
         gl.uniform1f(lu.uWaveAlpha, show.waveAlpha);
         gl.uniform1f(lu.uGiftGlow, show.giftGlow);
@@ -2649,15 +2662,18 @@
 
     function xmasFrame(now) {
       xmasRafId = 0;
-      if (document.hidden) return;
+      if (xmasFailed || document.hidden) return;
       if (xmasMotionQuery && xmasMotionQuery.matches) return;
-      if (xmasStoryTime() === null && (!xmasLastDrawMs || (now - xmasLastDrawMs) >= 32.0)) {
+      var storyT = xmasStoryTime();
+      if (storyT === null && (!xmasLastDrawMs || (now - xmasLastDrawMs) >= 32.0)) {
         var rawDt = xmasLastTickMs ? (now - xmasLastTickMs) * 0.001 : 0.016;
-        var dt = Math.min(0.1, Math.max(0.0, rawDt));
+        var showDt = Math.min(1.5, Math.max(0.0, rawDt));
         xmasLastTickMs = now;
         xmasLastDrawMs = now;
-        xmasTime += dt;
-        xmasRenderNow(dt);
+        xmasTime = (xmasTime + Math.min(showDt, 0.1)) % 3600.0;
+        xmasRenderNow(showDt);
+      } else if (xmasLayoutDirty && storyT !== null) {
+        xmasRenderNow(0.0);
       }
       xmasRafId = window.requestAnimationFrame(xmasFrame);
     }
@@ -2671,7 +2687,9 @@
         window.clearInterval(xmasMinuteTimer);
         xmasMinuteTimer = 0;
       }
+      if (xmasFailed) return;
       if (xmasMotionQuery && xmasMotionQuery.matches) {
+        if (xmasStoryTime() === null) xmasAbortShow();
         xmasRenderNow(0.0);
         xmasMinuteTimer = window.setInterval(function () {
           if (!document.hidden) xmasRenderNow(0.0);
@@ -2691,10 +2709,9 @@
       for (var k = 0; k < xmasStrandCount; k++) {
         xmasStrandLit[k] = initCrit ? 0.0 : 1.0;
       }
+      xmasStrandStart.set(xmasStrandLit);
       xmasSyncCardLights();
-      xmasMeasureLayout();
-      xmasMeasureHosts();
-      xmasInitGl();
+      if (!xmasInitGl()) return;
       xmasRenderNow(0.0);
       xmasSyncMotionMode();
     }
@@ -2713,6 +2730,7 @@
     }
 
     document.addEventListener("visibilitychange", function () {
+      if (xmasFailed) return;
       if (!document.hidden) {
         if (xmasHasPlayedOnce && !xmasShowActive && xmasLastEndMs > 0.0 &&
             (performance.now() - xmasLastEndMs) > 10000.0 &&
@@ -2734,20 +2752,23 @@
       xmasMotionQuery.addEventListener("change", xmasSyncMotionMode);
     }
 
-    window.addEventListener("resize", function () {
-      xmasMeasureLayout();
-      xmasMeasureHosts();
-      xmasRenderNow(0.0);
-    });
+    function xmasLayoutChanged() {
+      xmasLayoutDirty = true;
+      if (!xmasFailed && !document.hidden && !xmasRafId && xmasMotionQuery && xmasMotionQuery.matches) {
+        xmasRafId = window.requestAnimationFrame(function () {
+          xmasRafId = 0;
+          if (!document.hidden) xmasRenderNow(0.0);
+        });
+      }
+    }
+
+    window.addEventListener("resize", xmasLayoutChanged);
+    window.addEventListener("scroll", xmasLayoutChanged, { capture: true, passive: true });
 
     if (typeof ResizeObserver === "function") {
       var xmasWrapEl = document.querySelector(".wrap");
       if (xmasWrapEl) {
-        new ResizeObserver(function () {
-          xmasMeasureLayout();
-          xmasMeasureHosts();
-          xmasRenderNow(0.0);
-        }).observe(xmasWrapEl);
+        new ResizeObserver(xmasLayoutChanged).observe(xmasWrapEl);
       }
     }
 
@@ -2755,9 +2776,7 @@
       new MutationObserver(function () {
         xmasCheckShowAttr();
         xmasSyncCardLights();
-        xmasMeasureLayout();
-        xmasMeasureHosts();
-        xmasRenderNow(0.0);
+        xmasLayoutChanged();
       }).observe(xmasRoot, {
         attributes: true,
         attributeFilter: ["class", "data-xmas-critical", "data-xmas-show", "data-xmas-story"]
@@ -2766,9 +2785,7 @@
       if (xmasWrapObs) {
         new MutationObserver(function () {
           xmasSyncCardLights();
-          xmasMeasureLayout();
-          xmasMeasureHosts();
-          xmasRenderNow(0.0);
+          xmasLayoutChanged();
         }).observe(xmasWrapObs, {
           childList: true,
           subtree: true,
@@ -2777,15 +2794,6 @@
         });
       }
     }
-
-    document.addEventListener("pointerup", function () {
-      window.requestAnimationFrame(function () {
-        xmasSyncCardLights();
-        xmasMeasureLayout();
-        xmasMeasureHosts();
-        xmasRenderNow(0.0);
-      });
-    }, { passive: true });
 
     xmasInit();
   </script>
