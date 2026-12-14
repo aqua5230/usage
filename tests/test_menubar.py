@@ -726,6 +726,26 @@ def test_language_override_disables_macos_language_menu(
     assert saved_lang() == "ko"
 
 
+def test_macos_language_choice_refreshes_terse_sidecar(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.delenv("TT_LANG", raising=False)
+    calls: list[str] = []
+    monkeypatch.setattr(session_hooks, "refresh_terse_sidecar", lambda: calls.append("refresh"))
+    app = SimpleNamespace(
+        language="en",
+        latest_state=SimpleNamespace(language="en"),
+        _inject_web_language=lambda _language: None,
+        _refresh=lambda **_kwargs: None,
+    )
+
+    menubar_language.apply_choice(app, "ja")
+
+    assert calls == ["refresh"]
+
+
 @pytest.mark.parametrize("quota_enabled", [True, False])
 def test_switch_panel_menu_contains_update_items(
     monkeypatch: pytest.MonkeyPatch, quota_enabled: bool
@@ -835,7 +855,7 @@ def test_switch_panel_menu_contains_update_items(
     assert butler.indentation == 0
     assert butler.tooltip
     terse = next(item for item in main_menu.items if item.action == "toggleTerseMode:")
-    assert terse.title == "Token Saver"
+    assert terse.title == "Clear Replies"
     assert terse.tooltip
     assert beginner.action == "toggleClaudeBeginner:"
     assert beginner.tooltip == _t("en", "claude_beginner_tooltip")

@@ -4364,6 +4364,25 @@ def test_language_override_disables_windows_language_menu(
     assert controller.language == "en"
 
 
+def test_windows_language_choice_refreshes_terse_sidecar(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.delenv("TT_LANG", raising=False)
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    calls: list[str] = []
+    monkeypatch.setattr(session_hooks, "refresh_terse_sidecar", lambda: calls.append("refresh"))
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(controller, "inject_state", lambda **_kwargs: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+
+    controller.set_language("ja")
+
+    assert calls == ["refresh"]
+    assert controller.language == "ja"
+
+
 @pytest.mark.skipif(
     sys.platform != "darwin",
     reason="panels.panel_ids() lazily imports the PyObjC-backed HTMLPanel",

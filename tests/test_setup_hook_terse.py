@@ -14,8 +14,10 @@ from pathlib import Path
 
 import pytest
 
-from installer import session_hooks
+from installer import session_hooks, setup_hook
 from tests.helpers import TerseHookPaths
+from usage_common.i18n import I18N_PATH
+from usage_common.i18n import t as _t
 
 
 @pytest.fixture
@@ -63,59 +65,51 @@ def test_enable_registers_hook_and_writes_sidecar(
     bundle = json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))
     assert bundle["lang"] == "zh-TW"
     assert {"zh-TW", "en", "ja", "ko", "zh-CN"} <= set(bundle)
-    assert "Terse mode is on for this entire conversation" in bundle["en"]["instruction"]
-    assert "plain is the style" in bundle["en"]["instruction"]
-    assert "白話是風格" in bundle["zh-TW"]["instruction"]
-    assert (
-        "工具或子代理的輸出不要原文轉貼：先讀懂再用白話重寫成結論，只有程式碼、指令、路徑、錯誤"
-        "訊息照原文保留。" in bundle["zh-TW"]["instruction"]
-    )
-    assert (
-        "Never paste a tool's or subagent's output verbatim: read it, then rewrite it as a "
-        "plain-language conclusion — only code, commands, paths, and error messages stay "
-        "verbatim." in bundle["en"]["instruction"]
-    )
-    assert (
-        "工具或子代理的输出不要原文转贴：先读懂再用白话重写成结论，只有代码、指令、路径、错误"
-        "信息照原文保留。" in bundle["zh-CN"]["instruction"]
-    )
-    assert (
-        "ツールやサブエージェントの出力をそのまま貼り付けないこと。まず理解し、平易な言葉で結"
-        "論として書き直す。原文のまま残すのはコード、コマンド、パス、エラーメッセージだけ。"
-        in bundle["ja"]["instruction"]
-    )
-    assert (
-        "도구나 서브에이전트의 출력을 그대로 붙여넣지 말 것: 먼저 이해한 뒤 쉬운 말로 결론으로 "
-        "다시 쓰고, 코드·명령어·경로·오류 메시지만 원문 그대로 둔다." in bundle["ko"]["instruction"]
-    )
-    assert (
-        "名詞化還原成動詞：進行修改→改、做出決定→決定。刪只預告不給資訊的句子：接下來我要說明、值"
-        "得注意的是、在深入之前。每句先已知後新知。" in bundle["zh-TW"]["instruction"]
-    )
-    assert (
-        "名词化还原成动词：进行修改→改、做出决定→决定。删只预告不给信息的句子：接下来我要说明、值"
-        "得注意的是、在深入之前。每句先已知后新知。" in bundle["zh-CN"]["instruction"]
-    )
-    assert (
-        'Zombie nouns to verbs: "make a decision" to "decide". Cut metadiscourse: "Let me ex'
-        'plain", "It\'s worth noting", "Before diving in". Given info first in a sentence, ne'
-        "w info last. " in bundle["en"]["instruction"]
-    )
-    assert (
-        "名詞化は動詞に戻す（修正を行う→修正する）。予告だけの文は削る（「これから説明します」「"
-        "注目すべきは」）。各文は既知が先、新情報が後。" in bundle["ja"]["instruction"]
-    )
-    assert (
-        '명사화는 동사로 (수정을 진행한다 → 고친다). 예고만 하는 문장은 삭제 ("이제 설명하겠습니'
-        '다", "주목할 점은"). 각 문장은 아는 것 먼저, 새 정보 나중. ' in bundle["ko"]["instruction"]
-    )
-    assert "plain-spoken" in bundle["en"]["reminder"]
+    i18n = json.loads(I18N_PATH.read_text(encoding="utf-8"))
+    for lang in ("zh-TW", "en", "zh-CN", "ja", "ko"):
+        assert bundle[lang]["instruction"] == i18n[lang]["terse_mode_instruction"]
+        assert bundle[lang]["reminder"] == i18n[lang]["terse_reminder_instruction"]
+    assert "Clear Replies is on for this conversation" in bundle["en"]["instruction"]
+    assert "第一句講結論" in bundle["zh-TW"]["instruction"]
+    assert "不要假設對方記得" in bundle["zh-TW"]["instruction"]
+    assert bundle["en"]["reminder"].startswith("[Clear Replies:")
 
 
 def test_enable_is_idempotent(terse_paths: TerseHookPaths) -> None:
     session_hooks.enable_terse_mode()
     session_hooks.enable_terse_mode()
     assert len(_terse_entries(terse_paths.settings)) == 1
+
+
+def test_refresh_terse_sidecar_follows_menu_language(
+    terse_paths: TerseHookPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(session_hooks, "detect_lang", lambda: "en")
+    assert session_hooks.enable_terse_mode() == 0
+    monkeypatch.setattr(session_hooks, "detect_lang", lambda: "ko")
+
+    session_hooks.refresh_terse_sidecar()
+
+    assert json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))["lang"] == "ko"
+
+
+def test_refresh_terse_sidecar_skips_when_mode_was_never_enabled(
+    terse_paths: TerseHookPaths,
+) -> None:
+    session_hooks.refresh_terse_sidecar()
+
+    assert not terse_paths.sidecar.exists()
+
+
+def test_enable_without_claude_code_names_claude_code(
+    terse_paths: TerseHookPaths,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setattr(setup_hook, "_claude_settings_dir_exists", lambda: False)
+
+    assert session_hooks.enable_terse_mode() == 1
+    assert _t("setup_no_claude_code") in capsys.readouterr().err
 
 
 def test_enable_preserves_existing_hooks(terse_paths: TerseHookPaths) -> None:

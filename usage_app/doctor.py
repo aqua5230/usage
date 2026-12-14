@@ -105,7 +105,7 @@ def render(report: DoctorReport | None = None) -> str:
     for section in ("core", "hook", "optional"):
         lines.append(f"[{section}]")
         lines.extend(
-            f"{(CHECK_LABELS[check.code] + ':'):<19}{check.detail}"
+            f"{(CHECK_LABELS[check.code] + ':').ljust(18)} {check.detail}"
             for check_section, check in current.checks
             if check_section == section
         )
@@ -505,4 +505,6 @@ def _ago(mtime: float) -> str:
 
 def _codex_terse_trust() -> CheckResult:
     trust = codex_terse_hook_trust()
-    return CheckResult("codex_terse_hook_trust", "ok" if trust == "trusted" else "warn", trust)
+    # Only states the menu also flags; "unknown" / "not_installed" are normal without Codex.
+    status = "warn" if trust in ("untrusted", "disabled") else "ok"
+    return CheckResult("codex_terse_hook_trust", status, trust)

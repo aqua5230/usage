@@ -74,7 +74,7 @@ _RESUME_DIAGNOSIS_CAUSE_KEYS = (
 )
 TERSE_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-terse-mode.py"))
 TERSE_PROMPT_SIDECAR = Path(os.path.expanduser("~/.claude/usage-terse-prompt.json"))
-TERSE_HOOK_VERSION = "1.13"
+TERSE_HOOK_VERSION = "1.14"
 TERSE_MATCHER = "startup|clear"
 TERSE_LANGS = ("zh-TW", "zh-CN", "en", "ja", "ko")
 _TERSE_MARKER = "usage-terse-mode"
@@ -89,7 +89,7 @@ _FEATURES_HOOKS_REGEX = re.compile(r"(?m)^[ \t]*hooks\s*=\s*[A-Za-z0-9_]+")
 # terse hook. Re-injects a one-line nudge on every prompt so the terse style holds across a
 # long conversation. Claude Code only — Codex CLI has no UserPromptSubmit equivalent.
 TERSE_REMINDER_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-terse-reminder.py"))
-TERSE_REMINDER_HOOK_VERSION = "1.4"
+TERSE_REMINDER_HOOK_VERSION = "1.5"
 TERSE_REMINDER_MATCHER = ""
 _TERSE_REMINDER_MARKER = "usage-terse-reminder"
 _TERSE_REMINDER_MARKERS = (_TERSE_REMINDER_MARKER, "usage_terse_reminder")
@@ -380,6 +380,18 @@ def _write_terse_sidecar() -> None:
         TERSE_PROMPT_SIDECAR.parent.mkdir(parents=True, exist_ok=True)
         _atomic_write_text(
             TERSE_PROMPT_SIDECAR, json.dumps(out, ensure_ascii=False, indent=2) + "\n"
+        )
+
+
+def refresh_terse_sidecar() -> None:
+    """Rewrite an installed prompt sidecar so its "lang" follows a menu language change."""
+    if not TERSE_PROMPT_SIDECAR.exists():
+        return
+    try:
+        _write_terse_sidecar()
+    except OSError:
+        logging.getLogger(__name__).warning(
+            "could not refresh %s", TERSE_PROMPT_SIDECAR, exc_info=True
         )
 
 
@@ -694,7 +706,7 @@ def is_terse_reminder_enabled() -> bool:
 def enable_session_resume() -> int:
     setup_hook.configure_windows_utf8_output()
     if not setup_hook._claude_settings_dir_exists():
-        print(_t("setup_no_agents"), file=sys.stderr)
+        print(_t("setup_no_claude_code"), file=sys.stderr)
         return 1
     _copy_resume_script()
     _write_resume_sidecar()
@@ -720,7 +732,7 @@ def enable_session_resume() -> int:
 def enable_terse_mode() -> int:
     setup_hook.configure_windows_utf8_output()
     if not setup_hook._claude_settings_dir_exists():
-        print(_t("setup_no_agents"), file=sys.stderr)
+        print(_t("setup_no_claude_code"), file=sys.stderr)
         return 1
     _copy_terse_script()
     _copy_terse_reminder_script()
@@ -1346,7 +1358,7 @@ def is_quota_aware_enabled() -> bool:
 
 def enable_quota_aware() -> int:
     if not setup_hook._claude_settings_dir_exists():
-        print(_t("setup_no_agents"), file=sys.stderr)
+        print(_t("setup_no_claude_code"), file=sys.stderr)
         return 1
     _copy_quota_aware_script()
     settings = _load_settings()
