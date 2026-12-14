@@ -1491,6 +1491,80 @@ def test_switch_panel_keeps_dragged_position_before_new_height_is_measured(
     assert moves[-1] == (300, 200)
 
 
+def test_switch_panel_ignores_empty_document_height(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    moves: list[tuple[int, int]] = []
+    scripts: list[str] = []
+
+    def evaluate_js(code: str) -> bool:
+        scripts.append(code)
+        return True
+
+    window = _window(
+        x=0,
+        y=0,
+        resize=lambda *args: None,
+        move=lambda x, y: moves.append((x, y)),
+        load_url=lambda url: None,
+        evaluate_js=evaluate_js,
+    )
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    controller.window = window
+    controller.visible = True
+    monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
+    monkeypatch.setattr(controller, "_work_area_for_point", lambda point: (0, 0, 1000, 800))
+
+    controller._place_window()
+    controller.handle_panel_message({"action": "content_height", "height": 1000})
+    window.x, window.y = 680, 0
+    controller.switch_panel("cloud_observation")
+    moves.clear()
+    controller.handle_panel_message({"action": "content_height", "height": 500})
+
+    assert controller._content_height == 1000
+    assert moves == []
+    controller.on_loaded()
+    assert moves[-1][0] == 680
+    state_index = next(i for i, code in enumerate(scripts) if "usageApplyState" in code)
+    invalidate_index = next(
+        i for i, code in enumerate(scripts) if "usageInvalidateContentHeight" in code
+    )
+    assert state_index < invalidate_index
+    controller.handle_panel_message({"action": "content_height", "height": 950})
+    assert controller._content_height == 950
+
+
+def test_hidden_switch_injects_state_and_accepts_new_height(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    mutations: list[str] = []
+    scripts: list[str] = []
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    controller.window = _window(
+        resize=lambda *args: mutations.append("resize"),
+        move=lambda *args: mutations.append("move"),
+        show=lambda: mutations.append("show"),
+        load_url=lambda url: None,
+        evaluate_js=lambda code: scripts.append(code),
+    )
+
+    controller.switch_panel("cloud_observation")
+    controller.on_loaded()
+
+    assert mutations == []
+    assert len(scripts) == 2
+    assert "usageApplyState" in scripts[0]
+    assert "usageInvalidateContentHeight" in scripts[1]
+    controller.handle_panel_message({"action": "content_height", "height": 950})
+    assert controller._content_height == 950
+    assert mutations == []
+
+
 def test_switch_panel_keeps_dragged_position_on_secondary_monitor(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -2109,8 +2183,17 @@ def test_card_order_persists_into_the_next_loaded_panel(
     assert preferences["quota_card_order"] == order
     assert controller.latest_state.card_order == tuple(order)
     assert len(loaded) == 1
-    payload = injected[-1].removeprefix("window.usageApplyState(").removesuffix(")")
+    state_index = next(
+        index
+        for index in range(len(injected) - 1, -1, -1)
+        if injected[index].startswith("window.usageApplyState(")
+    )
+    payload = injected[state_index].removeprefix("window.usageApplyState(").removesuffix(")")
     assert json.loads(payload)["cardOrder"] == order
+    assert (
+        "window.usageInvalidateContentHeight && window.usageInvalidateContentHeight()"
+        in injected[state_index + 1 :]
+    )
 
 
 def test_run_app_wires_pystray_and_pywebview(

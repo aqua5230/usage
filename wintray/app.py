@@ -1006,6 +1006,7 @@ class _WindowsTrayController:
         self._history_scan: menubar_state.HistorySourceScan | None = None
         self._history_scan_at: float | None = None
         self._content_height: int | None = None
+        self._awaiting_panel_state = False
         self._page_scale: float | None = None
         self._window_mutations: deque[Callable[[], None]] = deque()
         self._window_mutation_lock = threading.Lock()
@@ -1068,6 +1069,9 @@ class _WindowsTrayController:
 
     def _apply_content_height_now(self, value: object) -> None:
         if self.stopping.is_set():
+            return
+        # The new document measures its empty layout before it has state.
+        if self._awaiting_panel_state:
             return
         height = clamp_content_height(value)
         if height is None:
@@ -1132,9 +1136,20 @@ class _WindowsTrayController:
         if self.visible and not self.stopping.is_set():
             self._place_window()
             self.inject_state(force=True)
+            if self._awaiting_panel_state:
+                self._invalidate_switched_panel_height()
             # A panel reload can recreate its taskbar button. Reapply the
             # latest value once the visible native window has loaded.
             self._update_taskbar_progress(self._tray_percent())
+        elif self._awaiting_panel_state:
+            self.inject_state(force=True)
+            self._invalidate_switched_panel_height()
+
+    def _invalidate_switched_panel_height(self) -> None:
+        self._awaiting_panel_state = False
+        self.window.evaluate_js(
+            "window.usageInvalidateContentHeight && window.usageInvalidateContentHeight()"
+        )
 
     @staticmethod
     def _screen_rectangle(value: object) -> tuple[int, int, int, int] | None:
@@ -2171,6 +2186,7 @@ class _WindowsTrayController:
         # worker, so refresh this field from the shared preferences before the
         # next theme receives that state.
         self.latest_state.card_order = _quota_card_order()
+        self._awaiting_panel_state = True
         self.window.load_url(url)
 
     def _deferred_switch_panel(self, panel_id: str) -> None:
