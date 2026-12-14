@@ -415,6 +415,17 @@ def _render_core(data: Dict[str, Any]) -> str:
     quota_parts = _quota_parts(data, bar_width)
     context = _as_dict(data.get("context_window"))
     context_pct = _as_float(context.get("used_percentage"))
+    # Since agy 1.5.30 used_percentage counts against the auto-compaction ceiling, while
+    # context_window_size stays the model's full window. The bar is labelled with the
+    # full window, so measure it against that, as the Claude status line does.
+    current_usage = context.get("current_usage")
+    window_size = _as_float(context.get("context_window_size"))
+    if isinstance(current_usage, dict) and window_size is not None and window_size > 0:
+        tokens = sum(
+            _as_float(current_usage.get(key)) or 0.0
+            for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
+        )
+        context_pct = tokens / window_size * 100
     context_parts: List[str] = []
     if context_pct is not None:
         context_pct = max(0.0, min(100.0, context_pct))

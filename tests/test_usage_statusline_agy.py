@@ -727,3 +727,33 @@ def test_render_labels_xhigh_effort(monkeypatch: pytest.MonkeyPatch, effort: str
 
     assert "Gemini 4 Hydrogen/Extended" in output
     assert "(XHigh)" not in output
+
+
+@pytest.mark.parametrize(
+    ("current_usage", "expected", "absent"),
+    [
+        # agy 1.5.30 measures used_percentage against the auto-compaction ceiling; the bar is
+        # labelled with the full window, so it shows tokens / context_window_size instead.
+        ({"input_tokens": 6_000, "cache_read_input_tokens": 80_000}, "9%", "18%"),
+        (None, "18%", "9%"),
+    ],
+)
+def test_render_context_bar_matches_full_window_label(
+    monkeypatch: pytest.MonkeyPatch,
+    current_usage: dict[str, int] | None,
+    expected: str,
+    absent: str,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    data = _fixture_data()
+    data["quota"] = {}
+    data["context_window"] = {
+        "context_window_size": 1_000_000,
+        "used_percentage": 18,
+        "current_usage": current_usage,
+    }
+
+    output = usage_statusline_agy.render(data)
+
+    assert expected in output
+    assert absent not in output
