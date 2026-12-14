@@ -25,8 +25,8 @@ from Foundation import NSObject
 from Quartz import CGColorGetConstantColor, kCGColorClear
 
 from panels.dynamic_height import clamp_content_height
-from panels.gallery import PICKER_WIDTH, handle_gallery_message, picker_data, picker_frame
 from panels.panel_window import PanelWindow
+from panels.picker import PICKER_WIDTH, handle_picker_message, picker_data, picker_frame
 from panels.web_panel import ErrorPanelView, HTMLPanel, WebPanelView
 
 INITIAL_HEIGHT = 360.0
@@ -103,7 +103,7 @@ class PanelPicker:
     def open(self) -> None:
         panel = PickerPanel(
             "picker",
-            "gallery_title",
+            "picker_title",
             "picker.html",
             width=PICKER_WIDTH,
             height=INITIAL_HEIGHT,
@@ -122,8 +122,6 @@ class PanelPicker:
         self.height = INITIAL_HEIGHT
         self.attached = False
         self.click_monitor = None
-        self.app.gallery_state.show(None)
-        self.often, _ = self.app.gallery_state.usage(self.app.active_panel.id)
         self.app.panel_picker = self
         self.reposition()
 
@@ -145,10 +143,8 @@ class PanelPicker:
             parent.removeChildWindow_(self.window)
         self.view.teardown()
         self.window.close()
-        if restore_panel and parent.isVisible():
-            self.app.gallery_state.show(self.app.active_panel.id)
-            if had_focus:
-                parent.makeKeyAndOrderFront_(None)
+        if restore_panel and had_focus and parent.isVisible():
+            parent.makeKeyAndOrderFront_(None)
 
     def reposition(self) -> None:
         parent = self.app.popover
@@ -165,10 +161,9 @@ class PanelPicker:
         if not self.view._ready:
             return
         data = picker_data(
-            self.app.gallery_state,
+            self.app.picker_state,
             self.app.active_panel.id,
             self.language,
-            often=self.often,
         )
         self.send(f"window.usagePickerInit?.({json.dumps(data, ensure_ascii=False)})")
 
@@ -201,12 +196,9 @@ class PanelPicker:
                         NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown,
                         lambda _event: self.window.dismiss(),
                     )
-        elif action in ("gallery_apply", "gallery_close"):
-            handle_gallery_message(
+        elif action in ("picker_apply", "picker_close"):
+            handle_picker_message(
                 message,
-                self.app.gallery_state,
-                send=self.send,
-                update=self.update,
                 apply=self.app._set_active_panel_id,
                 close=self.close,
             )
@@ -237,12 +229,4 @@ def reposition_picker(app: Any) -> None:
 
 def update_picker(app: Any) -> None:
     if (picker := getattr(app, "panel_picker", None)) is not None:
-        picker.update()
-
-
-def panel_changed(app: Any) -> None:
-    picker = app.panel_picker
-    visible = app._panel_window_is_visible()
-    app.gallery_state.show(app.active_panel.id if visible and picker is None else None)
-    if picker is not None:
         picker.update()

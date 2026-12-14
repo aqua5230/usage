@@ -155,9 +155,9 @@ from panels.base import (
     load_active_panel_id,
     save_active_panel_id,
 )
-from panels.gallery_state import GalleryState
 from panels.panel_window import PanelWindow
 from panels.panel_window_state import save_panel_window_top_left
+from panels.picker_state import PickerState
 from quota.burn_rate import BurnRateTracker
 from quota.notifications import NotificationEvent, QuotaNotifier, should_send_quota_event
 from quota.usage_rate import UsageRateTracker
@@ -240,7 +240,7 @@ class AppDelegate(NSObject):
     agy_tracker = objc.ivar()
     latest_state = objc.ivar()
     active_panel = objc.ivar()
-    gallery_state = objc.ivar()
+    picker_state = objc.ivar()
     panel_picker = objc.ivar()
     codex_5h_pct = objc.ivar()
     codex_model = objc.ivar()
@@ -276,7 +276,7 @@ class AppDelegate(NSObject):
         self.codex_model = "unknown"
         self.latest_state = _empty_state(self.language)
         self.active_panel = panels.get_panel(load_active_panel_id())
-        self.gallery_state = GalleryState(self.active_panel.id)
+        self.picker_state = PickerState(self.active_panel.id)
         self.panel_picker = None
         self.burn_rate_trackers = {
             "claude_session": BurnRateTracker(),
@@ -355,7 +355,6 @@ class AppDelegate(NSObject):
         )
 
     def timerFired_(self, timer: Any) -> None:
-        self.gallery_state.tick()
         self._refresh()
         menubar_update.on_poll_tick(self)
 
@@ -379,7 +378,6 @@ class AppDelegate(NSObject):
         self._reschedule_poll_timer(self.interval)
 
     def _panel_window_did_show(self) -> None:
-        self.gallery_state.show(self.active_panel.id)
         self.refreshNow_(None)
 
     def _panel_window_did_hide(self) -> None:
@@ -442,7 +440,6 @@ class AppDelegate(NSObject):
 
     def applicationWillTerminate_(self, notification: Any) -> None:
         self._stop_poll_timer()
-        self.gallery_state.show(None, flush=True)
         cleanup_fsevents(self._fs_stream)
         self._fs_stream = None
         asyncio.run(self._usage_client.aclose())
@@ -464,14 +461,9 @@ class AppDelegate(NSObject):
     def switchPanel_(self, sender: Any) -> None:
         menubar_menu.build_switch_menu(self, sender)
 
-    def openPanelGallery_(self, sender: Any) -> None:
+    def openPanelPicker_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
         panel_picker.open_picker(self, sender)
-
-    def selectPanel_(self, sender: Any) -> None:
-        self._mark_switch_menu_action()
-        panel_id = str(sender.representedObject())
-        self._set_active_panel_id(panel_id)
 
     def openBlog_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
@@ -614,9 +606,9 @@ class AppDelegate(NSObject):
         save_active_panel_id(panel.id)
         self.active_panel = panel
         self.popover_controller.switchToPanel_(panel)
-        self.gallery_state.mark_seen(panel.id)
+        self.picker_state.mark_seen(panel.id)
         self._set_panel_window_size(_popover_size(self.latest_state, panel), restored=True)
-        panel_picker.panel_changed(self)
+        panel_picker.update_picker(self)
 
     def _show_popover_from_button(self, button: Any) -> None:
         frame = self.popover.frame()

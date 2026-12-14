@@ -332,7 +332,4 @@ def resize_panel_window(app: Any, size: Any, *, restored: bool) -> None:
 def panel_window_hidden(app: Any) -> None:
     controller = app.popover_controller
     panel_picker.close_picker(app)
-    state = getattr(app, "gallery_state", None)
-    if state is not None:
-        state.show(None, flush=True)
     controller.evictInactivePanelViews()

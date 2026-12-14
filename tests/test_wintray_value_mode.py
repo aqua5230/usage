@@ -61,7 +61,7 @@ def test_mode_round_trips_and_rejects_junk() -> None:
 def test_menu_offers_both_modes_on_both_surfaces() -> None:
     tray_taskbar = next(
         entry
-        for entry in wintray_menu.windows_menu_model(())
+        for entry in wintray_menu.windows_menu_model()
         if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
     )
     group = next(

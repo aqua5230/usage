@@ -542,8 +542,8 @@ def test_mac_bridge_ignores_subframes_in_panel_and_picker() -> None:
     bridge.web_view = SimpleNamespace(handle_script_message=events.append)
     for raw in (
         '{"action":"content_height","height":540}',
-        '{"action":"gallery_apply","panel_id":"phoenix"}',
-        '{"action":"gallery_close"}',
+        '{"action":"picker_apply","panel_id":"phoenix"}',
+        '{"action":"picker_close"}',
     ):
         bridge.userContentController_didReceiveScriptMessage_(
             None, _script_message(raw, main_frame=False)
@@ -553,23 +553,18 @@ def test_mac_bridge_ignores_subframes_in_panel_and_picker() -> None:
     assert events == ["picker"]
 
 
-def test_mac_picker_switches_and_resumes_usage_after_close(
+def test_mac_picker_switches_updates_language_and_closes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from menubar import language, panel_picker
-    from panels import gallery_state
-    from panels.gallery_state import SEEN_KEY, GalleryState
+    from panels.picker_state import SEEN_KEY, PickerState
 
-    now = 1000.0
-    monkeypatch.setattr(gallery_state, "monotonic", lambda: now)
-    state = GalleryState("classic")
-    state.show("classic")
-    now += 42
+    state = PickerState("classic")
 
     events: list[object] = []
     scripts: list[str] = []
     app = SimpleNamespace(
-        gallery_state=state,
+        picker_state=state,
         active_panel=SimpleNamespace(id="classic"),
         language="en",
         _panel_window_is_visible=lambda: True,
@@ -592,15 +587,14 @@ def test_mac_picker_switches_and_resumes_usage_after_close(
         close=lambda: events.append("close"),
     )
     picker.click_monitor = None
-    picker.often = ["classic"]
     picker.attached = True
-    state.show(None)
     monkeypatch.setattr(picker, "reposition", lambda: events.append(picker.height))
 
     def set_panel(panel_id: str) -> None:
         events.append(panel_id)
         app.active_panel.id = panel_id
-        panel_picker.panel_changed(app)
+        state.mark_seen(panel_id)
+        panel_picker.update_picker(app)
 
     app._set_active_panel_id = set_panel
 
@@ -609,15 +603,13 @@ def test_mac_picker_switches_and_resumes_usage_after_close(
 
     post("content_height", height=540)
     post("content_height", height="unsafe")
-    post("gallery_preview", panel_id="phoenix")
-    post("gallery_apply", panel_id="unknown")
-    now += 120
-    post("gallery_apply", panel_id="christmas_eve")
+    post("quit", panel_id="phoenix")
+    post("picker_apply", panel_id="unknown")
+    post("picker_apply", panel_id="christmas_eve")
     assert events == [540.0, "christmas_eve"]
     assert set(prefs._load_preferences()[SEEN_KEY]) == {"classic", "christmas_eve"}
     assert scripts[-1].startswith("window.usagePickerInit?.(")
 
-    now += 120
     app._mark_switch_menu_action = Mock()
     monkeypatch.setattr(
         language, "apply_choice", lambda delegate, choice: setattr(delegate, "language", choice)
@@ -626,19 +618,14 @@ def test_mac_picker_switches_and_resumes_usage_after_close(
         cast(menubar.AppDelegate, app), SimpleNamespace(representedObject=lambda: "ja")
     )
     data = json.loads(scripts[-1].split("(", 1)[1][:-1])
-    assert (data["current"], data["often"], data["language"]) == (
-        "christmas_eve",
-        ["classic"],
-        "ja",
-    )
+    assert (data["current"], data["language"]) == ("christmas_eve", "ja")
     assert not next(panel["isNew"] for panel in data["panels"] if panel["id"] == "christmas_eve")
 
-    post("gallery_close")
+    post("picker_close")
     assert app.panel_picker is None
     assert events[-4:] == [("remove", picker.window), "teardown", "close", "focus panel"]
-    post("gallery_apply", panel_id="phoenix")
-    now += 12
-    assert state.usage("christmas_eve")[1] == {"classic": 42, "christmas_eve": 12}
+    post("picker_apply", panel_id="phoenix")
+    assert app.active_panel.id == "christmas_eve"
 
 
 def test_mac_picker_attaches_once_and_detaches_when_panel_hides(
@@ -647,12 +634,12 @@ def test_mac_picker_attaches_once_and_detaches_when_panel_hides(
     from AppKit import NSMakeRect, NSWindowAbove
 
     from menubar import panel_picker, popover
-    from panels.gallery_state import GalleryState
+    from panels.picker_state import PickerState
 
     app = SimpleNamespace(
         panel_picker=None,
         active_panel=SimpleNamespace(id="classic"),
-        gallery_state=GalleryState("classic"),
+        picker_state=PickerState("classic"),
         popover_controller=Mock(),
         _panel_window_is_visible=Mock(side_effect=[False, True]),
         togglePopover_=Mock(),
@@ -702,7 +689,7 @@ def test_mac_picker_closes_on_outside_click_without_taking_focus_back() -> None:
 
     app = SimpleNamespace(
         active_panel=SimpleNamespace(id="classic"),
-        gallery_state=Mock(),
+        picker_state=Mock(),
         popover=Mock(),
         _set_active_panel_id=Mock(),
     )
@@ -712,10 +699,9 @@ def test_mac_picker_closes_on_outside_click_without_taking_focus_back() -> None:
     picker.window.isKeyWindow.return_value = False
     picker.click_monitor = None
     picker.attached = True
-    picker.handle_message('{"action":"gallery_close"}', picker.view)
+    picker.handle_message('{"action":"picker_close"}', picker.view)
     assert app.panel_picker is None
     picker.window.close.assert_called_once_with()
-    app.gallery_state.show.assert_called_once_with("classic")
     app.popover.makeKeyAndOrderFront_.assert_not_called()
 
 
@@ -725,7 +711,7 @@ def test_mac_picker_does_not_attach_error_view(monkeypatch: pytest.MonkeyPatch) 
 
     app = SimpleNamespace(
         panel_picker=None,
-        gallery_state=Mock(),
+        picker_state=Mock(),
         popover=Mock(),
         _panel_window_is_visible=lambda: True,
     )
@@ -737,4 +723,3 @@ def test_mac_picker_does_not_attach_error_view(monkeypatch: pytest.MonkeyPatch) 
     panel_picker.open_picker(app, None)
     assert app.panel_picker is None
     app.popover.addChildWindow_ordered_.assert_not_called()
-    app.gallery_state.show.assert_not_called()

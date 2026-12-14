@@ -736,15 +736,9 @@ def test_switch_panel_menu_contains_update_items(
     monkeypatch.setattr(menubar, "load_active_panel_id", lambda: "classic")
     delegate = menubar.AppDelegate.alloc().initWithMock_interval_(True, 60)
     delegate.language = "en"
-    delegate.active_panel = SimpleNamespace(id="classic")
-    panels = [
-        SimpleNamespace(id="classic", i18n_key="panel_default_name"),
-        SimpleNamespace(id="matrix", i18n_key="panel_matrix"),
-    ]
 
     monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
     monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
-    monkeypatch.setattr("panels.all_panels", lambda: panels)
     monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
     monkeypatch.setattr(
         menubar_prefs,
@@ -758,7 +752,6 @@ def test_switch_panel_menu_contains_update_items(
 
     (
         main_menu,
-        panel_submenu,
         hide_submenu,
         language_submenu,
         notification_submenu,
@@ -774,18 +767,10 @@ def test_switch_panel_menu_contains_update_items(
     assert blog_item.title == "Blog"
     assert blog_item.action == "openBlog:"
 
-    # Panel themes are collapsed into a submenu, not listed inline on the main menu.
-    assert "Default" not in main_titles
-    assert [item.title for item in panel_submenu.items] == [
-        "Frequently Used",
-        "Default",
-        "---",
-        "More Panels…  2 new",
-    ]
-    assert panel_submenu.items[1].state == 1
-    assert panel_submenu.items[-1].action == "openPanelGallery:"
-    parent = next(item for item in main_menu.items if item.submenu is panel_submenu)
-    assert parent.submenu is panel_submenu
+    (picker_item,) = [item for item in main_menu.items if item.title.startswith("Switch Panel")]
+    assert picker_item.title == "Switch Panel…  2 new"
+    assert picker_item.action == "openPanelPicker:"
+    assert picker_item.submenu is None
 
     # Provider hide toggles are collapsed into one "Hide Sections" submenu, with
     # the checkmark reflecting the stored preference.
