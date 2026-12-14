@@ -26,12 +26,13 @@ from menubar.prefs import (
     _window_keeper_enabled,
     toggle_quota_threshold,
 )
+from panels.picker_state import PickerState
 from usage_common.i18n import _t
 
 
 class _SwitchMenuApp(Protocol):
     language: str
-    active_panel: Any
+    picker_state: PickerState
     _switch_menu_action_taken: bool
     _beginner_menu_target: Any
     _quota_aware_menu_target: Any
@@ -77,34 +78,14 @@ def build_menu_item(
 
 
 def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
-    import panels
     from menubar.app import _session_resume_enabled, _terse_mode_enabled
 
     menu = NSMenu.alloc().initWithTitle_(_t(app.language, "switch_panel"))
     menu.addItem_(build_menu_item(app.language, "panel_blog", "openBlog:", target=app))
     menu.addItem_(NSMenuItem.separatorItem())
-    # Panel themes live in a submenu so the menu stays short — one "面板主題 ▸"
-    # row that expands on demand instead of fourteen inline rows.
-    panel_submenu = NSMenu.alloc().initWithTitle_(_t(app.language, "switch_panel"))
-    for panel in panels.all_panels():
-        panel_submenu.addItem_(
-            build_menu_item(
-                app.language,
-                panel.i18n_key,
-                "selectPanel:",
-                target=app,
-                represented=panel.id,
-                state=panel.id == app.active_panel.id,
-            )
-        )
-    panel_parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-        _t(app.language, "switch_panel"), "", ""
-    )
-    panel_parent.setSubmenu_(panel_submenu)
-    menu.addItem_(panel_parent)
-    # Provider visibility lives in one "Hide Sections ▸" submenu row, grouped
-    # with the panel-themes submenu: both are drill-in rows that shape what
-    # the popover shows.
+    picker = build_menu_item(app.language, "switch_panel", "openPanelPicker:", target=app)
+    picker.setTitle_(app.picker_state.menu_title(app.language))
+    menu.addItem_(picker)
     hide_submenu = NSMenu.alloc().initWithTitle_(_t(app.language, "hide_sections_menu"))
     hide_submenu.addItem_(
         build_menu_item(

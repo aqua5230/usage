@@ -13,7 +13,6 @@ from usage_common.usage_lang import LANGUAGE_CHOICES
 
 type MenuSurface = Literal["panel", "tray"]
 type CheckKey = Literal[
-    "active_panel",
     "tray_provider",
     "language",
     "tray_value_mode",
@@ -72,10 +71,9 @@ class MenuSeparator:
 
 
 type MenuEntry = MenuCommand | MenuGroup | MenuSeparator
-type Panel = tuple[str, str, str]
 
 
-def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
+def windows_menu_model() -> tuple[MenuEntry, ...]:
     """Describe both Windows menus once; renderers select their own surface."""
     tray_providers: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
@@ -117,17 +115,6 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
     )
     label_providers += (
         MenuCommand("quota_label_providers_hint", "", surfaces=_BOTH, enabled=False, hint=True),
-    )
-    panel_choices: tuple[MenuEntry, ...] = tuple(
-        MenuCommand(
-            i18n_key,
-            "switch_panel",
-            checked_by="active_panel",
-            argument_name="panelId",
-            argument_value=panel_id,
-            radio=True,
-        )
-        for panel_id, i18n_key, _filename in panels
     )
     hidden_sections: tuple[MenuEntry, ...] = (
         MenuCommand(
@@ -187,7 +174,7 @@ def windows_menu_model(panels: tuple[Panel, ...]) -> tuple[MenuEntry, ...]:
     return (
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),
-        MenuGroup("switch_panel", panel_choices),
+        MenuCommand("switch_panel", "open_panel_picker", surfaces=_BOTH),
         MenuGroup("hide_sections_menu", hidden_sections),
         MenuGroup(
             "tray_taskbar_menu",

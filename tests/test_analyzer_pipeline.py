@@ -285,6 +285,7 @@ def test_load_year_data_cached_rebuilds_schema_mismatch(
 
 def test_html_panels_expose_analyze_action() -> None:
     import panels.payload as payload
+    from panels.catalog import PANEL_SPECS
 
     panels_dir = ROOT / "assets" / "panels"
     # Card-based panels (aquarium/black_hole/classic/cloud_observation/lepidoptera/
@@ -318,7 +319,8 @@ def test_html_panels_expose_analyze_action() -> None:
         "win95.html",
     }
 
-    for path in panels_dir.glob("*.html"):
+    for spec in PANEL_SPECS:
+        path = panels_dir / spec.html_filename
         html = (
             payload._load_panel_html(path.name)
             if path.name in card_panel_filenames

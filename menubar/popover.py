@@ -8,6 +8,7 @@
 # PyObjC modules do not ship type stubs, and their base classes resolve to Any in mypy.
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import objc
@@ -23,10 +24,12 @@ from AppKit import (
 )
 from Quartz import CGColorCreateGenericRGB
 
+from menubar import panel_picker
 from menubar.state import PopoverState
 from panels import panel_window_state
 from panels.base import Panel as UsagePanel
 from panels.base import next_panel_eviction_id
+from panels.dynamic_height import clamp_content_height
 from panels.panel_scale import fit_panel_size, fit_scale
 
 MAX_CACHED_PANEL_VIEWS = 6
@@ -169,6 +172,7 @@ class PopoverViewController(NSViewController):
         NSAnimationContext.runAnimationGroup_completionHandler_(_fade, _remove)
 
     def teardown(self) -> None:
+        panel_picker.close_picker(self.delegate)
         for panel_id, view in list(self.panel_views.items()):
             self.removeTransitionOverlay_(panel_id)
             if hasattr(view, "teardown"):
@@ -299,3 +303,33 @@ def _invalidate_restored_content_height(panel: Any, view: Any) -> None:
         "window.usageInvalidateContentHeight()",
         None,
     )
+
+
+def apply_panel_content_height(
+    app: Any, value: object, view: Any, size_for_panel: Callable[..., Any]
+) -> None:
+    controller = app.popover_controller
+    if view is not controller.currentContentView():
+        return
+    height = clamp_content_height(value)
+    if height is None:
+        return
+    panel_window_state.save_panel_content_height(app.active_panel.id, height)
+    size = size_for_panel(app.latest_state, app.active_panel)
+    app._set_panel_window_size(size)
+    controller.view().setFrameSize_(size)
+    controller.syncPanelFrames()
+
+
+def resize_panel_window(app: Any, size: Any, *, restored: bool) -> None:
+    controller = app.popover_controller
+    app.popover.setContentSizeKeepingTopLeft_(size)
+    panel_picker.reposition_picker(app)
+    if restored and hasattr(controller, "currentContentView"):
+        _invalidate_restored_content_height(app.active_panel, controller.currentContentView())
+
+
+def panel_window_hidden(app: Any) -> None:
+    controller = app.popover_controller
+    panel_picker.close_picker(app)
+    controller.evictInactivePanelViews()

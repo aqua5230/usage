@@ -22,6 +22,7 @@ from panels.base import (
     next_panel_eviction_id,
     save_active_panel_id,
 )
+from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import CONTENT_HEIGHT_SCRIPT
 from panels.web_panel import HTMLPanel
 from panels.window_drag import WINDOW_DRAG_SCRIPT
@@ -163,7 +164,8 @@ def test_win95_panel_preferred_size() -> None:
 def test_html_panels_place_analyze_in_project_header() -> None:
     panel_dir = Path(__file__).resolve().parent.parent / "assets" / "panels"
 
-    for panel_path in sorted(panel_dir.glob("*.html")):
+    for spec in PANEL_SPECS:
+        panel_path = panel_dir / spec.html_filename
         html = panel_path.read_text(encoding="utf-8")
         project_index = html.index('data-action="toggle-project-range"')
         footer_index = html.index('<section class="footer"')

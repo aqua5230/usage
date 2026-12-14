@@ -37,6 +37,7 @@ from usage_common.usage_lang import LANGUAGE_CHOICES, save_lang, saved_lang
 from wintray import app as wintray
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
+from wintray import panel_picker as win_picker
 from wintray import watch as windows_watch
 from wintray.prefs import TrayProvider, load_tray_provider
 
@@ -435,7 +436,7 @@ def test_panel_html_installs_webkit_shim_without_changing_asset() -> None:
     assert "post('open_menu')" in html
     assert "usage-panel-menu-backdrop" in html
     assert "usage-panel-menu-back" in html
-    assert "usage-panel-menu-grid" in html
+    assert "usage-panel-menu-grid" not in html
     assert "max-height: 80vh" in html
     assert "overflow-y: auto" in html
     assert "event.stopImmediatePropagation()" in html
@@ -1526,7 +1527,7 @@ def test_reset_panel_position_clears_preference_and_repositions_visible_window(
 
     controller.reset_panel_position()
 
-    assert prefs._load_preferences() == {}
+    assert "usage.windowPosition" not in prefs._load_preferences()
     assert calls == [True]
 
 
@@ -1794,7 +1795,7 @@ def test_settings_menu_commands_keep_menu_open() -> None:
             elif isinstance(entry, wintray_menu.MenuCommand):
                 commands.append(entry)
 
-    walk(wintray._menu_model())
+    walk(wintray_menu.windows_menu_model())
     assert sum(command.action == "toggle_label_provider" for command in commands) == 5
     assert sum(command.action == "toggle_hide_section" for command in commands) == 5
     assert sum(command.action == "toggle_quota_notifications" for command in commands) == 1
@@ -1802,14 +1803,13 @@ def test_settings_menu_commands_keep_menu_open() -> None:
     stay_open = [
         command
         for command in commands
-        if (command.checked_by is not None and command.action != "switch_panel")
-        or command.threshold is not None
+        if command.checked_by is not None or command.threshold is not None
     ]
     close_after = [command for command in commands if command not in stay_open]
     assert stay_open
     assert all(command.keep_menu_open for command in stay_open)
     assert all(not command.keep_menu_open for command in close_after)
-    assert {"switch_panel", "open_blog", "check_update", "report_issue"}.issubset(
+    assert {"open_panel_picker", "open_blog", "check_update", "report_issue"}.issubset(
         {command.action for command in close_after}
     )
 
@@ -1854,7 +1854,7 @@ def test_panel_menu_settings_commands_have_keep_open(
     close_actions = {
         str(item["action"]) for item in commands if item["action"] not in keep_open_counts
     }
-    assert {"switch_panel", "open_blog", "check_update", "report_issue"} <= close_actions
+    assert {"open_panel_picker", "open_blog", "check_update", "report_issue"} <= close_actions
     for item in commands:
         if item["action"] not in keep_open_counts:
             assert "keepOpen" not in item
@@ -1873,12 +1873,11 @@ def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
     assert "renderMenu(menu, items);" in html
     assert "menu.scrollTop = scrollTop;" in html
     assert "menuPath = [];\n    post('open_menu')" in html
-    assert "} else {\n        post(item.action, extra);\n        closeMenu();" in html
+    assert "} else {\n        closeMenu();\n        post(item.action, extra);" in html
     assert "usage-panel-menu-back" in html
     assert "menuPath.pop();" in html
     assert "menuPath.push(item.i18nKey);" in html
-    assert "'switch_panel'" in html
-    assert "usage-panel-menu-grid" in html
+    assert "usage-panel-menu-grid" not in html
     assert "expandedGroups" not in html
     assert "usage-panel-menu-submenu" not in html
 
@@ -1943,10 +1942,12 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "check_update",
         "report_issue",
     ]
-    panels = cast(list[dict[str, object]], menu[2]["children"])
+    assert menu[2] == {
+        "i18nKey": "switch_panel",
+        "label": "Switch Panel…  2 new",
+        "action": "open_panel_picker",
+    }
     hidden_sections = cast(list[dict[str, object]], menu[3]["children"])
-    assert panels[1]["panelId"] == "matrix"
-    assert panels[1]["checked"] is True
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
     tray_taskbar = cast(list[dict[str, object]], menu[4]["children"])
     assert tray_taskbar[3]["checked"] is False
@@ -1968,7 +1969,9 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
 
 
 def test_tray_taskbar_menu_contains_panel_entries_in_order() -> None:
-    panel_model = wintray_menu.entries_for_surface(wintray._menu_model(), wintray_menu.PANEL)
+    panel_model = wintray_menu.entries_for_surface(
+        wintray_menu.windows_menu_model(), wintray_menu.PANEL
+    )
     group = next(
         entry
         for entry in panel_model
@@ -1989,7 +1992,7 @@ def test_tray_taskbar_menu_contains_panel_entries_in_order() -> None:
 def test_taskbar_services_hint_and_enabled_state() -> None:
     taskbar_group = next(
         entry
-        for entry in wintray._menu_model()
+        for entry in wintray_menu.windows_menu_model()
         if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
     )
     services = next(
@@ -2035,7 +2038,7 @@ def test_native_taskbar_services_enabled_updates_live() -> None:
     controller.language = "en"
     taskbar_group = next(
         entry
-        for entry in wintray._menu_model()
+        for entry in wintray_menu.windows_menu_model()
         if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
     )
     services = next(
@@ -2102,7 +2105,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
     # way the other panel-menu test does, or this cannot run on the macOS CI.
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: True)
 
-    model = wintray._menu_model()
+    model = wintray_menu.windows_menu_model()
     panel_model = wintray_menu.entries_for_surface(model, wintray_menu.PANEL)
     tray_model = wintray_menu.entries_for_surface(model, wintray_menu.TRAY)
     panel_payload = controller._panel_menu_data()
@@ -2120,12 +2123,16 @@ def test_panel_and_tray_menus_render_the_shared_model(
     assert [
         "separator" if item is FakeMenu.SEPARATOR else item.label for item in tray_menu.items[1:]
     ] == [
-        "separator"
-        if isinstance(entry, wintray_menu.MenuSeparator)
-        else wintray._without_power_glyph(_t("en", entry.i18n_key))
-        for entry in tray_model
+        "Switch Panel…  2 new",
+        *[
+            "separator"
+            if isinstance(entry, wintray_menu.MenuSeparator)
+            else wintray._without_power_glyph(_t("en", entry.i18n_key))
+            for entry in tray_model[1:]
+        ],
     ]
     assert model_keys(tray_model) == [
+        "switch_panel",
         "tray_taskbar_menu",
         "language_menu",
         "quota_notifications_menu",
@@ -2135,6 +2142,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
         "quit",
     ]
     assert tray_menu.items[0].kwargs == {"default": True, "visible": False}
+    assert tray_menu.items[1].action == controller.open_panel_picker
     tray_menu.items[-1].action(None, None)
     assert quit_calls == ["quit"]
 
@@ -2147,6 +2155,15 @@ def test_panel_body_keeps_refresh_and_quit_escape_controls(
 
     assert 'data-action="refresh"' in html
     assert 'data-action="quit"' in html
+
+
+def test_windows_picker_uses_the_shared_page_and_its_own_bridge() -> None:
+    html = wintray.panel_html("picker.html")
+    assert 'window.usageHost = "windows"' in html
+    assert "window.webkit.messageHandlers.usage" in html
+    assert "pywebviewready" in html
+    assert "{{I18N_BUNDLE}}" not in html
+    assert "usageApplyStateWithDynamicHeight" not in html
 
 
 @pytest.mark.parametrize("_panel_id,_key,filename", wintray.WINDOWS_PANELS)
@@ -2223,6 +2240,19 @@ def test_panel_menu_actions_dispatch_to_controller_methods(
     controller.handle_panel_message(json.dumps(payload))
 
     assert calls == [expected]
+
+
+def test_switching_to_the_current_panel_does_not_reload_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.active_panel_id = "matrix"
+    calls: list[str] = []
+    monkeypatch.setattr(controller, "_schedule_panel_switch", calls.append)
+
+    controller.handle_panel_message(json.dumps({"action": "switch_panel", "panel_id": "matrix"}))
+
+    assert calls == []
 
 
 @pytest.mark.parametrize(
@@ -3224,9 +3254,10 @@ def test_tray_provider_defaults_to_claude_for_invalid_preferences(saved: object)
 def test_invalid_tray_provider_does_not_change_saved_selection(provider: object) -> None:
     prefs._save_preferences({"tray_provider": "codex", "usage.activePanelId": "matrix"})
     controller = wintray._WindowsTrayController(mock=True, interval=60)
+    before = prefs._load_preferences()
     controller.handle_panel_message({"action": "set_tray_provider", "provider": provider})
     assert controller.tray_provider == "codex"
-    assert prefs._load_preferences() == {"tray_provider": "codex", "usage.activePanelId": "matrix"}
+    assert prefs._load_preferences() == before
 
 
 def test_tray_provider_switch_updates_immediately_and_survives_restart(
@@ -4240,6 +4271,8 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
     pytest.importorskip("pystray", reason="pystray is a Windows-only extra")
     controller = SimpleNamespace(
         language="en",
+        picker_state=SimpleNamespace(menu_title=lambda _language: "Switch Panel…"),
+        open_panel_picker=lambda: None,
         active_panel_id="classic",
         tray_provider="claude",
         quota_label_enabled=False,
@@ -4287,7 +4320,8 @@ def test_language_choice_refreshes_native_tray_labels(
 
     class TestIcon(Icon):  # type: ignore[misc]
         def _update_menu(self) -> None:
-            rendered_labels.append(list(self.menu)[1].text)
+            picker, _taskbar, language, *_ = self.menu
+            rendered_labels.extend((picker.text, language.text))
 
     controller.icon = TestIcon("usage-test", menu=wintray._menu(controller))
     language_menu = next(
@@ -4298,7 +4332,7 @@ def test_language_choice_refreshes_native_tray_labels(
     japanese(controller.icon)
 
     assert controller.latest_state.language == "ja"
-    assert rendered_labels == [_t("ja", "language_menu")]
+    assert rendered_labels == [controller.picker_state.menu_title("ja"), _t("ja", "language_menu")]
 
 
 def test_language_override_disables_windows_language_menu(
@@ -4318,7 +4352,7 @@ def test_language_override_disables_windows_language_menu(
     assert panel_item.get("disabled") is True
     language_group = next(
         entry
-        for entry in wintray._menu_model()
+        for entry in wintray_menu.windows_menu_model()
         if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "language_menu"
     )
     pystray = SimpleNamespace(Menu=lambda *items: items, MenuItem=lambda *_args, **kw: kw)
@@ -5257,3 +5291,317 @@ def test_windows_unhiding_provider_does_not_replay_old_notifications(
     state.muse_weekly = replace(state.muse_weekly, percent=92.0, available=True)
     wintray._WindowsTrayController._process_quota_notifications(cast(Any, controller), state)
     assert sent == [("muse_weekly", "warn", 90.0)]
+
+
+@pytest.mark.parametrize(
+    ("panel", "work_area", "height", "scale", "expected"),
+    [
+        ((350, 220, 300, 500), (0, 0, 1100, 900), 400, 1, (170, 220, 172, 400)),
+        ((100, 220, 300, 500), (0, 0, 1100, 900), 400, 1, (408, 220, 172, 400)),
+        (
+            (-1695, -405, 420, 750),
+            (-1300, -333, 0, 367),
+            900,
+            1.5,
+            (-1263, -464, 258, 1014),
+        ),
+    ],
+    ids=("left", "right", "high-dpi-negative-monitor"),
+)
+def test_windows_picker_frame_converts_top_left_origin(
+    panel: tuple[int, int, int, int],
+    work_area: tuple[int, int, int, int],
+    height: float,
+    scale: float,
+    expected: tuple[int, int, int, int],
+) -> None:
+    assert win_picker.frame_for_windows(panel, work_area, height, scale) == expected
+
+
+class _PickerEvent:
+    def __init__(self, *, loaded: bool = False) -> None:
+        self.callbacks: list[Callable[..., None]] = []
+        self.loaded = loaded
+
+    def __iadd__(self, callback: Callable[..., None]) -> _PickerEvent:
+        self.callbacks.append(callback)
+        return self
+
+    def __isub__(self, callback: Callable[..., None]) -> _PickerEvent:
+        self.callbacks.remove(callback)
+        return self
+
+    def fire(self, *args: object) -> None:
+        self.loaded = True
+        for callback in self.callbacks.copy():
+            callback(*args)
+
+    def is_set(self) -> bool:
+        return self.loaded
+
+
+@pytest.fixture
+def windows_picker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> SimpleNamespace:
+    from unittest.mock import Mock
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    controller.visible = True
+    main = _form(
+        Handle=SimpleNamespace(ToInt64=lambda: 11),
+        Left=600,
+        Top=200,
+        Width=364,
+        Height=400,
+        FormClosing=_PickerEvent(),
+        LocationChanged=_PickerEvent(),
+        SizeChanged=_PickerEvent(),
+        DpiChanged=_PickerEvent(),
+    )
+    controller.window = _window(native=main, hide=Mock(), show=Mock(), load_url=Mock())
+    monkeypatch.setattr(controller, "_content_scale", lambda: 1.0)
+    monkeypatch.setattr(controller, "_native_work_area_for_point", lambda _: (0, 0, 1200, 900))
+    child = _form(
+        Handle=SimpleNamespace(ToInt64=lambda: 22),
+        Left=0,
+        Top=0,
+        Width=0,
+        Height=0,
+        ShowInTaskbar=True,
+        FormClosed=_PickerEvent(),
+        FormClosing=_PickerEvent(),
+        Deactivate=_PickerEvent(),
+        BeginInvoke=lambda callback: callback(),
+        Activate=Mock(),
+        Hide=Mock(),
+        browser=SimpleNamespace(webview=SimpleNamespace(ExecuteScriptAsync=Mock(), Focus=Mock())),
+    )
+    child.Close = Mock(side_effect=lambda: child.FormClosed.fire(child, None))
+    window = _window(native=child, show=Mock(), events=SimpleNamespace(loaded=_PickerEvent()))
+    placement: list[tuple[int, int, int, int]] = []
+
+    def set_position(
+        hwnd: int, _after: object, x: int, y: int, width: int, height: int, flags: int
+    ) -> bool:
+        assert hwnd == 22 and flags == 0x0014
+        placement.append((x, y, width, height))
+        child.Left, child.Top, child.Width, child.Height = placement[-1]
+        return True
+
+    foreground = Mock(return_value=11)
+    keys = Mock(return_value=0)
+    user32 = SimpleNamespace(
+        GetForegroundWindow=foreground,
+        GetAsyncKeyState=keys,
+        GetWindowLongW=Mock(return_value=0x08000000 | 0x00040000),
+        SetWindowLongW=Mock(),
+        SetWindowPos=set_position,
+    )
+    monkeypatch.setattr(controller.panel_picker, "_user32", user32)
+    monkeypatch.setattr(win_picker, "_round_corners", Mock())
+    monkeypatch.setattr(controller.panel_picker, "_start_timeout", Mock())
+    create_window = Mock(return_value=window)
+    monkeypatch.setitem(
+        sys.modules, "webview", SimpleNamespace(create_window=create_window, windows=[])
+    )
+    monkeypatch.setitem(sys.modules, "System", SimpleNamespace(Action=lambda callback: callback))
+
+    def open_picker(*, show: bool = True) -> None:
+        controller.handle_panel_message(json.dumps({"action": "open_panel_picker"}))
+        if show:
+            window.events.loaded.fire()
+            post("content_height", height=480)
+
+    def post(action: str, **data: object) -> None:
+        api = create_window.call_args.kwargs["js_api"]
+        api.postMessage(
+            json.dumps({"action": action, "session": controller.panel_picker._session, **data})
+        )
+
+    return SimpleNamespace(
+        controller=controller,
+        picker=controller.panel_picker,
+        create=create_window,
+        child=child,
+        window=window,
+        main=main,
+        foreground=foreground,
+        keys=keys,
+        placement=placement,
+        open=open_picker,
+        post=post,
+    )
+
+
+def test_windows_picker_measures_before_showing_and_reuses_the_window(
+    windows_picker: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test = windows_picker
+    monkeypatch.setattr(wintray, "_system_background_color", lambda: "#080d12")
+    test.open(show=False)
+    assert test.picker.is_open
+    test.window.show.assert_not_called()
+    create = test.create.call_args.kwargs
+    assert create["url"].endswith("/usage-picker.html")
+    assert create["background_color"] == "#2c2c2c"
+    assert create["hidden"] and create["frameless"] and create["on_top"]
+    assert not create["easy_drag"]
+    assert test.child.ShowInTaskbar is True
+    test.picker._user32.SetWindowLongW.assert_called_once_with(22, -20, 0x00000080)
+    test.controller.window.load_url.assert_not_called()
+    test.window.events.loaded.fire()
+    test.window.show.assert_not_called()
+    test.post("content_height", height="invalid")
+    test.window.show.assert_not_called()
+    test.post("content_height", height=480)
+    assert test.placement == [(420, 200, 172, 480)]
+    test.window.show.assert_called_once_with()
+
+    test.main.Left = 100
+    test.main.LocationChanged.fire(test.main, None)
+    assert test.placement[-1] == (472, 200, 172, 480)
+
+    test.post("picker_close")
+    assert not test.picker.is_open
+    test.open()
+    test.create.assert_called_once()
+    assert test.window.show.call_count == 2
+
+    test.main.FormClosing.fire(test.main, None)
+    test.child.Close.assert_called_once_with()
+    assert not test.picker.is_open
+
+
+@pytest.mark.parametrize(
+    ("foreground", "pressed_key", "restore"),
+    [(11, None, True), (11, 2, False), (77, None, False)],
+    ids=("main-takes-focus", "click-main", "other-app"),
+)
+def test_windows_picker_deactivate(
+    windows_picker: SimpleNamespace, foreground: int, pressed_key: int | None, restore: bool
+) -> None:
+    test = windows_picker
+    test.open()
+    test.foreground.return_value = foreground
+    test.keys.side_effect = lambda key: -32768 if key == pressed_key else 0
+
+    test.child.Deactivate.fire(test.child, None)
+
+    if restore:
+        test.child.Activate.assert_called_once_with()
+        test.child.Hide.assert_not_called()
+        assert test.picker.is_open
+    else:
+        test.child.Activate.assert_not_called()
+        test.child.Hide.assert_called_once_with()
+        assert test.child.browser.webview.ExecuteScriptAsync.call_args.args == (
+            "window.usagePickerClose?.()",
+        )
+        test.post("picker_close")
+        assert not test.picker.is_open
+
+
+def test_tray_opens_the_picker_after_showing_a_hidden_panel(
+    windows_picker: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    test = windows_picker
+    controller = test.controller
+    controller.visible = False
+    monkeypatch.setattr(controller, "_place_window", lambda: None)
+    monkeypatch.setattr(controller, "inject_state", lambda **_kwargs: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+    test.foreground.return_value = 99  # Native tray menu owner.
+    test.controller.window.show.side_effect = lambda: setattr(test.foreground, "return_value", 11)
+
+    controller.open_panel_picker(None, None)
+    assert controller.visible
+    controller.window.show.assert_called_once_with()
+    test.window.events.loaded.fire()
+    test.post("content_height", height=480)
+    test.window.show.assert_called_once_with()
+
+
+def test_windows_picker_switches_to_the_latest_request(
+    windows_picker: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from panels import picker_state
+
+    test = windows_picker
+    controller = test.controller
+    timers: list[Callable[[], None]] = []
+    monkeypatch.setattr(
+        threading,
+        "Timer",
+        lambda _delay, run: SimpleNamespace(start=lambda: timers.append(run)),
+    )
+    test.open()
+    start_session = test.picker._session
+
+    def load(url: str) -> None:
+        if url.endswith("/usage-matrix.html"):
+            test.post("picker_apply", panel_id="phoenix", request=2)
+            test.post("picker_apply", panel_id="christmas_eve", request=3)
+
+    controller.window.load_url.side_effect = load
+    test.post("quit")
+    test.post("picker_apply", panel_id="unknown", request=1)
+    test.post("picker_apply", panel_id="matrix", request=1, session=start_session - 1)
+    assert not timers
+    test.post("picker_apply", panel_id="matrix", request=1)
+    assert len(timers) == 1
+    timers.pop()()
+    assert [call.args[0].split("/")[-1] for call in controller.window.load_url.call_args_list] == [
+        "usage-matrix.html",
+        "usage-christmas_eve.html",
+    ]
+    assert controller.active_panel_id == "christmas_eve"
+    assert prefs._load_preferences()["usage.activePanelId"] == "christmas_eve"
+    assert set(prefs._load_preferences()[picker_state.SEEN_KEY]) == {
+        "classic",
+        "matrix",
+        "christmas_eve",
+    }
+    assert test.picker.is_open
+    test.post("picker_apply", panel_id="christmas_eve", request=4)
+    timers.pop()()
+    assert controller.window.load_url.call_count == 2
+
+    monkeypatch.setattr(wintray, "detect_lang", lambda: "ja")
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+    controller.handle_panel_message({"action": "set_language", "language": "ja"})
+    script = test.child.browser.webview.ExecuteScriptAsync.call_args.args[0]
+    data = json.loads(script.removeprefix("window.usagePickerInit?.(").removesuffix(")"))
+    assert data["language"] == "ja"
+    assert (data["current"], data["request"]) == ("christmas_eve", 4)
+    test.post("picker_close")
+    assert not test.picker.is_open
+
+
+def test_hiding_main_panel_closes_windows_picker(windows_picker: SimpleNamespace) -> None:
+    test = windows_picker
+    test.open()
+    test.controller.show_panel()
+    assert not test.controller.visible
+    assert not test.picker.is_open
+    test.child.Hide.assert_called_once_with()
+    test.controller.window.hide.assert_called_once_with()
+
+
+def test_windows_picker_creation_failure_leaves_main_panel_usable(
+    windows_picker: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    test = windows_picker
+    monkeypatch.setenv("USAGE_DEBUG", "1")
+    test.create.side_effect = OSError("WebView2 initialization failed")
+    with caplog.at_level("DEBUG", logger=win_picker.__name__):
+        test.open(show=False)
+    assert "Unable to open Windows picker" in caplog.text
+    assert not test.picker.is_open
+    assert test.controller.visible
+    test.controller.window.load_url.assert_not_called()
+    test.controller.switch_panel("matrix")
+    test.controller.window.load_url.assert_called_once()

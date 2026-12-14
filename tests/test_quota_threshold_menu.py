@@ -124,7 +124,7 @@ def test_windows_threshold_submenu(
     notifier = controller._quota_notifier
     group = next(
         entry
-        for entry in winmenu.entries_for_surface(wintray._menu_model(), winmenu.TRAY)
+        for entry in winmenu.entries_for_surface(winmenu.windows_menu_model(), winmenu.TRAY)
         if isinstance(entry, winmenu.MenuGroup) and entry.i18n_key == "quota_notifications_menu"
     )
     parent = wintray._tray_menu_entry(
@@ -154,7 +154,7 @@ def test_windows_threshold_submenu(
 
 
 def test_windows_panel_top_level_menu_order() -> None:
-    panel_entries = winmenu.entries_for_surface(wintray._menu_model(), winmenu.PANEL)
+    panel_entries = winmenu.entries_for_surface(winmenu.windows_menu_model(), winmenu.PANEL)
     assert [
         "separator" if isinstance(entry, winmenu.MenuSeparator) else entry.i18n_key
         for entry in panel_entries
