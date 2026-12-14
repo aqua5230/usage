@@ -979,6 +979,7 @@ class _WindowsTrayController:
         self.window: Any = None
         self.visible = False
         self._positioned_this_show = False
+        # Physical pixels: pywebview truncates logical positions at fractional scales.
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
         self.stopping = threading.Event()
@@ -1477,8 +1478,10 @@ class _WindowsTrayController:
         elif self._positioned_this_show:
             anchor = self._current_window_position() or self._saved_window_position()
             # Keep the desired anchor so a temporary clamp does not cause drift.
-            if self._pre_clamp_anchor is not None and anchor == self._placed_position:
-                anchor = self._pre_clamp_anchor
+            unclamped = self._unclamped_physical_position()
+            if unclamped is not None:
+                scale = self._content_scale() or 1.0
+                anchor = (int(round(unclamped[0] / scale)), int(round(unclamped[1] / scale)))
         else:
             anchor = self._saved_window_position()
         work_area = (
@@ -1548,8 +1551,6 @@ class _WindowsTrayController:
             else self._default_window_position(work_area, width, height)
         )
         x, y = self._clamp_window_position(position, work_area, width, height)
-        self._pre_clamp_anchor = position
-        self._placed_position = (x, y)
         logger.debug(
             "Panel placement work_area=%s content_scale=%s display_scale=%s "
             "natural_height=%s fit_scale=%s x=%s y=%s width=%s height=%s",
@@ -1579,6 +1580,7 @@ class _WindowsTrayController:
                 )
                 if tuple(int(round(value)) for value in current_geometry) == target_geometry:
                     self._positioned_this_show = True
+                    self._remember_placement(position)
                     return
         geometry_applied = not self._positioned_this_show and (
             self._apply_geometry_without_showing(width, height, x, y)
@@ -1590,6 +1592,24 @@ class _WindowsTrayController:
             self.window.resize(int(round(width * ratio)), int(round(height * ratio)))
             self.window.move(int(round(x * ratio)), int(round(y * ratio)))
         self._positioned_this_show = True
+        self._remember_placement(position)
+
+    def _remember_placement(self, position: tuple[int, int]) -> None:
+        """Record where the panel was wanted and where the window really landed."""
+        scale = self._content_scale() or 1.0
+        self._pre_clamp_anchor = (
+            int(round(position[0] * scale)),
+            int(round(position[1] * scale)),
+        )
+        self._placed_position = self._physical_window_position()
+
+    def _unclamped_physical_position(self) -> tuple[int, int] | None:
+        """The wanted position, unless the window has moved since it was placed."""
+        if self._placed_position is None:
+            return None
+        if self._physical_window_position() != self._placed_position:
+            return None
+        return self._pre_clamp_anchor
 
     def _dispatch_window_mutation(self, mutation: Callable[[], None]) -> None:
         """Serialize geometry mutations onto the native WinForms UI thread."""
@@ -1646,18 +1666,9 @@ class _WindowsTrayController:
 
     def _save_window_position(self) -> None:
         # Logical coordinates are tied to the window's current monitor DPI.
-        position = self._physical_window_position()
+        position = self._unclamped_physical_position() or self._physical_window_position()
         if position is None:
             return
-        if (
-            self._pre_clamp_anchor is not None
-            and self._current_window_position() == self._placed_position
-        ):
-            scale = self._content_scale() or 1.0
-            position = (
-                int(round(self._pre_clamp_anchor[0] * scale)),
-                int(round(self._pre_clamp_anchor[1] * scale)),
-            )
         preferences = _load_preferences()
         preferences["usage.windowPosition"] = {"x": position[0], "y": position[1]}
         _save_preferences(preferences)

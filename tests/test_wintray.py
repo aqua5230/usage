@@ -790,66 +790,81 @@ def test_visible_panel_placement_applies_changed_native_geometry(
     assert mutations == [("resize", 380, 400), ("move", 608, 388)]
 
 
-def test_panel_returns_to_anchor_after_width_shrinks(monkeypatch: pytest.MonkeyPatch) -> None:
-    moves: list[tuple[int, int]] = []
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.window = SimpleNamespace(
-        x=700,
-        y=12,
-        native=SimpleNamespace(Left=700, Top=12, Width=246, Height=776),
-        resize=lambda *_args: None,
-        move=lambda x, y: moves.append((x, y)),
-    )
-    controller._positioned_this_show = True
-    controller._content_height = 400
-    monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
-    monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: (0, 0, 1000, 800))
-    monkeypatch.setattr(controller, "_window_dpi_scale", lambda: 1.0)
+def _scaled_placement_controller(
+    monkeypatch: pytest.MonkeyPatch, scale: float, x: int
+) -> tuple[wintray._WindowsTrayController, SimpleNamespace]:
+    """Controller whose window truncates positions the way pywebview's WinForms backend does."""
+    native = SimpleNamespace(Left=int(x * scale), Top=int(12 * scale), Width=0, Height=0)
 
+    class Window:
+        def __init__(self) -> None:
+            self.native = native
+
+        @property
+        def x(self) -> int:
+            return int(native.Left / scale)
+
+        @property
+        def y(self) -> int:
+            return int(native.Top / scale)
+
+        def resize(self, width: int, height: int) -> None:
+            native.Width, native.Height = int(width * scale), int(height * scale)
+
+        def move(self, x: int, y: int) -> None:
+            native.Left, native.Top = int(x * scale), int(y * scale)
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = Window()
+    controller._positioned_this_show = True
+    work_area = (0, 0, 1001, 800)
+    monkeypatch.setattr(controller, "_working_area", lambda: work_area)
+    monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: work_area)
+    monkeypatch.setattr(controller, "_native_work_area_for_point", lambda _point: None)
+    monkeypatch.setattr(controller, "_window_dpi_scale", lambda: scale)
+    return controller, native
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.25, 1.5, 1.75, 2.0])
+def test_panel_returns_to_anchor_after_width_shrinks(
+    monkeypatch: pytest.MonkeyPatch, scale: float
+) -> None:
+    controller, native = _scaled_placement_controller(monkeypatch, scale, 700)
+    controller._content_height = 1200
     controller._place_window_on_ui_thread()
-    assert moves[-1] == (608, 12)
-    controller.window.x = controller.window.native.Left = moves[-1][0]
-    controller.window.native.Width, controller.window.native.Height = 380, 400
+    before = native.Left
+
+    for _ in range(3):
+        controller._content_height = 400
+        controller._place_window_on_ui_thread()
+        assert native.Left == int(609 * scale)
+        controller._content_height = 1200
+        controller._place_window_on_ui_thread()
+        assert native.Left == before
+
+
+@pytest.mark.parametrize("scale", [1.0, 1.5])
+def test_panel_placement_uses_user_drag_after_clamping(
+    monkeypatch: pytest.MonkeyPatch, scale: float
+) -> None:
+    controller, native = _scaled_placement_controller(monkeypatch, scale, 700)
+    controller._content_height = 400
+    controller._place_window_on_ui_thread()
+    native.Left = int(500 * scale)
     controller._content_height = 1200
     controller._place_window_on_ui_thread()
 
-    assert moves[-1] == (700, 12)
-
-
-def test_panel_placement_uses_user_drag_after_clamping(monkeypatch: pytest.MonkeyPatch) -> None:
-    moves: list[tuple[int, int]] = []
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.window = SimpleNamespace(
-        x=700,
-        y=12,
-        native=SimpleNamespace(Left=700, Top=12, Width=246, Height=776),
-        resize=lambda *_args: None,
-        move=lambda x, y: moves.append((x, y)),
-    )
-    controller._positioned_this_show = True
-    controller._content_height = 400
-    monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
-    monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: (0, 0, 1000, 800))
-    monkeypatch.setattr(controller, "_window_dpi_scale", lambda: 1.0)
-
-    controller._place_window_on_ui_thread()
-    controller.window.x = controller.window.native.Left = 500
-    controller.window.native.Width, controller.window.native.Height = 380, 400
-    controller._content_height = 1200
-    controller._place_window_on_ui_thread()
-
-    assert moves[-1] == (500, 12)
+    assert native.Left == int(500 * scale)
 
 
 def test_save_panel_position_uses_unclamped_anchor(monkeypatch: pytest.MonkeyPatch) -> None:
     saved: list[dict[str, object]] = []
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.window = SimpleNamespace(x=608, y=12, native=SimpleNamespace(Left=912, Top=18))
-    controller._pre_clamp_anchor = (700, 12)
-    controller._placed_position = (608, 12)
-    monkeypatch.setattr(controller, "_window_dpi_scale", lambda: 1.5)
+    controller, native = _scaled_placement_controller(monkeypatch, 1.5, 700)
     monkeypatch.setattr(wintray, "_load_preferences", lambda: {})
     monkeypatch.setattr(wintray, "_save_preferences", lambda value: saved.append(dict(value)))
+    controller._content_height = 400
+    controller._place_window_on_ui_thread()
+    assert native.Left == int(609 * 1.5)
 
     controller._save_window_position()
 
