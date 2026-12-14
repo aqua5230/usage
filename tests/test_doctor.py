@@ -328,12 +328,37 @@ def test_claude_cost_skips_when_session_has_no_entries(
     assert check.detail == "unavailable"
 
 
+@pytest.mark.parametrize(
+    ("trust", "status"),
+    [
+        ("trusted", "ok"),
+        ("unknown", "ok"),
+        ("not_installed", "ok"),
+        ("untrusted", "warn"),
+        ("disabled", "warn"),
+    ],
+)
+def test_codex_terse_trust_warns_only_when_codex_blocks_the_hook(
+    monkeypatch: pytest.MonkeyPatch, trust: str, status: str
+) -> None:
+    monkeypatch.setattr(doctor, "codex_terse_hook_trust", lambda: trust)
+
+    assert doctor._codex_terse_trust().status == status
+
+
+def test_render_keeps_a_space_after_labels_longer_than_the_column() -> None:
+    output = doctor.render()
+
+    assert "codex terse hook trust: " in output
+    assert "hook state:        " in output
+
+
 def test_render_json_has_structured_checks() -> None:
     payload = json.loads(doctor.render_json())
 
     assert isinstance(payload["version"], str)
     assert set(payload) == {"version", "checks", "self_heal_log", "summary"}
-    assert payload["summary"] == {"ok": 5, "warn": 10, "error": 0}
+    assert payload["summary"] == {"ok": 6, "warn": 9, "error": 0}
     expected_codes = {
         "status_file",
         "codex_sessions",

@@ -2372,6 +2372,9 @@ class _WindowsTrayController:
             return
         save_lang(None if choice == "auto" else str(choice))
         self.language = detect_lang()
+        from installer.session_hooks import refresh_terse_sidecar
+
+        refresh_terse_sidecar()
         self.latest_state.language = self.language
         if self.panel_picker.is_open:
             self._dispatch_window_mutation(self.panel_picker.update)

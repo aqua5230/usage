@@ -10,6 +10,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **A Christmas Eve panel.** Look out through fir branches at a full moon over a snowy village. Every so often Santa's sleigh crosses the moon: gold dust drifts up to the hanging star, light runs down the branches, and the village windows brighten one by one. When a quota is nearly used up, the lights and windows go out bit by bit until it recovers. Reduce Motion shows a still scene.
 
+### Changed
+- **Token Saver is now Clear Replies, and it aims at replies you understand on the first read.** Models keep getting better: they already answer briefly without being told, so trimming replies further saves little quota, and each new model does more with the same quota. So the mode now puts understanding first. The new instructions set one goal: each reply makes sense on its own, with the conclusion and the next step clear without scrolling back through earlier messages. Three habits serve it: lead with the conclusion, say again what an earlier item is instead of assuming the reader remembers it, and give only the numbers a decision needs. They replace about 25 sentence-level rules and are half as long. Code, commands, paths, and error messages still stay byte-exact. If the mode is already on, it switches to the new instructions the next time usage starts.
+
+### Fixed
+- **Clear Replies uses the language you picked in the menu.** Its hooks read the terminal's `LANG` before the menu choice, so an English terminal with a Chinese menu got English instructions. They now follow the app's order (menu choice, then `LANG`, skipping `C.UTF-8`), and switching the menu language updates them.
+- **Turning on a Claude Code-only feature without Claude Code now says Claude Code is missing.** Clear Replies, Resume Last Session, and Quota-Aware Mode said "Claude Code or Codex was not found" even when Codex was installed.
+- **`usage doctor` no longer warns about the Codex hook when Codex or Clear Replies isn't set up.** It warns only when Codex has not approved the hook or has disabled it, the same cases the menu flags. The row's label no longer runs into its value either.
+
 ## [0.35.7] - 2026-12-13
 
 ### Added

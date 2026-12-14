@@ -140,6 +140,9 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     monkeypatch.setattr(
         session_hooks, "QUOTA_AWARE_HOOK_TARGET", state_dir / "usage-quota-aware.py"
     )
+    monkeypatch.setattr(
+        session_hooks, "TERSE_PROMPT_SIDECAR", state_dir / "claude" / "usage-terse-prompt.json"
+    )
     monkeypatch.setattr(claude_pane, "INSTALL_DIR", state_dir / "claude-pane" / "usage-dash")
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", state_dir / "usage-preferences.json")
     monkeypatch.setattr(pricing, "CACHE_PATH", state_dir / "pricing_cache.json")

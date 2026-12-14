@@ -28,7 +28,7 @@
 - **Every quota at a glance:** Claude Code, Codex, Antigravity, and Muse Code session and weekly limits with reset countdowns, plus Grok CLI's weekly credit.
 - **Reads what's already on your machine:** Claude Code, Codex, Grok CLI, and Muse Code tokens and cost come from local logs. Antigravity quota comes from its own CLI (no model call), or from Google's official endpoint using the sign-in that CLI already stores. Muse quota comes from `muse usage --json` (no model call, Muse 1.4.13+), or from a small background model call through `muse exec` in an empty folder when that has no reading.
 - **Warns before tokens go to waste:** The Claude Code status line flags a bloating context window and a cold prompt cache. A banner shows Claude or Codex outages.
-- **Helpers inside Claude Code:** A side pane, shorter replies, a progress hand-off for new sessions, and quota-aware planning. All optional.
+- **Helpers inside Claude Code:** A side pane, replies you get on the first read, a progress hand-off for new sessions, and quota-aware planning. All optional.
 - **Reports and 23 themes:** HTML reports of token trends and cost, and 23 panel themes to pick from.
 
 ## Install
@@ -101,7 +101,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 | Feature | What it does | Default · quota use |
 |---------|--------------|---------------------|
 | **Progress Concierge** (**Resume Last Session** in the menu) | A new session starts with your last request, uncommitted changes, and unfinished todos already handed to the AI. No `/resume`, no recap. | Off · no extra model calls |
-| **Token Saver** | Asks Claude Code and Codex for shorter, plainer replies while keeping code and error messages byte-exact. In an A/B test on real sessions, late replies stayed **~40% shorter** instead of drifting 84% longer. | Off · no extra model calls |
+| **Clear Replies** | Claude and Codex skip pleasantries and previews and keep only what you need to decide; earlier issue numbers, options, and any term used for the first time are explained in plain words. Code, commands, and error messages stay as written. | Off · no extra model calls |
 | **Side pane** | Quotas, other conversations, and background jobs next to your work. [See the side pane](#claude-code-side-pane). | Off · no extra model calls |
 | **Beginner Mode** | Explains up to three technical terms from each answer in one plain line, then brings them back for review. | Off · a little Claude quota |
 | **Quota-Aware Mode** | When a quota runs low, Claude tells you before a big task that would use it, and lets you do a smaller part or wait for the reset. Claude also gets a short quota overview at the start of each conversation. | Off · no extra model calls |
@@ -217,7 +217,7 @@ As of October 2026. ccusage and TokenTracker read many more AI tools; `usage` fo
 | Live 5-hour and weekly quota | ✅ | Estimated Claude 5-hour blocks only | ✅ |
 | Muse Code quota | ✅ | — | — |
 | Service status from official status pages | Claude, Codex | — | 8 providers |
-| Claude Code helpers (Token Saver, Progress Concierge, Beginner and Quota-Aware modes, side pane, health check) | ✅ | — | — |
+| Claude Code helpers (Clear Replies, Progress Concierge, Beginner and Quota-Aware modes, side pane, health check) | ✅ | — | — |
 | AI Update Daily | ✅ | — | — |
 | Open-source license | AGPL-3.0 | MIT | MIT |
 
