@@ -24,6 +24,8 @@ _INITIAL_HEIGHT = 360
 _SWP_NOZORDER = 0x0004
 _SWP_NOACTIVATE = 0x0010
 _GWL_EXSTYLE = -20
+_WS_EX_TOOLWINDOW = 0x00000080
+_WS_EX_APPWINDOW = 0x00040000
 _WS_EX_NOACTIVATE = 0x08000000
 _VK_LBUTTON, _VK_RBUTTON = 0x01, 0x02
 _DWMWA_WINDOW_CORNER_PREFERENCE, _DWMWCP_ROUND = 33, 2
@@ -145,12 +147,13 @@ class PanelPicker:
                 raise RuntimeError("pywebview did not create the picker form")
             child = window.native
             main = self._app.window.native
-            child.ShowInTaskbar = False
             hwnd = _handle(child)
             # The library briefly shows the hidden form at zero opacity when
             # creating it. Enable activation only after that step.
+            # ShowInTaskbar recreates the HWND and aborts WebView2 initialization.
             style = self._user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
-            self._user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, style & ~_WS_EX_NOACTIVATE)
+            style = (style & ~_WS_EX_NOACTIVATE & ~_WS_EX_APPWINDOW) | _WS_EX_TOOLWINDOW
+            self._user32.SetWindowLongW(hwnd, _GWL_EXSTYLE, style)
             window.focus = True
             _round_corners(hwnd)
             main.LocationChanged += self._on_main_geometry_changed

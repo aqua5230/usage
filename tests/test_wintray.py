@@ -5205,7 +5205,7 @@ def windows_picker(
     user32 = SimpleNamespace(
         GetForegroundWindow=foreground,
         GetAsyncKeyState=keys,
-        GetWindowLongW=Mock(return_value=0x08000000),
+        GetWindowLongW=Mock(return_value=0x08000000 | 0x00040000),
         SetWindowLongW=Mock(),
         SetWindowPos=set_position,
     )
@@ -5258,7 +5258,8 @@ def test_windows_picker_measures_before_showing_and_reuses_the_window(
     assert create["background_color"] == "#2c2c2c"
     assert create["hidden"] and create["frameless"] and create["on_top"]
     assert not create["easy_drag"]
-    assert not test.child.ShowInTaskbar
+    assert test.child.ShowInTaskbar is True
+    test.picker._user32.SetWindowLongW.assert_called_once_with(22, -20, 0x00000080)
     test.controller.window.load_url.assert_not_called()
     test.window.events.loaded.fire()
     test.window.show.assert_not_called()
