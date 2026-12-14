@@ -979,6 +979,9 @@ class _WindowsTrayController:
         self.window: Any = None
         self.visible = False
         self._positioned_this_show = False
+        # Physical pixels: pywebview truncates logical positions at fractional scales.
+        self._pre_clamp_anchor: tuple[int, int] | None = None
+        self._placed_position: tuple[int, int] | None = None
         self.stopping = threading.Event()
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
@@ -1006,6 +1009,7 @@ class _WindowsTrayController:
         self._history_scan: menubar_state.HistorySourceScan | None = None
         self._history_scan_at: float | None = None
         self._content_height: int | None = None
+        self._awaiting_panel_state = False
         self._page_scale: float | None = None
         self._window_mutations: deque[Callable[[], None]] = deque()
         self._window_mutation_lock = threading.Lock()
@@ -1069,6 +1073,9 @@ class _WindowsTrayController:
     def _apply_content_height_now(self, value: object) -> None:
         if self.stopping.is_set():
             return
+        # The new document measures its empty layout before it has state.
+        if self._awaiting_panel_state:
+            return
         height = clamp_content_height(value)
         if height is None:
             return
@@ -1121,6 +1128,7 @@ class _WindowsTrayController:
             self._run_auto_update_check()
 
     def on_loaded(self) -> None:
+        loaded_panel_id = self.active_panel_id
         self._native_ready = True
         self._sync_quota_label()
         if not self.visible:
@@ -1132,9 +1140,24 @@ class _WindowsTrayController:
         if self.visible and not self.stopping.is_set():
             self._place_window()
             self.inject_state(force=True)
+            if self._awaiting_panel_state:
+                self._invalidate_switched_panel_height(loaded_panel_id)
             # A panel reload can recreate its taskbar button. Reapply the
             # latest value once the visible native window has loaded.
             self._update_taskbar_progress(self._tray_percent())
+        elif self._awaiting_panel_state:
+            self.inject_state(force=True)
+            self._invalidate_switched_panel_height(loaded_panel_id)
+
+    def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
+        # pywebview runs this handler on its own thread, so the next switch can
+        # start before it ends. That switch's own load event clears the flag.
+        if self.active_panel_id != loaded_panel_id:
+            return
+        self._awaiting_panel_state = False
+        self.window.evaluate_js(
+            "window.usageInvalidateContentHeight && window.usageInvalidateContentHeight()"
+        )
 
     @staticmethod
     def _screen_rectangle(value: object) -> tuple[int, int, int, int] | None:
@@ -1454,6 +1477,11 @@ class _WindowsTrayController:
             anchor = None
         elif self._positioned_this_show:
             anchor = self._current_window_position() or self._saved_window_position()
+            # Keep the desired anchor so a temporary clamp does not cause drift.
+            unclamped = self._unclamped_physical_position()
+            if unclamped is not None:
+                scale = self._content_scale() or 1.0
+                anchor = (int(round(unclamped[0] / scale)), int(round(unclamped[1] / scale)))
         else:
             anchor = self._saved_window_position()
         work_area = (
@@ -1552,6 +1580,7 @@ class _WindowsTrayController:
                 )
                 if tuple(int(round(value)) for value in current_geometry) == target_geometry:
                     self._positioned_this_show = True
+                    self._remember_placement(position)
                     return
         geometry_applied = not self._positioned_this_show and (
             self._apply_geometry_without_showing(width, height, x, y)
@@ -1563,6 +1592,24 @@ class _WindowsTrayController:
             self.window.resize(int(round(width * ratio)), int(round(height * ratio)))
             self.window.move(int(round(x * ratio)), int(round(y * ratio)))
         self._positioned_this_show = True
+        self._remember_placement(position)
+
+    def _remember_placement(self, position: tuple[int, int]) -> None:
+        """Record where the panel was wanted and where the window really landed."""
+        scale = self._content_scale() or 1.0
+        self._pre_clamp_anchor = (
+            int(round(position[0] * scale)),
+            int(round(position[1] * scale)),
+        )
+        self._placed_position = self._physical_window_position()
+
+    def _unclamped_physical_position(self) -> tuple[int, int] | None:
+        """The wanted position, unless the window has moved since it was placed."""
+        if self._placed_position is None:
+            return None
+        if self._physical_window_position() != self._placed_position:
+            return None
+        return self._pre_clamp_anchor
 
     def _dispatch_window_mutation(self, mutation: Callable[[], None]) -> None:
         """Serialize geometry mutations onto the native WinForms UI thread."""
@@ -1619,7 +1666,7 @@ class _WindowsTrayController:
 
     def _save_window_position(self) -> None:
         # Logical coordinates are tied to the window's current monitor DPI.
-        position = self._physical_window_position()
+        position = self._unclamped_physical_position() or self._physical_window_position()
         if position is None:
             return
         preferences = _load_preferences()
@@ -2171,6 +2218,7 @@ class _WindowsTrayController:
         # worker, so refresh this field from the shared preferences before the
         # next theme receives that state.
         self.latest_state.card_order = _quota_card_order()
+        self._awaiting_panel_state = True
         self.window.load_url(url)
 
     def _deferred_switch_panel(self, panel_id: str) -> None:
