@@ -1565,6 +1565,32 @@ def test_hidden_switch_injects_state_and_accepts_new_height(
     assert mutations == []
 
 
+def test_late_loaded_handler_keeps_ignoring_the_next_panels_empty_height(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    switches = ["matrix"]
+
+    def evaluate_js(code: str) -> None:
+        # The next switch starts while the previous document is still handled.
+        if "usageApplyState" in code and switches:
+            controller.switch_panel(switches.pop())
+
+    controller.window = _window(load_url=lambda url: None, evaluate_js=evaluate_js)
+    controller._content_height = 1000
+
+    controller.switch_panel("cloud_observation")
+    controller.on_loaded()
+    controller.handle_panel_message({"action": "content_height", "height": 500})
+    assert controller._content_height == 1000
+
+    controller.on_loaded()
+    controller.handle_panel_message({"action": "content_height", "height": 950})
+    assert controller._content_height == 950
+
+
 def test_switch_panel_keeps_dragged_position_on_secondary_monitor(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

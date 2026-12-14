@@ -1125,6 +1125,7 @@ class _WindowsTrayController:
             self._run_auto_update_check()
 
     def on_loaded(self) -> None:
+        loaded_panel_id = self.active_panel_id
         self._native_ready = True
         self._sync_quota_label()
         if not self.visible:
@@ -1137,15 +1138,19 @@ class _WindowsTrayController:
             self._place_window()
             self.inject_state(force=True)
             if self._awaiting_panel_state:
-                self._invalidate_switched_panel_height()
+                self._invalidate_switched_panel_height(loaded_panel_id)
             # A panel reload can recreate its taskbar button. Reapply the
             # latest value once the visible native window has loaded.
             self._update_taskbar_progress(self._tray_percent())
         elif self._awaiting_panel_state:
             self.inject_state(force=True)
-            self._invalidate_switched_panel_height()
+            self._invalidate_switched_panel_height(loaded_panel_id)
 
-    def _invalidate_switched_panel_height(self) -> None:
+    def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
+        # pywebview runs this handler on its own thread, so the next switch can
+        # start before it ends. That switch's own load event clears the flag.
+        if self.active_panel_id != loaded_panel_id:
+            return
         self._awaiting_panel_state = False
         self.window.evaluate_js(
             "window.usageInvalidateContentHeight && window.usageInvalidateContentHeight()"
