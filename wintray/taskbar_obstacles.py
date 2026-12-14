@@ -89,8 +89,8 @@ def _session_locked() -> bool:
 
 class TaskbarObstacles:
     def __init__(self) -> None:
-        self.hwnd = 0
-        self.snapshot: tuple[int, tuple[Rect, ...]] = (0, ())
+        self.target: tuple[int, float] = (0, 0.0)
+        self.snapshot: tuple[int, float, tuple[Rect, ...]] = (0, 0.0, ())
         self._stop = threading.Event()
         threading.Thread(target=self._watch, name="usage-taskbar-layout", daemon=True).start()
 
@@ -113,7 +113,7 @@ class TaskbarObstacles:
                 ),
             )
             while not self._stop.is_set():
-                hwnd = self.hwnd
+                hwnd, scale = self.target
                 if hwnd and not _session_locked():
                     try:
                         root = element.FromHandle(system.IntPtr(hwnd))
@@ -131,10 +131,10 @@ class TaskbarObstacles:
                                         round(bounds.Bottom),
                                     )
                                 )
-                        self.snapshot = (hwnd, tuple(rects))
+                        self.snapshot = (hwnd, scale, tuple(rects))
                     except Exception:
                         # Explorer may be rebuilding its accessibility tree.
-                        self.snapshot = (0, ())
+                        self.snapshot = (0, 0.0, ())
                 self._stop.wait(2)
         except Exception:
             logger.warning("Taskbar button bounds unavailable", exc_info=True)

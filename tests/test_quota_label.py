@@ -436,7 +436,7 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
         paint=lambda *args: paints.append(args),
         widget_rects=lambda _: widgets,
     )
-    label.obstacles = SimpleNamespace(hwnd=0, snapshot=(12, ()))  # type: ignore[assignment]
+    label.obstacles = SimpleNamespace(target=(0, 0.0), snapshot=(12, 1.0, ()))  # type: ignore[assignment]
     label._last = None
     label._image = None
     label._text = "Codex: 92%"
@@ -453,6 +453,7 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
     label._refresh()
     assert hidden == [25, 25]
     layout = replace(layout, visible=True, scale=1.5)
+    label.obstacles.snapshot = (12, 1.5, ())
     label._refresh()
     assert len(shown) == len(paints) == 2
     assert label._image is not None and label._image.height == 48
@@ -467,7 +468,44 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
     layout = replace(layout, hwnd=13)
     label._refresh()
     assert shown[-1][1][1] < layout.rect[1]
-    label.obstacles.snapshot = (13, ())
+    label.obstacles.snapshot = (13, 1.5, ())
+    label._refresh()
+    assert shown[-1][1][1] >= layout.rect[1]
+
+
+def test_label_ignores_obstacles_measured_at_another_dpi(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("PIL", reason="Pillow is a Windows-only extra")
+    layout = TaskbarLayout(
+        12,
+        (0, 1020, 1920, 1080),
+        (1421, 1020, 1920, 1080),
+        (0, 0, 1920, 1020),
+        (0, 0, 1920, 1080),
+        1.5,
+        True,
+    )
+    shown: list[Any] = []
+    label = object.__new__(TaskbarQuotaLabel)
+    label.hwnd = 25
+    label.native = SimpleNamespace(  # type: ignore[assignment]
+        layout=lambda: layout,
+        fullscreen=lambda _: False,
+        show=lambda *args: shown.append(args),
+        configure=lambda *args: None,
+        paint=lambda *args: None,
+        widget_rects=lambda _: (),
+    )
+    label.obstacles = SimpleNamespace(  # type: ignore[assignment]
+        target=(0, 0.0), snapshot=(12, 1.0, ((1609, 1040, 1633, 1080),))
+    )
+    label._last = None
+    label._image = None
+    label._text = "Codex: 92%"
+    label._used = 8
+    monkeypatch.setattr(quota_label, "_light_taskbar", lambda: False)
+    label._refresh()
+    assert shown[-1][1][1] < layout.rect[1]
+    label.obstacles.snapshot = (12, 1.5, ())
     label._refresh()
     assert shown[-1][1][1] >= layout.rect[1]
 

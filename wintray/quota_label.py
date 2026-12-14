@@ -230,10 +230,10 @@ class TaskbarQuotaLabel:
         if layout is None or not layout.visible or self.native.fullscreen(layout):
             self.native.hide(self.hwnd)
             return
-        self.obstacles.hwnd = layout.hwnd
-        owner, occupied = self.obstacles.snapshot
-        # Wait for a current taskbar snapshot before covering any shell surface.
-        if owner != layout.hwnd:
+        self.obstacles.target = (layout.hwnd, layout.scale)
+        owner, scale, occupied = self.obstacles.snapshot
+        # Another taskbar or DPI makes the snapshot stale; bounds move with scale.
+        if (owner, scale) != (layout.hwnd, layout.scale):
             occupied = (layout.rect,)
         # Read shell widgets on every tick, including after Explorer recreates
         # the taskbar or the user toggles News and interests.
