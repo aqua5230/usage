@@ -6,11 +6,12 @@
 
 """Fetch Antigravity quota from the Antigravity CLI, or the official Cloud Code quota API.
 
-First runs ``agy -p /usage --output-format json``, which returns every quota group
-as JSON without a model call. When that fails, reads the OAuth token that the
-Antigravity CLI stores in the platform credential store (with its legacy token file
-as fallback), refreshes it through Google's token endpoint when stale, then POSTs
-the internal ``retrieveUserQuotaSummary`` endpoint for the quota summary.
+First runs ``agy usage --json`` (``agy -p /usage --output-format json`` before agy
+1.5.22), which returns every quota group as JSON without a model call. When that
+fails, reads the OAuth token that the Antigravity CLI stores in the platform
+credential store (with its legacy token file as fallback), refreshes it through
+Google's token endpoint when stale, then POSTs the internal
+``retrieveUserQuotaSummary`` endpoint for the quota summary.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -162,6 +164,10 @@ _rate_limit_until_monotonic = 0.0
 # A failed launch may open a browser sign-in page; don't repeat it every refresh.
 _CLI_FAILURE_COOLDOWN_SECONDS = 1800.0
 _cli_retry_after_monotonic = 0.0
+# agy 1.5.22 added ``agy usage``. Older builds would take ``usage`` as a prompt and
+# call the model, so the subcommand is used only after ``agy --version`` confirms it.
+_USAGE_SUBCOMMAND_MIN_VERSION = (1, 5, 22)
+_usage_subcommand_support: dict[tuple[str, int], bool] = {}
 # When each group last appeared in a real API response; in memory only, reset on restart.
 _group_seen_at: dict[str, datetime] = {}
 _MISSING_GROUP_GRACE_MINUTES = 30
@@ -247,9 +253,10 @@ def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
 
 
 def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
-    """Read ``agy -p /usage`` JSON, the only source that reports the Gemini weekly window.
+    """Read ``agy usage`` JSON, the only source that reports the Gemini weekly window.
 
-    The slash command makes no model call. ``--log-file`` reuses one file instead of
+    Neither ``agy usage`` nor the older ``agy -p /usage`` makes a model call, and the
+    subcommand skips the folder-trust prompt. ``--log-file`` reuses one file instead of
     leaving a new log in the CLI's log directory on every probe.
     """
     global _cli_retry_after_monotonic
@@ -270,7 +277,7 @@ def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
         log_offset = 0
         with suppress(OSError):
             log_offset = _CLI_LOG_PATH.stat().st_size
-        result = _run_usage_command(agy, timeout, before)
+        result = _run_usage_command(agy, timeout, before, _supports_usage_subcommand(agy))
         if result is None:
             with suppress(OSError):
                 with _CLI_LOG_PATH.open("rb") as log:
@@ -291,8 +298,45 @@ def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
         BACKGROUND_AGY_LOCK.release()
 
 
-def _run_usage_command(agy: str, timeout: float, before: str | None) -> AgyQuotaResult | None:
-    command = [agy, "-p", "/usage", "--output-format", "json", "--log-file", str(_CLI_LOG_PATH)]
+def _supports_usage_subcommand(agy: str) -> bool:
+    """Whether this agy build has the ``usage`` subcommand, cached per executable."""
+    try:
+        key = (agy, os.stat(agy).st_mtime_ns)
+    except OSError:
+        return False
+    cached = _usage_subcommand_support.get(key)
+    if cached is not None:
+        return cached
+    try:
+        completed = subprocess.run(
+            [agy, "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            stdin=subprocess.DEVNULL,
+            **hidden_console_kwargs(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", completed.stdout or "")
+    version = tuple(int(part) for part in match.groups()) if match else ()
+    supported = completed.returncode == 0 and version >= _USAGE_SUBCOMMAND_MIN_VERSION
+    _usage_subcommand_support[key] = supported
+    return supported
+
+
+def _run_usage_command(
+    agy: str, timeout: float, before: str | None, subcommand: bool = False
+) -> AgyQuotaResult | None:
+    # --log-file is a global flag: it must come before the subcommand.
+    command = (
+        [agy, "--log-file", str(_CLI_LOG_PATH), "usage", "--json"]
+        if subcommand
+        else [agy, "-p", "/usage", "--output-format", "json", "--log-file", str(_CLI_LOG_PATH)]
+    )
     try:
         completed = subprocess.run(
             command,
@@ -1013,7 +1057,8 @@ def _remaining_fraction(bucket: dict[str, object]) -> float | None:
 def _bucket_reset_time(bucket: dict[str, object]) -> str | None:
     for key in ("resetTime", "reset_time", "resetAt", "reset_at"):
         value = _coerce_str(bucket.get(key))
-        if value:
+        # agy reports an unset reset time as the Unix epoch.
+        if value and not value.startswith("1970-01-01"):
             return value
     return None
 

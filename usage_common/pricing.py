@@ -100,7 +100,11 @@ def calculate_cost(entry: _CostEntry) -> float:
         "cache_read_input_token_cost",
         input_cost * CACHE_READ_COST_MULTIPLIER,
     )
-    cache_creation_1h_tokens = getattr(entry, "cache_creation_1h_tokens", 0)
+    # A record that Claude Code copies after auto-compact zeroes the totals but can keep
+    # the 1h split, so the split never exceeds the total.
+    cache_creation_1h_tokens = min(
+        getattr(entry, "cache_creation_1h_tokens", 0), entry.cache_creation_tokens
+    )
     cache_creation_5m_tokens = max(0, entry.cache_creation_tokens - cache_creation_1h_tokens)
 
     cost = (

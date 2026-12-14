@@ -1721,3 +1721,72 @@ def test_load_quota_does_not_carry_weekly_with_unknown_account(
         for group in result.groups
     )
     assert agy_quota_probe._read_cache() == result
+
+
+def test_build_result_epoch_reset_time_is_unset() -> None:
+    # agy reports an unset reset time as the Unix epoch on an unused pool.
+    groups_raw = [
+        _gemini_group(
+            [_bucket(remaining=1.0, bucket_id="weekly", reset_time="1970-01-01T00:00:00Z")]
+        )
+    ]
+
+    result = agy_quota_probe._build_result(groups_raw)
+
+    assert result is not None
+    assert result.groups[0].weekly == AgyQuotaWindow(100.0, None, None)
+
+
+def test_cli_probe_runs_usage_subcommand_when_supported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_cli(monkeypatch, _usage_command_output(datetime.now(UTC)))
+    monkeypatch.setattr(agy_quota_probe, "_supports_usage_subcommand", lambda agy: True)
+
+    result = _real_probe_via_cli(15)
+
+    assert result is not None
+    assert calls[0] == [
+        "/bin/agy",
+        "--log-file",
+        str(agy_quota_probe._CLI_LOG_PATH),
+        "usage",
+        "--json",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("stdout", "returncode", "expected"),
+    [
+        ("1.5.30\n", 0, True),
+        ("1.5.22\n", 0, True),
+        ("1.5.21\n", 0, False),
+        ("agy version unknown\n", 0, False),
+        ("1.5.30\n", 1, False),
+    ],
+)
+def test_usage_subcommand_support_follows_version(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stdout: str, returncode: int, expected: bool
+) -> None:
+    agy = tmp_path / "agy"
+    agy.write_text("")
+    calls: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: object) -> object:
+        calls.append(command)
+        return type("Completed", (), {"returncode": returncode, "stdout": stdout})()
+
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+    monkeypatch.setattr("loaders.agy_quota_probe.subprocess.run", run)
+
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
+    assert calls == [[str(agy), "--version"]]
+
+
+def test_usage_subcommand_support_is_false_without_executable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+
+    assert agy_quota_probe._supports_usage_subcommand(str(tmp_path / "missing")) is False
