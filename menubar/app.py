@@ -66,7 +66,7 @@ from loaders.history_loader import (
 )
 from menubar import actions as menubar_actions
 from menubar import language as menubar_language
-from menubar import manual_refresh, whats_new
+from menubar import manual_refresh, panel_picker, whats_new
 from menubar import menu as menubar_menu
 from menubar import notify as menubar_notify
 from menubar import refresh as menubar_refresh
@@ -241,6 +241,7 @@ class AppDelegate(NSObject):
     latest_state = objc.ivar()
     active_panel = objc.ivar()
     gallery_state = objc.ivar()
+    panel_picker = objc.ivar()
     codex_5h_pct = objc.ivar()
     codex_model = objc.ivar()
     burn_rate_trackers = objc.ivar()
@@ -276,6 +277,7 @@ class AppDelegate(NSObject):
         self.latest_state = _empty_state(self.language)
         self.active_panel = panels.get_panel(load_active_panel_id())
         self.gallery_state = GalleryState(self.active_panel.id)
+        self.panel_picker = None
         self.burn_rate_trackers = {
             "claude_session": BurnRateTracker(),
             "claude_weekly": BurnRateTracker(),
@@ -387,6 +389,7 @@ class AppDelegate(NSObject):
     def windowDidMove_(self, notification: Any) -> None:
         if notification.object() is self.popover and self._panel_window_is_visible():
             self._save_panel_window_top_left()
+            panel_picker.reposition_picker(self)
 
     def windowWillClose_(self, notification: Any) -> None:
         if notification.object() is self.popover:
@@ -463,9 +466,7 @@ class AppDelegate(NSObject):
 
     def openPanelGallery_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
-        if not self._panel_window_is_visible():
-            self.togglePopover_(sender)
-        self.popover_controller.showGallery()
+        panel_picker.open_picker(self, sender)
 
     def selectPanel_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
@@ -480,6 +481,7 @@ class AppDelegate(NSObject):
     def selectLanguage_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
         menubar_language.apply_choice(self, str(sender.representedObject()))
+        panel_picker.update_picker(self)
 
     def toggleLaunchAtLogin_(self, sender: Any) -> None:
         menubar_actions.toggle_launch_at_login(self)
@@ -613,8 +615,8 @@ class AppDelegate(NSObject):
         self.active_panel = panel
         self.popover_controller.switchToPanel_(panel)
         self.gallery_state.mark_seen(panel.id)
-        self.gallery_state.show(panel.id if self._panel_window_is_visible() else None)
         self._set_panel_window_size(_popover_size(self.latest_state, panel), restored=True)
+        panel_picker.panel_changed(self)
 
     def _show_popover_from_button(self, button: Any) -> None:
         frame = self.popover.frame()

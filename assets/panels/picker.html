@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --text: rgb(0 0 0 / 85%);
+      --dim: rgb(0 0 0 / 50%);
+      --line: rgb(0 0 0 / 12%);
+      --hover: rgb(0 0 0 / 6%);
+      --acc: #2f7cf6;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text: rgb(255 255 255 / 88%);
+        --dim: rgb(255 255 255 / 55%);
+        --line: rgb(255 255 255 / 14%);
+        --hover: rgb(255 255 255 / 9%);
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    /* The native menu material shows through behind the page. */
+    html, body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      color: var(--text);
+      font: 13px -apple-system, BlinkMacSystemFont, "PingFang TC", sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    #list {
+      height: 100%;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      outline: none;
+      scrollbar-width: none;
+    }
+
+    #items { padding: 5px; }
+
+    hr {
+      margin: 5px 10px;
+      border: 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .heading {
+      padding: 4px 8px 3px 22px;
+      color: var(--dim);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .option {
+      display: flex;
+      align-items: center;
+      height: 24px;
+      padding-right: 8px;
+      border-radius: 5px;
+      cursor: default;
+    }
+
+    .option::before {
+      content: "";
+      flex: none;
+      width: 22px;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .option:hover { background: var(--hover); }
+    .option[aria-selected="true"] { background: var(--acc); color: white; }
+    .option[aria-selected="true"]::before { content: "✓"; }
+
+    .name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      flex: none;
+      margin-left: 6px;
+      padding: 0 5px;
+      border-radius: 7px;
+      background: var(--acc);
+      color: white;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 14px;
+    }
+
+    .option[aria-selected="true"] .badge { background: rgb(255 255 255 / 25%); }
+  </style>
+</head>
+<body>
+  <div id="list" role="listbox" tabindex="0"><div id="items"></div></div>
+
+  <script>
+    const I18N = {{I18N_BUNDLE}};
+
+    (() => {
+      const FALLBACK_LANGUAGE = "en";
+      const $ = (id) => document.getElementById(id);
+      const list = $("list");
+      const options = new Map();
+      const requests = [];
+      let language = FALLBACK_LANGUAGE;
+      let initialized = false;
+      let current = "";
+      let selected = "";
+      let oftenIds = [];
+      let panelMap = new Map();
+      let order = [];
+      let timer = null;
+
+      function languageTable(code) {
+        return (I18N && I18N[code]) || (I18N && I18N[FALLBACK_LANGUAGE]) || {};
+      }
+
+      function t(key, params = {}) {
+        const template = languageTable(language)[key] || languageTable(FALLBACK_LANGUAGE)[key] || key;
+        return String(template).replace(/\{(\w+)\}/g, (_, name) => `${params[name] ?? ""}`);
+      }
+
+      function postNative(message) {
+        const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.usage;
+        if (bridge && typeof bridge.postMessage === "function") {
+          bridge.postMessage(JSON.stringify(message));
+        }
+      }
+
+      function select(id, reveal = false) {
+        selected = id;
+        for (const [panelId, option] of options) {
+          option.setAttribute("aria-selected", String(panelId === selected));
+        }
+        const option = options.get(id);
+        if (option) {
+          list.setAttribute("aria-activedescendant", option.id);
+          if (reveal) option.scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      function requestedPanel() {
+        return requests[requests.length - 1] ?? current;
+      }
+
+      function applySelection() {
+        clearTimeout(timer);
+        timer = null;
+        if (!selected || selected === requestedPanel()) return;
+        requests.push(selected);
+        postNative({ action: "gallery_apply", panel_id: selected });
+      }
+
+      function optionFor({ id, name, isNew }) {
+        const option = document.createElement("div");
+        option.className = "option";
+        option.id = `option-${id}`;
+        option.title = name;
+        option.setAttribute("role", "option");
+
+        const label = document.createElement("span");
+        label.className = "name";
+        label.textContent = name;
+        option.append(label);
+        if (isNew) {
+          const badge = document.createElement("span");
+          badge.className = "badge";
+          badge.textContent = t("gallery_badge_new");
+          option.append(badge);
+        }
+        option.addEventListener("click", () => {
+          list.focus({ preventScroll: true });
+          select(id);
+          applySelection();
+        });
+        options.set(id, option);
+        return option;
+      }
+
+      window.usagePickerInit = function usagePickerInit(data) {
+        const initial = !initialized;
+        const acknowledged = requests.length > 0 && requests[0] === data.current;
+        const externalChange = !acknowledged && data.current !== current;
+        if (acknowledged) requests.shift();
+        current = data.current;
+        language = data.language;
+        if (initial) {
+          initialized = true;
+          oftenIds = data.often.slice(0, 3);
+          // Unseen panels lead the rest. The order then stays put while the list is open.
+          const rest = data.panels.filter((panel) => !oftenIds.includes(panel.id));
+          const unseenFirst = [...rest.filter((p) => p.isNew), ...rest.filter((p) => !p.isNew)];
+          order = [...oftenIds, ...unseenFirst.map((panel) => panel.id)];
+        }
+        if (initial || externalChange) {
+          requests.length = 0;
+          clearTimeout(timer);
+          timer = null;
+          selected = current;
+        }
+
+        document.documentElement.lang = language;
+        document.title = t("gallery_title");
+        list.setAttribute("aria-label", document.title);
+        panelMap = new Map(data.panels.map((panel) => [panel.id, panel]));
+        options.clear();
+        const rows = order.map((id) => optionFor(panelMap.get(id)));
+        const scrollTop = list.scrollTop;
+        const heading = document.createElement("div");
+        heading.className = "heading";
+        heading.setAttribute("role", "presentation");
+        heading.textContent = t("gallery_section_often");
+        $("items").replaceChildren(
+          heading,
+          ...rows.slice(0, oftenIds.length),
+          document.createElement("hr"),
+          ...rows.slice(oftenIds.length)
+        );
+        list.scrollTop = scrollTop;
+        select(selected, initial || externalChange);
+        if (initial) list.focus({ preventScroll: true });
+        postNative({ action: "content_height", height: Math.ceil($("items").getBoundingClientRect().height) });
+      };
+
+      window.usagePickerClose = function usagePickerClose() {
+        applySelection();
+        postNative({ action: "gallery_close" });
+        return true;
+      };
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          window.usagePickerClose();
+          return;
+        }
+        if (!order.length) return;
+        const index = order.indexOf(selected);
+        let next;
+        switch (event.key) {
+          case "ArrowUp": next = Math.max(0, index - 1); break;
+          case "ArrowDown": next = Math.min(order.length - 1, index + 1); break;
+          case "Home": next = 0; break;
+          case "End": next = order.length - 1; break;
+          default: return;
+        }
+        event.preventDefault();
+        list.focus({ preventScroll: true });
+        select(order[next], true);
+        clearTimeout(timer);
+        timer = setTimeout(applySelection, 150);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ from collections.abc import Callable
 from functools import cache
 
 from menubar.prefs import _panel_flavor
+from panels.catalog import PanelSpec
 from panels.dynamic_height import inject_content_height_script
 from panels.gallery_state import PANEL_BY_ID, GalleryState
 from panels.payload import _encode_asset, _load_panel_html
@@ -15,6 +16,8 @@ from usage_common.i18n import _t
 
 GALLERY_FILENAME = "gallery.html"
 GALLERY_HEIGHT = 760
+PICKER_WIDTH = 172
+PICKER_GAP = 8
 CATEGORIES = ("classic", "retro", "craft", "nature", "festive")
 PREVIEW_SCRIPT = """
 <script>
@@ -53,6 +56,14 @@ def _thumbnail(panel_id: str, suffix: str) -> str:
     return _encode_asset(f"panels/thumbs/{panel_id}{suffix}.webp")
 
 
+def _panel_name_data(state: GalleryState, spec: PanelSpec, language: str) -> dict[str, object]:
+    return {
+        "id": spec.id,
+        "name": _t(language, spec.i18n_key),
+        "isNew": state.is_new(spec.id),
+    }
+
+
 def gallery_data(state: GalleryState, current: str, language: str) -> dict[str, object]:
     often, seconds = state.usage(current)
     suffix = "" if language in ("zh-TW", "zh-CN") else ".en"
@@ -66,12 +77,10 @@ def gallery_data(state: GalleryState, current: str, language: str) -> dict[str, 
         ],
         "panels": [
             {
-                "id": spec.id,
-                "name": _t(language, spec.i18n_key),
+                **_panel_name_data(state, spec, language),
                 "englishName": _t("en", spec.i18n_key),
                 "category": spec.category,
                 "thumb": _thumbnail(spec.id, suffix),
-                "isNew": state.is_new(spec.id),
                 "usedSeconds": int(seconds.get(spec.id, 0)),
             }
             for spec in PANEL_BY_ID.values()
@@ -82,6 +91,35 @@ def gallery_data(state: GalleryState, current: str, language: str) -> dict[str, 
 def gallery_init_script(state: GalleryState, current: str, language: str) -> str:
     data = gallery_data(state, current, language)
     return f"window.usageGalleryInit?.({json.dumps(data, ensure_ascii=False)})"
+
+
+def picker_data(
+    state: GalleryState, current: str, language: str, *, often: list[str]
+) -> dict[str, object]:
+    return {
+        "language": language,
+        "current": current,
+        "often": often,
+        "panels": [_panel_name_data(state, spec, language) for spec in PANEL_BY_ID.values()],
+    }
+
+
+def picker_frame(
+    panel: tuple[float, float, float, float],
+    visible: tuple[float, float, float, float],
+    content_height: float,
+) -> tuple[float, float, float, float]:
+    panel_x, panel_y, panel_width, panel_height = panel
+    screen_x, screen_y, screen_width, screen_height = visible
+    width = min(PICKER_WIDTH, screen_width)
+    height = min(content_height, max(1.0, screen_height - 24))
+    x = panel_x - PICKER_GAP - width
+    right = panel_x + panel_width + PICKER_GAP
+    screen_right = screen_x + screen_width
+    if not screen_x <= x <= screen_right - width:
+        x = right if screen_x <= right <= screen_right - width else screen_x
+    top = min(panel_y + panel_height, screen_y + screen_height)
+    return x, max(screen_y, top - height), width, height
 
 
 def build_preview_html(panel_id: str) -> str:

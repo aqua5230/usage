@@ -11,7 +11,14 @@ import pytest
 
 from panels import gallery_state
 from panels.catalog import PANEL_SPECS, PanelSpec
-from panels.gallery import CATEGORIES, build_preview_html, gallery_data, handle_gallery_message
+from panels.gallery import (
+    CATEGORIES,
+    build_preview_html,
+    gallery_data,
+    handle_gallery_message,
+    picker_data,
+    picker_frame,
+)
 from panels.gallery_state import SECONDS_KEY, SEEN_KEY, GalleryState
 from usage_common import prefs
 
@@ -142,3 +149,46 @@ def test_preview_html_installs_shim_before_panel_code(storage: Path) -> None:
     assert "macchiato" in html
     assert "{{PANEL_FLAVOR}}" not in html
     assert "html, body { overscroll-behavior: auto !important; }" in html
+
+
+def test_picker_data_keeps_catalog_order_and_skips_thumbnail_loading(
+    storage: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from panels import gallery
+    from usage_common.i18n import _t
+
+    def unexpected(*_args: object) -> str:
+        pytest.fail("the picker should not load any thumbnails")
+
+    monkeypatch.setattr(gallery, "_thumbnail", unexpected)
+    state = GalleryState("classic")
+    data = picker_data(state, "matrix", "ja", often=["classic"])
+    assert data["current"] == "matrix"
+    assert data["often"] == ["classic"]
+    panels = cast(list[dict[str, object]], data["panels"])
+    assert [panel["id"] for panel in panels] == [spec.id for spec in PANEL_SPECS]
+    assert all(panel.keys() == {"id", "name", "isNew"} for panel in panels)
+    assert panels[0]["name"] == _t("ja", PANEL_SPECS[0].i18n_key)
+    assert any(panel["isNew"] for panel in panels)
+
+
+@pytest.mark.parametrize(
+    ("panel", "visible", "height", "expected"),
+    [
+        ((350, 180, 300, 500), (0, 0, 1100, 900), 400, (170, 280, 172, 400)),
+        ((100, 180, 300, 500), (0, 0, 1100, 900), 400, (408, 280, 172, 400)),
+        ((170, 180, 370, 500), (0, 0, 700, 900), 400, (0, 280, 172, 400)),
+        ((350, 80, 300, 300), (0, 40, 1100, 800), 450, (170, 40, 172, 450)),
+        ((-1130, 370, 280, 500), (-1300, 240, 1300, 700), 900, (-842, 240, 172, 676)),
+        ((350, 790, 300, 300), (0, 40, 1100, 800), 450, (170, 390, 172, 450)),
+        ((0, 100, 160, 400), (0, 0, 160, 700), 400, (0, 100, 160, 400)),
+    ],
+    ids=("left", "right", "neither", "bottom", "second-screen-and-cap", "top", "narrow-screen"),
+)
+def test_picker_frame(
+    panel: tuple[float, float, float, float],
+    visible: tuple[float, float, float, float],
+    height: float,
+    expected: tuple[float, float, float, float],
+) -> None:
+    assert picker_frame(panel, visible, height) == expected

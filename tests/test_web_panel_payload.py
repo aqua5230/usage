@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -531,65 +532,209 @@ def test_bridge_tells_the_page_whether_saving_succeeded(
     }
 
 
-def test_mac_gallery_bridge_routes_messages_and_filters_preview_frames(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+def test_mac_bridge_ignores_subframes_in_panel_and_picker() -> None:
+    events: list[str] = []
+    delegate = SimpleNamespace(refreshNow_=lambda _sender: events.append("refresh"))
+    bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, None)
+    bridge.userContentController_didReceiveScriptMessage_(
+        None, _script_message("refresh", main_frame=False)
+    )
+    bridge.web_view = SimpleNamespace(handle_script_message=events.append)
+    for raw in (
+        '{"action":"content_height","height":540}',
+        '{"action":"gallery_apply","panel_id":"phoenix"}',
+        '{"action":"gallery_close"}',
+    ):
+        bridge.userContentController_didReceiveScriptMessage_(
+            None, _script_message(raw, main_frame=False)
+        )
+    assert not events
+    bridge.userContentController_didReceiveScriptMessage_(None, _script_message("picker"))
+    assert events == ["picker"]
+
+
+def test_mac_picker_switches_and_resumes_usage_after_close(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from panels import gallery, web_panel
+    from menubar import language, panel_picker
+    from panels import gallery_state
     from panels.gallery_state import SEEN_KEY, GalleryState
 
-    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "gallery-prefs.json")
-    monkeypatch.setattr(gallery, "build_preview_html", lambda panel_id: f"<html>{panel_id}</html>")
+    now = 1000.0
+    monkeypatch.setattr(gallery_state, "monotonic", lambda: now)
     state = GalleryState("classic")
-    scripts: list[str] = []
+    state.show("classic")
+    now += 42
+
     events: list[object] = []
-    view = SimpleNamespace(
-        _gallery_state=state,
-        sendGalleryInit=lambda: events.append("init"),
-        evaluateJavaScript_completionHandler_=lambda script, _callback: scripts.append(script),
-    )
-    controller = SimpleNamespace(
-        currentContentView=lambda: view,
-        closeGallery=lambda: events.append("close"),
-    )
-    delegate = SimpleNamespace(
-        popover_controller=controller,
+    scripts: list[str] = []
+    app = SimpleNamespace(
         gallery_state=state,
         active_panel=SimpleNamespace(id="classic"),
         language="en",
-        _set_active_panel_id=events.append,
-        panelContentHeight_forView_=lambda height, _view: events.append(height),
+        _panel_window_is_visible=lambda: True,
     )
-    bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, view)
+    picker = panel_picker.PanelPicker(app)
+    app.panel_picker = picker
+    app.popover = SimpleNamespace(
+        isVisible=lambda: True,
+        removeChildWindow_=lambda window: events.append(("remove", window)),
+        makeKeyAndOrderFront_=lambda _sender: events.append("focus panel"),
+    )
+    view = SimpleNamespace(
+        _ready=True,
+        teardown=lambda: events.append("teardown"),
+        evaluateJavaScript_completionHandler_=lambda script, _callback: scripts.append(script),
+    )
+    picker.view = cast(panel_picker.PickerWebView, view)
+    picker.window = SimpleNamespace(
+        isKeyWindow=lambda: True,
+        close=lambda: events.append("close"),
+    )
+    picker.click_monitor = None
+    picker.often = ["classic"]
+    picker.attached = True
+    state.show(None)
+    monkeypatch.setattr(picker, "reposition", lambda: events.append(picker.height))
 
-    def post(action: str, main: bool = True, **data: object) -> None:
-        message = json.dumps({"action": action, **data})
-        bridge.userContentController_didReceiveScriptMessage_(
-            None, _script_message(message, main_frame=main)
-        )
+    def set_panel(panel_id: str) -> None:
+        events.append(panel_id)
+        app.active_panel.id = panel_id
+        panel_picker.panel_changed(app)
 
-    post("content_height", height=760)
-    post("content_height", False, height=540)
-    post("content_height", False, height="unsafe")
-    post("gallery_apply", False, panel_id="phoenix")
-    post("gallery_close", False)
-    assert events == [760]
-    assert len(scripts) == 1
-    assert scripts[0].startswith('window.postMessage({usagePanelHeight: 540.0}, "*")')
+    app._set_active_panel_id = set_panel
 
+    def post(action: str, **data: object) -> None:
+        picker.handle_message(json.dumps({"action": action, **data}), picker.view)
+
+    post("content_height", height=540)
+    post("content_height", height="unsafe")
     post("gallery_preview", panel_id="phoenix")
-    assert scripts[1] == 'window.usageGalleryPreview("phoenix", "<html>phoenix</html>")'
     post("gallery_apply", panel_id="unknown")
+    now += 120
     post("gallery_apply", panel_id="christmas_eve")
+    assert events == [540.0, "christmas_eve"]
+    assert set(prefs._load_preferences()[SEEN_KEY]) == {"classic", "christmas_eve"}
+    assert scripts[-1].startswith("window.usagePickerInit?.(")
+
+    now += 120
+    app._mark_switch_menu_action = Mock()
+    monkeypatch.setattr(
+        language, "apply_choice", lambda delegate, choice: setattr(delegate, "language", choice)
+    )
+    menubar.AppDelegate.selectLanguage_(
+        cast(menubar.AppDelegate, app), SimpleNamespace(representedObject=lambda: "ja")
+    )
+    data = json.loads(scripts[-1].split("(", 1)[1][:-1])
+    assert (data["current"], data["often"], data["language"]) == (
+        "christmas_eve",
+        ["classic"],
+        "ja",
+    )
+    assert not next(panel["isNew"] for panel in data["panels"] if panel["id"] == "christmas_eve")
+
     post("gallery_close")
-    assert events == [760, "init", "christmas_eve", "close"]
-    assert set(prefs._load_preferences()[SEEN_KEY]) == {"classic", "phoenix", "christmas_eve"}
+    assert app.panel_picker is None
+    assert events[-4:] == [("remove", picker.window), "teardown", "close", "focus panel"]
+    post("gallery_apply", panel_id="phoenix")
+    now += 12
+    assert state.usage("christmas_eve")[1] == {"classic": 42, "christmas_eve": 12}
 
-    view._ready = True
-    view.delegate_ref = delegate
-    gallery_view = cast(web_panel.WebPanelView, view)
-    web_panel.WebPanelView.sendGalleryInit(gallery_view)
-    assert scripts[-1].startswith("window.usageGalleryInit?.(")
 
-    view._last_injected_payload = None
-    web_panel.WebPanelView.injectState_(gallery_view, {"language": "en"})
-    assert scripts[-1] == 'window.usageApplyState({"language":"en"})'
+def test_mac_picker_attaches_once_and_detaches_when_panel_hides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from AppKit import NSMakeRect, NSWindowAbove
+
+    from menubar import panel_picker, popover
+    from panels.gallery_state import GalleryState
+
+    app = SimpleNamespace(
+        panel_picker=None,
+        active_panel=SimpleNamespace(id="classic"),
+        gallery_state=GalleryState("classic"),
+        popover_controller=Mock(),
+        _panel_window_is_visible=Mock(side_effect=[False, True]),
+        togglePopover_=Mock(),
+        popover=Mock(),
+    )
+    app.popover.screen().visibleFrame.return_value = NSMakeRect(0, 0, 1000, 900)
+    app.popover.frame.return_value = NSMakeRect(300, 400, 364, 400)
+    view = Mock()
+    window = Mock()
+    view.frame.return_value = window.frame.return_value = NSMakeRect(0, 0, 172, 360)
+    build = Mock(return_value=view)
+    monkeypatch.setattr(panel_picker.PickerPanel, "build_view", build)
+    window_type = Mock()
+    window_type.alloc().initWithContentRect_.return_value = window
+    monkeypatch.setattr(panel_picker, "PickerWindow", window_type)
+
+    panel_picker.open_picker(app, "menu")
+    app.popover.addChildWindow_ordered_.assert_not_called()
+    app.panel_picker.handle_message('{"action":"content_height","height":500}', view)
+    panel_picker.open_picker(app, "menu")
+    app.togglePopover_.assert_called_once_with("menu")
+    build.assert_called_once_with(app.panel_picker)
+    app.popover.addChildWindow_ordered_.assert_called_once_with(window, NSWindowAbove)
+    assert window.setFrame_display_.call_args.args == (NSMakeRect(120, 300, 172, 500), True)
+    window.makeFirstResponder_.assert_called_once_with(view)
+    assert window.makeKeyAndOrderFront_.call_count == 2
+
+    def resize_main_panel(_size: object) -> None:
+        app.popover.frame.return_value = NSMakeRect(300, 250, 364, 550)
+        window.frame.return_value = NSMakeRect(120, 150, 172, 500)
+
+    window.setFrame_display_.reset_mock()
+    app.popover.setContentSizeKeepingTopLeft_.side_effect = resize_main_panel
+    popover.resize_panel_window(app, object(), restored=False)
+    window.setFrame_display_.assert_called_once_with(NSMakeRect(120, 300, 172, 500), True)
+
+    popover.panel_window_hidden(app)
+    assert app.panel_picker is None
+    app.popover.removeChildWindow_.assert_called_once_with(window)
+    app.popover.makeKeyAndOrderFront_.assert_not_called()
+    view.teardown.assert_called_once_with()
+    window.close.assert_called_once_with()
+
+
+def test_mac_picker_closes_on_outside_click_without_taking_focus_back() -> None:
+    from menubar import panel_picker
+
+    app = SimpleNamespace(
+        active_panel=SimpleNamespace(id="classic"),
+        gallery_state=Mock(),
+        popover=Mock(),
+        _set_active_panel_id=Mock(),
+    )
+    picker = app.panel_picker = panel_picker.PanelPicker(app)
+    picker.view = Mock()
+    picker.window = Mock()
+    picker.window.isKeyWindow.return_value = False
+    picker.click_monitor = None
+    picker.attached = True
+    picker.handle_message('{"action":"gallery_close"}', picker.view)
+    assert app.panel_picker is None
+    picker.window.close.assert_called_once_with()
+    app.gallery_state.show.assert_called_once_with("classic")
+    app.popover.makeKeyAndOrderFront_.assert_not_called()
+
+
+def test_mac_picker_does_not_attach_error_view(monkeypatch: pytest.MonkeyPatch) -> None:
+    from menubar import panel_picker
+    from panels.web_panel import ErrorPanelView
+
+    app = SimpleNamespace(
+        panel_picker=None,
+        gallery_state=Mock(),
+        popover=Mock(),
+        _panel_window_is_visible=lambda: True,
+    )
+    monkeypatch.setattr(
+        panel_picker.PickerPanel,
+        "build_view",
+        Mock(return_value=Mock(spec=ErrorPanelView)),
+    )
+    panel_picker.open_picker(app, None)
+    assert app.panel_picker is None
+    app.popover.addChildWindow_ordered_.assert_not_called()
+    app.gallery_state.show.assert_not_called()

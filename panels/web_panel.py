@@ -24,9 +24,7 @@ from menubar.prefs import (
     _save_quota_card_order,
     _valid_quota_card_order,
 )
-from panels.dynamic_height import clamp_content_height, inject_content_height_script
-from panels.gallery import gallery_init_script, handle_gallery_message
-from panels.gallery_state import GalleryState
+from panels.dynamic_height import inject_content_height_script
 from panels.payload import (
     _data_uri,
     _load_panel_html,
@@ -165,11 +163,12 @@ class UsageScriptBridge(NSObject):
         return self
 
     def userContentController_didReceiveScriptMessage_(self, controller: Any, message: Any) -> None:
+        if not message.frameInfo().isMainFrame():
+            return
         action = str(message.body())
-        gallery = getattr(self.web_view, "_gallery_state", None)
-        main_frame = message.frameInfo().isMainFrame()
-        if not main_frame or gallery is not None:
-            self._handle_gallery_or_subframe(action, main_frame, gallery)
+        handler = getattr(self.web_view, "handle_script_message", None)
+        if handler is not None:
+            handler(action)
             return
         # New parametric actions arrive as a JSON string (e.g.
         # {"action":"install_role","roleId":"contract-review"}). Plain fixed-string
@@ -253,52 +252,6 @@ class UsageScriptBridge(NSObject):
         elif action == "uninstall_statusline":
             self.delegate.uninstallStatusline_(None)
 
-    @objc.python_method  # type: ignore[untyped-decorator]
-    def _handle_gallery_or_subframe(
-        self, raw: str, main_frame: bool, gallery: GalleryState | None
-    ) -> None:
-        if (
-            gallery is None
-            or self.web_view is not self.delegate.popover_controller.currentContentView()
-        ):
-            return
-        try:
-            message = json.loads(raw)
-        except ValueError:
-            return
-        if not isinstance(message, dict):
-            return
-        if not main_frame:
-            if message.get("action") == "content_height":
-                height = clamp_content_height(message.get("height"))
-                if height is not None:
-                    self.web_view.evaluateJavaScript_completionHandler_(
-                        _preview_height_script(height), None
-                    )
-            return
-        if message.get("action") == "content_height":
-            self.delegate.panelContentHeight_forView_(message.get("height"), self.web_view)
-            return
-        handle_gallery_message(
-            message,
-            gallery,
-            send=lambda script: self.web_view.evaluateJavaScript_completionHandler_(script, None),
-            update=self.web_view.sendGalleryInit,
-            apply=self.delegate._set_active_panel_id,
-            close=self.delegate.popover_controller.closeGallery,
-        )
-
-
-def _preview_height_script(height: float) -> str:
-    # Also deliver with the preview as source for listeners that check event.source.
-    data = f"{{usagePanelHeight: {height}}}"
-    return (
-        f'window.postMessage({data}, "*");'
-        'var previewFrame = document.querySelector("iframe");'
-        'if (previewFrame) window.dispatchEvent(new MessageEvent("message", '
-        f"{{data: {data}, source: previewFrame.contentWindow}}));"
-    )
-
 
 class WebPanelView(WKWebView):
     delegate_ref = objc.ivar()
@@ -313,8 +266,6 @@ class WebPanelView(WKWebView):
     _injection_reload_count = objc.ivar()
     _html = objc.ivar()
     _first_paint_done = objc.ivar()
-    _gallery_state = objc.ivar()
-    _gallery_language = objc.ivar()
 
     def initWithFrame_configuration_delegate_(
         self,
@@ -337,8 +288,6 @@ class WebPanelView(WKWebView):
         self._injection_reload_count = 0
         self._html = None
         self._first_paint_done = False
-        self._gallery_state = None
-        self._gallery_language = None
         self.setNavigationDelegate_(self)
         self.setValue_forKey_(False, "drawsBackground")
         self.setWantsLayer_(True)
@@ -350,7 +299,6 @@ class WebPanelView(WKWebView):
 
     def webView_didFinishNavigation_(self, web_view: Any, navigation: Any) -> None:
         self._ready = True
-        self.sendGalleryInit()
         if self._pending is not None:
             payload = self._pending
             self._pending = None
@@ -387,23 +335,11 @@ class WebPanelView(WKWebView):
     def setBridge_(self, bridge: Any) -> None:
         self.bridge = bridge
 
-    def sendGalleryInit(self) -> None:
-        if self._gallery_state is None or not self._ready:
-            return
-        delegate = self.delegate_ref
-        self._gallery_language = delegate.language
-        script = gallery_init_script(
-            self._gallery_state, delegate.active_panel.id, delegate.language
-        )
-        self.evaluateJavaScript_completionHandler_(script, None)
-
     def injectState_(self, payload: dict[str, object]) -> None:
         self._last_payload = payload
         if not self._ready:
             self._pending = payload
             return
-        if self._gallery_state is not None and self._gallery_language != self.delegate_ref.language:
-            self.sendGalleryInit()
         encoded = _new_state_payload(self, payload)
         if encoded is None:
             return
@@ -428,10 +364,6 @@ class WebPanelView(WKWebView):
         if controller is not None:
             controller.removeScriptMessageHandlerForName_("usage")
         self.setNavigationDelegate_(None)
-        if self._gallery_state is not None:
-            NSObject.cancelPreviousPerformRequestsWithTarget_(self)
-            self.stopLoading()
-            self._gallery_state = None
         self.bridge = None
         self.delegate_ref = None
         self.user_content_controller = None
@@ -478,6 +410,9 @@ class ErrorPanelView(NSView):
 
 
 class HTMLPanel:
+    web_view_class: type[WebPanelView] | None = None
+    window_drag = True
+
     id: str
     i18n_key: str
     html_filename: str
@@ -527,7 +462,7 @@ class HTMLPanel:
         self.dynamic_height = dynamic_height
         self._content_height_reports_available = False
 
-    def build_view(self, delegate: Any, *, gallery: GalleryState | None = None) -> NSView:
+    def build_view(self, delegate: Any) -> NSView:
         try:
             if WKUserContentController is None or WKWebViewConfiguration is None:
                 raise RuntimeError("pyobjc-framework-WebKit is unavailable")
@@ -535,12 +470,13 @@ class HTMLPanel:
             html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
             if self.dynamic_height:
                 html = inject_content_height_script(html)
-            if gallery is None:
+            if self.window_drag:
                 html = inject_window_drag_script(html)
             configuration = WKWebViewConfiguration.alloc().init()
             controller = WKUserContentController.alloc().init()
             configuration.setUserContentController_(controller)
-            web_view = WebPanelView.alloc().initWithFrame_configuration_delegate_(
+            view_class = self.web_view_class or WebPanelView
+            web_view = view_class.alloc().initWithFrame_configuration_delegate_(
                 NSMakeRect(0, 0, self.width, self.height),
                 configuration,
                 delegate,
@@ -548,7 +484,6 @@ class HTMLPanel:
             bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, web_view)
             web_view.setBridge_(bridge)
             controller.addScriptMessageHandler_name_(bridge, "usage")
-            web_view._gallery_state = gallery
             web_view._html = html
             web_view.loadHTMLString_baseURL_(html, _PANEL_BASE_URL)
             web_view.performSelector_withObject_afterDelay_("renderTimeoutElapsed:", None, 4.0)
