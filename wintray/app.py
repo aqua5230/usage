@@ -979,6 +979,8 @@ class _WindowsTrayController:
         self.window: Any = None
         self.visible = False
         self._positioned_this_show = False
+        self._pre_clamp_anchor: tuple[int, int] | None = None
+        self._placed_position: tuple[int, int] | None = None
         self.stopping = threading.Event()
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
@@ -1474,6 +1476,9 @@ class _WindowsTrayController:
             anchor = None
         elif self._positioned_this_show:
             anchor = self._current_window_position() or self._saved_window_position()
+            # Keep the desired anchor so a temporary clamp does not cause drift.
+            if self._pre_clamp_anchor is not None and anchor == self._placed_position:
+                anchor = self._pre_clamp_anchor
         else:
             anchor = self._saved_window_position()
         work_area = (
@@ -1543,6 +1548,8 @@ class _WindowsTrayController:
             else self._default_window_position(work_area, width, height)
         )
         x, y = self._clamp_window_position(position, work_area, width, height)
+        self._pre_clamp_anchor = position
+        self._placed_position = (x, y)
         logger.debug(
             "Panel placement work_area=%s content_scale=%s display_scale=%s "
             "natural_height=%s fit_scale=%s x=%s y=%s width=%s height=%s",
@@ -1642,6 +1649,15 @@ class _WindowsTrayController:
         position = self._physical_window_position()
         if position is None:
             return
+        if (
+            self._pre_clamp_anchor is not None
+            and self._current_window_position() == self._placed_position
+        ):
+            scale = self._content_scale() or 1.0
+            position = (
+                int(round(self._pre_clamp_anchor[0] * scale)),
+                int(round(self._pre_clamp_anchor[1] * scale)),
+            )
         preferences = _load_preferences()
         preferences["usage.windowPosition"] = {"x": position[0], "y": position[1]}
         _save_preferences(preferences)
