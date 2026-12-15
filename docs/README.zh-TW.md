@@ -75,7 +75,7 @@ uvx usage-cli
 
 同一顆按鈕在你裝了 Antigravity CLI 與 Grok CLI 時，也會一併幫它們設定狀態列；沒裝的話什麼都不會寫入。你自己在那邊設定過的狀態列會先備份起來，關掉開關時還原。開關在「⚙ 設定 → Claude Code → 狀態列同步額度」；關掉後 Claude 額度就不會再更新。
 
-在 macOS 和 Windows 上用 Codex 0.172 以上時，這個開關也會讓 usage 成為 Codex 的狀態列提供者：Codex 底部會顯示跟 Claude Code 一樣的額度、會話時長、模型、快取與對話窗。Codex 只給提供者一行，所以兩行併成一行。這會打開 Codex 的實驗功能「Custom status line」。你在 Codex 的 `/statusline` 改選別的提供者或預設狀態列，usage 就不會再動它。
+在 macOS 和 Windows 上用 Codex 0.172 以上時，這個開關也會讓 usage 成為 Codex 的狀態列提供者：Codex 底部會顯示跟 Claude Code 一樣的額度、會話時長、模型、快取與對話窗。Codex 只給提供者一行，所以兩行併成一行。Codex 0.174 起改成左右兩邊排，對話窗警告、用完的額度窗口和新版提示會變成有底色的小標籤。這會打開 Codex 的實驗功能「Custom status line」。你在 Codex 的 `/statusline` 改選別的提供者或預設狀態列，usage 就不會再動它。
 
 設定完成後，Claude Code 視窗底部會出現這樣的狀態列：
 
@@ -150,6 +150,7 @@ uvx usage-cli
 - **Claude 對話：** 等你回覆權限確認或 MCP 輸入的對話會標黃色。
 - **對話通知：** 別的 Claude 對話完成或開始等你時，會跳出開頭寫著專案名稱的通知。
 - **最新回覆：** 每個對話列的第二行會顯示最新回覆。
+- **快取倒數：** 閒著或等你的對話會顯示快取還熱多久（例如「快取 3:42」），最後一分鐘變黃色，過期顯示「快取已冷」。
 - **背景工作：** 包含 Claude 用 Agent 工具開的子代理，以及它們的狀態。
 
 **開啟方式**
