@@ -445,6 +445,36 @@ def test_idle_hook_switches_to_newer_same_org_desktop_quota(
     assert cli is not None and (cli.five_hour_pct, cli.seven_day_pct) == (55, 8)
 
 
+def test_partial_desktop_quota_preserves_missing_window_from_fallback(
+    sources: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Desktop reports only 5-hour quota; weekly window must carry over from cache.
+    _write_cache(sources, age=300, org="org-a")
+    quota_fh_only = claude_desktop.DesktopQuota(55, None, NOW - 60, None, None, org="org-a")
+    monkeypatch.setattr(claude_desktop, "load_desktop_quota", lambda _now, _org: quota_fh_only)
+
+    snapshot = _snapshot("claude-desktop")
+    assert (snapshot.current_percent, snapshot.current_reset_at) == (55, None)
+    assert (snapshot.weekly_percent, snapshot.weekly_reset_at) == (33, WEEKLY_RESET)
+    cli = rate_limits.load_rate_limits()
+    assert cli is not None and (cli.five_hour_pct, cli.seven_day_pct) == (55, 33)
+
+    # Desktop reports only weekly quota while hook is newer than cache; 5-hour comes from hook.
+    _write_hook(sources, age=10 * 60)
+    _write_cache(sources, age=None, org="org-a")
+    quota_wk_only = claude_desktop.DesktopQuota(None, 8, NOW - 60, None, WEEKLY_RESET, org="org-a")
+    monkeypatch.setattr(claude_desktop, "load_desktop_quota", lambda _now, _org: quota_wk_only)
+
+    override = _snapshot("claude-desktop")
+    assert (override.current_percent, override.current_reset_at) == (12, FIVE_RESET)
+    assert (override.weekly_percent, override.weekly_reset_at) == (8, WEEKLY_RESET)
+    cli_override = rate_limits.load_rate_limits()
+    assert cli_override is not None and (
+        cli_override.five_hour_pct,
+        cli_override.seven_day_pct,
+    ) == (12, 8)
+
+
 @pytest.mark.parametrize(
     ("desktop_age", "desktop_org", "signed_in_org"),
     [
@@ -500,6 +530,32 @@ def test_newest_eligible_quota_wins_in_app_and_cli(
     _write_hook(sources, age=600 if cached_age is None else 1200)
     _write_cache(sources, age=cached_age, org="org-a")
     _desktop(monkeypatch, age=desktop_age)
+    assert _snapshot(source).current_percent == percent
+    cli = rate_limits.load_rate_limits()
+    assert cli is not None and cli.five_hour_pct == percent
+
+
+@pytest.mark.parametrize(
+    ("cached_age", "desktop_age", "desktop_org", "source", "percent"),
+    [
+        (14 * 86_400, 300, "org-a", "claude-desktop", 55),
+        (14 * 86_400, 300, "org-b", "claude-json", 22),
+        (300, 14 * 86_400, "org-a", "claude-json", 22),
+        (60, 30, "org-a", "claude-json", 22),
+    ],
+)
+def test_desktop_only_user_sees_desktop_over_stale_cache(
+    sources: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cached_age: float,
+    desktop_age: float,
+    desktop_org: str,
+    source: str,
+    percent: int,
+) -> None:
+    # #524: Claude Code in the desktop app writes no hook file and leaves ~/.claude.json stale.
+    _write_cache(sources, age=cached_age, org="org-a")
+    _desktop(monkeypatch, age=desktop_age, org=desktop_org)
     assert _snapshot(source).current_percent == percent
     cli = rate_limits.load_rate_limits()
     assert cli is not None and cli.five_hour_pct == percent

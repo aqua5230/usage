@@ -253,7 +253,13 @@ def open_notification_settings(app: Any) -> None:
     )
 
 
-def _send_quota_message(identifier: str, kind: str, title: str, body: str) -> None:
+def _send_quota_message(
+    identifier: str,
+    kind: str,
+    title: str,
+    body: str,
+    on_result: reset_notifications.DeliveryResult | None = None,
+) -> None:
     center, _ = user_notification_center()
     content_cls, request_cls, sound_cls = user_notification_classes()
     content = content_cls.alloc().init()
@@ -263,6 +269,8 @@ def _send_quota_message(identifier: str, kind: str, title: str, body: str) -> No
     request = request_cls.requestWithIdentifier_content_trigger_(identifier, content, None)
 
     def completed(error: Any) -> None:
+        if on_result is not None:
+            on_result(error is None)
         if error is not None and os.environ.get("USAGE_DEBUG") == "1":
             logger.warning("send quota notification failed: %s", error)
 
@@ -294,10 +302,10 @@ def send_quota_notification(language: str, event: NotificationEvent, state: Popo
 def deliver_reset_notifications(
     language: str, notices: Sequence[reset_notifications.ResetNotice]
 ) -> None:
-    def send(title: str, body: str) -> None:
-        _send_quota_message(f"usage.reset.{time.time_ns()}", "restored", title, body)
+    def send(title: str, body: str, completed: reset_notifications.DeliveryResult) -> None:
+        _send_quota_message(f"usage.reset.{time.time_ns()}", "restored", title, body, completed)
 
-    reset_notifications.deliver(notices, language, send)
+    reset_notifications.deliver_with_result(notices, language, send)
 
 
 def send_simple_notification(title: str, body: str) -> None:

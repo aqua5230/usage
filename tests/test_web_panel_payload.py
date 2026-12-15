@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
+from unittest.mock import Mock
 
 import pytest
 
@@ -84,6 +85,9 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
             "titleNoteCompact": "",
             "titleNoteWarning": False,
             "titleNoteStandalone": False,
+            "resetNote": "",
+            "resetNoteCompact": "",
+            "resetNextText": "",
         },
         "weekly": {
             "percent": 50.0,
@@ -101,6 +105,9 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
             "titleNoteCompact": "",
             "titleNoteWarning": False,
             "titleNoteStandalone": False,
+            "resetNote": "",
+            "resetNoteCompact": "",
+            "resetNextText": "",
         },
         "groupName": "GEMINI MODELS",
         "groupSwitchable": False,
@@ -153,6 +160,9 @@ def test_state_payload_includes_available_grok_card_data() -> None:
         "titleNoteCompact",
         "titleNoteWarning",
         "titleNoteStandalone",
+        "resetNote",
+        "resetNoteCompact",
+        "resetNextText",
     }
 
 
@@ -267,6 +277,12 @@ def test_state_payload_includes_stale_grok_card_data() -> None:
     assert grok_payload["stale"] == {"ageText": "about 3 hours ago"}
 
 
+def _script_message(body: str, *, main_frame: bool = True) -> SimpleNamespace:
+    return SimpleNamespace(
+        body=lambda: body, frameInfo=lambda: SimpleNamespace(isMainFrame=lambda: main_frame)
+    )
+
+
 def test_bridge_saves_valid_card_order_and_ignores_invalid_input(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -276,9 +292,7 @@ def test_bridge_saves_valid_card_order_and_ignores_invalid_input(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(
-            body=lambda: '{"action":"set_card_order","order":["agy","claude","codex"]}'
-        ),
+        _script_message('{"action":"set_card_order","order":["agy","claude","codex"]}'),
     )
 
     assert prefs._load_preferences()["quota_card_order"] == [
@@ -291,9 +305,7 @@ def test_bridge_saves_valid_card_order_and_ignores_invalid_input(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(
-            body=lambda: '{"action":"set_card_order","order":["agy","claude","claude"]}'
-        ),
+        _script_message('{"action":"set_card_order","order":["agy","claude","claude"]}'),
     )
 
     assert prefs._load_preferences()["quota_card_order"] == [
@@ -314,13 +326,13 @@ def test_bridge_saves_valid_panel_flavor_and_ignores_invalid_input(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_panel_flavor","flavor":"macchiato"}'),
+        _script_message('{"action":"set_panel_flavor","flavor":"macchiato"}'),
     )
     assert prefs._load_preferences()["panel_flavor"] == "macchiato"
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_panel_flavor","flavor":"latte "}'),
+        _script_message('{"action":"set_panel_flavor","flavor":"latte "}'),
     )
     assert prefs._load_preferences()["panel_flavor"] == "macchiato"
 
@@ -351,7 +363,7 @@ def test_bridge_switches_agy_from_cached_quota(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_agy_quota_group","group":"claude_gpt"}'),
+        _script_message('{"action":"set_agy_quota_group","group":"claude_gpt"}'),
     )
 
     assert prefs._load_preferences()["agy_quota_group"] == "claude_gpt"
@@ -363,7 +375,7 @@ def test_bridge_switches_agy_from_cached_quota(
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"set_agy_quota_group","group":"CLAUDE"}'),
+        _script_message('{"action":"set_agy_quota_group","group":"CLAUDE"}'),
     )
     assert prefs._load_preferences()["agy_quota_group"] == "claude_gpt"
     assert painted == [state]
@@ -381,7 +393,7 @@ def test_bridge_forwards_measured_content_height() -> None:
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"content_height","height":612.5}'),
+        _script_message('{"action":"content_height","height":612.5}'),
     )
 
     assert calls == [(612.5, web_view)]
@@ -397,7 +409,7 @@ def test_bridge_forwards_window_drag() -> None:
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"begin_window_drag"}'),
+        _script_message('{"action":"begin_window_drag"}'),
     )
 
     assert calls == [web_view]
@@ -452,12 +464,8 @@ def test_bridge_switch_updates_argon_weekly_only(
         popover_controller=SimpleNamespace(setState_=lambda _state: None),
     )
     for group, expected in [("argon", True), ("gemini", False)]:
-        bridge.userContentController_didReceiveScriptMessage_(
-            None,
-            SimpleNamespace(
-                body=lambda group=group: '{"action":"set_agy_quota_group","group":"' + group + '"}'
-            ),
-        )
+        message = json.dumps({"action": "set_agy_quota_group", "group": group})
+        bridge.userContentController_didReceiveScriptMessage_(None, _script_message(message))
         assert state.agy_weekly_only is expected
         assert cast(dict[str, object], _state_payload(state)["agy"])["weeklyOnly"] is expected
 
@@ -489,7 +497,7 @@ def test_bridge_hands_share_pal_card_to_the_share_module(monkeypatch: pytest.Mon
 
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"share_pal_card","target":"copy","name":"zapi"}'),
+        _script_message('{"action":"share_pal_card","target":"copy","name":"zapi"}'),
     )
 
     assert calls == [{"action": "share_pal_card", "target": "copy", "name": "zapi"}]
@@ -514,7 +522,7 @@ def test_bridge_tells_the_page_whether_saving_succeeded(
     bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(None, view)
     bridge.userContentController_didReceiveScriptMessage_(
         None,
-        SimpleNamespace(body=lambda: '{"action":"share_pal_card","target":"save","requestId":42}'),
+        _script_message('{"action":"share_pal_card","target":"save","requestId":42}'),
     )
     assert len(scripts) == 1
     assert scripts[0].startswith("window.usageShareCardResult?.(")
@@ -522,3 +530,196 @@ def test_bridge_tells_the_page_whether_saving_succeeded(
         "requestId": 42,
         "success": success is True,
     }
+
+
+def test_mac_bridge_ignores_subframes_in_panel_and_picker() -> None:
+    events: list[str] = []
+    delegate = SimpleNamespace(refreshNow_=lambda _sender: events.append("refresh"))
+    bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, None)
+    bridge.userContentController_didReceiveScriptMessage_(
+        None, _script_message("refresh", main_frame=False)
+    )
+    bridge.web_view = SimpleNamespace(handle_script_message=events.append)
+    for raw in (
+        '{"action":"content_height","height":540}',
+        '{"action":"picker_apply","panel_id":"phoenix"}',
+        '{"action":"picker_close"}',
+    ):
+        bridge.userContentController_didReceiveScriptMessage_(
+            None, _script_message(raw, main_frame=False)
+        )
+    assert not events
+    bridge.userContentController_didReceiveScriptMessage_(None, _script_message("picker"))
+    assert events == ["picker"]
+
+
+def test_mac_picker_switches_updates_language_and_closes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from menubar import language, panel_picker
+    from panels.picker_state import SEEN_KEY, PickerState
+
+    state = PickerState("classic")
+
+    events: list[object] = []
+    scripts: list[str] = []
+    app = SimpleNamespace(
+        picker_state=state,
+        active_panel=SimpleNamespace(id="classic"),
+        language="en",
+        _panel_window_is_visible=lambda: True,
+    )
+    picker = panel_picker.PanelPicker(app)
+    app.panel_picker = picker
+    app.popover = SimpleNamespace(
+        isVisible=lambda: True,
+        removeChildWindow_=lambda window: events.append(("remove", window)),
+        makeKeyAndOrderFront_=lambda _sender: events.append("focus panel"),
+    )
+    view = SimpleNamespace(
+        _ready=True,
+        teardown=lambda: events.append("teardown"),
+        evaluateJavaScript_completionHandler_=lambda script, _callback: scripts.append(script),
+    )
+    picker.view = cast(panel_picker.PickerWebView, view)
+    picker.window = SimpleNamespace(
+        isKeyWindow=lambda: True,
+        close=lambda: events.append("close"),
+    )
+    picker.click_monitor = None
+    picker.attached = True
+    monkeypatch.setattr(picker, "reposition", lambda: events.append(picker.height))
+
+    def set_panel(panel_id: str) -> None:
+        events.append(panel_id)
+        app.active_panel.id = panel_id
+        state.mark_seen(panel_id)
+        panel_picker.update_picker(app)
+
+    app._set_active_panel_id = set_panel
+
+    def post(action: str, **data: object) -> None:
+        picker.handle_message(json.dumps({"action": action, **data}), picker.view)
+
+    post("content_height", height=540)
+    post("content_height", height="unsafe")
+    post("quit", panel_id="phoenix")
+    post("picker_apply", panel_id="unknown")
+    post("picker_apply", panel_id="christmas_eve")
+    assert events == [540.0, "christmas_eve"]
+    assert set(prefs._load_preferences()[SEEN_KEY]) == {"classic", "christmas_eve"}
+    assert scripts[-1].startswith("window.usagePickerInit?.(")
+
+    app._mark_switch_menu_action = Mock()
+    monkeypatch.setattr(
+        language, "apply_choice", lambda delegate, choice: setattr(delegate, "language", choice)
+    )
+    menubar.AppDelegate.selectLanguage_(
+        cast(menubar.AppDelegate, app), SimpleNamespace(representedObject=lambda: "ja")
+    )
+    data = json.loads(scripts[-1].split("(", 1)[1][:-1])
+    assert (data["current"], data["language"]) == ("christmas_eve", "ja")
+    assert not next(panel["isNew"] for panel in data["panels"] if panel["id"] == "christmas_eve")
+
+    post("picker_close")
+    assert app.panel_picker is None
+    assert events[-4:] == [("remove", picker.window), "teardown", "close", "focus panel"]
+    post("picker_apply", panel_id="phoenix")
+    assert app.active_panel.id == "christmas_eve"
+
+
+def test_mac_picker_attaches_once_and_detaches_when_panel_hides(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from AppKit import NSMakeRect, NSWindowAbove
+
+    from menubar import panel_picker, popover
+    from panels.picker_state import PickerState
+
+    app = SimpleNamespace(
+        panel_picker=None,
+        active_panel=SimpleNamespace(id="classic"),
+        picker_state=PickerState("classic"),
+        popover_controller=Mock(),
+        _panel_window_is_visible=Mock(side_effect=[False, True]),
+        togglePopover_=Mock(),
+        popover=Mock(),
+    )
+    app.popover.screen().visibleFrame.return_value = NSMakeRect(0, 0, 1000, 900)
+    app.popover.frame.return_value = NSMakeRect(300, 400, 364, 400)
+    view = Mock()
+    window = Mock()
+    view.frame.return_value = window.frame.return_value = NSMakeRect(0, 0, 172, 360)
+    build = Mock(return_value=view)
+    monkeypatch.setattr(panel_picker.PickerPanel, "build_view", build)
+    window_type = Mock()
+    window_type.alloc().initWithContentRect_.return_value = window
+    monkeypatch.setattr(panel_picker, "PickerWindow", window_type)
+
+    panel_picker.open_picker(app, "menu")
+    app.popover.addChildWindow_ordered_.assert_not_called()
+    app.panel_picker.handle_message('{"action":"content_height","height":500}', view)
+    panel_picker.open_picker(app, "menu")
+    app.togglePopover_.assert_called_once_with("menu")
+    build.assert_called_once_with(app.panel_picker)
+    app.popover.addChildWindow_ordered_.assert_called_once_with(window, NSWindowAbove)
+    assert window.setFrame_display_.call_args.args == (NSMakeRect(120, 300, 172, 500), True)
+    window.makeFirstResponder_.assert_called_once_with(view)
+    assert window.makeKeyAndOrderFront_.call_count == 2
+
+    def resize_main_panel(_size: object) -> None:
+        app.popover.frame.return_value = NSMakeRect(300, 250, 364, 550)
+        window.frame.return_value = NSMakeRect(120, 150, 172, 500)
+
+    window.setFrame_display_.reset_mock()
+    app.popover.setContentSizeKeepingTopLeft_.side_effect = resize_main_panel
+    popover.resize_panel_window(app, object(), restored=False)
+    window.setFrame_display_.assert_called_once_with(NSMakeRect(120, 300, 172, 500), True)
+
+    popover.panel_window_hidden(app)
+    assert app.panel_picker is None
+    app.popover.removeChildWindow_.assert_called_once_with(window)
+    app.popover.makeKeyAndOrderFront_.assert_not_called()
+    view.teardown.assert_called_once_with()
+    window.close.assert_called_once_with()
+
+
+def test_mac_picker_closes_on_outside_click_without_taking_focus_back() -> None:
+    from menubar import panel_picker
+
+    app = SimpleNamespace(
+        active_panel=SimpleNamespace(id="classic"),
+        picker_state=Mock(),
+        popover=Mock(),
+        _set_active_panel_id=Mock(),
+    )
+    picker = app.panel_picker = panel_picker.PanelPicker(app)
+    picker.view = Mock()
+    picker.window = Mock()
+    picker.window.isKeyWindow.return_value = False
+    picker.click_monitor = None
+    picker.attached = True
+    picker.handle_message('{"action":"picker_close"}', picker.view)
+    assert app.panel_picker is None
+    picker.window.close.assert_called_once_with()
+    app.popover.makeKeyAndOrderFront_.assert_not_called()
+
+
+def test_mac_picker_does_not_attach_error_view(monkeypatch: pytest.MonkeyPatch) -> None:
+    from menubar import panel_picker
+    from panels.web_panel import ErrorPanelView
+
+    app = SimpleNamespace(
+        panel_picker=None,
+        picker_state=Mock(),
+        popover=Mock(),
+        _panel_window_is_visible=lambda: True,
+    )
+    monkeypatch.setattr(
+        panel_picker.PickerPanel,
+        "build_view",
+        Mock(return_value=Mock(spec=ErrorPanelView)),
+    )
+    panel_picker.open_picker(app, None)
+    assert app.panel_picker is None
+    app.popover.addChildWindow_ordered_.assert_not_called()

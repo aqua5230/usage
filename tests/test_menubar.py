@@ -726,23 +726,39 @@ def test_language_override_disables_macos_language_menu(
     assert saved_lang() == "ko"
 
 
+def test_macos_language_choice_refreshes_terse_sidecar(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.delenv("TT_LANG", raising=False)
+    calls: list[str] = []
+    monkeypatch.setattr(session_hooks, "refresh_terse_sidecar", lambda: calls.append("refresh"))
+    app = SimpleNamespace(
+        language="en",
+        latest_state=SimpleNamespace(language="en"),
+        _inject_web_language=lambda _language: None,
+        _refresh=lambda **_kwargs: None,
+    )
+
+    menubar_language.apply_choice(app, "ja")
+
+    assert calls == ["refresh"]
+
+
 @pytest.mark.parametrize("quota_enabled", [True, False])
 def test_switch_panel_menu_contains_update_items(
     monkeypatch: pytest.MonkeyPatch, quota_enabled: bool
 ) -> None:
     monkeypatch.delenv("USAGE_LANG", raising=False)
     monkeypatch.delenv("TT_LANG", raising=False)
+    # The delegate reads the active panel from NSUserDefaults; keep the test off the real one.
+    monkeypatch.setattr(menubar, "load_active_panel_id", lambda: "classic")
     delegate = menubar.AppDelegate.alloc().initWithMock_interval_(True, 60)
     delegate.language = "en"
-    delegate.active_panel = SimpleNamespace(id="classic")
-    panels = [
-        SimpleNamespace(id="classic", i18n_key="panel_default_name"),
-        SimpleNamespace(id="matrix", i18n_key="panel_matrix"),
-    ]
 
     monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
     monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
-    monkeypatch.setattr("panels.all_panels", lambda: panels)
     monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
     monkeypatch.setattr(
         menubar_prefs,
@@ -756,7 +772,6 @@ def test_switch_panel_menu_contains_update_items(
 
     (
         main_menu,
-        panel_submenu,
         hide_submenu,
         language_submenu,
         notification_submenu,
@@ -772,11 +787,10 @@ def test_switch_panel_menu_contains_update_items(
     assert blog_item.title == "Blog"
     assert blog_item.action == "openBlog:"
 
-    # Panel themes are collapsed into a submenu, not listed inline on the main menu.
-    assert "Default" not in main_titles
-    assert [item.title for item in panel_submenu.items] == ["Default", "Matrix"]
-    parent = next(item for item in main_menu.items if item.submenu is panel_submenu)
-    assert parent.submenu is panel_submenu
+    (picker_item,) = [item for item in main_menu.items if item.title.startswith("Switch Panel")]
+    assert picker_item.title == "Switch Panel…  2 new"
+    assert picker_item.action == "openPanelPicker:"
+    assert picker_item.submenu is None
 
     # Provider hide toggles are collapsed into one "Hide Sections" submenu, with
     # the checkmark reflecting the stored preference.
@@ -841,7 +855,7 @@ def test_switch_panel_menu_contains_update_items(
     assert butler.indentation == 0
     assert butler.tooltip
     terse = next(item for item in main_menu.items if item.action == "toggleTerseMode:")
-    assert terse.title == "Token Saver"
+    assert terse.title == "Clear Replies"
     assert terse.tooltip
     assert beginner.action == "toggleClaudeBeginner:"
     assert beginner.tooltip == _t("en", "claude_beginner_tooltip")
@@ -1645,6 +1659,7 @@ def test_js_reported_content_height_does_not_invalidate_webview_measurement(
         syncPanelFrames=lambda: None,
     )
     monkeypatch.setattr(menubar, "_popover_size", lambda state, panel: object())
+    monkeypatch.setattr(panel_window_state, "save_panel_content_height", lambda *_: None)
 
     delegate.panelContentHeight_forView_(456.0, view)
 

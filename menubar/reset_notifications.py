@@ -51,6 +51,10 @@ class CreditExpiryNotice:
 
 
 type ResetNotice = EarlyResetNotice | CreditExpiryNotice
+type _NoticeKey = str | tuple[str, float]
+type DeliveryResult = Callable[[bool], None]
+_in_flight: set[_NoticeKey] = set()
+_unsaved_results: dict[_NoticeKey, tuple[ResetNotice, bool]] = {}
 
 
 @dataclass(slots=True)
@@ -107,10 +111,9 @@ def collect_credit_expiry(
     if not expiring:
         return
     _, sent = _load_sent()
-    earliest = min(credit.expires_at for credit in available)
     for credit in sorted(expiring, key=lambda credit: credit.expires_at):
         if credit.id is not None and credit.id not in sent:
-            notices.items.append(CreditExpiryNotice(credit.id, earliest, len(available)))
+            notices.items.append(CreditExpiryNotice(credit.id, credit.expires_at, len(available)))
             break
 
 
@@ -123,6 +126,8 @@ def _message(language: str, notice: ResetNotice) -> tuple[str, str]:
             _t(language, "notif_credit_expiring_body", n=notice.count, date=date),
         )
     provider, _, group = notice.window_key.partition(":")
+    if provider != "agy":
+        group = ""
     tool = {"claude": "Claude", "codex": "Codex", "agy": "Antigravity"}[provider]
     scope = _t(language, "weekly_label")
     pct = (
@@ -168,7 +173,7 @@ def _read_sent() -> tuple[dict[str, list[float]], list[str]] | str:
     return "invalid-payload"
 
 
-def _load_sent_locked() -> tuple[dict[str, list[float]], list[str]]:
+def _read_valid_sent() -> tuple[dict[str, list[float]], list[str]]:
     saved = _read_sent()
     if isinstance(saved, str):
         saved = _read_sent()
@@ -178,33 +183,89 @@ def _load_sent_locked() -> tuple[dict[str, list[float]], list[str]]:
     return saved
 
 
+def _save_sent(windows: dict[str, list[float]], credit_ids: list[str]) -> bool:
+    return write_atomic_json(
+        STATE_PATH,
+        {"schema_version": _SCHEMA_VERSION, "windows": windows, "credit_ids": credit_ids},
+    )
+
+
+def _load_sent_locked() -> tuple[dict[str, list[float]], list[str]]:
+    windows, credit_ids = _read_valid_sent()
+    if _unsaved_results:
+        for notice, accepted in _unsaved_results.values():
+            if isinstance(notice, EarlyResetNotice):
+                sent = windows.get(notice.window_key, [])
+                if accepted and notice.detected_at not in sent:
+                    sent.append(notice.detected_at)
+                    windows[notice.window_key] = sent
+                elif not accepted and notice.detected_at in sent:
+                    sent.remove(notice.detected_at)
+                    if not sent:
+                        del windows[notice.window_key]
+            elif accepted and notice.credit_id not in credit_ids:
+                credit_ids.append(notice.credit_id)
+            elif not accepted and notice.credit_id in credit_ids:
+                credit_ids.remove(notice.credit_id)
+        if _save_sent(windows, credit_ids):
+            _unsaved_results.clear()
+    return windows, credit_ids
+
+
 def _load_sent() -> tuple[dict[str, list[float]], list[str]]:
     with _state_lock:
         return _load_sent_locked()
 
 
-def _record_sent(notice: ResetNotice) -> bool:
+def _reserve(notice: ResetNotice) -> DeliveryResult | None:
     with _state_lock:
         windows, credit_ids = _load_sent_locked()
         if isinstance(notice, EarlyResetNotice):
-            sent = windows.setdefault(notice.window_key, [])
-            if notice.detected_at in sent:
-                return False
-            sent.append(notice.detected_at)
+            key: _NoticeKey = (notice.window_key, notice.detected_at)
+            already_sent = notice.detected_at in windows.get(notice.window_key, ())
         else:
-            if notice.credit_id in credit_ids:
-                return False
-            credit_ids.append(notice.credit_id)
-        if not write_atomic_json(
-            STATE_PATH,
-            {"schema_version": _SCHEMA_VERSION, "windows": windows, "credit_ids": credit_ids},
-        ):
+            key = notice.credit_id
+            already_sent = notice.credit_id in credit_ids
+        if already_sent or key in _in_flight:
+            return None
+        # Check that the ledger can be saved before submitting to the OS.
+        if not _save_sent(windows, credit_ids):
             raise OSError(f"Cannot save reset notification state at {STATE_PATH}")
-        return True
+        _unsaved_results.clear()
+        _in_flight.add(key)
+
+    accepted = rejected = False
+
+    def completed(success: bool) -> None:
+        nonlocal accepted, rejected
+        with ignore_errors("delivery result"), _state_lock:
+            if rejected or (success and accepted):
+                return
+            rejected = not success
+            _in_flight.discard(key)
+            record_result = success or accepted
+            accepted = success
+            if record_result:
+                # Windows may report a toast failure after accepting the submission.
+                _unsaved_results[key] = (notice, success)
+                _load_sent_locked()
+
+    return completed
 
 
 def deliver(
-    notices: Sequence[ResetNotice], language: str, send: Callable[[str, str], None]
+    notices: Sequence[ResetNotice], language: str, send: Callable[[str, str], bool | None]
+) -> None:
+    def submit(title: str, body: str, completed: DeliveryResult) -> None:
+        completed(send(title, body) is not False)
+
+    deliver_with_result(notices, language, submit)
+
+
+def deliver_with_result(
+    notices: Sequence[ResetNotice],
+    language: str,
+    submit: Callable[[str, str, DeliveryResult], None],
 ) -> None:
     if not notices:
         return
@@ -220,6 +281,9 @@ def deliver(
                     continue
 
                 title, body = _message(language, notice)
-                # Save before handing off to the OS so a restart cannot send it twice.
-                if _record_sent(notice):
-                    send(title, body)
+                if (completed := _reserve(notice)) is not None:
+                    try:
+                        submit(title, body, completed)
+                    except Exception:
+                        completed(False)
+                        raise

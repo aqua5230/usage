@@ -1001,7 +1001,7 @@
 
     /* The painted phoenix fades while its twin steps in front of the cards. */
     .scene-stage .ph-float {
-      animation: ph-float 6s ease-in-out infinite, ph-back 24s ease-in-out -15s infinite;
+      animation: ph-float 6s ease-in-out infinite, ph-back 24s ease-in-out var(--ph-cycle-delay, -15s) infinite;
     }
 
     /* Front twin: same layers, above the cards, never takes clicks. */
@@ -1011,6 +1011,8 @@
       overflow: hidden;
       pointer-events: none;
       z-index: 7;
+      opacity: 1;
+      transition: opacity 250ms ease-out;
     }
 
     .scene-front .scene-art {
@@ -1025,8 +1027,24 @@
       opacity: 0;
       transform-origin: 66% 40%;
       filter: drop-shadow(0 10px 16px rgba(92, 34, 12, 0.32));
-      animation: ph-cameo 24s ease-in-out -15s infinite;
+      animation: ph-cameo 24s ease-in-out var(--ph-cycle-delay, -15s) infinite;
       will-change: transform, opacity;
+    }
+
+    /* Fade the foreground cameo out on idle so it cannot stall over card text,
+       while keeping the painted phoenix visible. */
+    html.usage-idle .scene-front {
+      opacity: 0;
+    }
+
+    html.usage-idle .scene-stage .ph-float {
+      animation: ph-float 6s ease-in-out infinite;
+      opacity: 1;
+    }
+
+    html.ph-cycle-reset .ph-cameo,
+    html.ph-cycle-reset .scene-stage .ph-float {
+      animation: none !important;
     }
 
     /* Starts exactly where the painted bird sits and cross-fades with it (same stops and easing
@@ -1537,6 +1555,25 @@
     }
     document.addEventListener("mousemove", phoenixHandleMouseMove, { passive: true });
     document.addEventListener("mouseleave", phoenixResetParallax, { passive: true });
+
+    var phoenixRoot = document.documentElement;
+    var phoenixWasIdle = phoenixRoot.classList.contains("usage-idle");
+
+    function phoenixRestartCycle() {
+      if (phoenixMotionQuery && phoenixMotionQuery.matches) return;
+      phoenixRoot.classList.add("ph-cycle-reset");
+      phoenixRoot.style.setProperty("--ph-cycle-delay", "0s");
+      void phoenixRoot.offsetWidth;
+      phoenixRoot.classList.remove("ph-cycle-reset");
+    }
+
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(function () {
+        var isIdle = phoenixRoot.classList.contains("usage-idle");
+        if (phoenixWasIdle && !isIdle) phoenixRestartCycle();
+        phoenixWasIdle = isIdle;
+      }).observe(phoenixRoot, { attributes: true, attributeFilter: ["class"] });
+    }
   </script>
   <script>
 {{CORE_SCRIPT}}  </script>

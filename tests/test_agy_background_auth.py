@@ -230,7 +230,8 @@ def test_weekly_survives_failed_or_skipped_cli_and_stays_stale(
 ) -> None:
     now = datetime.now(UTC)
     original_at = now - timedelta(minutes=6)
-    probe._write_cache(_quota(original_at, AgyQuotaWindow(42, "2h 0m", 120)))
+    cached = _quota(original_at, AgyQuotaWindow(42, "2h 0m", 120))
+    probe._write_cache(replace(cached, account="fake-account"))
     if skipped:
         probe.CLI_SIGNED_OUT_PATH.touch()
     else:
@@ -238,7 +239,9 @@ def test_weekly_survives_failed_or_skipped_cli_and_stays_stale(
             subprocess, "run", lambda *args, **kwargs: subprocess.CompletedProcess([], 1, b"", b"")
         )
     # The credential gate skips the CLI; the fallback still resolves the token.
-    monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: ("fake-access-token", None))
+    monkeypatch.setattr(
+        probe, "_resolve_access_token", lambda timeout: ("fake-access-token", "fake-account")
+    )
 
     def post(url: str, *args: object) -> object:
         if url == probe._QUOTA_URL:

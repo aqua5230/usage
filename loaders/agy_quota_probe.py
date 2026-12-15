@@ -6,11 +6,12 @@
 
 """Fetch Antigravity quota from the Antigravity CLI, or the official Cloud Code quota API.
 
-First runs ``agy -p /usage --output-format json``, which returns every quota group
-as JSON without a model call. When that fails, reads the OAuth token that the
-Antigravity CLI stores in the platform credential store (with its legacy token file
-as fallback), refreshes it through Google's token endpoint when stale, then POSTs
-the internal ``retrieveUserQuotaSummary`` endpoint for the quota summary.
+First runs ``agy usage --json`` (``agy -p /usage --output-format json`` before agy
+1.5.22), which returns every quota group as JSON without a model call. When that
+fails, reads the OAuth token that the Antigravity CLI stores in the platform
+credential store (with its legacy token file as fallback), refreshes it through
+Google's token endpoint when stale, then POSTs the internal
+``retrieveUserQuotaSummary`` endpoint for the quota summary.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import json
 import math
 import os
 import platform
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,6 +47,7 @@ from usage_common.subprocess_utils import hidden_console_kwargs
 
 CACHE_PATH = Path(os.path.expanduser("~/.usage/agy_quota_cache.json"))
 AUTH_EXPIRED_PATH = CACHE_PATH.parent / "agy_auth_expired"
+NOT_SIGNED_IN_PATH = CACHE_PATH.parent / "agy_not_signed_in"
 CLI_SIGNED_OUT_PATH = CACHE_PATH.parent / "agy_cli_signed_out"
 CLI_SIGNED_OUT_RECHECK_SECONDS = 6 * 3600
 _CLI_LOG_PATH = CACHE_PATH.parent / "agy_usage_cli.log"
@@ -53,6 +56,10 @@ BACKGROUND_AGY_LOCK = threading.Lock()
 
 def auth_expired() -> bool:
     return AUTH_EXPIRED_PATH.exists()
+
+
+def not_signed_in() -> bool:
+    return NOT_SIGNED_IN_PATH.exists()
 
 
 def _mark_auth_expired() -> None:
@@ -162,6 +169,10 @@ _rate_limit_until_monotonic = 0.0
 # A failed launch may open a browser sign-in page; don't repeat it every refresh.
 _CLI_FAILURE_COOLDOWN_SECONDS = 1800.0
 _cli_retry_after_monotonic = 0.0
+# agy 1.5.22 added ``agy usage``. Older builds would take ``usage`` as a prompt and
+# call the model, so the subcommand is used only after ``agy --version`` confirms it.
+_USAGE_SUBCOMMAND_MIN_VERSION = (1, 5, 22)
+_usage_subcommand_support: dict[tuple[str, int], bool] = {}
 # When each group last appeared in a real API response; in memory only, reset on restart.
 _group_seen_at: dict[str, datetime] = {}
 _MISSING_GROUP_GRACE_MINUTES = 30
@@ -216,40 +227,89 @@ class AgyQuotaResult:
     account: str | None = None
 
 
+def _clear_auth_markers() -> None:
+    for path in (AUTH_EXPIRED_PATH, NOT_SIGNED_IN_PATH):
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
+
+
+def _cli_login_status(agy: str, timeout: float) -> bool | None:
+    """Return whether ``agy login --status`` sees a signed-in session, or None when unknown."""
+    try:
+        completed = subprocess.run(
+            [agy, "login", "--status"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=min(5.0, timeout),
+            stdin=subprocess.DEVNULL,
+            env=no_browser_cli_env(agy),
+            **hidden_console_kwargs(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode == 0:
+        return True
+    if completed.returncode == 1:
+        output = f"{completed.stdout or ''}\n{completed.stderr or ''}".lower()
+        if "not signed in" in output:
+            return False
+    return None
+
+
+def _record_login_status(timeout: float) -> None:
+    agy = find_agy()
+    if agy is None:
+        return
+    status = _cli_login_status(agy, timeout)
+    if status is False:
+        with suppress(OSError):
+            NOT_SIGNED_IN_PATH.parent.mkdir(parents=True, exist_ok=True)
+            NOT_SIGNED_IN_PATH.touch()
+    elif status is True:
+        with suppress(OSError):
+            NOT_SIGNED_IN_PATH.unlink(missing_ok=True)
+
+
 def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
     """Fetch the quota from the Antigravity CLI, else the Cloud Code API; None on failure."""
     if timeout_seconds <= 0:
         return None
     result = _probe_via_cli(timeout_seconds)
     if result is not None:
-        with suppress(OSError):
-            AUTH_EXPIRED_PATH.unlink(missing_ok=True)
+        _clear_auth_markers()
         return result
     access_token, account = _resolve_access_token(timeout_seconds)
     if access_token is None:
+        _record_login_status(timeout_seconds)
         return None
     raw = _post_json(_QUOTA_URL, access_token, {}, timeout_seconds)
     if raw is None:
+        _record_login_status(timeout_seconds)
         return None
     groups_raw = _extract_groups(raw)
     if not groups_raw:
+        _record_login_status(timeout_seconds)
         return None
     models_raw = None
     if not any(_group_id(group) == "gemini" for group in groups_raw):
         models_raw = _post_json(_MODELS_URL, access_token, {}, timeout_seconds)
     result = _build_result(groups_raw, models_raw)
     if result is not None:
-        with suppress(OSError):
-            AUTH_EXPIRED_PATH.unlink(missing_ok=True)
+        _clear_auth_markers()
         _clear_stale_cli_signed_out()
         return replace(result, account=account)
+    _record_login_status(timeout_seconds)
     return result
 
 
 def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
-    """Read ``agy -p /usage`` JSON, the only source that reports the Gemini weekly window.
+    """Read ``agy usage`` JSON, the only source that reports the Gemini weekly window.
 
-    The slash command makes no model call. ``--log-file`` reuses one file instead of
+    Neither ``agy usage`` nor the older ``agy -p /usage`` makes a model call, and the
+    subcommand skips the folder-trust prompt. ``--log-file`` reuses one file instead of
     leaving a new log in the CLI's log directory on every probe.
     """
     global _cli_retry_after_monotonic
@@ -270,7 +330,7 @@ def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
         log_offset = 0
         with suppress(OSError):
             log_offset = _CLI_LOG_PATH.stat().st_size
-        result = _run_usage_command(agy, timeout, before)
+        result = _run_usage_command(agy, timeout, before, _supports_usage_subcommand(agy))
         if result is None:
             with suppress(OSError):
                 with _CLI_LOG_PATH.open("rb") as log:
@@ -291,8 +351,50 @@ def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
         BACKGROUND_AGY_LOCK.release()
 
 
-def _run_usage_command(agy: str, timeout: float, before: str | None) -> AgyQuotaResult | None:
-    command = [agy, "-p", "/usage", "--output-format", "json", "--log-file", str(_CLI_LOG_PATH)]
+def _supports_usage_subcommand(agy: str) -> bool:
+    """Whether this agy build has the ``usage`` subcommand, cached per executable."""
+    try:
+        key = (agy, os.stat(agy).st_mtime_ns)
+    except OSError:
+        return False
+    cached = _usage_subcommand_support.get(key)
+    if cached is not None:
+        return cached
+    try:
+        completed = subprocess.run(
+            [agy, "--version"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            stdin=subprocess.DEVNULL,
+            env=no_browser_cli_env(agy),
+            **hidden_console_kwargs(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    if completed.returncode != 0:
+        return False
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", completed.stdout or "")
+    if match is None:
+        return False
+    version = tuple(int(part) for part in match.groups())
+    supported = version >= _USAGE_SUBCOMMAND_MIN_VERSION
+    _usage_subcommand_support[key] = supported
+    return supported
+
+
+def _run_usage_command(
+    agy: str, timeout: float, before: str | None, subcommand: bool = False
+) -> AgyQuotaResult | None:
+    # --log-file is a global flag: it must come before the subcommand.
+    command = (
+        [agy, "--log-file", str(_CLI_LOG_PATH), "usage", "--json"]
+        if subcommand
+        else [agy, "-p", "/usage", "--output-format", "json", "--log-file", str(_CLI_LOG_PATH)]
+    )
     try:
         completed = subprocess.run(
             command,
@@ -347,13 +449,18 @@ def load_quota(max_age_minutes: float = 5) -> AgyQuotaResult | None:
     probed = probe_quota()
     if probed is None:
         return cached
-    if (
-        cached is not None
-        and cached.account is not None
-        and probed.account is not None
-        and cached.account != probed.account
-    ):
-        cached = None
+    if cached is not None:
+        if cached.account is None or probed.account is None:
+            # Missing groups can carry a weekly window too.
+            cached = replace(
+                cached,
+                groups=[
+                    replace(group, weekly=None, weekly_fetched_at=None, weekly_resets_at=None)
+                    for group in cached.groups
+                ],
+            )
+        elif cached.account != probed.account:
+            cached = None
     probed = _carry_missing_weekly(probed, cached)
     probed = _carry_missing_groups(probed, cached)
     _write_cache(probed)
@@ -530,7 +637,7 @@ def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
         and time.monotonic() < float(cached_expiry) - 60
         and (token is None or account == cached_account)
     ):
-        return cached_token, account
+        return cached_token, cached_account if isinstance(cached_account, str) else None
 
     if token is None:
         return None, None
@@ -1008,7 +1115,8 @@ def _remaining_fraction(bucket: dict[str, object]) -> float | None:
 def _bucket_reset_time(bucket: dict[str, object]) -> str | None:
     for key in ("resetTime", "reset_time", "resetAt", "reset_at"):
         value = _coerce_str(bucket.get(key))
-        if value:
+        # agy reports an unset reset time as the Unix epoch.
+        if value and not value.startswith("1970-01-01"):
             return value
     return None
 

@@ -1,0 +1,57 @@
+name: Windows build
+
+# The Windows bundle is otherwise only built by release.yml after a tag is
+# pushed. Build it on pull requests that touch the packaging, so a broken
+# bootloader compile or a bundle that dies on launch is caught before a release.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/build_windows.ps1'
+      - 'scripts/make_version_file.py'
+      - 'scripts/usage.manifest'
+      - '.github/workflows/release.yml'
+      - '.github/workflows/windows-build.yml'
+      - 'pyproject.toml'
+      - 'uv.lock'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - run: uv python install 3.13
+
+      - run: uv sync --frozen --group dev --group build --extra windows
+
+      - name: Build Windows executable
+        shell: pwsh
+        run: ./scripts/build_windows.ps1 -CompileBootloader
+
+      # Lets a maintainer scan the exact bundle with Defender on a real PC.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usage-windows
+          path: dist/usage-windows
+          retention-days: 7
+
+      - name: Launch the bundle
+        shell: pwsh
+        run: |
+          $app = Start-Process -FilePath dist/usage-windows/usage.exe -PassThru
+          Start-Sleep -Seconds 15
+          if ($app.HasExited) {
+            throw "usage.exe exited within 15 seconds (exit code $($app.ExitCode))"
+          }
+          Stop-Process -Id $app.Id -Force

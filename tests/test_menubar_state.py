@@ -570,7 +570,9 @@ def test_poll_refresh_is_independent_of_file_event_gate() -> None:
         "menubar_update": SimpleNamespace(on_poll_tick=lambda app: calls.append("update")),
     }
     exec(compile(module, str(path), "exec"), namespace)
-    app = SimpleNamespace(_refresh=lambda: calls.append("refresh"))
+    app = SimpleNamespace(
+        _refresh=lambda: calls.append("refresh"),
+    )
     from collections.abc import Callable
 
     cast(Callable[[object, object], None], namespace["timerFired_"])(app, None)

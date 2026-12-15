@@ -1504,6 +1504,9 @@ def test_fallback_files_weekly_bucket_not_as_five_hour_after_cli_success(
     monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", _real_probe_via_cli)
     monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/bin/agy")
     monkeypatch.setattr(
+        agy_quota_probe, "_read_stored_token", lambda: {"refresh_token": "rt-secret"}
+    )
+    monkeypatch.setattr(
         "loaders.agy_quota_probe.subprocess.run",
         lambda command, **kwargs: subprocess.CompletedProcess(
             command, 0, json.dumps(cli_payload).encode(), b""
@@ -1522,7 +1525,7 @@ def test_fallback_files_weekly_bucket_not_as_five_hour_after_cli_success(
     )
     monkeypatch.setattr(agy_quota_probe, "_cli_retry_after_monotonic", time.monotonic() + 1800)
     monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", None)
+        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", _DEFAULT_ACCOUNT)
     )
     fallback_reset = (weekly_reset + timedelta(minutes=drift_minutes)).isoformat()
 
@@ -1567,10 +1570,11 @@ def test_fallback_keeps_five_hour_when_reset_outside_weekly_tolerance(
             )
         ],
         now.isoformat(),
+        account=_DEFAULT_ACCOUNT,
     )
     agy_quota_probe._write_cache(cached)
     monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", None)
+        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", _DEFAULT_ACCOUNT)
     )
 
     def post(url: str, *args: object) -> object:
@@ -1610,10 +1614,11 @@ def test_fallback_100_percent_sliding_reset_does_not_override_spent_weekly(
             )
         ],
         now.isoformat(),
+        account=_DEFAULT_ACCOUNT,
     )
     agy_quota_probe._write_cache(cached)
     monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", None)
+        agy_quota_probe, "_resolve_access_token", lambda timeout: ("fake-token", _DEFAULT_ACCOUNT)
     )
 
     def post(url: str, *args: object) -> object:
@@ -1637,3 +1642,323 @@ def test_fallback_100_percent_sliding_reset_does_not_override_spent_weekly(
     assert gemini.five_hour is not None and gemini.five_hour.remaining_percent == 100.0
     assert gemini.weekly is not None and gemini.weekly.remaining_percent == 30.0
     assert gemini.weekly_fetched_at == now.isoformat()
+
+
+def test_fallback_does_not_carry_weekly_after_unreadable_credential_and_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = datetime.now(UTC)
+    token_a = {"refresh_token": "fake-a"}
+    token_b = {"refresh_token": "fake-b"}
+    credentials = iter([token_a, None, token_b])
+    monkeypatch.setattr(agy_quota_probe, "_read_stored_token", lambda: next(credentials))
+    monkeypatch.setattr(agy_quota_probe, "_refresh_token", lambda token, timeout: (token, 3600))
+
+    models_url = agy_quota_probe._MODELS_URL
+    model_quota = {"remainingFraction": 0.15, "resetTime": (now + timedelta(days=2)).isoformat()}
+    urlopen, visited = _build_urlopen(
+        {
+            _QUOTA_URL: _groups_payload([{"name": "Claude and GPT models", "buckets": []}]),
+            models_url: {"models": {"gemini-flash": {"quotaInfo": model_quota}}},
+        }
+    )
+    monkeypatch.setattr(agy_quota_probe, "urlopen", urlopen)
+
+    first = agy_quota_probe.load_quota(max_age_minutes=-1)
+    unreadable = agy_quota_probe.load_quota(max_age_minutes=-1)
+    model_quota.update(remainingFraction=0.55, resetTime=(now + timedelta(hours=1)).isoformat())
+    switched = agy_quota_probe.load_quota(max_age_minutes=-1)
+
+    assert first is not None and first.account == agy_quota_probe._credential_account(token_a)
+    assert first.groups[0].weekly is not None and first.groups[0].weekly.remaining_percent == 15
+    assert switched is not None and switched.account == agy_quota_probe._credential_account(token_b)
+    gemini = switched.groups[0]
+    assert gemini.five_hour is not None and gemini.five_hour.remaining_percent == pytest.approx(55)
+    assert gemini.weekly is None
+    assert gemini.weekly_fetched_at is None and gemini.weekly_resets_at is None
+    assert agy_quota_probe._read_cache() == switched
+    assert unreadable is not None and unreadable.account == first.account
+    assert [auth for url, auth in visited if url == models_url] == [
+        "Bearer fake-a",
+        "Bearer fake-a",
+        "Bearer fake-b",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("cached_account", "probed_account"),
+    [(_DEFAULT_ACCOUNT, None), (None, _DEFAULT_ACCOUNT), (None, None)],
+)
+def test_load_quota_does_not_carry_weekly_with_unknown_account(
+    monkeypatch: pytest.MonkeyPatch, cached_account: str | None, probed_account: str | None
+) -> None:
+    now = datetime.now(UTC)
+    weekly = AgyQuotaWindow(15, "48h", 2880)
+    session = AgyQuotaWindow(55, "1h", 60)
+    cached = AgyQuotaResult(
+        [
+            AgyQuotaGroup("GEMINI MODELS", [], weekly, session),
+            AgyQuotaGroup("CLAUDE AND GPT MODELS", [], weekly, session),
+        ],
+        (now - timedelta(minutes=1)).isoformat(),
+        account=cached_account,
+    )
+    agy_quota_probe._write_cache(cached)
+    monkeypatch.setattr(agy_quota_probe, "_group_seen_at", {"CLAUDE AND GPT MODELS": now})
+    partial = AgyQuotaResult(
+        [AgyQuotaGroup("GEMINI MODELS", [], None, session)], now.isoformat(), account=probed_account
+    )
+    monkeypatch.setattr(agy_quota_probe, "probe_quota", lambda: partial)
+
+    result = agy_quota_probe.load_quota(max_age_minutes=-1)
+
+    assert result is not None and result.account == probed_account
+    assert result.groups[0].five_hour == session
+    assert result.carried_groups == {"CLAUDE AND GPT MODELS"}
+    assert result.groups[1].five_hour is not None
+    assert all(
+        group.weekly is None and group.weekly_fetched_at is None and group.weekly_resets_at is None
+        for group in result.groups
+    )
+    assert agy_quota_probe._read_cache() == result
+
+
+def test_build_result_epoch_reset_time_is_unset() -> None:
+    # agy reports an unset reset time as the Unix epoch on an unused pool.
+    groups_raw = [
+        _gemini_group(
+            [_bucket(remaining=1.0, bucket_id="weekly", reset_time="1970-01-01T00:00:00Z")]
+        )
+    ]
+
+    result = agy_quota_probe._build_result(groups_raw)
+
+    assert result is not None
+    assert result.groups[0].weekly == AgyQuotaWindow(100.0, None, None)
+
+
+def test_cli_probe_runs_usage_subcommand_when_supported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _fake_cli(monkeypatch, _usage_command_output(datetime.now(UTC)))
+    monkeypatch.setattr(agy_quota_probe, "_supports_usage_subcommand", lambda agy: True)
+
+    result = _real_probe_via_cli(15)
+
+    assert result is not None
+    assert calls[0] == [
+        "/bin/agy",
+        "--log-file",
+        str(agy_quota_probe._CLI_LOG_PATH),
+        "usage",
+        "--json",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("stdout", "returncode", "expected", "expected_calls"),
+    [
+        ("1.5.30\n", 0, True, 1),
+        ("1.5.22\n", 0, True, 1),
+        ("1.5.21\n", 0, False, 1),
+        ("agy version unknown\n", 0, False, 2),
+        ("1.5.30\n", 1, False, 2),
+    ],
+)
+def test_usage_subcommand_support_follows_version(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stdout: str,
+    returncode: int,
+    expected: bool,
+    expected_calls: int,
+) -> None:
+    agy = tmp_path / "agy"
+    agy.write_text("")
+    calls: list[list[str]] = []
+
+    def run(command: list[str], **kwargs: object) -> object:
+        calls.append(command)
+        return type("Completed", (), {"returncode": returncode, "stdout": stdout})()
+
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+    monkeypatch.setattr("loaders.agy_quota_probe.subprocess.run", run)
+
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
+    assert calls == [[str(agy), "--version"]] * expected_calls
+
+
+def test_usage_subcommand_support_uses_no_browser_env_and_does_not_cache_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    agy_dir = tmp_path / "nvm-bin"
+    agy_dir.mkdir()
+    agy = agy_dir / "agy"
+    agy.write_text("")
+    calls: list[str] = []
+    outcomes = iter([(127, ""), (0, "1.5.30\n")])
+
+    def run(command: list[str], **kwargs: object) -> object:
+        env = kwargs.get("env")
+        assert isinstance(env, dict)
+        if sys.platform != "win32":  # cli_env prepends the CLI directory on Unix only
+            assert str(agy_dir) in env.get("PATH", "").split(os.pathsep)
+        calls.append(command[1])
+        returncode, stdout = next(outcomes)
+        return type("Completed", (), {"returncode": returncode, "stdout": stdout})()
+
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+    monkeypatch.setattr("loaders.agy_quota_probe.subprocess.run", run)
+
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is False
+    assert agy_quota_probe._usage_subcommand_support == {}
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is True
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is True
+    assert calls == ["--version", "--version"]
+
+
+def test_usage_subcommand_support_is_false_without_executable(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+
+    assert agy_quota_probe._supports_usage_subcommand(str(tmp_path / "missing")) is False
+
+
+_real_cli_login_status = agy_quota_probe._cli_login_status
+
+
+@pytest.mark.parametrize(
+    ("returncode", "stdout", "stderr", "expected"),
+    [
+        (0, "Signed in as user@example.com (Google OAuth).\n", "", True),
+        (1, "", "Error: not signed in; run 'agy login' to sign in\n", False),
+        (1, "Error: not signed in; run 'agy login' to sign in\n", "", False),
+        (1, "", "flag provided but not defined: -status\n", None),
+        (2, "", "Error: not signed in\n", None),
+    ],
+)
+def test_cli_login_status_parses_outcomes(
+    monkeypatch: pytest.MonkeyPatch,
+    returncode: int,
+    stdout: str,
+    stderr: str,
+    expected: bool | None,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((command, kwargs))
+        return subprocess.CompletedProcess(command, returncode, stdout, stderr)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert _real_cli_login_status("/bin/agy", 15.0) is expected
+    assert seen[0][0] == ["/bin/agy", "login", "--status"]
+    assert seen[0][1]["timeout"] == 5.0
+    assert seen[0][1]["text"] is True
+
+
+@pytest.mark.parametrize(
+    "error",
+    [subprocess.TimeoutExpired(["/bin/agy", "login", "--status"], 5.0), OSError("missing")],
+)
+def test_cli_login_status_returns_none_on_subprocess_errors(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    def fail(*args: object, **kwargs: object) -> object:
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fail)
+
+    assert _real_cli_login_status("/bin/agy", 2.0) is None
+
+
+@pytest.mark.parametrize("failure", ["no_token", "post_none", "no_groups", "unbuildable"])
+@pytest.mark.parametrize(
+    ("status", "initially_marked", "expected_marked"),
+    [
+        (False, False, True),
+        (True, True, False),
+        (None, True, True),
+        (None, False, False),
+    ],
+)
+def test_probe_quota_failure_updates_not_signed_in_marker(
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+    status: bool | None,
+    initially_marked: bool,
+    expected_marked: bool,
+) -> None:
+    if initially_marked:
+        agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/bin/agy")
+    calls: list[tuple[str, float]] = []
+
+    def fake_status(agy: str, timeout: float) -> bool | None:
+        calls.append((agy, timeout))
+        return status
+
+    monkeypatch.setattr(agy_quota_probe, "_cli_login_status", fake_status)
+    if failure == "no_token":
+        monkeypatch.setattr(agy_quota_probe, "_resolve_access_token", lambda timeout: (None, None))
+    else:
+        monkeypatch.setattr(
+            agy_quota_probe, "_resolve_access_token", lambda timeout: ("token", None)
+        )
+        if failure == "post_none":
+            monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: None)
+        elif failure == "no_groups":
+            monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: {"groups": []})
+        else:
+            monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: {})
+            monkeypatch.setattr(agy_quota_probe, "_extract_groups", lambda raw: [{}])
+            monkeypatch.setattr(agy_quota_probe, "_build_result", lambda raw, models=None: None)
+
+    assert agy_quota_probe.probe_quota(12) is None
+    assert calls == [("/bin/agy", 12)]
+    assert agy_quota_probe.not_signed_in() is expected_marked
+
+
+def test_probe_quota_failure_without_agy_skips_login_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: None)
+    monkeypatch.setattr(
+        agy_quota_probe,
+        "_cli_login_status",
+        lambda agy, timeout: pytest.fail("must not check login status without agy"),
+    )
+    monkeypatch.setattr(agy_quota_probe, "_resolve_access_token", lambda timeout: (None, None))
+
+    assert agy_quota_probe.probe_quota() is None
+    assert not agy_quota_probe.not_signed_in()
+
+
+@pytest.mark.parametrize("via_cli", [True, False])
+def test_probe_quota_success_clears_not_signed_in_without_checking_status(
+    monkeypatch: pytest.MonkeyPatch, via_cli: bool
+) -> None:
+    result = AgyQuotaResult(groups=[], fetched_at=datetime.now(UTC).isoformat())
+    agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/bin/agy")
+    monkeypatch.setattr(
+        agy_quota_probe,
+        "_cli_login_status",
+        lambda agy, timeout: pytest.fail("must not check login status on success"),
+    )
+    if via_cli:
+        monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", lambda timeout: result)
+    else:
+        monkeypatch.setattr(
+            agy_quota_probe, "_resolve_access_token", lambda timeout: ("token", None)
+        )
+        monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: {})
+        monkeypatch.setattr(agy_quota_probe, "_extract_groups", lambda raw: [{}])
+        monkeypatch.setattr(agy_quota_probe, "_build_result", lambda raw, models=None: result)
+
+    assert agy_quota_probe.probe_quota() == result
+    assert not agy_quota_probe.not_signed_in()

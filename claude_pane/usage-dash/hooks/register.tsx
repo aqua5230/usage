@@ -6,7 +6,7 @@ import { matchAgent, isShellBackgrounded, parseNotifications, backgroundTasks, l
 import { parseQuota, hideAgents, byTightest, showsUnavailable, effectivePercent, dockQuotaLine, staleAge, refreshedAgo } from './quota'
 import { compactLines } from './compact'
 import { parseLiveSession, liveSessions, tasklistPids, toSession, newest, isBusy, waitingText, settleNotifications, sessionMark } from './sessions'
-import { contextPercent, contextColor, parseContext, staleContext, completedAgo, isWaiting, visibleAgents, backgroundCount, visibleRuns } from './display'
+import { contextPercent, contextColor, parseContext, staleContext, completedAgo, isWaiting, visibleAgents, backgroundCount, visibleRuns, cacheTtl, cacheMark } from './display'
 const PANE = 'usage-dash'
 const quotas = atom({ plugin: 'usage-dash', key: 'quotas' } as const, { agents: {} })
 const updated = atom({ plugin: 'usage-dash', key: 'updated' } as const, null)
@@ -20,6 +20,7 @@ const bgTasks = atom({ plugin: 'usage-dash', key: 'bgTasks' } as const, [])
 const collapsed = atom({ plugin: 'usage-dash', key: 'collapsed' } as const, { quota: false, sessions: false, runs: false })
 const more = atom({ plugin: 'usage-dash', key: 'more' } as const, false)
 const moreRuns = atom({ plugin: 'usage-dash', key: 'moreRuns' } as const, false)
+const cache = atom({ plugin: 'usage-dash', key: 'cache' } as const, null)
 type Dollar = Parameters<Hook<'session.start'>>[0]
 const KEEP_DONE_MS = 300000
 function isVisible(r: Run, now: number): boolean { return r.end === null ? now - r.start < STALE_MS : now - r.end < KEEP_DONE_MS }
@@ -81,7 +82,10 @@ async function reportContext($: Dollar, waiting: boolean | null = false) {
       percent = contextPercent(context.percent) ?? percent
       tokens = context.tokens !== undefined && Number.isInteger(context.tokens) && context.tokens >= 0 ? context.tokens : tokens
     } catch { /* waiting can be reported without usage */ }
-    await $.fs.write(path, JSON.stringify({ sessionId, percent, tokens, waiting: waiting ?? previous?.waiting ?? false, jobs, updatedAt: now }))
+    let liveCache: { at: number; ttl: '5m' | '1h' } | null | undefined
+    try { liveCache = await read($, cache) } catch { /* cache state is optional */ }
+    const cacheAt = liveCache?.at ?? previous?.cacheAt, cacheTtlValue = liveCache?.ttl ?? previous?.cacheTtl
+    await $.fs.write(path, JSON.stringify({ sessionId, percent, tokens, waiting: waiting ?? previous?.waiting ?? false, jobs, cacheAt, cacheTtl: cacheTtlValue, updatedAt: now }))
   } catch { /* live reporting is best effort, as requested */ }
 }
 async function readContexts($: Dollar, directory: string, rows: Session[]) {
@@ -101,6 +105,9 @@ async function readContexts($: Dollar, directory: string, rows: Session[]) {
           if (context.waiting !== undefined) {
             row.waiting = context.waiting
             row.waitingUpdatedAt = context.updatedAt
+          }
+          if (context.cacheAt !== undefined && context.cacheTtl !== undefined) {
+            row.cacheUntil = context.cacheAt + (context.cacheTtl === '1h' ? 3600000 : 300000)
           }
         }
         if (staleContext(sessionId, Math.max(file.mtimeMs, context.updatedAt), openIds, now)) {
@@ -229,6 +236,27 @@ export const register: Register = (on) => {
     await reportContext($)
     return result
   })
+  on('turn.step', async function* ($, e, next) {
+    let sentAt: number | undefined
+    if (!e.agentId) {
+      try { sentAt = await $.clock.now() } catch { /* clock failure must not block turn.step */ }
+    }
+    const result = yield* next(e)
+    if (!e.agentId && typeof sentAt === 'number' && Number.isFinite(sentAt) && result?.usage) {
+      const at = sentAt
+      try {
+        const current = await read($, cache)
+        const ttl = cacheTtl(result.usage, current?.ttl)
+        if (ttl) await update($, cache, () => ({ at, ttl }))
+      } catch { /* cache tracking failure must not block turn.step */ }
+    }
+    return result
+  })
+  // /clear keeps the process under a new session id: the old conversation's cache is not this one's.
+  on('session.end', async ($, e, next) => {
+    if (e.reason === 'clear') { try { await update($, cache, () => null) } catch { /* cache tracking is best effort */ } }
+    return next(e)
+  })
   on('classic.Stop', async ($, e, next) => {
     const result = await next(e)
     const now = await $.clock.now()
@@ -308,6 +336,12 @@ export const register: Register = (on) => {
     const tasks = liveBgTasks(await read($, bgTasks), now)
     const jobs = backgroundCount(shown, agentList, tasks)
     const running = shown.filter(r => r.end === null).length + tasks.length
+    // The terminal draws a border as a whole row, so a header can sit on it. Desktop draws a
+    // thin line instead, and a header laid over it would cover the box's first row.
+    const onBorder = e.surface === 'terminal'
+    const quotaHead = [<Button key="quota" plain label={`[ ${fold.quota ? '▸' : '▾'} ${t('quota')} ]`} onPress={() => update($, collapsed, v => ({ ...v, quota: !v.quota }))} />]
+    const sessionsHead = [<Button key="sessions" plain label={`[ ${fold.sessions ? '▸' : '▾'} ${t('sessions')} ]`} onPress={() => update($, collapsed, v => ({ ...v, sessions: !v.sessions }))} />, <Text key="busy">{' '}<Text dimColor>{t('busy_count', { count: list.filter(s => isBusy(s)).length, total: list.length })}</Text>{' '}</Text>]
+    const runsHead = [<Button key="runs" plain label={`[ ${fold.runs ? '▸' : '▾'} ${t('runs')} ]`} onPress={() => update($, collapsed, v => ({ ...v, runs: !v.runs }))} />, <Text key="jobs">{' '}<Text color={jobs > 0 ? 'yellow' : undefined} dimColor={jobs === 0}>{jobs}</Text>{' '}</Text>]
     if (e.props.placement === 'inline') {
       return <Box flexDirection="column">
         {compactLines(data,list,running,now,last).map((line,i) => <Text key={String(i)} wrap="wrap">
@@ -315,11 +349,12 @@ export const register: Register = (on) => {
         </Text>)}
       </Box>
     }
-    return <Box flexDirection="column">
+    return <Box flexDirection="column" gap={onBorder ? 0 : 'xs'}>
       <Box flexDirection="column">
       <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
+      {!onBorder && <Box justifyContent="space-between">{quotaHead}</Box>}
       {!fold.quota && <Box flexDirection="column">
-        {byTightest(data, ['claude-code','codex','antigravity','grok','muse'], now, last === null ? 0 : (now-last)/1000).map(key => {
+        <Box flexDirection="column" rowGap="md">{byTightest(data, ['claude-code','codex','antigravity','grok','muse'], now, last === null ? 0 : (now-last)/1000).map(key => {
           const agent = data.agents[key]
           if (!agent || (!agent.available && !showsUnavailable(key, agent.reason))) return null
           const name = key === 'claude-code' ? 'Claude' : key === 'codex' ? 'Codex' : key === 'antigravity' ? 'agy' : key === 'muse' ? 'Muse' : 'Grok'
@@ -338,35 +373,34 @@ export const register: Register = (on) => {
               return <Text key={String(i)}><Text color={key === 'claude-code' ? '#d97757' : key === 'codex' ? '#10a37f' : key === 'antigravity' ? '#4285f4' : key === 'muse' ? '#0082FB' : 'white'} bold={key === 'grok'}>{i === 0 ? `${name.padEnd(8)}` : '        '}</Text><Text dimColor>{line ? line.label : label}</Text>{line && <Text color={color} dimColor={!color}>{line.filled}</Text>}{line && <Text dimColor>{line.empty}</Text>}{line && ' '}{line && <Text color={color} dimColor={!color}>{line.percent}</Text>}{line && <Text dimColor>{line.countdown}</Text>}{i === 0 && age && (key === 'codex' ? <Text dimColor>{age}</Text> : <Text color="yellow">{age}</Text>)}</Text>
             })}
           </Box>
-        })}
+        }).filter(Boolean)}</Box>
         {!Object.keys(data.agents).length && <Text dimColor>{t('none')}</Text>}
         {qe && <Text color="red">{qe}</Text>}
       </Box>}
       </Box>
-      <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between"><Button key="quota" plain label={`[ ${fold.quota ? '▸' : '▾'} ${t('quota')} ]`} onPress={() => update($, collapsed, v => ({ ...v, quota: !v.quota }))} /></Box>
+      {onBorder && <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">{quotaHead}</Box>}
       </Box>
       <Box flexDirection="column">
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
+      {!onBorder && <Box justifyContent="space-between">{sessionsHead}</Box>}
       {!fold.sessions && <Box flexDirection="column">
-        {list.slice(0,expanded ? list.length : 4).map(s => {
-          const waiting = s.status === 'waiting' || isWaiting({ waiting: s.waiting, updatedAt: s.waitingUpdatedAt ?? 0 }, now), mark = sessionMark(s, waiting, now)
+        <Box flexDirection="column" rowGap="md">{list.slice(0,expanded ? list.length : 4).map(s => {
+          const waiting = s.status === 'waiting' || isWaiting({ waiting: s.waiting, updatedAt: s.waitingUpdatedAt ?? 0 }, now), mark = sessionMark(s, waiting, now), cacheInfo = cacheMark(s.cacheUntil, isBusy(s), now)
           return <Box key={s.id} flexDirection="column">
-            <Box justifyContent="space-between"><Box flexShrink={1}><Text wrap="truncate-end"><Text color={mark.color} dimColor={!mark.color}>{mark.text}</Text><Text dimColor>{` ${s.source}${s.source ? ' ' : ''}`}</Text>{s.id === current && <Text color="cyan">{t('here')}</Text>}{s.title || t('untitled')}</Text></Box>{s.contextPercent !== undefined && <Box flexShrink={0} marginLeft={1}><Text color={contextColor(s.contextPercent, s.contextTokens)} dimColor={contextColor(s.contextPercent, s.contextTokens) === undefined}>{`${s.contextPercent}%`}</Text></Box>}</Box>
-            {(waiting || s.preview) && <Box justifyContent="space-between"><Box flexShrink={1}><Text wrap="truncate-end">{'    '}{waiting && <Text color="yellow">{waitingText(s.waitingFor)}</Text>}{s.preview && <Text dimColor>{`${waiting ? ' · ' : ''}${s.preview}`}</Text>}</Text></Box></Box>}
+            <Box justifyContent="space-between"><Box flexShrink={1} minWidth={0}><Text wrap="truncate-end"><Text color={mark.color} dimColor={!mark.color}>{mark.text}</Text><Text dimColor>{` ${s.source}${s.source ? ' ' : ''}`}</Text>{s.id === current && <Text color="cyan">{t('here')}</Text>}{s.title || t('untitled')}</Text></Box>{(cacheInfo || s.contextPercent !== undefined) && <Box flexShrink={0} marginLeft={1}>{cacheInfo && <Text color={cacheInfo.color} dimColor={!cacheInfo.color}>{cacheInfo.text}</Text>}{cacheInfo && s.contextPercent !== undefined && <Text>{' '}</Text>}{s.contextPercent !== undefined && <Text color={contextColor(s.contextPercent, s.contextTokens)} dimColor={contextColor(s.contextPercent, s.contextTokens) === undefined}>{`${s.contextPercent}%`}</Text>}</Box>}</Box>
+            {(waiting || s.preview) && <Box justifyContent="space-between"><Box flexShrink={1} minWidth={0}><Text wrap="truncate-end">{'    '}{waiting && <Text color="yellow">{waitingText(s.waitingFor)}</Text>}{s.preview && <Text dimColor>{`${waiting ? ' · ' : ''}${s.preview}`}</Text>}</Text></Box></Box>}
           </Box>
-        })}
+        })}</Box>
         {!list.length && <Text dimColor>{t('none')}</Text>}
         {list.length > 4 && <Button key="more" plain label={expanded ? `[ − ${t('less')} ]` : `[ + ${t('more', { count: list.length-4 })} ]`} onPress={() => update($, more, v => !v)} />}
         {se && <Text color="red">{se}</Text>}
       </Box>}
       </Box>
-      <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">
-        <Button key="sessions" plain label={`[ ${fold.sessions ? '▸' : '▾'} ${t('sessions')} ]`} onPress={() => update($, collapsed, v => ({ ...v, sessions: !v.sessions }))} />
-        <Text>{' '}<Text dimColor>{t('busy_count', { count: list.filter(s => isBusy(s)).length, total: list.length })}</Text>{' '}</Text>
-      </Box>
+      {onBorder && <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">{sessionsHead}</Box>}
       </Box>
       <Box flexDirection="column">
       <Box flexDirection="column" borderStyle="round" borderColor="yellow" paddingX={1}>
+      {!onBorder && <Box justifyContent="space-between">{runsHead}</Box>}
       {!fold.runs && <Box flexDirection="column">
         {visibleRuns(shown, runsExpanded, tasks).rows.map(r => {
           const done = r.end !== null
@@ -380,10 +414,7 @@ export const register: Register = (on) => {
         {!shown.length && !agentList.length && !tasks.length && <Text dimColor>{t('none')}</Text>}
       </Box>}
       </Box>
-      <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">
-        <Button key="runs" plain label={`[ ${fold.runs ? '▸' : '▾'} ${t('runs')} ]`} onPress={() => update($, collapsed, v => ({ ...v, runs: !v.runs }))} />
-        <Text>{' '}<Text color={jobs > 0 ? 'yellow' : undefined} dimColor={jobs === 0}>{jobs}</Text>{' '}</Text>
-      </Box>
+      {onBorder && <Box position="absolute" top={0} left={2} right={2} justifyContent="space-between">{runsHead}</Box>}
       </Box>
       <Box justifyContent="flex-end"><Text dimColor>{refreshedAgo(now, last)}</Text></Box>
     </Box>

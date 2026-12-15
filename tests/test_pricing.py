@@ -1319,3 +1319,25 @@ def test_warm_up_pricing_force_bypasses_offline_throttle(
         assert fetch_calls == 2
     finally:
         _wait_warm_up_idle()
+
+
+def test_calculate_cost_caps_1h_split_at_cache_creation_total(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Claude Code copies the last record after auto-compact with every total set to 0 but
+    # can leave the cache_creation split behind; that copy must not cost anything.
+    monkeypatch.setattr(
+        pricing,
+        "get_pricing",
+        lambda: {
+            "claude-opus-5": {
+                "input_cost_per_token": 5e-6,
+                "output_cost_per_token": 25e-6,
+                "cache_creation_input_token_cost": 6.25e-6,
+            }
+        },
+    )
+
+    entry = _entry(model="claude-opus-5", cache_creation_tokens=0, cache_creation_1h_tokens=7_765)
+
+    assert pricing.calculate_cost(entry) == 0

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -133,3 +134,25 @@ def test_save_panel_flavor_rejects_invalid_values(
     assert menubar_prefs._save_panel_flavor(flavor) is False
     assert preferences_file.exists() is False
     assert menubar_prefs._panel_flavor() == "mocha"
+
+
+def test_save_preferences_retries_a_replace_windows_refuses(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    target = tmp_path / "prefs.json"
+    real_replace = os.replace
+    refusals = [PermissionError(13, "Access is denied")] * 2
+
+    def replace(source: str, destination: Path) -> None:
+        if refusals:
+            raise refusals.pop()
+        real_replace(source, destination)
+
+    monkeypatch.setattr("usage_common.prefs.sys.platform", "win32")
+    monkeypatch.setattr("usage_common.prefs.os.replace", replace)
+    monkeypatch.setattr("usage_common.prefs.time.sleep", lambda _seconds: None)
+
+    prefs._save_preferences({"panel_flavor": "latte"}, target)
+
+    assert prefs._load_preferences(target) == {"panel_flavor": "latte"}
+    assert list(tmp_path.iterdir()) == [target]

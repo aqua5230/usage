@@ -28,8 +28,8 @@
 - **各项配额一览：** Claude Code、Codex、Antigravity、Muse Code 的会话与每周限额及重置倒计时，加上 Grok CLI 的每周配额。
 - **读取你电脑上已有数据：** Claude Code、Codex、Grok CLI、Muse Code 的 token 与费用来自本地日志。Antigravity 配额先问它自己的 CLI（不调用模型），不行再用该 CLI 本就保存在本机的登录身份向 Google 官方接口查询。Muse 额度则先运行不调用模型的 `muse usage --json`（Muse 1.4.13 起支持），读不到才退回在空文件夹用 `muse exec` 在后台发送一次小模型调用。
 - **在 token 浪费前提醒：** Claude Code 状态栏会在上下文窗口膨胀和 prompt 缓存变冷前发出提醒。横幅会显示 Claude 或 Codex 故障。
-- **Claude Code 内置辅助：** 侧边面板、更短的回复、新会话的进度交接，以及额度感知规划。全部可选。
-- **报告与 19 款主题：** 展示 token 趋势和费用的 HTML 报告，以及 19 款可供选择的面板主题。
+- **Claude Code 内置辅助：** 侧边面板、读一遍就懂的回复、新会话的进度交接，以及额度感知规划。全部可选。
+- **报告与 23 款主题：** 展示 token 趋势和费用的 HTML 报告，以及 23 款可供选择的面板主题。
 
 ## 安装
 
@@ -75,7 +75,7 @@ uvx usage-cli
 
 同一颗按钮在你装了 Antigravity CLI 与 Grok CLI 时，也会一并帮它们设置状态栏；没装的话什么都不会写入。你自己在那边设置过的状态栏会先备份起来，关掉开关时还原。开关在“⚙ 设置 → Claude Code → 状态栏同步额度”；关掉后 Claude 额度就不再更新。
 
-在 macOS 和 Windows 上用 Codex 0.172 以上时，这个开关也会让 usage 成为 Codex 的状态栏提供者：Codex 底部会显示跟 Claude Code 一样的额度、会话时长、模型、缓存与对话窗。Codex 只给提供者一行，所以两行并成一行。这会打开 Codex 的实验功能“Custom status line”。你在 Codex 的 `/statusline` 改选别的提供者或默认状态栏，usage 就不会再动它。
+在 macOS 和 Windows 上用 Codex 0.172 以上时，这个开关也会让 usage 成为 Codex 的状态栏提供者：Codex 底部会显示跟 Claude Code 一样的额度、会话时长、模型、缓存与对话窗。Codex 只给提供者一行，所以两行并成一行。Codex 0.174 起改成左右两边排，对话窗警告、用完的额度窗口和新版提示会变成有底色的小标签。这会打开 Codex 的实验功能“Custom status line”。你在 Codex 的 `/statusline` 改选别的提供者或默认状态栏，usage 就不会再动它。
 
 设置完成后，Claude Code 窗口底部会显示如下状态栏：
 
@@ -92,7 +92,7 @@ uvx usage-cli
 - **Grok CLI 卡片：** 从 Grok CLI 本地调试日志读取的每周配额百分比。其 token 用量也会计入费用与项目总计。
 - **Muse Code 卡片：** 显示 5 小时（Session）与每周额度、重置倒计时。15 款额度主题都有，支持菜单栏项目，以及可选的即将耗尽、已耗尽与已恢复通知。没装 Muse 就自动隐藏。token 与费用仍计入今日费用、项目总计、报告与 CLI。
 - **服务故障警示：** 当 Claude Code、Claude API 或 Codex API 发生故障或性能降级时显示橘红横幅，读取自其公开状态页。
-- **提前重置与 Codex 额度重置：** 周额度比预定时间提前重置时，那一行会显示“今天提前重置”24 小时。Codex 周额度用到 80%，或有一次未使用的 Codex 额度重置剩 3 天到期时，Codex 周额度那一行会显示你有几次（“有 1 次额度重置”）。
+- **提前重置与 Codex 额度重置：** 周额度比预定时间提前重置时，那一行右下角会显示“已提前重置 · 下次 …”24 小时。Codex 周额度用到 80%，或有一次未使用的 Codex 额度重置剩 3 天到期时，Codex 周额度那一行会显示你有几次（“有 1 次额度重置”）。
 - **上下文与缓存警告：** 状态栏会在上下文窗口膨胀前提示你使用 `/clear` 或 `/compact`，并在 prompt 缓存未命中时说明原因。
 - **隐藏未使用的区块：** 点击一次即可从菜单栏和面板中完全隐藏 Claude Code、Codex、Grok CLI、Antigravity 或 Muse Code 区块。
 
@@ -101,9 +101,9 @@ uvx usage-cli
 | 功能 | 用途 | 默认 · 配额用量 |
 |---------|--------------|---------------------|
 | **进度管家**（菜单名称：**接着上次做**） | 打开新会话时，上次请求、未提交的变更和未完成的待办事项已直接交给 AI。无需 `/resume`，无需回顾。 | 默认关闭 · 不额外调用模型 |
-| **Token 节省器** | 要求 Claude Code 和 Codex 给出更简洁、更白话的回复，同时保持代码和错误信息逐字节不变。在真实会话的 A/B 测试中，对话后期回复维持**缩短约 40%**，而不是漂移变长 84%。 | 默认关闭 · 不额外调用模型 |
+| **好懂模式 (Clear Replies)** | Claude 和 Codex 回答时会略过客套和预告，只留做决定需要的信息；前面提过的编号、选项和第一次出现的术语，都会用白话说明。代码、命令和错误信息照原文保留。 | 默认关闭 · 不额外调用模型 |
 | **侧边面板** | 在工作旁随时查看额度、其他对话和后台任务。[查看侧边面板介绍](#claude-code-侧边面板)。 | 默认关闭 · 不额外调用模型 |
-| **新手模式** | 用一行白话解释每次回答中最多三个专业术语，之后再复习。Claude 修改文件时，会发送最多 4,000 字符的改动给 Haiku 挑一项说明。 | 默认关闭 · 少量 Claude 额度 |
+| **新手模式** | 给刚学写程序、看不懂 AI 回答里术语的人。Claude Code 回答完，输入框上方显示最多 3 个专有名词配一行白话；标「懂了」的词 7 天后进选择题小考。记录存在本机，输入 `/terms` 可看；5 小时额度到 90% 以上自动暂停。Claude 修改文件时，会发送最多 4,000 字符的改动给 Haiku 挑一项说明。 | 默认关闭 · 少量 Claude 额度 |
 | **额度感知模式** | 当额度不足时，Claude 会在执行消耗额度的大任务前提醒你，让你选择先做小任务或等待重置。每个对话开始时，也会给 Claude 一份各家额度的简短总览。 | 默认关闭 · 不额外调用模型 |
 | **5 小时自动开始计时** | 每次 5 小时额度重置后，立即向每款工具发送一条微小消息，以便下一轮窗口立即开始计时。 | 默认关闭 · 极少配额 |
 | **Token 浪费健康检查** | 每日扫描日志，检查重复读取文件和冗长输出等浪费问题。对 AI 说“show me”，它会引导你完成修复。 | 随进度管家提供 · 不额外调用模型 |
@@ -113,7 +113,7 @@ uvx usage-cli
 - **HTML 报告：** 每日和每周 token 趋势、项目排名、费用，以及带有贡献热图的年度回顾。完全离线导出为 .html、.csv 或 .png，支持可选的项目名称遮蔽。如果你从 Claude Code 把工作派给 Codex 或 Antigravity，报告会列出哪些对话用掉了各家多少每周额度。
 - **终端集成：** `usage status --json` 会将你的 Claude Code、Codex、Antigravity、Grok 和 Muse 额度交给 Starship、tmux 或你自己的脚本。[现成的片段](DEVELOPMENT.md#quota-status-for-other-tools-usage-status)。
 - **AI 更新日报：** 每日公开[网页](https://aqua5230.github.io/ai-updates/)，涵盖 Claude Code、Codex、Antigravity、Grok Build、Muse Code、GitHub CLI 以及 usage 本身的变更，并提供五种语言的白话摘要。
-- **个性布局：** 面板可自由拖动到任意位置，拖拽配额卡重新排序，并可从“⚙ 设置 → 切换面板”在 19 款主题间切换。界面默认匹配系统语言（繁体中文、简体中文、英语、日语或韩语），也可以从“语言”菜单自行选择。同时显示四张以上额度卡时，全部自动改用精简布局；三张以下保持原样。
+- **个性布局：** 面板可自由拖动到任意位置，配额卡也能拖动排序。“⚙ 设置 → 切换面板…”会在面板旁打开名称列表。点击名称或按上下方向键，主面板就会切换。没看过的新面板会标为“新”，并排在最前面。界面默认匹配系统语言（繁体中文、简体中文、英语、日语或韩语），也可以从“语言”菜单自行选择。同时显示四张以上额度卡时，全部自动改用精简布局；三张以下保持原样。
 - **绒毛小伙伴收藏：** 绒毛小伙伴主题藏了 12 只隐藏版小伙伴。12 月 1 日起每周解锁一只，下次打开面板时就会跳进队伍。遇到过的小伙伴都会收进收藏册。
 - **分享卡片（macOS）：** 把今天的用量或找到的隐藏版小伙伴做成图卡，分享到 Threads、X，或复制、保存到“下载”。用量卡不含项目名称与花费，除了世界杯 2026，每款面板都能用。
 
@@ -150,6 +150,7 @@ uvx usage-cli
 - **Claude 对话：** 等待你确认权限或提供 MCP 输入的对话会标为黄色。
 - **对话通知：** 其他 Claude 对话完成或开始等待你时，会弹出以项目名称开头的通知。
 - **最新回复：** 每个对话行的第二行会显示最新回复。
+- **缓存倒计时：** 闲着或等你的对话会显示缓存还热多久（例如“缓存 3:42”），最后一分钟变黄色，过期显示“缓存已冷”。
 - **后台任务：** 包括 Claude 用 Agent 工具启动的子代理及其状态。
 
 **开启方式**
@@ -170,30 +171,29 @@ uvx usage-cli
 
 ## 主题图库
 
-直接在界面中切换 **19 个视觉主题**：
+直接在界面中切换 **23 个视觉主题**：
+
+<p align="center">
+  <img src="gallery.en.png" alt="圣诞夜主题 · 凤凰主题 · World Cup 2026 主题 · 手绘笔记主题" />
+</p>
+
+<details>
+<summary>查看其余 19 款主题</summary>
 
 <p align="center">
   <img src="classic.en.png" width="24%" align="top" alt="Classic 主题" />
   <img src="matrix.en.png" width="24%" align="top" alt="Matrix 主题" />
   <img src="win95.en.png" width="24%" align="top" alt="Windows 95 主题" />
   <img src="newspaper.en.png" width="24%" align="top" alt="Newspaper 主题" />
-</p>
-
-<details>
-<summary>查看其余 17 款主题</summary>
-
-<p align="center">
   <img src="cloud_observation.en.png" width="24%" align="top" alt="Cloud Observation 主题" />
   <img src="aquarium.en.png" width="24%" align="top" alt="Aquarium 主题" />
   <img src="prism_arcade.en.png" width="24%" align="top" alt="Prism Arcade 主题" />
   <img src="stained_glass.en.png" width="24%" align="top" alt="Stained Glass 主题" />
   <img src="origami.en.png" width="24%" align="top" alt="Origami 主题" />
   <img src="black_hole.en.png" width="24%" align="top" alt="Black Hole 主题" />
-  <img src="world_cup.en.png" width="24%" align="top" alt="World Cup 2026 主题" />
   <img src="lepidoptera.en.png" width="24%" align="top" alt="Lepidoptera 主题" />
   <img src="migration.en.png" width="24%" align="top" alt="候鸟迁徙主题" />
   <img src="catppuccin.en.png" width="24%" align="top" alt="Catppuccin 主题" />
-  <img src="sketchbook.en.png" width="24%" align="top" alt="手绘笔记主题" />
   <img src="heart_monitor.en.png" width="24%" align="top" alt="心电图主题" />
   <img src="maple.en.png" width="24%" align="top" alt="枫红暮色主题" />
   <img src="felt.en.png" width="24%" align="top" alt="绒毛小伙伴主题" />
@@ -215,7 +215,7 @@ uvx usage-cli
 | 实时 5 小时与每周额度 | ✅ | 仅估算 Claude 5 小时区段 | ✅ |
 | Muse Code 额度 | ✅ | — | — |
 | 官方状态页的服务状态 | Claude、Codex | — | 8 家 |
-| Claude Code 辅助功能（Token 节省器、进度管家、新手与额度感知模式、侧边面板、健康检查） | ✅ | — | — |
+| Claude Code 辅助功能（好懂模式、进度管家、新手与额度感知模式、侧边面板、健康检查） | ✅ | — | — |
 | AI 更新日报 | ✅ | — | — |
 | 开源许可证 | AGPL-3.0 | MIT | MIT |
 
@@ -227,12 +227,12 @@ uvx usage-cli
 
 ## Windows 支持
 
-Windows 原生支持完整核心功能：提供与 macOS 相同的 19 款主题的系统托盘 UI、Claude Code 状态栏 hook 以及 Codex 记录解析均可原生运行。系统托盘 UI 需要 Microsoft Edge WebView2 Runtime；Windows 10 和 11 通常已经内置。
+Windows 原生支持完整核心功能：提供与 macOS 相同的 23 款主题的系统托盘 UI、Claude Code 状态栏 hook 以及 Codex 记录解析均可原生运行。系统托盘 UI 需要 Microsoft Edge WebView2 Runtime；Windows 10 和 11 通常已经内置。
 
 <details>
 <summary>托盘图标、任务栏标签及其他差异</summary>
 
-系统托盘图标显示 Claude 或 Codex 当前会话配额的剩余百分比。在右键菜单或面板菜单中选择 **托盘显示来源 → Claude Code / Codex**，立即生效并在重启后保留（默认 Claude）；Codex 没有会话窗口时改用周配额，并在悬停提示中注明；没有配额数据时显示 `--`。悬停提示列出卡片有显示的工具，所选来源排在最前，而且一定会列出；Windows 的悬停提示上限是 127 个字符，过长时末尾会被截断。左键通过 WebView2 打开配额主题。右键还提供「重设面板位置」和「结束」；面板切换、刷新、开机自启和检查更新都在面板菜单中。
+系统托盘图标显示 Claude 或 Codex 当前会话配额的剩余百分比。在右键菜单或面板菜单中选择 **托盘显示来源 → Claude Code / Codex**，立即生效并在重启后保留（默认 Claude）；Codex 没有会话窗口时改用周配额，并在悬停提示中注明；没有配额数据时显示 `--`。悬停提示列出卡片有显示的工具，所选来源排在最前，而且一定会列出；Windows 的悬停提示上限是 127 个字符，过长时末尾会被截断。左键通过 WebView2 打开配额主题。右键还提供“切换面板…”、“重设面板位置”和“结束”。刷新、开机自启和检查更新都在面板菜单中。
 
 在右键菜单或面板菜单中开启 **显示任务栏额度**，即可在任务栏内部、通知区域左侧透明显示 `Codex: 剩 92%`。标签自动跟随任务栏位置、屏幕缩放和明暗主题，全屏或任务栏自动隐藏时隐藏；点击文字打开面板。空间不足时自动移到任务栏外侧，避免遮挡按钮。托盘保留普通程序图标作为菜单入口；文字使用所选来源和额度窗口。 右键点击标签会打开与系统托盘图标相同的菜单。**任务栏显示的服务** 可同时显示最多四个服务，**托盘数字** 可切换显示剩余或已用额度。配额用完时，标签改为显示距离恢复的倒计时。
 

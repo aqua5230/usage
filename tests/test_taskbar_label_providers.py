@@ -156,7 +156,7 @@ def test_hidden_poll_is_fast_for_a_second_selected_service(
 def test_menu_lists_every_service_as_checkboxes() -> None:
     tray_taskbar = next(
         entry
-        for entry in wintray_menu.windows_menu_model(())
+        for entry in wintray_menu.windows_menu_model()
         if isinstance(entry, wintray_menu.MenuGroup) and entry.i18n_key == "tray_taskbar_menu"
     )
     group = next(

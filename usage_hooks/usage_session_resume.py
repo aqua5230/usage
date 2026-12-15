@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.17"
+__version__ = "1.18"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -769,6 +769,8 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                     continue
 
                 work = False
+                if entry_type == "assistant" and data.get("isApiErrorMessage") is True:
+                    continue
                 if entry_type == "assistant":
                     parts = _message_parts(data.get("message"))
                     if parts:

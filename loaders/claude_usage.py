@@ -62,6 +62,12 @@ class UsageSnapshot:
     account_uuid: str | None = None
     org: str | None = None
 
+    @property
+    def quota_account(self) -> str | None:
+        if self.account_uuid and self.org:
+            return json.dumps([self.account_uuid, self.org])
+        return self.account_uuid or self.org
+
 
 @dataclass(frozen=True, slots=True)
 class _ClaudeJson:
@@ -453,26 +459,48 @@ def read_quota_fallback(config: _ClaudeJson | None = None) -> UsageSnapshot | No
     """Use the same Claude Code cache -> Desktop priority in the app and CLI.
 
     Call when the hook is missing or incomplete. The GUI supplies its cached parse.
+    A newer same-org Desktop observation replaces an aging cache: Claude Code in the
+    desktop app never runs the statusLine hook or refreshes ~/.claude.json (#524).
     """
     if config is None:
         config = _read_claude_json()
-    if config.snapshot is not None:
-        return config.snapshot
+    cached = config.snapshot
     now = time.time()
+    if cached is not None and (
+        config.org is None or now - cached.polled_at < DESKTOP_OVERRIDE_MIN_HOOK_AGE_SECONDS
+    ):
+        return cached
     desktop = claude_desktop.load_desktop_quota(now, config.org)
-    if desktop is None:
-        return None
-    return _desktop_snapshot(desktop, now, config.account if config.org else None)
+    if desktop is None or (
+        cached is not None and (desktop.org != config.org or desktop.polled_at <= cached.polled_at)
+    ):
+        return cached
+    return _desktop_snapshot(desktop, now, config.account if config.org else None, cached)
 
 
 def _desktop_snapshot(
-    desktop: claude_desktop.DesktopQuota, now: float, account_uuid: str | None = None
+    desktop: claude_desktop.DesktopQuota,
+    now: float,
+    account_uuid: str | None = None,
+    fallback: UsageSnapshot | None = None,
 ) -> UsageSnapshot:
+    if desktop.current_percent is None and fallback is not None:
+        current_percent = fallback.current_percent
+        current_reset_at = fallback.current_reset_at
+    else:
+        current_percent = desktop.current_percent
+        current_reset_at = desktop.current_reset_at
+    if desktop.weekly_percent is None and fallback is not None:
+        weekly_percent = fallback.weekly_percent
+        weekly_reset_at = fallback.weekly_reset_at
+    else:
+        weekly_percent = desktop.weekly_percent
+        weekly_reset_at = desktop.weekly_reset_at
     return UsageSnapshot(
-        current_percent=desktop.current_percent,
-        current_reset_at=desktop.current_reset_at,
-        weekly_percent=desktop.weekly_percent,
-        weekly_reset_at=desktop.weekly_reset_at,
+        current_percent=current_percent,
+        current_reset_at=current_reset_at,
+        weekly_percent=weekly_percent,
+        weekly_reset_at=weekly_reset_at,
         current_status="",
         polled_at=desktop.polled_at,
         is_stale=now - desktop.polled_at > claude_desktop.STALE_SECONDS,
@@ -502,7 +530,9 @@ def _quota_override(
         and desktop.org == config.org
         and desktop.polled_at > max(observed_at, cached.polled_at if cached else 0)
     ):
-        return _desktop_snapshot(desktop, now, hook.account_uuid)
+        return _desktop_snapshot(
+            desktop, now, hook.account_uuid, cached if cached is not None else hook
+        )
     return cached
 
 

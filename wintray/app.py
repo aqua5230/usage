@@ -59,9 +59,15 @@ from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
 from panels.payload import _load_panel_html, _state_payload, resolve_resource
+from panels.picker_state import PANEL_BY_ID, PickerState
 from quota import model_registry, quota_snapshot
 from quota.burn_rate import BurnRateTracker
-from quota.notifications import NotificationEvent, QuotaNotifier, quota_reading
+from quota.notifications import (
+    NotificationEvent,
+    QuotaNotifier,
+    quota_reading,
+    should_send_quota_event,
+)
 from quota.usage_rate import UsageRateTracker
 from updates import checker as update_checker
 from updates import gate as update_gate
@@ -87,6 +93,7 @@ from wintray.label_providers import (
     provider_percent,
     toggle_label_provider,
 )
+from wintray.panel_picker import PICKER_FILENAME, PanelPicker, configure_user32
 from wintray.prefs import (
     TrayProvider,
     TrayValueMode,
@@ -127,6 +134,7 @@ if os.name == "nt":
         wintypes.UINT,
     ]
     _user32.SetWindowPos.restype = wintypes.BOOL
+    configure_user32(_user32)
     _kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
     _kernel32.CreateMutexW.restype = wintypes.HANDLE
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
@@ -189,6 +197,21 @@ def _tray_icon_class() -> type[Any]:
             with self._native_icon_lock:
                 super()._on_taskbarcreated(wparam, lparam)
 
+        def notify_with_result(self, message: str, title: str) -> bool:
+            from pystray._util import win32
+
+            # pystray's public notify() drops the Shell_NotifyIcon return value.
+            with self._native_icon_lock:
+                data = win32.NOTIFYICONDATAW(
+                    cbSize=ctypes.sizeof(win32.NOTIFYICONDATAW),
+                    hWnd=self._hwnd,
+                    hID=id(self),
+                    uFlags=win32.NIF_INFO,
+                    szInfo=message,
+                    szInfoTitle=title or self.title or "",
+                )
+                return bool(win32.Shell_NotifyIcon(win32.NIM_MODIFY, data))
+
     return _WindowsTrayIcon
 
 
@@ -246,16 +269,30 @@ _CLSID_TASKBAR_LIST = _GUID.from_string("56FDF344-FD6D-11D0-958A-006097C9A090")
 _IID_ITASKBAR_LIST3 = _GUID.from_string("EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF")
 _RPC_E_CHANGED_MODE = -2147417850
 
-JS_SHIM = """
-<script>
+WINDOWS_BRIDGE = """
 // The shared panels read this to hide what needs the macOS app, such as sharing.
 window.usageHost = "windows";
 window.webkit = window.webkit || {};
 window.webkit.messageHandlers = window.webkit.messageHandlers || {};
 window.webkit.messageHandlers.usage = {
-  postMessage: function(message) { return window.pywebview.api.postMessage(message); }
+  postMessage: function(message) {
+    if (window !== window.top) return;
+    var api = window.pywebview && window.pywebview.api;
+    if (api && typeof api.postMessage === 'function') {
+      return api.postMessage(message);
+    }
+    return new Promise(function(resolve, reject) {
+      window.addEventListener('pywebviewready', function() {
+        window.pywebview.api.postMessage(message).then(resolve, reject);
+      }, { once: true });
+    });
+  }
 };
+""".strip()
 
+JS_SHIM = (
+    f"<script>\n{WINDOWS_BRIDGE}\n"
+    + """
 // The panel assets are shared with macOS.  On Windows, intercept their
 // built-in switch button and provide the equivalent of the native menu here.
 (function() {
@@ -320,15 +357,16 @@ window.webkit.messageHandlers.usage = {
     var row = document.createElement('button');
     row.type = 'button';
     row.className = 'usage-panel-menu-item';
-    row.setAttribute('role', item.radio ? 'menuitemradio' : 'menuitemcheckbox');
-    row.setAttribute('aria-checked', String(!!item.checked));
+    var checkable = 'checked' in item;
+    var role = item.radio ? 'menuitemradio' : checkable ? 'menuitemcheckbox' : 'menuitem';
+    row.setAttribute('role', role);
+    if (checkable) row.setAttribute('aria-checked', String(!!item.checked));
     row.appendChild(check);
     row.appendChild(label);
     row.disabled = !!item.disabled;
     if (item.tooltip) row.title = item.tooltip;
     row.addEventListener('click', function() {
-      var extra = item.panelId ? { panel_id: item.panelId } :
-        item.preferenceKey ? { preference_key: item.preferenceKey } :
+      var extra = item.preferenceKey ? { preference_key: item.preferenceKey } :
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
         item.mode ? { mode: item.mode } :
@@ -363,8 +401,8 @@ window.webkit.messageHandlers.usage = {
         // Re-render from Python even when the action fails, undoing the optimistic tick.
         post(item.action, extra).then(refreshMenu, refreshMenu);
       } else {
-        post(item.action, extra);
         closeMenu();
+        post(item.action, extra);
       }
     });
     return row;
@@ -421,15 +459,8 @@ window.webkit.messageHandlers.usage = {
       menu.appendChild(back);
       menu.appendChild(menuItem({ type: 'separator' }));
     }
-    var container = menu;
-    if (currentGroup && currentGroup.i18nKey === 'switch_panel') {
-      container = document.createElement('div');
-      container.className = 'usage-panel-menu-grid';
-      container.setAttribute('role', 'group');
-      menu.appendChild(container);
-    }
     currentItems.forEach(function(item) {
-      container.appendChild(menuItem(item));
+      menu.appendChild(menuItem(item));
     });
   }
 
@@ -557,14 +588,10 @@ document.addEventListener('DOMContentLoaded', function() {
   white-space: nowrap;
 }
 .usage-panel-menu-back { font-weight: 700; }
-.usage-panel-menu-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, max-content));
-  column-gap: 4px;
-}
 .usage-panel-menu-separator { height: 1px; margin: 5px 4px; background: rgba(180, 180, 180, .35); }
 </style>
 """.strip()
+)
 
 
 def _winreg() -> Any:
@@ -601,6 +628,10 @@ def _system_background_color() -> str:
     except Exception:
         pass
     return "#eef2f7"
+
+
+def _picker_background_color() -> str:
+    return "#2c2c2c" if _system_background_color() == "#080d12" else "#f3f3f3"
 
 
 def _system_accent_color() -> str | None:
@@ -837,6 +868,8 @@ def _without_power_glyph(text: str) -> str:
 
 def panel_html(filename: str) -> str:
     html = _load_panel_html(filename)
+    if filename == PICKER_FILENAME:
+        return html.replace("<head>", f"<head>\n<script>\n{WINDOWS_BRIDGE}\n</script>", 1)
     html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
     html = inject_content_height_script(html)
     marker = "<head>"
@@ -924,18 +957,31 @@ class _JSApi:
         return self._controller.handle_panel_message(message)
 
 
+def _panel_action(message: object) -> object:
+    if isinstance(message, str) and message.startswith("{"):
+        try:
+            message = json.loads(message)
+        except ValueError:
+            return None
+    return message.get("action") if isinstance(message, dict) else None
+
+
 class _WindowsTrayController:
     def __init__(self, mock: bool, interval: int) -> None:
         self.mock = mock
         self.interval = max(30, interval)
         self.language = detect_lang()
         self.active_panel_id = _active_panel_id()
+        self.picker_state = PickerState(self.active_panel_id)
+        self.panel_picker = PanelPicker(self, _panel_url, _picker_background_color, _user32)
         self.tray_provider = load_tray_provider()
         self.tray_value_mode: TrayValueMode = load_tray_value_mode()
         self.quota_label_enabled = label_enabled()
         self.quota_label: TaskbarQuotaLabel | None = None
         self._native_ready = False
-        self._switch_pending: bool = False
+        self._switch_pending = False
+        self._next_panel_navigation: Callable[[], None] | None = None
+        self._panel_navigation_lock = threading.Lock()
         self.latest_state = self._empty_state()
         self.tracker = UsageRateTracker(mock=mock)
         self.burn_rate_trackers = {
@@ -950,6 +996,9 @@ class _WindowsTrayController:
         self.window: Any = None
         self.visible = False
         self._positioned_this_show = False
+        # Physical pixels: pywebview truncates logical positions at fractional scales.
+        self._pre_clamp_anchor: tuple[int, int] | None = None
+        self._placed_position: tuple[int, int] | None = None
         self.stopping = threading.Event()
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
@@ -977,10 +1026,12 @@ class _WindowsTrayController:
         self._history_scan: menubar_state.HistorySourceScan | None = None
         self._history_scan_at: float | None = None
         self._content_height: int | None = None
+        self._awaiting_panel_state = False
         self._page_scale: float | None = None
         self._window_mutations: deque[Callable[[], None]] = deque()
         self._window_mutation_lock = threading.Lock()
         self._window_mutation_scheduled = False
+        self._panel_action_lock = threading.RLock()
 
     def _empty_state(self) -> menubar_state.PopoverState:
         missing = menubar_state._missing_row
@@ -1039,6 +1090,9 @@ class _WindowsTrayController:
     def _apply_content_height_now(self, value: object) -> None:
         if self.stopping.is_set():
             return
+        # The new document measures its empty layout before it has state.
+        if self._awaiting_panel_state:
+            return
         height = clamp_content_height(value)
         if height is None:
             return
@@ -1055,16 +1109,22 @@ class _WindowsTrayController:
         if self.visible:
             self._place_window()
 
-    def _apply_panel_zoom(self, scale: float, *, scroll: bool = False) -> bool:
+    def _apply_panel_zoom(
+        self, scale: float, *, scroll: bool = False, on_ui_thread: bool = False
+    ) -> bool:
         if self.window is None:
             return False
+        script = (
+            "typeof window.usageApplyPanelZoom === 'function' && "
+            f"window.usageApplyPanelZoom({scale}, {self.panel_height()}"
+            f"{', true' if scroll else ''})"
+        )
         try:
-            result = self.window.evaluate_js(
-                "typeof window.usageApplyPanelZoom === 'function' && "
-                f"window.usageApplyPanelZoom({scale}, {self.panel_height()}"
-                f"{', true' if scroll else ''})"
-            )
-            return result is True
+            if on_ui_thread:
+                # WebView2's synchronous pywebview wrapper waits for the GUI thread.
+                self.window.native.browser.webview.ExecuteScriptAsync(script)
+                return True
+            return self.window.evaluate_js(script) is True
         except Exception:
             logger.exception("Unable to apply panel zoom")
         return False
@@ -1091,6 +1151,7 @@ class _WindowsTrayController:
             self._run_auto_update_check()
 
     def on_loaded(self) -> None:
+        loaded_panel_id = self.active_panel_id
         self._native_ready = True
         self._sync_quota_label()
         if not self.visible:
@@ -1102,9 +1163,24 @@ class _WindowsTrayController:
         if self.visible and not self.stopping.is_set():
             self._place_window()
             self.inject_state(force=True)
+            if self._awaiting_panel_state:
+                self._invalidate_switched_panel_height(loaded_panel_id)
             # A panel reload can recreate its taskbar button. Reapply the
             # latest value once the visible native window has loaded.
             self._update_taskbar_progress(self._tray_percent())
+        elif self._awaiting_panel_state:
+            self.inject_state(force=True)
+            self._invalidate_switched_panel_height(loaded_panel_id)
+
+    def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
+        # pywebview runs this handler on its own thread, so the next switch can
+        # start before it ends. That switch's own load event clears the flag.
+        if self.active_panel_id != loaded_panel_id:
+            return
+        self._awaiting_panel_state = False
+        self.window.evaluate_js(
+            "window.usageInvalidateContentHeight && window.usageInvalidateContentHeight()"
+        )
 
     @staticmethod
     def _screen_rectangle(value: object) -> tuple[int, int, int, int] | None:
@@ -1423,7 +1499,17 @@ class _WindowsTrayController:
         if force_default:
             anchor = None
         elif self._positioned_this_show:
-            anchor = self._current_window_position() or self._saved_window_position()
+            position = self._physical_window_position() if self.panel_picker.is_open else None
+            if position is not None:
+                scale = self._content_scale() or 1.0
+                anchor = (round(position[0] / scale), round(position[1] / scale))
+            else:
+                anchor = self._current_window_position() or self._saved_window_position()
+            # Keep the desired anchor so a temporary clamp does not cause drift.
+            unclamped = self._unclamped_physical_position()
+            if unclamped is not None:
+                scale = self._content_scale() or 1.0
+                anchor = (int(round(unclamped[0] / scale)), int(round(unclamped[1] / scale)))
         else:
             anchor = self._saved_window_position()
         work_area = (
@@ -1477,7 +1563,10 @@ class _WindowsTrayController:
             minimum_scale = self._panel_minimum_scale()
             scale = fit_scale(natural_height, maximum, minimum_scale)
             scroll = natural_height * minimum_scale > maximum
-            if not self._apply_panel_zoom(scale, scroll=scroll) and scale < 1.0:
+            zoom_applied = self._apply_panel_zoom(
+                scale, scroll=scroll, on_ui_thread=self.panel_picker.is_open
+            )
+            if not zoom_applied and scale < 1.0:
                 return
         left, top, right, bottom = work_area
         maximum = float(bottom - top - 24)
@@ -1493,11 +1582,13 @@ class _WindowsTrayController:
             else self._default_window_position(work_area, width, height)
         )
         x, y = self._clamp_window_position(position, work_area, width, height)
+        content_scale = self._content_scale()
+        placement_scale = content_scale or 1.0
         logger.debug(
             "Panel placement work_area=%s content_scale=%s display_scale=%s "
             "natural_height=%s fit_scale=%s x=%s y=%s width=%s height=%s",
             work_area,
-            self._content_scale(),
+            content_scale,
             self._window_dpi_scale(),
             natural_height,
             scale,
@@ -1511,19 +1602,23 @@ class _WindowsTrayController:
             current_geometry = (native.Left, native.Top, native.Width, native.Height)
         except Exception:
             current_geometry = None
-        if current_geometry is not None and all(
-            not isinstance(value, bool) and isinstance(value, int | float)
-            for value in current_geometry
+        if (
+            current_geometry is not None
+            and all(
+                not isinstance(value, bool) and isinstance(value, int | float)
+                for value in current_geometry
+            )
+            and content_scale is not None
         ):
-            content_scale = self._content_scale()
-            if content_scale is not None:
-                target_geometry = tuple(
-                    int(round(value * content_scale)) for value in (x, y, width, height)
-                )
-                if tuple(int(round(value)) for value in current_geometry) == target_geometry:
-                    self._positioned_this_show = True
-                    return
-        geometry_applied = not self._positioned_this_show and (
+            target_geometry = tuple(
+                int(round(value * content_scale)) for value in (x, y, width, height)
+            )
+            if tuple(int(round(value)) for value in current_geometry) == target_geometry:
+                self._positioned_this_show = True
+                self._remember_placement(position, placement_scale)
+                self.panel_picker.reposition()
+                return
+        geometry_applied = (not self._positioned_this_show or self.panel_picker.is_open) and (
             self._apply_geometry_without_showing(width, height, x, y)
         )
         if not geometry_applied:
@@ -1533,6 +1628,24 @@ class _WindowsTrayController:
             self.window.resize(int(round(width * ratio)), int(round(height * ratio)))
             self.window.move(int(round(x * ratio)), int(round(y * ratio)))
         self._positioned_this_show = True
+        self._remember_placement(position, placement_scale)
+        self.panel_picker.reposition()
+
+    def _remember_placement(self, position: tuple[int, int], scale: float) -> None:
+        """Record where the panel was wanted and where the window really landed."""
+        self._pre_clamp_anchor = (
+            int(round(position[0] * scale)),
+            int(round(position[1] * scale)),
+        )
+        self._placed_position = self._physical_window_position()
+
+    def _unclamped_physical_position(self) -> tuple[int, int] | None:
+        """The wanted position, unless the window has moved since it was placed."""
+        if self._placed_position is None:
+            return None
+        if self._physical_window_position() != self._placed_position:
+            return None
+        return self._pre_clamp_anchor
 
     def _dispatch_window_mutation(self, mutation: Callable[[], None]) -> None:
         """Serialize geometry mutations onto the native WinForms UI thread."""
@@ -1589,7 +1702,7 @@ class _WindowsTrayController:
 
     def _save_window_position(self) -> None:
         # Logical coordinates are tied to the window's current monitor DPI.
-        position = self._physical_window_position()
+        position = self._unclamped_physical_position() or self._physical_window_position()
         if position is None:
             return
         preferences = _load_preferences()
@@ -1776,8 +1889,8 @@ class _WindowsTrayController:
         if notices:
             with reset_notifications.ignore_errors("Windows dispatch"):
                 self._dispatch_window_mutation(
-                    lambda: reset_notifications.deliver(
-                        notices, self.language, self._send_quota_message
+                    lambda: reset_notifications.deliver_with_result(
+                        notices, self.language, self._send_reset_quota_message
                     )
                 )
 
@@ -2086,12 +2199,18 @@ class _WindowsTrayController:
         self._last_injected_state = encoded
 
     def show_panel(self, _icon: Any = None, _item: Any = None) -> None:
+        with self._panel_action_lock:
+            self._toggle_panel_visibility()
+
+    def _toggle_panel_visibility(self) -> None:
         if self.stopping.is_set():
             return
         if self.visible:
             self._save_window_position()
             self.visible = False
             self._positioned_this_show = False
+            if self.panel_picker.is_open:
+                self._dispatch_window_mutation(self.panel_picker.close)
             self.window.hide()
             self._dispatch_window_mutation(self._sync_webview2_visibility)
             return
@@ -2127,7 +2246,15 @@ class _WindowsTrayController:
             return
         self.window.show()
 
+    def open_panel_picker(self, _icon: Any = None, _item: Any = None) -> None:
+        """Open from the tray after its native menu has dismissed."""
+        if self.window is not None and not self.stopping.is_set():
+            self._activate_panel()
+            self._dispatch_window_mutation(self.panel_picker.open)
+
     def switch_panel(self, panel_id: str) -> None:
+        if panel_id == self.active_panel_id:
+            return
         url = _panel_url(self.panel_filename(panel_id))
         self.active_panel_id = panel_id
         # Deliberately keep the previous panel's measured height instead of
@@ -2136,30 +2263,77 @@ class _WindowsTrayController:
         # values are near-fullscreen placeholders that would clamp a dragged
         # window's Y position back up to the top of the screen every switch.
         _save_active_panel_id(panel_id)
+        first_seen = self.picker_state.mark_seen(panel_id)
         # A panel reload is initialized from ``latest_state`` in ``on_loaded``.
         # Card order is changed directly by the JS bridge, outside the refresh
         # worker, so refresh this field from the shared preferences before the
         # next theme receives that state.
         self.latest_state.card_order = _quota_card_order()
+        self._awaiting_panel_state = True
         self.window.load_url(url)
+        if first_seen and PANEL_BY_ID[panel_id].recent and self.icon is not None:
+            self.icon.menu = _menu(self)
 
-    def _deferred_switch_panel(self, panel_id: str) -> None:
-        self._switch_pending = False
-        self.switch_panel(panel_id)
+    def _schedule_panel_navigation(
+        self, navigate: Callable[[], None], *, keep_latest: bool = False
+    ) -> None:
+        with self._panel_navigation_lock:
+            if self._switch_pending:
+                if keep_latest:
+                    self._next_panel_navigation = navigate
+                return
+            self._switch_pending = True
+
+        def run() -> None:
+            current: Callable[[], None] | None = navigate
+            while current is not None:
+                try:
+                    with self._panel_action_lock:
+                        previous_panel = self.active_panel_id
+                        if not self.stopping.is_set():
+                            current()
+                    if self.active_panel_id != previous_panel and not self.stopping.is_set():
+                        # load_url only starts navigation. Let this document
+                        # finish installing its bridge before replacing it.
+                        events = getattr(self.window, "events", None)
+                        loaded = getattr(events, "loaded", None)
+                        if (
+                            loaded is not None
+                            and not loaded.wait(5)
+                            and os.environ.get("USAGE_DEBUG") == "1"
+                        ):
+                            logger.debug(
+                                "Timed out waiting for panel %s to load", self.active_panel_id
+                            )
+                except Exception:
+                    if os.environ.get("USAGE_DEBUG") == "1":
+                        logger.debug("Panel navigation failed", exc_info=True)
+                finally:
+                    with self._panel_navigation_lock:
+                        current = self._next_panel_navigation
+                        self._next_panel_navigation = None
+                        self._switch_pending = current is not None
+
+        # Let the pywebview promise resolve before replacing its document.
+        timer = threading.Timer(0.05, run)
+        timer.daemon = True
+        timer.start()
 
     def _schedule_panel_switch(self, panel_id: str) -> None:
-        if self._switch_pending or panel_id not in {panel[0] for panel in WINDOWS_PANELS}:
-            return
-        self._switch_pending = True
-        # postMessage is a pywebview promise. Reloading the document before
-        # that promise resolves destroys its callback and can leave the Edge
-        # WebView as a blank white window. Keep the existing short deferral,
-        # but now reload the panel explicitly chosen from the HTML menu.
-        threading.Timer(0.05, lambda: self._deferred_switch_panel(panel_id)).start()
+        if panel_id in PANEL_BY_ID:
+
+            def switch() -> None:
+                self.switch_panel(panel_id)
+                if self.panel_picker.is_open:
+                    self._dispatch_window_mutation(self.panel_picker.update)
+
+            self._schedule_panel_navigation(switch)
 
     def _panel_menu_data(self) -> list[dict[str, object]]:
         """Return fresh, localized data for the HTML panel menu."""
-        entries = wintray_menu.entries_for_surface(_menu_model(), wintray_menu.PANEL)
+        entries = wintray_menu.entries_for_surface(
+            wintray_menu.windows_menu_model(), wintray_menu.PANEL
+        )
         return [_panel_menu_entry(self, entry) for entry in entries]
 
     def toggle_login(self, _icon: Any = None, _item: Any = None) -> None:
@@ -2201,7 +2375,12 @@ class _WindowsTrayController:
             return
         save_lang(None if choice == "auto" else str(choice))
         self.language = detect_lang()
+        from installer.session_hooks import refresh_terse_sidecar
+
+        refresh_terse_sidecar()
         self.latest_state.language = self.language
+        if self.panel_picker.is_open:
+            self._dispatch_window_mutation(self.panel_picker.update)
         self._sync_quota_label()
         self.inject_state(force=True)
         self.refresh()
@@ -2413,7 +2592,8 @@ class _WindowsTrayController:
             )
             if _quota_notifications_enabled() and not self.mock:
                 for event in visible_notification_events(events):
-                    self._send_quota_notification(event, state)
+                    if should_send_quota_event(event, state):
+                        self._send_quota_notification(event, state)
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows quota notification processing failed", exc_info=True)
@@ -2455,9 +2635,27 @@ class _WindowsTrayController:
         title = _t(self.language, f"notif_{event.kind}_title")
         self._send_quota_message(title, message)
 
-    def _send_quota_message(self, title: str, message: str) -> None:
-        if not self._show_interactive_toast(title, message):
-            self._show_balloon_notification(title, message)
+    def _send_quota_message(self, title: str, message: str) -> bool:
+        return self._show_interactive_toast(title, message) or self._show_balloon_notification(
+            title, message
+        )
+
+    def _send_reset_quota_message(
+        self, title: str, message: str, completed: reset_notifications.DeliveryResult
+    ) -> None:
+        toast_failed = threading.Event()
+        toast_accepted = False
+
+        def failed(_error: Any) -> None:
+            toast_failed.set()
+            if toast_accepted:
+                completed(False)
+
+        toast_accepted = self._show_interactive_toast(title, message, on_failed=failed)
+        if toast_accepted:
+            completed(not toast_failed.is_set())
+        else:
+            completed(self._show_balloon_notification(title, message))
 
     def _toast_toaster(self) -> Any:
         if self._toast_backend_attempted:
@@ -2470,7 +2668,9 @@ class _WindowsTrayController:
                 logger.warning("Windows interactive toast backend unavailable", exc_info=True)
         return self._toast_backend
 
-    def _show_interactive_toast(self, title: str, message: str) -> bool:
+    def _show_interactive_toast(
+        self, title: str, message: str, *, on_failed: Callable[[Any], None] | None = None
+    ) -> bool:
         toaster = self._toast_toaster()
         if toaster is None:
             return False
@@ -2485,8 +2685,9 @@ class _WindowsTrayController:
                 )
             )
             toast.on_activated = self._on_toast_activated
-            toaster.show_toast(toast)
-            return True
+            if on_failed is not None:
+                toast.on_failed = on_failed
+            return toaster.show_toast(toast) is not False
         except Exception:
             self._toast_backend = None
             if os.environ.get("USAGE_DEBUG") == "1":
@@ -2502,14 +2703,16 @@ class _WindowsTrayController:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows toast panel activation failed", exc_info=True)
 
-    def _show_balloon_notification(self, title: str, message: str) -> None:
+    def _show_balloon_notification(self, title: str, message: str) -> bool:
         if self.icon is None or not hasattr(self.icon, "notify"):
-            return
+            return False
         try:
-            self.icon.notify(message, title)
+            send = getattr(self.icon, "notify_with_result", self.icon.notify)
+            return send(message, title) is not False
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows balloon notification failed", exc_info=True)
+            return False
 
     def check_update(self, _icon: Any = None, _item: Any = None) -> None:
         threading.Thread(
@@ -2626,6 +2829,16 @@ class _WindowsTrayController:
         return int(windll.user32.MessageBoxW(0, text, "usage", style))
 
     def handle_panel_message(self, message: object) -> list[dict[str, object]] | None:
+        # pywebview runs each JS call on its own worker thread and the panel menu stays
+        # open, so two quick clicks would each load, change and save the preferences, and
+        # the later save would drop the earlier change. Actions run one at a time; opening
+        # the menu and reporting the height never write, so they skip the queue.
+        if _panel_action(message) in {"open_menu", "content_height", "open_panel_picker"}:
+            return self._handle_panel_message_now(message)
+        with self._panel_action_lock:
+            return self._handle_panel_message_now(message)
+
+    def _handle_panel_message_now(self, message: object) -> list[dict[str, object]] | None:
         if self.stopping.is_set():
             return None
         payload: object = message
@@ -2636,6 +2849,9 @@ class _WindowsTrayController:
                 return None
         if isinstance(payload, dict):
             action = payload.get("action")
+            if action == "open_panel_picker":
+                self._dispatch_window_mutation(self.panel_picker.open)
+                return None
             if action == "open_menu":
                 return self._panel_menu_data()
             if action == "content_height":
@@ -2664,7 +2880,9 @@ class _WindowsTrayController:
                     self.inject_state(force=True)
             elif action == "switch_panel":
                 panel_id = payload.get("panel_id")
-                if isinstance(panel_id, str):
+                # Reloading the same URL leaves pywebview waiting for a load event that never comes,
+                # and every later bridge call hangs; the panel is already showing, so skip it.
+                if isinstance(panel_id, str) and panel_id != self.active_panel_id:
                     self._schedule_panel_switch(panel_id)
             elif action == "set_language":
                 self.set_language(payload.get("language"))
@@ -2824,16 +3042,12 @@ class _WindowsTrayController:
 def _menu(controller: _WindowsTrayController) -> Any:
     import pystray
 
-    entries = wintray_menu.entries_for_surface(_menu_model(), wintray_menu.TRAY)
+    entries = wintray_menu.entries_for_surface(wintray_menu.windows_menu_model(), wintray_menu.TRAY)
     recovery_items = tuple(_tray_menu_entry(pystray, controller, entry) for entry in entries)
     return pystray.Menu(
         pystray.MenuItem("Open", controller.show_panel, default=True, visible=False),
         *recovery_items,
     )
-
-
-def _menu_model() -> tuple[wintray_menu.MenuEntry, ...]:
-    return wintray_menu.windows_menu_model(WINDOWS_PANELS)
 
 
 def _menu_checked(
@@ -2849,7 +3063,6 @@ def _menu_check_value(
     argument: str | None = None,
 ) -> bool:
     checks = {
-        "active_panel": lambda: controller.active_panel_id == argument,
         "tray_provider": lambda: controller.tray_provider == argument,
         "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
@@ -2896,6 +3109,8 @@ def _panel_menu_entry(
         "i18nKey": entry.i18n_key,
         "label": _t(controller.language, entry.i18n_key),
     }
+    if entry.i18n_key == "switch_panel":
+        data["label"] = controller.picker_state.menu_title(controller.language)
     if entry.i18n_key == "window_keeper_menu" and _window_keeper_enabled():
         from quota.keeper_outcome import failure_tooltip
 
@@ -2951,6 +3166,10 @@ def _tray_menu_entry(
             checked=(lambda _item: _menu_checked(controller, entry))
             if entry.checked_by is not None
             else None,
+        )
+    if entry.i18n_key == "switch_panel":
+        return pystray.MenuItem(
+            controller.picker_state.menu_title(controller.language), controller.open_panel_picker
         )
     action = getattr(controller, entry.action) if entry.action else lambda _icon, _item: None
     kwargs: dict[str, object] = {"radio": entry.radio, "enabled": entry.enabled}
@@ -3069,6 +3288,9 @@ def run_app(
         _show_already_running_notice()
         return
 
+    from wintray.unblock import unblock_bundled_dlls
+
+    unblock_bundled_dlls()
     import webview
 
     controller = _WindowsTrayController(mock, interval)

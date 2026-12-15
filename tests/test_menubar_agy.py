@@ -737,3 +737,18 @@ def test_project_quota_restarts_burn_rate_when_preferred_group_disappears(
     assert projection is not None
     assert projection.group_name == "GEMINI MODELS"
     assert projection.weekly.warning is False
+
+
+@pytest.mark.parametrize("expired", [False, True])
+def test_stale_state_not_signed_in_overrides_auth_expired(expired: bool) -> None:
+    from loaders import agy_quota_probe
+    from menubar import agy
+
+    agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
+    if expired:
+        agy_quota_probe.AUTH_EXPIRED_PATH.touch()
+    now = datetime.now(UTC)
+    state = agy._stale_state(now.isoformat(), now.timestamp(), "zh-TW")
+    assert state is not None
+    assert state["ageText"] == "未登入"
+    assert "agy login" in state["tooltip"]

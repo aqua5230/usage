@@ -53,6 +53,7 @@ class ResetCredits:
     fetched_at: float
     credits: tuple[ResetCredit, ...] | None
     account_id: str | None = None
+    weekly_resets: dict[str, int] | None = None
 
     def available(self, now: float) -> tuple[int, ...]:
         return tuple(credit.expires_at for credit in self.credits or () if credit.expires_at > now)
@@ -70,6 +71,7 @@ class CreditReading:
     current: ResetCredits | None
     fresh: bool = False
     used: tuple[CreditUse, ...] = ()
+    account_only_fresh: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,7 +98,30 @@ def parse_credits(result: object, now: float) -> ResetCredits | None:
     credits = _parse_credits(data, now)
     if credits is None and account_id is None:
         return None
-    return ResetCredits(now, credits, account_id)
+    return ResetCredits(now, credits, account_id, _weekly_resets(result))
+
+
+def _weekly_resets(result: dict[str, object]) -> dict[str, int] | None:
+    by_limit = result.get("rateLimitsByLimitId")
+    limits = by_limit.copy() if isinstance(by_limit, dict) else {}
+    general = result.get("rateLimits")
+    if isinstance(general, dict):
+        limit_id = _credit_id(general.get("limitId")) or "codex"
+        limits.setdefault(limit_id, general)
+    if not limits:
+        return None
+    resets: dict[str, int] = {}
+    for limit_id, snapshot in limits.items():
+        if not isinstance(limit_id, str) or not isinstance(snapshot, dict):
+            continue
+        for name in ("primary", "secondary"):
+            window = snapshot.get(name)
+            if isinstance(window, dict) and window.get("windowDurationMins") == 10080:
+                reset = window.get("resetsAt")
+                if type(reset) is int and 0 <= reset <= _MAX_TIMESTAMP:
+                    resets[limit_id] = reset
+                    break
+    return resets
 
 
 def _parse_credits(data: object, now: float) -> tuple[ResetCredit, ...] | None:
@@ -269,7 +294,16 @@ def _decode_cache(data: dict[str, object]) -> _CreditCache:
     available = _cached_list(data.get("credits"))
     if available is None and not account_id:
         raise ValueError("empty credit reading")
-    reading = ResetCredits(fetched_at, available, account_id)
+    weekly_resets = data.get("weekly_resets")
+    if weekly_resets is not None and (
+        not isinstance(weekly_resets, dict)
+        or any(
+            not isinstance(key, str) or type(at) is not int or not _timestamp(at)
+            for key, at in weekly_resets.items()
+        )
+    ):
+        raise ValueError("invalid weekly reset times")
+    reading = ResetCredits(fetched_at, available, account_id, weekly_resets)
     return _CreditCache(
         reading, _cached_uses(data.get("used")), _cached_list(data.get("last_credits"))
     )
@@ -331,18 +365,23 @@ def _refresh_cache() -> CreditReading:
     if current is None:
         return _cached_reading(cached)
     updated = _track_uses(current, cached)
-    write_atomic_json(
-        CACHE_PATH,
-        {
-            "schema_version": _SCHEMA_VERSION,
-            "fetched_at": updated.reading.fetched_at,
-            "credits": _serialize_list(updated.reading.credits),
-            "accountId": updated.reading.account_id,
-            "used": [asdict(use) for use in updated.used],
-            "last_credits": _serialize_list(updated.last_credits),
-        },
+    payload: dict[str, object] = {
+        "schema_version": _SCHEMA_VERSION,
+        "fetched_at": updated.reading.fetched_at,
+        "credits": _serialize_list(updated.reading.credits),
+        "accountId": updated.reading.account_id,
+        "used": [asdict(use) for use in updated.used],
+        "last_credits": _serialize_list(updated.last_credits),
+    }
+    if current.weekly_resets is not None:
+        payload["weekly_resets"] = current.weekly_resets
+    write_atomic_json(CACHE_PATH, payload)
+    return CreditReading(
+        updated.reading,
+        fresh=current.credits is not None,
+        used=updated.used,
+        account_only_fresh=current.credits is None,
     )
-    return CreditReading(updated.reading, fresh=True, used=updated.used)
 
 
 def _background_refresh(pending: Future[CreditReading]) -> None:

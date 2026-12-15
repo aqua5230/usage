@@ -94,8 +94,8 @@ def test_watch_preserves_snapshot_while_locked_then_refreshes(
     monkeypatch.setattr(importlib, "import_module", lambda name: modules[name])
     monkeypatch.setattr(obstacles, "_session_locked", Mock(side_effect=[True, False]))
     worker = obstacles.TaskbarObstacles.__new__(obstacles.TaskbarObstacles)
-    worker.hwnd = 123
-    worker.snapshot = (123, ((5, 6, 7, 8),))
+    worker.target = (123, 1.5)
+    worker.snapshot = (123, 1.5, ((5, 6, 7, 8),))
     stop = Mock()
     stop.is_set.side_effect = [False, False, True]
     worker._stop = stop
@@ -105,14 +105,14 @@ def test_watch_preserves_snapshot_while_locked_then_refreshes(
         if stop.wait.call_count == 1:
             find_all.assert_not_called()
             element.FromHandle.assert_not_called()
-            assert worker.snapshot == (123, ((5, 6, 7, 8),))
+            assert worker.snapshot == (123, 1.5, ((5, 6, 7, 8),))
         else:
             find_all.assert_called_once_with(
                 "descendants", modules["System.Windows.Automation"].OrCondition.return_value
             )
-            assert worker.snapshot == (123, ((1, 2, 30, 40),))
+            assert worker.snapshot == (123, 1.5, ((1, 2, 30, 40),))
 
     stop.wait.side_effect = wait
     worker._watch()
     assert stop.wait.call_count == 2
-    assert worker.snapshot == (123, ((1, 2, 30, 40),))
+    assert worker.snapshot == (123, 1.5, ((1, 2, 30, 40),))

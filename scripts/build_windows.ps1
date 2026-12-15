@@ -1,3 +1,10 @@
+param(
+    # Rebuild PyInstaller's bootloader from its sdist before packaging. The
+    # prebuilt bootloader in the PyPI wheel is shared by every PyInstaller app,
+    # malware included, so Defender's ML models flag it (#509). Needs MSVC.
+    [switch]$CompileBootloader
+)
+
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
@@ -15,12 +22,33 @@ Remove-Item $BuildDir -Recurse -Force -ErrorAction SilentlyContinue
 
 Push-Location $RepoRoot
 try {
+    if ($CompileBootloader) {
+        $PyInstallerVersion = uv run --no-sync python -c "import PyInstaller; print(PyInstaller.__version__)"
+        # %TEMP% on GitHub runners is the 8.3 short path C:\Users\RUNNER~1\...,
+        # and waf builds relative paths from the long cwd against it, so the
+        # compiler is handed source paths that do not exist. Unpack the sdist
+        # under the repo instead.
+        $SavedTemp, $SavedTmp = $env:TEMP, $env:TMP
+        $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force (Join-Path $BuildDir "tmp")).FullName
+        $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
+        try {
+            uv pip install --reinstall --no-deps --no-cache --no-binary pyinstaller "pyinstaller==$PyInstallerVersion"
+            if ($LASTEXITCODE -ne 0) {
+                throw "compiling the PyInstaller bootloader failed"
+            }
+        } finally {
+            $env:TEMP, $env:TMP = $SavedTemp, $SavedTmp
+            Remove-Item Env:PYINSTALLER_COMPILE_BOOTLOADER
+        }
+    }
+
     $VersionFile = Join-Path $SpecDir "usage-version-info.txt"
     uv run --no-sync python scripts/make_version_file.py $VersionFile
 
     uv run --no-sync python -m PyInstaller `
         --noconfirm `
         --clean `
+        --noupx `
         --windowed `
         --onedir `
         --name usage `

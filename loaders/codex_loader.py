@@ -91,6 +91,9 @@ class _JsonlParseState:
     token_count_index: int = 0
     turn_model: str = ""
     fallback_entry_count: int = 0
+    # Model of the token_usage_record just read; Codex writes one right before
+    # each token_count, so a model switch inside a turn is charged per response.
+    record_model: str = ""
 
     def copy(self) -> _JsonlParseState:
         return _JsonlParseState(
@@ -101,6 +104,7 @@ class _JsonlParseState:
             token_count_index=self.token_count_index,
             turn_model=self.turn_model,
             fallback_entry_count=self.fallback_entry_count,
+            record_model=self.record_model,
         )
 
 
@@ -1386,11 +1390,15 @@ def _parse_linear_jsonl_bytes(
                 _as_str(_as_dict(data.get("payload")).get("model")) or state.turn_model
             )
             continue
+        if data.get("type") == "token_usage_record":
+            state.record_model = _as_str(_as_dict(data.get("payload")).get("model"))
+            continue
         if data.get("type") != "event_msg":
             continue
         payload = _as_dict(data.get("payload"))
         if payload.get("type") != "token_count":
             continue
+        record_model, state.record_model = state.record_model, ""
         usage = _as_dict(_as_dict(payload.get("info")).get("total_token_usage"))
         timestamp = _parse_timestamp(_as_str(data.get("timestamp")))
         if not usage or not session_id or timestamp is None:
@@ -1401,7 +1409,7 @@ def _parse_linear_jsonl_bytes(
         if delta.total_tokens == 0:
             continue
         state.token_count_index += 1
-        if not state.turn_model:
+        if not record_model and not state.turn_model:
             state.fallback_entry_count = state.token_count_index
         entries.append(
             UsageEntry(
@@ -1409,7 +1417,9 @@ def _parse_linear_jsonl_bytes(
                 session_id=sys.intern(session_id),
                 message_id=f"{session_id}:{state.token_count_index}",
                 request_id="",
-                model=sys.intern(state.turn_model or models.get(session_id, state.session_model)),
+                model=sys.intern(
+                    record_model or state.turn_model or models.get(session_id, state.session_model)
+                ),
                 input_tokens=delta.input_tokens,
                 output_tokens=delta.output_tokens,
                 cache_creation_tokens=0,
@@ -1558,6 +1568,7 @@ def _parse_jsonl(
     project = "unknown"
     session_model = "unknown"
     turn_model = ""
+    record_model = ""
     fallback_entry_count = 0
     entries: list[UsageEntry] = []
     previous_usage: _TokenUsage | None = None
@@ -1588,11 +1599,15 @@ def _parse_jsonl(
                 if data.get("type") == "turn_context":
                     turn_model = _as_str(_as_dict(data.get("payload")).get("model")) or turn_model
                     continue
+                if data.get("type") == "token_usage_record":
+                    record_model = _as_str(_as_dict(data.get("payload")).get("model"))
+                    continue
                 if data.get("type") != "event_msg":
                     continue
                 payload = _as_dict(data.get("payload"))
                 if payload.get("type") != "token_count":
                     continue
+                step_model, record_model = record_model, ""
                 usage = _as_dict(_as_dict(payload.get("info")).get("total_token_usage"))
                 timestamp = _parse_timestamp(_as_str(data.get("timestamp")))
                 if not usage or not session_id or timestamp is None:
@@ -1603,7 +1618,7 @@ def _parse_jsonl(
                 if delta.total_tokens == 0:
                     continue
                 token_count_index += 1
-                if not turn_model:
+                if not step_model and not turn_model:
                     fallback_entry_count = token_count_index
                 entries.append(
                     UsageEntry(
@@ -1611,7 +1626,9 @@ def _parse_jsonl(
                         session_id=sys.intern(session_id),
                         message_id=f"{session_id}:{token_count_index}",
                         request_id="",
-                        model=sys.intern(turn_model or models.get(session_id, session_model)),
+                        model=sys.intern(
+                            step_model or turn_model or models.get(session_id, session_model)
+                        ),
                         input_tokens=delta.input_tokens,
                         output_tokens=delta.output_tokens,
                         cache_creation_tokens=0,

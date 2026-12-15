@@ -66,7 +66,7 @@ from loaders.history_loader import (
 )
 from menubar import actions as menubar_actions
 from menubar import language as menubar_language
-from menubar import manual_refresh, whats_new
+from menubar import manual_refresh, panel_picker, whats_new
 from menubar import menu as menubar_menu
 from menubar import notify as menubar_notify
 from menubar import refresh as menubar_refresh
@@ -80,7 +80,13 @@ from menubar.chrome import (
     _make_alert,
 )
 from menubar.fsevents_watch import FileEventChanges, cleanup_fsevents, setup_fsevents
-from menubar.popover import PopoverViewController, _popover_size
+from menubar.popover import (
+    PopoverViewController,
+    _popover_size,
+    apply_panel_content_height,
+    panel_window_hidden,
+    resize_panel_window,
+)
 from menubar.popover import (
     _invalidate_restored_content_height as _invalidate_restored_content_height,
 )
@@ -149,11 +155,11 @@ from panels.base import (
     load_active_panel_id,
     save_active_panel_id,
 )
-from panels.dynamic_height import clamp_content_height
 from panels.panel_window import PanelWindow
 from panels.panel_window_state import save_panel_window_top_left
+from panels.picker_state import PickerState
 from quota.burn_rate import BurnRateTracker
-from quota.notifications import NotificationEvent, QuotaNotifier
+from quota.notifications import NotificationEvent, QuotaNotifier, should_send_quota_event
 from quota.usage_rate import UsageRateTracker
 from updates import checker as update_checker
 from updates import gate as update_gate
@@ -234,6 +240,8 @@ class AppDelegate(NSObject):
     agy_tracker = objc.ivar()
     latest_state = objc.ivar()
     active_panel = objc.ivar()
+    picker_state = objc.ivar()
+    panel_picker = objc.ivar()
     codex_5h_pct = objc.ivar()
     codex_model = objc.ivar()
     burn_rate_trackers = objc.ivar()
@@ -268,6 +276,8 @@ class AppDelegate(NSObject):
         self.codex_model = "unknown"
         self.latest_state = _empty_state(self.language)
         self.active_panel = panels.get_panel(load_active_panel_id())
+        self.picker_state = PickerState(self.active_panel.id)
+        self.panel_picker = None
         self.burn_rate_trackers = {
             "claude_session": BurnRateTracker(),
             "claude_weekly": BurnRateTracker(),
@@ -328,16 +338,7 @@ class AppDelegate(NSObject):
         thread.start()
 
     def panelContentHeight_forView_(self, value: object, view: Any) -> None:
-        if view is not self.popover_controller.currentContentView():
-            return
-        height = clamp_content_height(value)
-        if height is None:
-            return
-        panel_window_state.save_panel_content_height(self.active_panel.id, height)
-        size = _popover_size(self.latest_state, self.active_panel)
-        self._set_panel_window_size(size)
-        self.popover_controller.view().setFrameSize_(size)
-        self.popover_controller.syncPanelFrames()
+        apply_panel_content_height(self, value, view, _popover_size)
 
     def panelBeginWindowDrag_(self, view: Any) -> None:
         if view is not self.popover_controller.currentContentView():
@@ -380,12 +381,13 @@ class AppDelegate(NSObject):
         self.refreshNow_(None)
 
     def _panel_window_did_hide(self) -> None:
-        self.popover_controller.evictInactivePanelViews()
+        panel_window_hidden(self)
         self._reschedule_poll_timer(menubar_title.menubar_poll_interval(self, self.latest_state))
 
     def windowDidMove_(self, notification: Any) -> None:
         if notification.object() is self.popover and self._panel_window_is_visible():
             self._save_panel_window_top_left()
+            panel_picker.reposition_picker(self)
 
     def windowWillClose_(self, notification: Any) -> None:
         if notification.object() is self.popover:
@@ -459,10 +461,9 @@ class AppDelegate(NSObject):
     def switchPanel_(self, sender: Any) -> None:
         menubar_menu.build_switch_menu(self, sender)
 
-    def selectPanel_(self, sender: Any) -> None:
+    def openPanelPicker_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
-        panel_id = str(sender.representedObject())
-        self._set_active_panel_id(panel_id)
+        panel_picker.open_picker(self, sender)
 
     def openBlog_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
@@ -472,6 +473,7 @@ class AppDelegate(NSObject):
     def selectLanguage_(self, sender: Any) -> None:
         self._mark_switch_menu_action()
         menubar_language.apply_choice(self, str(sender.representedObject()))
+        panel_picker.update_picker(self)
 
     def toggleLaunchAtLogin_(self, sender: Any) -> None:
         menubar_actions.toggle_launch_at_login(self)
@@ -604,7 +606,9 @@ class AppDelegate(NSObject):
         save_active_panel_id(panel.id)
         self.active_panel = panel
         self.popover_controller.switchToPanel_(panel)
+        self.picker_state.mark_seen(panel.id)
         self._set_panel_window_size(_popover_size(self.latest_state, panel), restored=True)
+        panel_picker.update_picker(self)
 
     def _show_popover_from_button(self, button: Any) -> None:
         frame = self.popover.frame()
@@ -637,17 +641,7 @@ class AppDelegate(NSObject):
         self._panel_window_did_show()
 
     def _set_panel_window_size(self, size: Any, restored: bool = False) -> None:
-        self.popover.setContentSizeKeepingTopLeft_(size)
-        if not restored:
-            return
-        controller = self.popover_controller
-        view = (
-            controller.currentContentView() if hasattr(controller, "currentContentView") else None
-        )
-        _invalidate_restored_content_height(
-            self.active_panel,
-            view,
-        )
+        resize_panel_window(self, size, restored=restored)
 
     def _panel_window_is_visible(self) -> bool:
         return bool(self.popover.isVisible())
@@ -866,7 +860,8 @@ class AppDelegate(NSObject):
             )
             if _quota_notifications_enabled() and not self.mock:
                 for event in visible_notification_events(events):
-                    self._send_quota_notification(event, state)
+                    if should_send_quota_event(event, state):
+                        self._send_quota_notification(event, state)
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("quota notification processing failed", exc_info=True)

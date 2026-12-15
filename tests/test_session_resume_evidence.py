@@ -252,6 +252,20 @@ def test_last_reply_does_not_skip_an_overlong_first_sentence_or_reuse_older_repl
     assert "Claude's last reply:" not in _report(tmp_path)
 
 
+def test_last_reply_skips_api_error_message(tmp_path: Path) -> None:
+    _write_session(
+        tmp_path,
+        _message("user", "Is this a bug?"),
+        _message(
+            "assistant",
+            "API Error: Opus 5.5's safeguards flagged this message.",
+            isApiErrorMessage=True,
+        ),
+    )
+
+    assert "Claude's last reply:" not in _report(tmp_path)
+
+
 def test_last_reply_keeps_inline_code_text(tmp_path: Path) -> None:
     path = _write_session(
         tmp_path,

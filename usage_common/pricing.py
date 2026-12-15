@@ -100,7 +100,11 @@ def calculate_cost(entry: _CostEntry) -> float:
         "cache_read_input_token_cost",
         input_cost * CACHE_READ_COST_MULTIPLIER,
     )
-    cache_creation_1h_tokens = getattr(entry, "cache_creation_1h_tokens", 0)
+    # A record that Claude Code copies after auto-compact zeroes the totals but can keep
+    # the 1h split, so the split never exceeds the total.
+    cache_creation_1h_tokens = min(
+        getattr(entry, "cache_creation_1h_tokens", 0), entry.cache_creation_tokens
+    )
     cache_creation_5m_tokens = max(0, entry.cache_creation_tokens - cache_creation_1h_tokens)
 
     cost = (
@@ -599,6 +603,12 @@ def _fallback_pricing() -> PricingTable:
             "cache_creation_input_token_cost": 10e-6,
             "cache_read_input_token_cost": 0.4e-6,
         },
+        "gpt-6.3-astra": {
+            "input_cost_per_token": 8e-6,
+            "output_cost_per_token": 40e-6,
+            "cache_creation_input_token_cost": 10e-6,
+            "cache_read_input_token_cost": 0.4e-6,
+        },
         "gpt-6.2-sol": {
             "input_cost_per_token": 2e-6,
             "output_cost_per_token": 10e-6,
@@ -618,10 +628,10 @@ def _fallback_pricing() -> PricingTable:
             "cache_read_input_token_cost": 0.2e-6,
         },
         "gpt-5.6-sol": {
-            "input_cost_per_token": 4e-6,
-            "output_cost_per_token": 20e-6,
-            "cache_creation_input_token_cost": 5e-6,
-            "cache_read_input_token_cost": 0.4e-6,
+            "input_cost_per_token": 5e-6,
+            "output_cost_per_token": 30e-6,
+            "cache_creation_input_token_cost": 6.25e-6,
+            "cache_read_input_token_cost": 0.5e-6,
         },
         "gpt-5.6-luna": {
             "input_cost_per_token": 0.2e-6,

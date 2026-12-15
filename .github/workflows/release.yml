@@ -271,7 +271,7 @@ jobs:
 
       - name: Build Windows executable
         shell: pwsh
-        run: ./scripts/build_windows.ps1
+        run: ./scripts/build_windows.ps1 -CompileBootloader
 
       # SignPath is opt-in: the credentials are configured per repository, and a
       # fork or a not-yet-onboarded main repo must still be able to ship a

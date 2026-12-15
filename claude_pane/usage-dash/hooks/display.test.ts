@@ -1,7 +1,7 @@
 import { configure } from './strings'
 import type { AgentInfo } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
-import { contextPercent, contextColor, parseContext, staleContext, completedAgo, isWaiting, visibleAgents, backgroundCount, visibleRuns } from './display'
+import { contextPercent, contextColor, parseContext, staleContext, completedAgo, isWaiting, visibleAgents, backgroundCount, visibleRuns, cacheTtl, cacheMark } from './display'
 test('context 百分比單位、缺值與三種顏色門檻', () => {
   expect(contextPercent(undefined)).toBeUndefined()
   expect(contextPercent(0.41)).toBe(0)
@@ -101,5 +101,46 @@ test('tokens 只接受非負整數，壞欄位與缺值保留舊資料', () => {
   expect(parseContext(JSON.stringify(row))).toEqual(row)
   for (const tokens of [0,250000]) expect(parseContext(JSON.stringify({...row,tokens}))).toEqual({...row,tokens})
   for (const tokens of [-1,0.5,'250000',null,true,{},[]]) expect(parseContext(JSON.stringify({...row,tokens}))).toEqual(row)
+})
+
+test('cacheTtl 依序判斷 5m、1h、寫入、沿用與不更新', () => {
+  expect(cacheTtl(null, '1h')).toBeUndefined()
+  expect(cacheTtl(undefined, '5m')).toBeUndefined()
+  expect(cacheTtl({ ephemeral_5m_input_tokens: 100 })).toBe('5m')
+  expect(cacheTtl({ ephemeral_5m_input_tokens: 0, ephemeral_1h_input_tokens: 200 })).toBe('1h')
+  expect(cacheTtl({ ephemeral_5m_input_tokens: 10, ephemeral_1h_input_tokens: 200 })).toBe('5m')
+  expect(cacheTtl({ cache_creation_input_tokens: 300 })).toBe('5m')
+  expect(cacheTtl({ cache_read_input_tokens: 400 }, '1h')).toBe('1h')
+  expect(cacheTtl({ cache_read_input_tokens: 400 })).toBe('5m')
+  expect(cacheTtl({ input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, '1h')).toBeUndefined()
+})
+
+test('cacheMark 忙時隱藏、三段門檻配色與 m:ss 無條件捨去', () => {
+  configure()
+  expect(cacheMark(120000, true, 0)).toBeNull()
+  expect(cacheMark(undefined, false, 0)).toBeNull()
+  expect(cacheMark(61000, false, 0)).toEqual({ text: 'cache 1:01', color: 'green' })
+  expect(cacheMark(60000, false, 0)).toEqual({ text: 'cache 1:00', color: 'yellow' })
+  expect(cacheMark(48900, false, 0)).toEqual({ text: 'cache 0:48', color: 'yellow' })
+  expect(cacheMark(1000, false, 0)).toEqual({ text: 'cache 0:01', color: 'yellow' })
+  expect(cacheMark(0, false, 0)).toEqual({ text: 'cache cold' })
+  expect(cacheMark(-5000, false, 0)).toEqual({ text: 'cache cold' })
+  expect(cacheMark((52 * 60 + 10) * 1000, false, 0)).toEqual({ text: 'cache 52:10', color: 'green' })
+})
+
+test('parseContext 驗證 cacheAt 與 cacheTtl，任一不合法就兩者皆丟並保留其餘欄位', () => {
+  const base = { sessionId: 'one', percent: 41, waiting: true, jobs: 1, updatedAt: 100 }
+  expect(parseContext(JSON.stringify({ ...base, cacheAt: 0, cacheTtl: '5m' }))).toEqual({ ...base, cacheAt: 0, cacheTtl: '5m' })
+  expect(parseContext(JSON.stringify({ ...base, cacheAt: 5000, cacheTtl: '1h' }))).toEqual({ ...base, cacheAt: 5000, cacheTtl: '1h' })
+  for (const extra of [
+    { cacheAt: 5000 },
+    { cacheTtl: '5m' },
+    { cacheAt: '5000', cacheTtl: '5m' },
+    { cacheAt: null, cacheTtl: '1h' },
+    { cacheAt: 5000, cacheTtl: '10m' },
+    { cacheAt: 5000, cacheTtl: null },
+  ]) {
+    expect(parseContext(JSON.stringify({ ...base, ...extra }))).toEqual(base)
+  }
 })
 

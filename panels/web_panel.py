@@ -163,7 +163,13 @@ class UsageScriptBridge(NSObject):
         return self
 
     def userContentController_didReceiveScriptMessage_(self, controller: Any, message: Any) -> None:
+        if not message.frameInfo().isMainFrame():
+            return
         action = str(message.body())
+        handler = getattr(self.web_view, "handle_script_message", None)
+        if handler is not None:
+            handler(action)
+            return
         # New parametric actions arrive as a JSON string (e.g.
         # {"action":"install_role","roleId":"contract-review"}). Plain fixed-string
         # actions ("refresh", "switch", ...) never start with "{", so they skip
@@ -339,6 +345,8 @@ class WebPanelView(WKWebView):
             return
 
         def _completed(_value: Any, error: Any) -> None:
+            if self.delegate_ref is None:
+                return
             _handle_injection_error(self, payload, error)
             if error is None and not self._first_paint_done:
                 self._first_paint_done = True
@@ -402,6 +410,9 @@ class ErrorPanelView(NSView):
 
 
 class HTMLPanel:
+    web_view_class: type[WebPanelView] | None = None
+    window_drag = True
+
     id: str
     i18n_key: str
     html_filename: str
@@ -459,11 +470,13 @@ class HTMLPanel:
             html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
             if self.dynamic_height:
                 html = inject_content_height_script(html)
-            html = inject_window_drag_script(html)
+            if self.window_drag:
+                html = inject_window_drag_script(html)
             configuration = WKWebViewConfiguration.alloc().init()
             controller = WKUserContentController.alloc().init()
             configuration.setUserContentController_(controller)
-            web_view = WebPanelView.alloc().initWithFrame_configuration_delegate_(
+            view_class = self.web_view_class or WebPanelView
+            web_view = view_class.alloc().initWithFrame_configuration_delegate_(
                 NSMakeRect(0, 0, self.width, self.height),
                 configuration,
                 delegate,

@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
+import time
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
@@ -27,6 +29,17 @@ def _load_preferences(path: Path | None = None) -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def _replace(source: str, target: Path) -> None:
+    # Windows refuses to replace a file another thread has open, e.g. while it loads preferences.
+    for _ in range(9 if sys.platform == "win32" else 0):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            time.sleep(0.05)
+    os.replace(source, target)
+
+
 def _save_preferences(data: dict[str, Any], path: Path | None = None) -> None:
     preferences_file = PREFERENCES_FILE if path is None else path
     preferences_file.parent.mkdir(parents=True, exist_ok=True)
@@ -36,7 +49,7 @@ def _save_preferences(data: dict[str, Any], path: Path | None = None) -> None:
         fd, tmp_path = tempfile.mkstemp(dir=preferences_file.parent, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(payload)
-        os.replace(tmp_path, preferences_file)
+        _replace(tmp_path, preferences_file)
         tmp_path = None
     finally:
         if tmp_path and os.path.exists(tmp_path):

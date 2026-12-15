@@ -51,7 +51,7 @@ from installer.setup_hook import (
 )
 from loaders.codex_paths import codex_home
 from usage_common.i18n import t as _t
-from usage_common.usage_lang import detect_lang
+from usage_common.usage_lang import detect_lang, saved_lang
 from usage_hooks.usage_statusline import _exclusive_lock
 
 CODEX_CONFIG = setup_hook.CODEX_CONFIG
@@ -60,7 +60,7 @@ CODEX_CONFIG = setup_hook.CODEX_CONFIG
 # session. Off by default: enabled only via the menu toggle, never by self_heal.
 RESUME_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-session-resume.py"))
 RESUME_PROMPT_SIDECAR = Path(os.path.expanduser("~/.claude/usage-resume-prompt.json"))
-RESUME_HOOK_VERSION = "1.17"
+RESUME_HOOK_VERSION = "1.18"
 RESUME_MATCHER = "startup|clear|resume"
 RESUME_LANGS = ("zh-TW", "zh-CN", "en", "ja", "ko")
 _RESUME_MARKER = "usage-session-resume"
@@ -74,7 +74,7 @@ _RESUME_DIAGNOSIS_CAUSE_KEYS = (
 )
 TERSE_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-terse-mode.py"))
 TERSE_PROMPT_SIDECAR = Path(os.path.expanduser("~/.claude/usage-terse-prompt.json"))
-TERSE_HOOK_VERSION = "1.13"
+TERSE_HOOK_VERSION = "1.15"
 TERSE_MATCHER = "startup|clear"
 TERSE_LANGS = ("zh-TW", "zh-CN", "en", "ja", "ko")
 _TERSE_MARKER = "usage-terse-mode"
@@ -89,7 +89,7 @@ _FEATURES_HOOKS_REGEX = re.compile(r"(?m)^[ \t]*hooks\s*=\s*[A-Za-z0-9_]+")
 # terse hook. Re-injects a one-line nudge on every prompt so the terse style holds across a
 # long conversation. Claude Code only — Codex CLI has no UserPromptSubmit equivalent.
 TERSE_REMINDER_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-terse-reminder.py"))
-TERSE_REMINDER_HOOK_VERSION = "1.4"
+TERSE_REMINDER_HOOK_VERSION = "1.6"
 TERSE_REMINDER_MATCHER = ""
 _TERSE_REMINDER_MARKER = "usage-terse-reminder"
 _TERSE_REMINDER_MARKERS = (_TERSE_REMINDER_MARKER, "usage_terse_reminder")
@@ -365,7 +365,10 @@ def _write_terse_sidecar() -> None:
         return
     en_raw = bundle.get("en")
     en: dict[str, Any] = en_raw if isinstance(en_raw, dict) else {}
-    out: dict[str, str | dict[str, str]] = {"lang": detect_lang()}
+    out: dict[str, str | dict[str, str]] = {"system_lang": detect_lang()}
+    chosen = saved_lang()
+    if chosen is not None:
+        out["lang"] = chosen
     for lang in TERSE_LANGS:
         table_raw = bundle.get(lang)
         table: dict[str, Any] = table_raw if isinstance(table_raw, dict) else {}
@@ -380,6 +383,18 @@ def _write_terse_sidecar() -> None:
         TERSE_PROMPT_SIDECAR.parent.mkdir(parents=True, exist_ok=True)
         _atomic_write_text(
             TERSE_PROMPT_SIDECAR, json.dumps(out, ensure_ascii=False, indent=2) + "\n"
+        )
+
+
+def refresh_terse_sidecar() -> None:
+    """Rewrite an installed prompt sidecar so its "lang" follows a menu language change."""
+    if not TERSE_PROMPT_SIDECAR.exists():
+        return
+    try:
+        _write_terse_sidecar()
+    except OSError:
+        logging.getLogger(__name__).warning(
+            "could not refresh %s", TERSE_PROMPT_SIDECAR, exc_info=True
         )
 
 
@@ -567,13 +582,31 @@ def _setup_codex_terse(*, copy_script: bool = True, register_entry: bool = True)
     if not isinstance(session_start, list):
         session_start = []
         hooks["SessionStart"] = session_start
-    session_start[:] = [e for e in (_strip_terse_hooks(e) for e in session_start) if e is not None]
-    session_start.append(
-        {
-            "matcher": CODEX_TERSE_MATCHER,
-            "hooks": [{"type": "command", "command": _codex_terse_command(), "timeout": 5}],
-        }
-    )
+    new_handler = {"type": "command", "command": _codex_terse_command(), "timeout": 5}
+    replaced = False
+    updated_entries: list[Any] = []
+    for entry in session_start:
+        if not replaced and isinstance(entry, dict) and isinstance(entry.get("hooks"), list):
+            new_hooks: list[Any] = []
+            for handler in entry["hooks"]:
+                is_ours = (
+                    isinstance(handler, dict)
+                    and isinstance(handler.get("command"), str)
+                    and _command_owns_script(handler["command"], _TERSE_MARKERS)
+                )
+                if is_ours and not replaced:
+                    new_hooks.append(new_handler)
+                    replaced = True
+                elif not is_ours:
+                    new_hooks.append(handler)
+            updated_entries.append({**entry, "hooks": new_hooks})
+        else:
+            stripped = _strip_terse_hooks(entry)
+            if stripped is not None:
+                updated_entries.append(stripped)
+    if not replaced:
+        updated_entries.append({"matcher": CODEX_TERSE_MATCHER, "hooks": [new_handler]})
+    session_start[:] = updated_entries
     _save_codex_hooks(data)
 
 
@@ -694,7 +727,7 @@ def is_terse_reminder_enabled() -> bool:
 def enable_session_resume() -> int:
     setup_hook.configure_windows_utf8_output()
     if not setup_hook._claude_settings_dir_exists():
-        print(_t("setup_no_agents"), file=sys.stderr)
+        print(_t("setup_no_claude_code"), file=sys.stderr)
         return 1
     _copy_resume_script()
     _write_resume_sidecar()
@@ -720,7 +753,7 @@ def enable_session_resume() -> int:
 def enable_terse_mode() -> int:
     setup_hook.configure_windows_utf8_output()
     if not setup_hook._claude_settings_dir_exists():
-        print(_t("setup_no_agents"), file=sys.stderr)
+        print(_t("setup_no_claude_code"), file=sys.stderr)
         return 1
     _copy_terse_script()
     _copy_terse_reminder_script()
@@ -1346,7 +1379,7 @@ def is_quota_aware_enabled() -> bool:
 
 def enable_quota_aware() -> int:
     if not setup_hook._claude_settings_dir_exists():
-        print(_t("setup_no_agents"), file=sys.stderr)
+        print(_t("setup_no_claude_code"), file=sys.stderr)
         return 1
     _copy_quota_aware_script()
     settings = _load_settings()

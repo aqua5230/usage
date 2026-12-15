@@ -38,7 +38,6 @@ def test_script_wraps_state_application_and_measures_without_height_constraints(
     assert 'root.style.zoom = "normal"' not in CONTENT_HEIGHT_SCRIPT
     assert "window.getComputedStyle(root).zoom" in CONTENT_HEIGHT_SCRIPT
     assert "wrap.getBoundingClientRect().height / scale" in CONTENT_HEIGHT_SCRIPT
-    assert "element.getBoundingClientRect().height / scale" in CONTENT_HEIGHT_SCRIPT
     assert "window.usageApplyPanelZoom" in CONTENT_HEIGHT_SCRIPT
     assert "function(scale, naturalHeight, scroll)" in CONTENT_HEIGHT_SCRIPT
     assert 'body.style.height = ""' in CONTENT_HEIGHT_SCRIPT
@@ -51,8 +50,6 @@ def test_script_wraps_state_application_and_measures_without_height_constraints(
     assert "parentElement" in CONTENT_HEIGHT_SCRIPT
     assert "paddingTop" in CONTENT_HEIGHT_SCRIPT
     assert "paddingBottom" in CONTENT_HEIGHT_SCRIPT
-    assert 'querySelectorAll("[data-usage-height-floor]")' in CONTENT_HEIGHT_SCRIPT
-    assert 'floor.element.style.minHeight = floor.height + "px"' in CONTENT_HEIGHT_SCRIPT
     # Measuring must release the Chromium-only height compensation before it
     # reads the natural layout, then put it back before the next paint.
     assert "var bodyHeight = body ? body.style.height" in CONTENT_HEIGHT_SCRIPT
@@ -72,10 +69,15 @@ def test_script_reports_the_rendered_device_pixel_ratio_with_the_height() -> Non
     assert "lastPostedDpr = null;" in CONTENT_HEIGHT_SCRIPT
 
 
-def test_world_cup_declares_its_pitch_height_floor() -> None:
+def test_world_cup_pitch_has_a_fixed_minimum_height() -> None:
+    # The pitch spacer used to keep its current laid-out height while the panel
+    # was measured. That height follows the window, so switching from a taller
+    # panel kept the taller window. A fixed minimum keeps the pitch without it.
     html = (PANEL_ASSETS / "world_cup.html").read_text(encoding="utf-8")
 
-    assert '<div style="flex:1" data-usage-height-floor></div>' in html
+    assert '<div style="flex:1;min-height:266px"></div>' in html
+    assert "data-usage-height-floor" not in html
+    assert "data-usage-height-floor" not in CONTENT_HEIGHT_SCRIPT
 
 
 @pytest.mark.parametrize(

@@ -28,8 +28,8 @@
 - **Every quota at a glance:** Claude Code, Codex, Antigravity, and Muse Code session and weekly limits with reset countdowns, plus Grok CLI's weekly credit.
 - **Reads what's already on your machine:** Claude Code, Codex, Grok CLI, and Muse Code tokens and cost come from local logs. Antigravity quota comes from its own CLI (no model call), or from Google's official endpoint using the sign-in that CLI already stores. Muse quota comes from `muse usage --json` (no model call, Muse 1.4.13+), or from a small background model call through `muse exec` in an empty folder when that has no reading.
 - **Warns before tokens go to waste:** The Claude Code status line flags a bloating context window and a cold prompt cache. A banner shows Claude or Codex outages.
-- **Helpers inside Claude Code:** A side pane, shorter replies, a progress hand-off for new sessions, and quota-aware planning. All optional.
-- **Reports and 19 themes:** HTML reports of token trends and cost, and 19 panel themes to pick from.
+- **Helpers inside Claude Code:** A side pane, replies you get on the first read, a progress hand-off for new sessions, and quota-aware planning. All optional.
+- **Reports and 23 themes:** HTML reports of token trends and cost, and 23 panel themes to pick from.
 
 ## Install
 
@@ -75,7 +75,7 @@ Restart the relevant tool afterward (on macOS, fully Cmd+Q Claude Code and re-op
 
 The same button also sets up a status line for the Antigravity CLI and for Grok CLI when they are installed on your machine, and does nothing at all when they aren't. Any status line you configured there yourself is backed up first and restored when you turn the switch off. The switch is **⚙ Settings → Claude Code → Sync quota via status line**; with it off, the Claude quota stops updating.
 
-On macOS and Windows with Codex 0.172 or later, the switch also makes usage Codex's status line provider: Codex's footer shows the same quota, session, model, cache, and context line as Claude Code, joined onto one row because Codex gives a provider only one. This turns on Codex's experimental **Custom status line**. If you pick another provider or Codex's default in `/statusline`, usage leaves that choice alone.
+On macOS and Windows with Codex 0.172 or later, the switch also makes usage Codex's status line provider: Codex's footer shows the same quota, session, model, cache, and context line as Claude Code, joined onto one row because Codex gives a provider only one. From Codex 0.174 the line splits left and right, and the context warning, a used-up quota window, and the update notice show as colored badges. This turns on Codex's experimental **Custom status line**. If you pick another provider or Codex's default in `/statusline`, usage leaves that choice alone.
 
 Once set up, the bottom of the Claude Code window will show a status line like this:
 
@@ -92,7 +92,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 - **Grok CLI card:** The weekly credit percentage from Grok CLI's local debug log. Its tokens also count toward cost and project totals.
 - **Muse Code card:** Shows 5-hour (Session) and weekly quota with reset countdowns. Available in all 15 quota themes, with a menu bar item and optional low, exhausted, and recovered quota notifications. Hidden automatically when Muse is not installed. Tokens and cost still count toward today's cost, project totals, reports, and the CLI.
 - **Outage alerts:** An orange-red banner when Claude Code, Claude API, or Codex API is down or degraded, read from their public status pages.
-- **Early resets and Codex usage resets:** When a weekly quota resets before its scheduled time, its row reads "Reset early" for 24 hours. When Codex weekly usage reaches 80%, or an unused Codex usage reset is three days from expiring, the Codex weekly row shows how many usage resets you have ("Usage reset ×1").
+- **Early resets and Codex usage resets:** When a weekly quota resets before its scheduled time, its reset line reads "Reset early · Next in …" for 24 hours. When Codex weekly usage reaches 80%, or an unused Codex usage reset is three days from expiring, the Codex weekly row shows how many usage resets you have ("Usage reset ×1").
 - **Context and cache warnings:** The status line nudges you to `/clear` or `/compact` before the context window bloats, and says why the prompt cache missed.
 - **Hide what you don't use:** Hide the Claude Code, Codex, Grok CLI, Antigravity, or Muse Code section from the menu bar and panels in one click.
 
@@ -101,9 +101,9 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 | Feature | What it does | Default · quota use |
 |---------|--------------|---------------------|
 | **Progress Concierge** (**Resume Last Session** in the menu) | A new session starts with your last request, uncommitted changes, and unfinished todos already handed to the AI. No `/resume`, no recap. | Off · no extra model calls |
-| **Token Saver** | Asks Claude Code and Codex for shorter, plainer replies while keeping code and error messages byte-exact. In an A/B test on real sessions, late replies stayed **~40% shorter** instead of drifting 84% longer. | Off · no extra model calls |
+| **Clear Replies** | Claude and Codex skip pleasantries and previews and keep only what you need to decide; earlier issue numbers, options, and any term used for the first time are explained in plain words. Code, commands, and error messages stay as written. | Off · no extra model calls |
 | **Side pane** | Quotas, other conversations, and background jobs next to your work. [See the side pane](#claude-code-side-pane). | Off · no extra model calls |
-| **Beginner Mode** | Explains up to three technical terms from each answer and brings them back for review. When Claude edits files, Haiku gets up to 4,000 characters of the changes and highlights one. | Off · a little Claude quota |
+| **Beginner Mode** | For people learning to code who get stuck on terms in AI answers. After Claude Code answers, up to three technical terms appear above the prompt, each with one plain line; terms you mark as understood come back as a multiple-choice quiz 7 days later. Your history stays on your computer and opens with `/terms`; it pauses on its own once the 5-hour quota passes 90%. When Claude edits files, Haiku gets up to 4,000 characters of the changes and highlights one. | Off · a little Claude quota |
 | **Quota-Aware Mode** | When a quota runs low, Claude tells you before a big task that would use it, and lets you do a smaller part or wait for the reset. Claude also gets a short quota overview at the start of each conversation. | Off · no extra model calls |
 | **Auto-start 5-hour timer** | Right after a 5-hour quota resets, sends each tool one tiny message so the next window starts counting right away. | Off · negligible quota |
 | **Token-waste health check** | A daily scan of your logs for repeated file reads and noisy output. Say "show me" and the AI walks you through fixes. | Comes with Progress Concierge · no extra model calls |
@@ -113,7 +113,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 - **HTML reports:** Daily and weekly token trends, project rankings, cost, and a Year in Review with a contribution heatmap. Export .html, .csv, or .png fully offline, with optional project-name masking. If you hand work from Claude Code to Codex or Antigravity, the report shows which conversations used how much of each weekly quota.
 - **Terminal integration:** `usage status --json` hands your Claude Code, Codex, Antigravity, Grok, and Muse quota to Starship, tmux, or your own scripts. [Ready-made snippets](docs/DEVELOPMENT.md#quota-status-for-other-tools-usage-status).
 - **AI Update Daily:** A daily public [page](https://aqua5230.github.io/ai-updates/) of changes to Claude Code, Codex, Antigravity, Grok Build, Muse Code, GitHub CLI, and usage itself, with plain-language summaries in five languages.
-- **Your layout:** Drag the panel anywhere, drag quota cards to reorder them, and switch among 19 themes from **⚙ Settings → Switch Panel**. The UI follows your system language (Traditional Chinese, Simplified Chinese, English, Japanese, or Korean), or pick one from the **Language** menu. With four or more quota cards visible, all cards switch to a compact layout; three or fewer keep the usual layout.
+- **Your layout:** Drag the panel anywhere and drag quota cards to reorder them. **⚙ Settings → Switch Panel…** opens a list of names beside the panel. Click a name or use the Up and Down arrow keys to switch panels right away. Unseen new panels are marked **New** and appear at the top. The UI follows your system language (Traditional Chinese, Simplified Chinese, English, Japanese, or Korean), or pick one from the **Language** menu. With four or more quota cards visible, all cards switch to a compact layout; three or fewer keep the usual layout.
 - **Plush Pals collection:** The Plush Pals theme hides 12 extra pals. From December 1, one unlocks each week and hops into the line the next time you open the panel. Every pal you meet is filed into a collector's book.
 - **Share cards (macOS):** Turn today's usage, or a hidden pal you found, into a picture card for Threads, X, the clipboard, or Downloads. The usage card leaves out project names and costs, and works on every panel except World Cup 2026.
 
@@ -150,6 +150,7 @@ See your quota, other conversations, and background jobs without leaving Claude 
 - **Claude conversations:** Conversations waiting for your permission or MCP input are marked in yellow.
 - **Conversation notifications:** A notification, starting with the project name, appears when another Claude conversation finishes or starts waiting for you.
 - **Latest reply:** Each conversation row shows the latest assistant reply on its second line.
+- **Cache countdown:** Each idle or waiting conversation shows how long its prompt cache stays warm (for example "cache 3:42"), yellow in the last minute and "cache cold" once it lapses.
 - **Background jobs:** Includes subagents started by Claude with the Agent tool and their status.
 
 **How to enable**
@@ -170,30 +171,29 @@ See your quota, other conversations, and background jobs without leaving Claude 
 
 ## Theme Gallery
 
-Switch between **19 visual themes** directly from the UI:
+Switch between **23 visual themes** directly from the UI:
+
+<p align="center">
+  <img src="docs/gallery.en.png" alt="Christmas Eve theme · Phoenix theme · World Cup 2026 theme · Sketchbook theme" />
+</p>
+
+<details>
+<summary>See the other 19 themes</summary>
 
 <p align="center">
   <img src="docs/classic.en.png" width="24%" align="top" alt="Classic theme" />
   <img src="docs/matrix.en.png" width="24%" align="top" alt="Matrix theme" />
   <img src="docs/win95.en.png" width="24%" align="top" alt="Windows 95 theme" />
   <img src="docs/newspaper.en.png" width="24%" align="top" alt="Newspaper theme" />
-</p>
-
-<details>
-<summary>See the other 17 themes</summary>
-
-<p align="center">
   <img src="docs/cloud_observation.en.png" width="24%" align="top" alt="Cloud Observation theme" />
   <img src="docs/aquarium.en.png" width="24%" align="top" alt="Midnight Aquarium theme" />
   <img src="docs/prism_arcade.en.png" width="24%" align="top" alt="Prism Arcade theme" />
   <img src="docs/stained_glass.en.png" width="24%" align="top" alt="Stained Glass theme" />
   <img src="docs/origami.en.png" width="24%" align="top" alt="Origami theme" />
   <img src="docs/black_hole.en.png" width="24%" align="top" alt="Black Hole theme" />
-  <img src="docs/world_cup.en.png" width="24%" align="top" alt="World Cup 2026 theme" />
   <img src="docs/lepidoptera.en.png" width="24%" align="top" alt="Lepidoptera theme" />
   <img src="docs/migration.en.png" width="24%" align="top" alt="Migration theme" />
   <img src="docs/catppuccin.en.png" width="24%" align="top" alt="Catppuccin theme" />
-  <img src="docs/sketchbook.en.png" width="24%" align="top" alt="Sketchbook theme" />
   <img src="docs/heart_monitor.en.png" width="24%" align="top" alt="Heart Monitor theme" />
   <img src="docs/maple.en.png" width="24%" align="top" alt="Maple Dusk theme" />
   <img src="docs/felt.en.png" width="24%" align="top" alt="Plush Pals theme" />
@@ -215,7 +215,7 @@ As of October 2026. ccusage and TokenTracker read many more AI tools; `usage` fo
 | Live 5-hour and weekly quota | ✅ | Estimated Claude 5-hour blocks only | ✅ |
 | Muse Code quota | ✅ | — | — |
 | Service status from official status pages | Claude, Codex | — | 8 providers |
-| Claude Code helpers (Token Saver, Progress Concierge, Beginner and Quota-Aware modes, side pane, health check) | ✅ | — | — |
+| Claude Code helpers (Clear Replies, Progress Concierge, Beginner and Quota-Aware modes, side pane, health check) | ✅ | — | — |
 | AI Update Daily | ✅ | — | — |
 | Open-source license | AGPL-3.0 | MIT | MIT |
 
@@ -227,12 +227,12 @@ As of October 2026. ccusage and TokenTracker read many more AI tools; `usage` fo
 
 ## Windows Support
 
-Windows has the full core experience: the system-tray UI with the same 19 themes as macOS, the Claude Code status-line hook, and Codex history parsing all work natively. The tray UI requires Microsoft Edge WebView2 Runtime, which is normally included with Windows 10 and 11.
+Windows has the full core experience: the system-tray UI with the same 23 themes as macOS, the Claude Code status-line hook, and Codex history parsing all work natively. The tray UI requires Microsoft Edge WebView2 Runtime, which is normally included with Windows 10 and 11.
 
 <details>
 <summary>Tray icon, taskbar label, and other differences</summary>
 
-The system-tray icon shows the remaining session quota percentage for Claude or Codex. Choose **Tray Display Source → Claude Code / Codex** in the right-click menu or panel menu; the change applies immediately and survives restarts (default: Claude). If Codex has no session window, the icon uses its weekly quota instead and the tooltip identifies that window. Missing quota data shows `--`. The tooltip lists the tools whose cards are shown, with the selected source first and always included; Windows caps a tooltip at 127 characters, so a long list is cut short. Left-click opens the quota themes in WebView2. Right-click also provides Reset Panel Position and Quit; panel switching, refresh, launch at login, and update checks are in the panel menu.
+The system-tray icon shows the remaining session quota percentage for Claude or Codex. Choose **Tray Display Source → Claude Code / Codex** in the right-click menu or panel menu; the change applies immediately and survives restarts (default: Claude). If Codex has no session window, the icon uses its weekly quota instead and the tooltip identifies that window. Missing quota data shows `--`. The tooltip lists the tools whose cards are shown, with the selected source first and always included; Windows caps a tooltip at 127 characters, so a long list is cut short. Left-click opens the quota themes in WebView2. Right-click also provides **Switch Panel…**, Reset Panel Position, and Quit. Refresh, launch at login, and update checks are in the panel menu.
 
 Enable **Show Taskbar Quota** in either menu for a transparent `Codex: 92% left` label inside the taskbar, immediately left of the notification area. It follows taskbar position, scaling, and light/dark theme, and hides during fullscreen use or taskbar auto-hide. Click the label to open the panel. If buttons leave insufficient space, it moves just outside the taskbar. The normal app icon remains as a menu entry point; the label follows the selected source and quota window. Right-click the label to open the same menu as the tray icon. **Taskbar Services** shows up to four services at once, and **Tray Number** switches between quota left and quota used. When the quota is used up, the label counts down to its recovery.
 

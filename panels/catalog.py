@@ -22,6 +22,7 @@ class PanelSpec:
     muse_card_height: float = 0.0
     status_wrap_extra_height: float = 0.0
     service_alert_height: float = 0.0
+    recent: bool = False
 
 
 PANEL_SPECS: tuple[PanelSpec, ...] = (
@@ -318,6 +319,23 @@ PANEL_SPECS: tuple[PanelSpec, ...] = (
         "phoenix",
         "panel_phoenix",
         "phoenix.html",
+        recent=True,
+        height=1324.0,
+        claude_card_height=192.0,
+        codex_card_height=192.0,
+        agy_card_height=192.0,
+        muse_card_height=192.0,
+        grok_card_height=128.0,
+        status_wrap_extra_height=30.0,
+        service_alert_height=32.0,
+    ),
+    # Classic's card layout over a full-panel WebGL Christmas scene with SVG card string lights;
+    # reuse classic card measurements and dynamic height.
+    PanelSpec(
+        "christmas_eve",
+        "panel_christmas_eve",
+        "christmas_eve.html",
+        recent=True,
         height=1324.0,
         claude_card_height=192.0,
         codex_card_height=192.0,
