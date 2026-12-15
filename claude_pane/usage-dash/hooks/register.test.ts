@@ -818,3 +818,71 @@ test('Muse 在側邊額度顯示雙窗口、品牌藍與舊資料提示', async 
   expect(text).toContain('20m ago')
   expect(elements(tree).find(node => node.props?.color === '#0082FB' && flatText(node) === 'Muse    ')).toBeDefined()
 })
+
+test('主對話 turn.step 記錄快取並在 turn.complete 寫入 live 檔，子代理不覆蓋且面板顯示倒數', async ($, on) => {
+  configure()
+  const now = 1000000, directory = '/test-home/.usage/claude-pane/live'
+  const clock = mock.clock(on, { now })
+  mock.env(on, { HOME: '/test-home', OS: 'Linux' })
+  const values: Record<string, unknown> = {}
+  let live = ''
+  on('session.id', () => ({ value: 'one' }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: 41 }, rateLimits: [] } }))
+  on('state.get', ($, e) => ({ value: { value: values[e.key], version: 0 } }))
+  on('state.set', ($, e) => { values[e.key] = e.value; return { value: { isSet: true, version: 1 } } })
+  on('command.register', ($, e) => ({ value: { command: e.name } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.invalidate', () => ({ value: undefined }))
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('turn.complete', ($, e) => ({ text: e.answer }))
+  on('session.end', ($, e) => ({ sessionId: e.sessionId }))
+  on('turn.step', async function* ($, e) {
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: '',
+      toolUses: [],
+      stopReason: 'end_turn',
+      usage: e.agentId
+        ? { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 300, cache_read_input_tokens: 0, ephemeral_5m_input_tokens: 300, model: e.model }
+        : { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 500, cache_read_input_tokens: 0, ephemeral_1h_input_tokens: 500, model: e.model },
+    }
+  })
+  on('fs.exists', () => ({ value: false }))
+  on('fs.write', ($, e) => { expect(normalizePath(e.path)).toBe(`${directory}/one.json`); live = e.text; return { value: undefined } })
+  on('fs.list', ($, e) => ({ value: [{ name: normalizePath(e.path) === directory ? 'one.json' : '1.json', kind: 'file' as const, size: 10, mtimeMs: now, isLink: false }] }))
+  on('fs.read', ($, e) => {
+    if (normalizePath(e.path).startsWith(directory)) {
+      if (!live) throw new Error('ENOENT')
+      return { value: live }
+    }
+    return { value: JSON.stringify({ pid: 1, sessionId: 'one', cwd: '/usage', entrypoint: 'cli', status: 'idle', updatedAt: now }) }
+  })
+  on('process.run', ($, e) => ({ value: { exitCode: 0, stdout: e.argv[0] === 'ps' ? '1' : e.argv[0] === 'usage' ? '{"agents":{}}' : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+
+  await $.session.start({ cwd: '/usage', surface: 'terminal', isInteractive: true })
+  const mainStep = $.turn.step({ turnId: 't1', index: 0, model: 'claude-opus-4-6', messageCount: 1 })
+  for await (const _ of mainStep) { /* drain stream */ }
+  await mainStep.result
+
+  await clock.advance(5000)
+  const subStep = $.turn.step({ turnId: 't1', index: 1, model: 'claude-haiku-4-5', messageCount: 1, agentId: 'sub-1' })
+  for await (const _ of subStep) { /* drain stream */ }
+  await subStep.result
+
+  await $.turn.complete({ answer: 'done', durationMs: 5000, isAborted: false, turnId: 't1', reason: 'answer' })
+  expect(JSON.parse(live)).toEqual({ sessionId: 'one', percent: 41, waiting: false, jobs: 0, cacheAt: now, cacheTtl: '1h', updatedAt: now + 5000 })
+
+  await clock.advance(10000)
+  const list = values.sessions as PluginState['usage-dash']['sessions']
+  expect(list[0]!.cacheUntil).toBe(now + 3600000)
+
+  const ui = await $.ui.mount({ plugin: 'usage-dash', surface: 'terminal', component: 'Pane', requestId: 'usage-dash', props: { title: 'Usage', isFocused: true, bodyColumns: 60, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } })
+  const rightBox = elements(await ui.drawn()).find(n => n.type === 'Box' && n.props?.flexShrink === 0 && flatText(n).includes('41%'))!
+  expect(flatText(rightBox)).toBe('cache 59:45 41%')
+
+  await $.session.end({ reason: 'clear', sessionId: 'one', resume: { id: 'one' } })
+  live = ''
+  await $.turn.complete({ answer: 'done', durationMs: 0, isAborted: false, turnId: 't2', reason: 'answer' })
+  expect(JSON.parse(live).cacheAt).toBeUndefined()
+})
