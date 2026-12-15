@@ -19,6 +19,7 @@ from loaders.agy_quota_probe import (
     AgyQuotaWindow,
     auth_expired,
     load_quota,
+    not_signed_in,
 )
 from loaders.agy_quota_probe import (
     find_agy as find_agy,
@@ -416,6 +417,11 @@ def _window_row(
 def _stale_state(
     fetched_at: str, now: float, language: str, *, force: bool = False
 ) -> AgyStaleState | None:
+    if not_signed_in():
+        return {
+            "ageText": _t(language, "agy_not_signed_in"),
+            "tooltip": _t(language, "agy_not_signed_in_tooltip"),
+        }
     if auth_expired():
         return {
             "ageText": _t(language, "agy_signin_expired"),

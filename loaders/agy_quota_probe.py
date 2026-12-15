@@ -47,6 +47,7 @@ from usage_common.subprocess_utils import hidden_console_kwargs
 
 CACHE_PATH = Path(os.path.expanduser("~/.usage/agy_quota_cache.json"))
 AUTH_EXPIRED_PATH = CACHE_PATH.parent / "agy_auth_expired"
+NOT_SIGNED_IN_PATH = CACHE_PATH.parent / "agy_not_signed_in"
 CLI_SIGNED_OUT_PATH = CACHE_PATH.parent / "agy_cli_signed_out"
 CLI_SIGNED_OUT_RECHECK_SECONDS = 6 * 3600
 _CLI_LOG_PATH = CACHE_PATH.parent / "agy_usage_cli.log"
@@ -55,6 +56,10 @@ BACKGROUND_AGY_LOCK = threading.Lock()
 
 def auth_expired() -> bool:
     return AUTH_EXPIRED_PATH.exists()
+
+
+def not_signed_in() -> bool:
+    return NOT_SIGNED_IN_PATH.exists()
 
 
 def _mark_auth_expired() -> None:
@@ -222,33 +227,81 @@ class AgyQuotaResult:
     account: str | None = None
 
 
+def _clear_auth_markers() -> None:
+    for path in (AUTH_EXPIRED_PATH, NOT_SIGNED_IN_PATH):
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
+
+
+def _cli_login_status(agy: str, timeout: float) -> bool | None:
+    """Return whether ``agy login --status`` sees a signed-in session, or None when unknown."""
+    try:
+        completed = subprocess.run(
+            [agy, "login", "--status"],
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=min(5.0, timeout),
+            stdin=subprocess.DEVNULL,
+            env=no_browser_cli_env(agy),
+            **hidden_console_kwargs(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if completed.returncode == 0:
+        return True
+    if completed.returncode == 1:
+        output = f"{completed.stdout or ''}\n{completed.stderr or ''}".lower()
+        if "not signed in" in output:
+            return False
+    return None
+
+
+def _record_login_status(timeout: float) -> None:
+    agy = find_agy()
+    if agy is None:
+        return
+    status = _cli_login_status(agy, timeout)
+    if status is False:
+        with suppress(OSError):
+            NOT_SIGNED_IN_PATH.parent.mkdir(parents=True, exist_ok=True)
+            NOT_SIGNED_IN_PATH.touch()
+    elif status is True:
+        with suppress(OSError):
+            NOT_SIGNED_IN_PATH.unlink(missing_ok=True)
+
+
 def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
     """Fetch the quota from the Antigravity CLI, else the Cloud Code API; None on failure."""
     if timeout_seconds <= 0:
         return None
     result = _probe_via_cli(timeout_seconds)
     if result is not None:
-        with suppress(OSError):
-            AUTH_EXPIRED_PATH.unlink(missing_ok=True)
+        _clear_auth_markers()
         return result
     access_token, account = _resolve_access_token(timeout_seconds)
     if access_token is None:
+        _record_login_status(timeout_seconds)
         return None
     raw = _post_json(_QUOTA_URL, access_token, {}, timeout_seconds)
     if raw is None:
+        _record_login_status(timeout_seconds)
         return None
     groups_raw = _extract_groups(raw)
     if not groups_raw:
+        _record_login_status(timeout_seconds)
         return None
     models_raw = None
     if not any(_group_id(group) == "gemini" for group in groups_raw):
         models_raw = _post_json(_MODELS_URL, access_token, {}, timeout_seconds)
     result = _build_result(groups_raw, models_raw)
     if result is not None:
-        with suppress(OSError):
-            AUTH_EXPIRED_PATH.unlink(missing_ok=True)
+        _clear_auth_markers()
         _clear_stale_cli_signed_out()
         return replace(result, account=account)
+    _record_login_status(timeout_seconds)
     return result
 
 
