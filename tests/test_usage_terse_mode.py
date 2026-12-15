@@ -126,6 +126,27 @@ def test_detect_lang_falls_back_to_terminal_lang_but_not_c_locale(
     assert mod._detect_lang() == "en"
 
 
+def test_detect_lang_prefers_terminal_lang_over_sidecar_system_lang(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    for key in ("USAGE_LANG", "TT_LANG"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    sidecar = tmp_path / "usage-terse-prompt.json"
+    sidecar.write_text(json.dumps({"system_lang": "zh-TW"}), encoding="utf-8")
+    monkeypatch.setattr(mod, "PROMPT_SIDECAR", sidecar)
+    monkeypatch.setattr(mod, "_windows_system_lang", lambda: "ko")
+
+    monkeypatch.setenv("LANG", "ja_JP.UTF-8")
+    assert mod._detect_lang() == "ja"
+    monkeypatch.setenv("LANG", "C.UTF-8")
+    assert mod._detect_lang() == "zh-TW"
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    assert mod._detect_lang() == "zh-TW"
+
+
 def test_windows_system_lang_is_empty_off_windows(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(mod, "os", SimpleNamespace(name="posix"))
 

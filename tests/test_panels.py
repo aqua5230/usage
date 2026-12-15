@@ -906,3 +906,93 @@ assert.deepEqual(events, [
 assert.equal(props["--ph-cycle-delay"], "0s");
 """
     subprocess.run([node, "-e", script, code], check=True)
+
+
+def test_christmas_eve_idle_pauses_sleigh_and_countdown_but_advances_time() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    panels = Path(__file__).resolve().parents[1] / "assets/panels"
+    html = (panels / "christmas_eve.html").read_text(encoding="utf-8")
+    idle_js = (panels / "panel_idle.js").read_text(encoding="utf-8")
+    script = r"""
+const assert = require("node:assert/strict");
+const vm = require("node:vm");
+
+let now = 0;
+let id = 0;
+const timers = new Map();
+const schedule = (cb, delay) => {
+  timers.set(++id, { at: now + delay, cb });
+  return id;
+};
+const advance = (end) => {
+  for (;;) {
+    const due = [...timers].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+    if (!due) break;
+    timers.delete(due[0]);
+    now = due[1].at;
+    due[1].cb();
+  }
+  now = end;
+};
+
+const classes = new Set();
+const root = {
+  addEventListener() {},
+  getAttribute: () => null,
+  classList: {
+    contains: (name) => classes.has(name),
+    toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+  },
+};
+const context = vm.createContext({
+  window: {
+    addEventListener() {},
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: (cb) => schedule(() => cb(now), 16),
+    cancelAnimationFrame: (key) => timers.delete(key),
+  },
+  document: {
+    documentElement: root,
+    hidden: false,
+    querySelector: () => null,
+    hasFocus: () => false,
+    addEventListener() {},
+    createElement: () => ({}),
+    head: { appendChild() {} },
+  },
+  performance: { now: () => now },
+  setTimeout: schedule,
+  clearTimeout: (key) => timers.delete(key),
+});
+
+const html = process.argv[1];
+const idleJs = process.argv[2];
+const animation = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map(([, s]) => s)
+  .find((s) => s.includes("function xmasFrame("));
+assert(animation);
+vm.runInContext(animation.replace(/xmasInit\(\);\s*$/, ""), context);
+
+const idleCalls = [];
+context.xmasRenderNow = (duration) => {
+  const state = context.xmasUpdateShowState(duration, null, false, 0, 0);
+  if (classes.has("usage-idle")) {
+    idleCalls.push({ dt: duration, time: context.xmasTime, sleighAlpha: state.sleighAlpha });
+  }
+};
+context.xmasSyncMotionMode();
+vm.runInContext(idleJs, context);
+
+advance(30000);
+assert(classes.has("usage-idle"));
+const idleCountBefore = idleCalls.length;
+const timeBefore = context.xmasTime;
+advance(70000);
+assert(classes.has("usage-idle"));
+assert(idleCalls.length > idleCountBefore + 5);
+assert(idleCalls.every((entry) => entry.dt === 0 && entry.sleighAlpha === 0));
+assert(context.xmasTime !== timeBefore);
+"""
+    subprocess.run([node, "-e", script, html, idle_js], check=True)

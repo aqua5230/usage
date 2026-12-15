@@ -317,13 +317,18 @@ def _supports_usage_subcommand(agy: str) -> bool:
             errors="replace",
             timeout=5,
             stdin=subprocess.DEVNULL,
+            env=no_browser_cli_env(agy),
             **hidden_console_kwargs(),
         )
     except (OSError, subprocess.SubprocessError):
         return False
+    if completed.returncode != 0:
+        return False
     match = re.search(r"(\d+)\.(\d+)\.(\d+)", completed.stdout or "")
-    version = tuple(int(part) for part in match.groups()) if match else ()
-    supported = completed.returncode == 0 and version >= _USAGE_SUBCOMMAND_MIN_VERSION
+    if match is None:
+        return False
+    version = tuple(int(part) for part in match.groups())
+    supported = version >= _USAGE_SUBCOMMAND_MIN_VERSION
     _usage_subcommand_support[key] = supported
     return supported
 

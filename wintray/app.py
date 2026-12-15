@@ -1582,11 +1582,13 @@ class _WindowsTrayController:
             else self._default_window_position(work_area, width, height)
         )
         x, y = self._clamp_window_position(position, work_area, width, height)
+        content_scale = self._content_scale()
+        placement_scale = content_scale or 1.0
         logger.debug(
             "Panel placement work_area=%s content_scale=%s display_scale=%s "
             "natural_height=%s fit_scale=%s x=%s y=%s width=%s height=%s",
             work_area,
-            self._content_scale(),
+            content_scale,
             self._window_dpi_scale(),
             natural_height,
             scale,
@@ -1600,20 +1602,22 @@ class _WindowsTrayController:
             current_geometry = (native.Left, native.Top, native.Width, native.Height)
         except Exception:
             current_geometry = None
-        if current_geometry is not None and all(
-            not isinstance(value, bool) and isinstance(value, int | float)
-            for value in current_geometry
+        if (
+            current_geometry is not None
+            and all(
+                not isinstance(value, bool) and isinstance(value, int | float)
+                for value in current_geometry
+            )
+            and content_scale is not None
         ):
-            content_scale = self._content_scale()
-            if content_scale is not None:
-                target_geometry = tuple(
-                    int(round(value * content_scale)) for value in (x, y, width, height)
-                )
-                if tuple(int(round(value)) for value in current_geometry) == target_geometry:
-                    self._positioned_this_show = True
-                    self._remember_placement(position)
-                    self.panel_picker.reposition()
-                    return
+            target_geometry = tuple(
+                int(round(value * content_scale)) for value in (x, y, width, height)
+            )
+            if tuple(int(round(value)) for value in current_geometry) == target_geometry:
+                self._positioned_this_show = True
+                self._remember_placement(position, placement_scale)
+                self.panel_picker.reposition()
+                return
         geometry_applied = (not self._positioned_this_show or self.panel_picker.is_open) and (
             self._apply_geometry_without_showing(width, height, x, y)
         )
@@ -1624,12 +1628,11 @@ class _WindowsTrayController:
             self.window.resize(int(round(width * ratio)), int(round(height * ratio)))
             self.window.move(int(round(x * ratio)), int(round(y * ratio)))
         self._positioned_this_show = True
-        self._remember_placement(position)
+        self._remember_placement(position, placement_scale)
         self.panel_picker.reposition()
 
-    def _remember_placement(self, position: tuple[int, int]) -> None:
+    def _remember_placement(self, position: tuple[int, int], scale: float) -> None:
         """Record where the panel was wanted and where the window really landed."""
-        scale = self._content_scale() or 1.0
         self._pre_clamp_anchor = (
             int(round(position[0] * scale)),
             int(round(position[1] * scale)),

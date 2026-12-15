@@ -1756,17 +1756,22 @@ def test_cli_probe_runs_usage_subcommand_when_supported(
 
 
 @pytest.mark.parametrize(
-    ("stdout", "returncode", "expected"),
+    ("stdout", "returncode", "expected", "expected_calls"),
     [
-        ("1.5.30\n", 0, True),
-        ("1.5.22\n", 0, True),
-        ("1.5.21\n", 0, False),
-        ("agy version unknown\n", 0, False),
-        ("1.5.30\n", 1, False),
+        ("1.5.30\n", 0, True, 1),
+        ("1.5.22\n", 0, True, 1),
+        ("1.5.21\n", 0, False, 1),
+        ("agy version unknown\n", 0, False, 2),
+        ("1.5.30\n", 1, False, 2),
     ],
 )
 def test_usage_subcommand_support_follows_version(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stdout: str, returncode: int, expected: bool
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stdout: str,
+    returncode: int,
+    expected: bool,
+    expected_calls: int,
 ) -> None:
     agy = tmp_path / "agy"
     agy.write_text("")
@@ -1781,7 +1786,37 @@ def test_usage_subcommand_support_follows_version(
 
     assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
     assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
-    assert calls == [[str(agy), "--version"]]
+    assert calls == [[str(agy), "--version"]] * expected_calls
+
+
+def test_usage_subcommand_support_uses_no_browser_env_and_does_not_cache_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    agy_dir = tmp_path / "nvm-bin"
+    agy_dir.mkdir()
+    agy = agy_dir / "agy"
+    agy.write_text("")
+    calls: list[str] = []
+    outcomes = iter([(127, ""), (0, "1.5.30\n")])
+
+    def run(command: list[str], **kwargs: object) -> object:
+        env = kwargs.get("env")
+        assert isinstance(env, dict)
+        path_parts = env.get("PATH", "").split(os.pathsep)
+        assert str(agy_dir) in path_parts
+        calls.append(command[1])
+        returncode, stdout = next(outcomes)
+        return type("Completed", (), {"returncode": returncode, "stdout": stdout})()
+
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+    monkeypatch.setattr("loaders.agy_quota_probe.subprocess.run", run)
+
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is False
+    assert agy_quota_probe._usage_subcommand_support == {}
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is True
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is True
+    assert calls == ["--version", "--version"]
 
 
 def test_usage_subcommand_support_is_false_without_executable(
