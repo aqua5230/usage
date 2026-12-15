@@ -63,7 +63,8 @@ def test_enable_registers_hook_and_writes_sidecar(
     assert isinstance(command, str)
     assert terse_paths.terse_target.as_posix() in command
     bundle = json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))
-    assert bundle["lang"] == "zh-TW"
+    assert "lang" not in bundle
+    assert bundle["system_lang"] == "zh-TW"
     assert {"zh-TW", "en", "ja", "ko", "zh-CN"} <= set(bundle)
     i18n = json.loads(I18N_PATH.read_text(encoding="utf-8"))
     for lang in ("zh-TW", "en", "zh-CN", "ja", "ko"):
@@ -84,13 +85,28 @@ def test_enable_is_idempotent(terse_paths: TerseHookPaths) -> None:
 def test_refresh_terse_sidecar_follows_menu_language(
     terse_paths: TerseHookPaths, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from usage_common import usage_lang
+
     monkeypatch.setattr(session_hooks, "detect_lang", lambda: "en")
     assert session_hooks.enable_terse_mode() == 0
-    monkeypatch.setattr(session_hooks, "detect_lang", lambda: "ko")
+    initial = json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))
+    assert "lang" not in initial
+    assert initial["system_lang"] == "en"
+    assert session_hooks._terse_sidecar_is_valid()
 
+    usage_lang.save_lang("ko")
     session_hooks.refresh_terse_sidecar()
+    explicit = json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))
+    assert explicit["lang"] == "ko"
+    assert explicit["system_lang"] == "en"
 
-    assert json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))["lang"] == "ko"
+    usage_lang.save_lang("auto")
+    monkeypatch.setattr(session_hooks, "detect_lang", lambda: "ja")
+    session_hooks.refresh_terse_sidecar()
+    auto = json.loads(terse_paths.sidecar.read_text(encoding="utf-8"))
+    assert "lang" not in auto
+    assert auto["system_lang"] == "ja"
+    assert session_hooks._terse_sidecar_is_valid()
 
 
 def test_refresh_terse_sidecar_skips_when_mode_was_never_enabled(
@@ -504,6 +520,49 @@ def test_self_heal_restores_missing_codex_hooks_entry(terse_paths: TerseHookPath
     data = json.loads(terse_paths.settings.read_text(encoding="utf-8"))
     assert data["usage"]["selfHealLog"][-1]["action"] == "restore_terse_hook_codex"
     assert data["usage"]["selfHealLog"][-1]["detail"] == "missing=hooks_entry"
+
+
+def test_self_heal_codex_terse_updates_in_place_and_keeps_trust(
+    terse_paths: TerseHookPaths, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from installer import codex_hook_trust
+
+    monkeypatch.setattr(codex_hook_trust, "codex_home", lambda: terse_paths.codex_config.parent)
+
+    command = session_hooks._codex_terse_command()
+    usage_group = {
+        "matcher": session_hooks.CODEX_TERSE_MATCHER,
+        "hooks": [{"type": "command", "command": command, "timeout": 1}],
+    }
+    other_group = {"hooks": [{"type": "command", "command": "printf user-hook"}]}
+    duplicate_group = {
+        "matcher": "startup",
+        "hooks": [{"type": "command", "command": command, "timeout": 5}],
+    }
+    terse_paths.codex_hooks_json.write_text(
+        json.dumps({"hooks": {"SessionStart": [usage_group, other_group, duplicate_group]}}),
+        encoding="utf-8",
+    )
+    approval_id = json.dumps(f"{terse_paths.codex_hooks_json}:session_start:0:0")
+    terse_paths.codex_config.write_text(
+        f'[features]\nhooks = true\n[hooks.state.{approval_id}]\ntrusted_hash = "approved"\n',
+        encoding="utf-8",
+    )
+    terse_paths.codex_terse_target.write_text('__version__ = "1.13"\n', encoding="utf-8")
+
+    session_hooks._self_heal_codex_terse()
+
+    groups = json.loads(terse_paths.codex_hooks_json.read_text(encoding="utf-8"))["hooks"][
+        "SessionStart"
+    ]
+    assert groups == [
+        {
+            "matcher": session_hooks.CODEX_TERSE_MATCHER,
+            "hooks": [{"type": "command", "command": command, "timeout": 5}],
+        },
+        other_group,
+    ]
+    assert codex_hook_trust.codex_terse_hook_trust() == "trusted"
 
 
 def test_enable_registers_reminder_hook(terse_paths: TerseHookPaths) -> None:

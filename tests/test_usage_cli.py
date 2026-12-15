@@ -1234,3 +1234,15 @@ def test_sessions_command_falls_back_for_sessions_sort(
     assert len(rendered) == 1
     assert rendered[0].session_id == "session-1"
     assert "sessions" in capsys.readouterr().out
+
+
+def test_antigravity_not_signed_in_overrides_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    from loaders import agy_quota_probe
+
+    agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
+    monkeypatch.setattr(
+        agy_quota_probe, "_read_cache", lambda: pytest.fail("not signed in must override cache")
+    )
+    result = status_payload._status_antigravity(1700000000)
+    assert result["reason"] == "not_signed_in"
+    assert result["available"] is False

@@ -1,8 +1,25 @@
 import { t } from './strings'
-import type { AgentInfo } from 'claude-code'
+import type { AgentInfo, TurnUsage } from 'claude-code'
 import type { Run, BgTask } from '../types'
 import { ago } from './sessions'
-export type LiveContext = { sessionId: string; percent?: number; tokens?: number; waiting?: boolean; jobs?: number; updatedAt: number }
+export type LiveContext = { sessionId: string; percent?: number; tokens?: number; waiting?: boolean; jobs?: number; cacheAt?: number; cacheTtl?: '5m' | '1h'; updatedAt: number }
+export type CacheTtl = '5m' | '1h'
+export function cacheTtl(usage: Partial<TurnUsage> | null | undefined, previous?: CacheTtl): CacheTtl | undefined {
+  if (!usage) return undefined
+  if ((usage.ephemeral_5m_input_tokens ?? 0) > 0) return '5m'
+  if ((usage.ephemeral_1h_input_tokens ?? 0) > 0) return '1h'
+  if ((usage.cache_creation_input_tokens ?? 0) > 0) return '5m'
+  if ((usage.cache_read_input_tokens ?? 0) > 0) return previous ?? '5m'
+  return undefined
+}
+export function cacheMark(cacheUntil: number | undefined, busy: boolean, now: number): { text: string; color?: string } | null {
+  if (busy || typeof cacheUntil !== 'number' || !Number.isFinite(cacheUntil)) return null
+  const leftMs = cacheUntil - now
+  if (leftMs <= 0) return { text: t('cache_cold') }
+  const seconds = Math.floor(leftMs / 1000)
+  const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+  return { text: t('cache_left', { time }), color: leftMs > 60000 ? 'green' : 'yellow' }
+}
 export function contextPercent(percent: number | undefined): number | undefined {
   return typeof percent === 'number' && Number.isFinite(percent) ? Math.round(Math.max(0, Math.min(100, percent))) : undefined
 }
@@ -13,7 +30,8 @@ export function parseContext(text: string): LiveContext | null {
   try {
     const row = JSON.parse(text)
     if (!row || typeof row.sessionId !== 'string' || !row.sessionId || (row.percent !== undefined && (!Number.isInteger(row.percent) || row.percent < 0 || row.percent > 100)) || (row.waiting !== undefined && typeof row.waiting !== 'boolean') || typeof row.updatedAt !== 'number' || !Number.isFinite(row.updatedAt)) return null
-    return { sessionId: row.sessionId, ...(row.percent === undefined ? {} : { percent: row.percent }), ...(Number.isInteger(row.tokens) && row.tokens >= 0 ? { tokens: row.tokens } : {}), ...(row.waiting === undefined ? {} : { waiting: row.waiting }), ...(Number.isInteger(row.jobs) && row.jobs >= 0 ? { jobs: row.jobs } : {}), updatedAt: row.updatedAt }
+    const hasCache = typeof row.cacheAt === 'number' && Number.isFinite(row.cacheAt) && (row.cacheTtl === '5m' || row.cacheTtl === '1h')
+    return { sessionId: row.sessionId, ...(row.percent === undefined ? {} : { percent: row.percent }), ...(Number.isInteger(row.tokens) && row.tokens >= 0 ? { tokens: row.tokens } : {}), ...(row.waiting === undefined ? {} : { waiting: row.waiting }), ...(Number.isInteger(row.jobs) && row.jobs >= 0 ? { jobs: row.jobs } : {}), ...(hasCache ? { cacheAt: row.cacheAt, cacheTtl: row.cacheTtl } : {}), updatedAt: row.updatedAt }
   } catch { return null }
 }
 export function staleContext(sessionId: string, updatedAt: number, openIds: Set<string>, now: number): boolean {

@@ -2486,6 +2486,72 @@ def test_load_entries_cache_keeps_turn_context_model_when_state_db_missing(
     assert codex_loader.load_entries()[0].model == "gpt-5.4-mini"
 
 
+def _write_mid_turn_switch(path: Path, timestamp: str, *, complete: bool) -> None:
+    lines: list[dict[str, Any]] = [
+        {"type": "session_meta", "payload": {"id": "switch", "timestamp": timestamp}},
+        {"type": "turn_context", "payload": {"model": "gpt-a"}},
+        {"type": "token_usage_record", "payload": {"model": "gpt-a"}},
+        {
+            "type": "event_msg",
+            "timestamp": timestamp,
+            "payload": {
+                "type": "token_count",
+                "info": {"total_token_usage": {"input_tokens": 10, "output_tokens": 1}},
+            },
+        },
+        {"type": "token_usage_record", "payload": {"model": "gpt-b"}},
+    ]
+    if complete:
+        lines.append(
+            {
+                "type": "event_msg",
+                "timestamp": timestamp,
+                "payload": {
+                    "type": "token_count",
+                    "info": {"total_token_usage": {"input_tokens": 30, "output_tokens": 4}},
+                },
+            }
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+
+def test_load_entries_charges_each_response_to_its_record_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "_load_thread_models", lambda: {})
+    _write_mid_turn_switch(
+        sessions_dir / "switch.jsonl", datetime.now(UTC).isoformat(), complete=True
+    )
+
+    entries = codex_loader.load_entries()
+
+    assert [(entry.model, entry.input_tokens) for entry in entries] == [
+        ("gpt-a", 10),
+        ("gpt-b", 20),
+    ]
+
+
+def test_load_entries_keeps_record_model_across_an_append(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "_load_thread_models", lambda: {})
+    path = sessions_dir / "switch.jsonl"
+    timestamp = datetime.now(UTC).isoformat()
+    _write_mid_turn_switch(path, timestamp, complete=False)
+    assert [entry.model for entry in codex_loader.load_entries()] == ["gpt-a"]
+
+    _write_mid_turn_switch(path, timestamp, complete=True)
+    later = path.stat().st_mtime + 5
+    os.utime(path, (later, later))
+
+    assert [entry.model for entry in codex_loader.load_entries()] == ["gpt-a", "gpt-b"]
+
+
 def test_load_rate_limits_accepts_numeric_string_fields(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

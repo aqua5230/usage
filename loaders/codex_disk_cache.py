@@ -158,6 +158,7 @@ def seed_caches(
                     previous_usage=_deserialize_token_usage(parse_state_data.get("previous_usage")),
                     token_count_index=int(parse_state_data.get("token_count_index", 0)),
                     turn_model=str(parse_state_data.get("turn_model", "")),
+                    record_model=str(parse_state_data.get("record_model", "")),
                     fallback_entry_count=fallback_entry_count,
                 )
                 if len(jsonl_cache) >= maxsize:
@@ -235,6 +236,7 @@ def flush_caches(
                     "previous_usage": _serialize_token_usage(entry.state.previous_usage),
                     "token_count_index": entry.state.token_count_index,
                     "turn_model": entry.state.turn_model,
+                    "record_model": entry.state.record_model,
                     "fallback_entry_count": entry.state.fallback_entry_count,
                 },
             }

@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-__version__ = "1.5"
+__version__ = "1.6"
 
 
 def _read_stdin_utf8() -> str:
@@ -94,7 +94,8 @@ def _read_sidecar() -> Any:
 
 
 def _detect_lang(sidecar: Any = _SIDECAR_UNSET) -> str:
-    # Same order as the app: USAGE_LANG, the menu choice (the sidecar's "lang"), LANG, the system.
+    # Same order as the app: USAGE_LANG, menu choice (sidecar "lang"), LANG,
+    # sidecar "system_lang", then Windows system language.
     for key in ("USAGE_LANG", "TT_LANG"):
         value = os.environ.get(key, "").strip()
         if value:
@@ -109,6 +110,10 @@ def _detect_lang(sidecar: Any = _SIDECAR_UNSET) -> str:
     value = "" if sys.platform == "win32" else os.environ.get("LANG", "").strip()
     if value and value.split(".")[0].upper() not in {"C", "POSIX"}:
         return _normalize_lang(value)
+    if isinstance(raw, dict):
+        system_lang = raw.get("system_lang")
+        if isinstance(system_lang, str) and system_lang:
+            return _normalize_lang(system_lang)
     return _normalize_lang(_windows_system_lang())
 
 

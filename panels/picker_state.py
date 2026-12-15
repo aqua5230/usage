@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import json
+import logging
 import threading
+from typing import Any
 
 from panels.catalog import PANEL_SPECS
 from usage_common import prefs
@@ -11,6 +14,18 @@ from usage_common.i18n import _t
 
 PANEL_BY_ID = {spec.id: spec for spec in PANEL_SPECS}
 SEEN_KEY = "usage.panelsSeen"
+logger = logging.getLogger(__name__)
+
+
+def _preferences_for_update() -> dict[str, Any] | None:
+    # prefs._load_preferences() returns {} for an unreadable file too; never overwrite one.
+    try:
+        data = json.loads(prefs.PREFERENCES_FILE.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 class PickerState:
@@ -29,11 +44,17 @@ class PickerState:
         with self._lock:
             if panel_id not in PANEL_BY_ID or panel_id in self._seen:
                 return False
-            data = prefs._load_preferences()
             seen = self._seen | {panel_id}
-            data[SEEN_KEY] = sorted(seen)
-            prefs._save_preferences(data)
             self._seen = seen
+            data = _preferences_for_update()
+            if data is None:
+                logger.warning("Cannot read preferences; panel seen marks stay in memory")
+                return True
+            data[SEEN_KEY] = sorted(seen)
+            try:
+                prefs._save_preferences(data)
+            except OSError:
+                logger.warning("Cannot save panel seen marks", exc_info=True)
             return True
 
     def is_new(self, panel_id: str) -> bool:

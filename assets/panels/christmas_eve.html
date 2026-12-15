@@ -2696,7 +2696,8 @@
         xmasLastTickMs = now;
         xmasLastDrawMs = now;
         xmasTime = (xmasTime + Math.min(showDt, 0.1)) % 3600.0;
-        xmasRenderNow(showDt);
+        var idle = document.documentElement.classList.contains("usage-idle");
+        xmasRenderNow(idle ? 0.0 : showDt);
       } else if (xmasLayoutDirty && storyT !== null) {
         xmasRenderNow(0.0);
       }

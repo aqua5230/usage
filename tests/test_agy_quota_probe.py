@@ -1756,17 +1756,22 @@ def test_cli_probe_runs_usage_subcommand_when_supported(
 
 
 @pytest.mark.parametrize(
-    ("stdout", "returncode", "expected"),
+    ("stdout", "returncode", "expected", "expected_calls"),
     [
-        ("1.5.30\n", 0, True),
-        ("1.5.22\n", 0, True),
-        ("1.5.21\n", 0, False),
-        ("agy version unknown\n", 0, False),
-        ("1.5.30\n", 1, False),
+        ("1.5.30\n", 0, True, 1),
+        ("1.5.22\n", 0, True, 1),
+        ("1.5.21\n", 0, False, 1),
+        ("agy version unknown\n", 0, False, 2),
+        ("1.5.30\n", 1, False, 2),
     ],
 )
 def test_usage_subcommand_support_follows_version(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stdout: str, returncode: int, expected: bool
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    stdout: str,
+    returncode: int,
+    expected: bool,
+    expected_calls: int,
 ) -> None:
     agy = tmp_path / "agy"
     agy.write_text("")
@@ -1781,7 +1786,37 @@ def test_usage_subcommand_support_follows_version(
 
     assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
     assert agy_quota_probe._supports_usage_subcommand(str(agy)) is expected
-    assert calls == [[str(agy), "--version"]]
+    assert calls == [[str(agy), "--version"]] * expected_calls
+
+
+def test_usage_subcommand_support_uses_no_browser_env_and_does_not_cache_failures(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    agy_dir = tmp_path / "nvm-bin"
+    agy_dir.mkdir()
+    agy = agy_dir / "agy"
+    agy.write_text("")
+    calls: list[str] = []
+    outcomes = iter([(127, ""), (0, "1.5.30\n")])
+
+    def run(command: list[str], **kwargs: object) -> object:
+        env = kwargs.get("env")
+        assert isinstance(env, dict)
+        if sys.platform != "win32":  # cli_env prepends the CLI directory on Unix only
+            assert str(agy_dir) in env.get("PATH", "").split(os.pathsep)
+        calls.append(command[1])
+        returncode, stdout = next(outcomes)
+        return type("Completed", (), {"returncode": returncode, "stdout": stdout})()
+
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
+    monkeypatch.setattr("loaders.agy_quota_probe.subprocess.run", run)
+
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is False
+    assert agy_quota_probe._usage_subcommand_support == {}
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is True
+    assert agy_quota_probe._supports_usage_subcommand(str(agy)) is True
+    assert calls == ["--version", "--version"]
 
 
 def test_usage_subcommand_support_is_false_without_executable(
@@ -1790,3 +1825,140 @@ def test_usage_subcommand_support_is_false_without_executable(
     monkeypatch.setattr(agy_quota_probe, "_usage_subcommand_support", {})
 
     assert agy_quota_probe._supports_usage_subcommand(str(tmp_path / "missing")) is False
+
+
+_real_cli_login_status = agy_quota_probe._cli_login_status
+
+
+@pytest.mark.parametrize(
+    ("returncode", "stdout", "stderr", "expected"),
+    [
+        (0, "Signed in as user@example.com (Google OAuth).\n", "", True),
+        (1, "", "Error: not signed in; run 'agy login' to sign in\n", False),
+        (1, "Error: not signed in; run 'agy login' to sign in\n", "", False),
+        (1, "", "flag provided but not defined: -status\n", None),
+        (2, "", "Error: not signed in\n", None),
+    ],
+)
+def test_cli_login_status_parses_outcomes(
+    monkeypatch: pytest.MonkeyPatch,
+    returncode: int,
+    stdout: str,
+    stderr: str,
+    expected: bool | None,
+) -> None:
+    seen: list[tuple[list[str], dict[str, object]]] = []
+
+    def fake_run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        seen.append((command, kwargs))
+        return subprocess.CompletedProcess(command, returncode, stdout, stderr)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert _real_cli_login_status("/bin/agy", 15.0) is expected
+    assert seen[0][0] == ["/bin/agy", "login", "--status"]
+    assert seen[0][1]["timeout"] == 5.0
+    assert seen[0][1]["text"] is True
+
+
+@pytest.mark.parametrize(
+    "error",
+    [subprocess.TimeoutExpired(["/bin/agy", "login", "--status"], 5.0), OSError("missing")],
+)
+def test_cli_login_status_returns_none_on_subprocess_errors(
+    monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    def fail(*args: object, **kwargs: object) -> object:
+        raise error
+
+    monkeypatch.setattr(subprocess, "run", fail)
+
+    assert _real_cli_login_status("/bin/agy", 2.0) is None
+
+
+@pytest.mark.parametrize("failure", ["no_token", "post_none", "no_groups", "unbuildable"])
+@pytest.mark.parametrize(
+    ("status", "initially_marked", "expected_marked"),
+    [
+        (False, False, True),
+        (True, True, False),
+        (None, True, True),
+        (None, False, False),
+    ],
+)
+def test_probe_quota_failure_updates_not_signed_in_marker(
+    monkeypatch: pytest.MonkeyPatch,
+    failure: str,
+    status: bool | None,
+    initially_marked: bool,
+    expected_marked: bool,
+) -> None:
+    if initially_marked:
+        agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/bin/agy")
+    calls: list[tuple[str, float]] = []
+
+    def fake_status(agy: str, timeout: float) -> bool | None:
+        calls.append((agy, timeout))
+        return status
+
+    monkeypatch.setattr(agy_quota_probe, "_cli_login_status", fake_status)
+    if failure == "no_token":
+        monkeypatch.setattr(agy_quota_probe, "_resolve_access_token", lambda timeout: (None, None))
+    else:
+        monkeypatch.setattr(
+            agy_quota_probe, "_resolve_access_token", lambda timeout: ("token", None)
+        )
+        if failure == "post_none":
+            monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: None)
+        elif failure == "no_groups":
+            monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: {"groups": []})
+        else:
+            monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: {})
+            monkeypatch.setattr(agy_quota_probe, "_extract_groups", lambda raw: [{}])
+            monkeypatch.setattr(agy_quota_probe, "_build_result", lambda raw, models=None: None)
+
+    assert agy_quota_probe.probe_quota(12) is None
+    assert calls == [("/bin/agy", 12)]
+    assert agy_quota_probe.not_signed_in() is expected_marked
+
+
+def test_probe_quota_failure_without_agy_skips_login_status(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: None)
+    monkeypatch.setattr(
+        agy_quota_probe,
+        "_cli_login_status",
+        lambda agy, timeout: pytest.fail("must not check login status without agy"),
+    )
+    monkeypatch.setattr(agy_quota_probe, "_resolve_access_token", lambda timeout: (None, None))
+
+    assert agy_quota_probe.probe_quota() is None
+    assert not agy_quota_probe.not_signed_in()
+
+
+@pytest.mark.parametrize("via_cli", [True, False])
+def test_probe_quota_success_clears_not_signed_in_without_checking_status(
+    monkeypatch: pytest.MonkeyPatch, via_cli: bool
+) -> None:
+    result = AgyQuotaResult(groups=[], fetched_at=datetime.now(UTC).isoformat())
+    agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/bin/agy")
+    monkeypatch.setattr(
+        agy_quota_probe,
+        "_cli_login_status",
+        lambda agy, timeout: pytest.fail("must not check login status on success"),
+    )
+    if via_cli:
+        monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", lambda timeout: result)
+    else:
+        monkeypatch.setattr(
+            agy_quota_probe, "_resolve_access_token", lambda timeout: ("token", None)
+        )
+        monkeypatch.setattr(agy_quota_probe, "_post_json", lambda *args: {})
+        monkeypatch.setattr(agy_quota_probe, "_extract_groups", lambda raw: [{}])
+        monkeypatch.setattr(agy_quota_probe, "_build_result", lambda raw, models=None: result)
+
+    assert agy_quota_probe.probe_quota() == result
+    assert not agy_quota_probe.not_signed_in()

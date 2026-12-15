@@ -44,6 +44,25 @@ def test_picker_catalog_order_localization_and_new_flags(storage: Path) -> None:
     assert not PickerState("classic").is_new("christmas_eve")
 
 
+def test_picker_state_never_replaces_unreadable_preferences(storage: Path) -> None:
+    storage.write_text('{"language": "ja",', encoding="utf-8")
+    state = PickerState("christmas_eve")
+    assert storage.read_text(encoding="utf-8") == '{"language": "ja",'
+    assert not state.is_new("christmas_eve")
+
+
+def test_picker_state_survives_an_unwritable_preferences_file(
+    storage: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_data: object, _path: object = None) -> None:
+        raise PermissionError("read-only")
+
+    monkeypatch.setattr(prefs, "_save_preferences", refuse)
+    state = PickerState("classic")
+    assert state.mark_seen("christmas_eve")
+    assert not state.is_new("christmas_eve")
+
+
 def test_picker_message_validates_action_and_panel_id() -> None:
     applied: list[str] = []
     closed: list[bool] = []

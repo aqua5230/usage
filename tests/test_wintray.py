@@ -872,6 +872,48 @@ def test_save_panel_position_uses_unclamped_anchor(monkeypatch: pytest.MonkeyPat
     assert saved == [{"usage.windowPosition": {"x": 1050, "y": 18}}]
 
 
+def test_panel_placement_captures_content_scale_before_dpi_change(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    native = SimpleNamespace(Left=0, Top=0, Width=364, Height=400, scale=1.0)
+    controller._content_height = 400
+    monkeypatch.setattr(
+        wintray, "_load_preferences", lambda: {"usage.windowPosition": {"x": 2000, "y": 100}}
+    )
+    monkeypatch.setattr(controller, "_window_dpi_scale", lambda: native.scale)
+    monkeypatch.setattr(
+        controller,
+        "_native_work_area_for_point",
+        lambda _point: tuple(round(value / native.scale) for value in (1920, 0, 3200, 1080)),
+    )
+
+    def apply_geometry(width: int, height: int, x: int, y: int) -> bool:
+        native.Left, native.Top, native.Width, native.Height = (
+            round(value * native.scale) for value in (x, y, width, height)
+        )
+        native.scale = 1.5
+        return True
+
+    def resize(width: int, height: int) -> None:
+        native.Width = round(width * native.scale)
+        native.Height = round(height * native.scale)
+
+    def move(x: int, y: int) -> None:
+        native.Left = round(x * native.scale)
+        native.Top = round(y * native.scale)
+
+    controller.window = _window(native=native, resize=resize, move=move)
+    monkeypatch.setattr(controller, "_apply_geometry_without_showing", apply_geometry)
+
+    controller._place_window_on_ui_thread()
+    assert (native.Left, native.Top) == (2000, 100)
+    assert controller._unclamped_physical_position() == (2000, 100)
+
+    controller._place_window_on_ui_thread()
+    assert (native.Left, native.Top) == (2000, 100)
+
+
 def test_hidden_panel_placement_without_native_geometry_still_applies(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
