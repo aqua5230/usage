@@ -354,7 +354,7 @@ export const register: Register = (on) => {
       <Box flexDirection="column" borderStyle="round" borderColor="cyan" paddingX={1}>
       {!onBorder && <Box justifyContent="space-between">{quotaHead}</Box>}
       {!fold.quota && <Box flexDirection="column">
-        {byTightest(data, ['claude-code','codex','antigravity','grok','muse'], now, last === null ? 0 : (now-last)/1000).map(key => {
+        <Box flexDirection="column" rowGap="md">{byTightest(data, ['claude-code','codex','antigravity','grok','muse'], now, last === null ? 0 : (now-last)/1000).map(key => {
           const agent = data.agents[key]
           if (!agent || (!agent.available && !showsUnavailable(key, agent.reason))) return null
           const name = key === 'claude-code' ? 'Claude' : key === 'codex' ? 'Codex' : key === 'antigravity' ? 'agy' : key === 'muse' ? 'Muse' : 'Grok'
@@ -373,7 +373,7 @@ export const register: Register = (on) => {
               return <Text key={String(i)}><Text color={key === 'claude-code' ? '#d97757' : key === 'codex' ? '#10a37f' : key === 'antigravity' ? '#4285f4' : key === 'muse' ? '#0082FB' : 'white'} bold={key === 'grok'}>{i === 0 ? `${name.padEnd(8)}` : '        '}</Text><Text dimColor>{line ? line.label : label}</Text>{line && <Text color={color} dimColor={!color}>{line.filled}</Text>}{line && <Text dimColor>{line.empty}</Text>}{line && ' '}{line && <Text color={color} dimColor={!color}>{line.percent}</Text>}{line && <Text dimColor>{line.countdown}</Text>}{i === 0 && age && (key === 'codex' ? <Text dimColor>{age}</Text> : <Text color="yellow">{age}</Text>)}</Text>
             })}
           </Box>
-        })}
+        }).filter(Boolean)}</Box>
         {!Object.keys(data.agents).length && <Text dimColor>{t('none')}</Text>}
         {qe && <Text color="red">{qe}</Text>}
       </Box>}
@@ -384,13 +384,13 @@ export const register: Register = (on) => {
       <Box flexDirection="column" borderStyle="round" borderColor="blue" paddingX={1}>
       {!onBorder && <Box justifyContent="space-between">{sessionsHead}</Box>}
       {!fold.sessions && <Box flexDirection="column">
-        {list.slice(0,expanded ? list.length : 4).map(s => {
+        <Box flexDirection="column" rowGap="md">{list.slice(0,expanded ? list.length : 4).map(s => {
           const waiting = s.status === 'waiting' || isWaiting({ waiting: s.waiting, updatedAt: s.waitingUpdatedAt ?? 0 }, now), mark = sessionMark(s, waiting, now), cacheInfo = cacheMark(s.cacheUntil, isBusy(s), now)
           return <Box key={s.id} flexDirection="column">
             <Box justifyContent="space-between"><Box flexShrink={1} minWidth={0}><Text wrap="truncate-end"><Text color={mark.color} dimColor={!mark.color}>{mark.text}</Text><Text dimColor>{` ${s.source}${s.source ? ' ' : ''}`}</Text>{s.id === current && <Text color="cyan">{t('here')}</Text>}{s.title || t('untitled')}</Text></Box>{(cacheInfo || s.contextPercent !== undefined) && <Box flexShrink={0} marginLeft={1}>{cacheInfo && <Text color={cacheInfo.color} dimColor={!cacheInfo.color}>{cacheInfo.text}</Text>}{cacheInfo && s.contextPercent !== undefined && <Text>{' '}</Text>}{s.contextPercent !== undefined && <Text color={contextColor(s.contextPercent, s.contextTokens)} dimColor={contextColor(s.contextPercent, s.contextTokens) === undefined}>{`${s.contextPercent}%`}</Text>}</Box>}</Box>
             {(waiting || s.preview) && <Box justifyContent="space-between"><Box flexShrink={1} minWidth={0}><Text wrap="truncate-end">{'    '}{waiting && <Text color="yellow">{waitingText(s.waitingFor)}</Text>}{s.preview && <Text dimColor>{`${waiting ? ' · ' : ''}${s.preview}`}</Text>}</Text></Box></Box>}
           </Box>
-        })}
+        })}</Box>
         {!list.length && <Text dimColor>{t('none')}</Text>}
         {list.length > 4 && <Button key="more" plain label={expanded ? `[ − ${t('less')} ]` : `[ + ${t('more', { count: list.length-4 })} ]`} onPress={() => update($, more, v => !v)} />}
         {se && <Text color="red">{se}</Text>}
