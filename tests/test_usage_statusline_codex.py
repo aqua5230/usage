@@ -610,3 +610,158 @@ def test_an_unknown_resource_gets_the_mcp_not_found_code() -> None:
         b'{"jsonrpc":"2.0","id":4,"method":"resources/read","params":{"uri":"ui://x"}}'
     )
     assert reply is not None and reply["error"]["code"] == -32002
+
+
+_ALLOWED_NODE_TYPES = {"row", "text", "badge", "spacer"}
+_ALLOWED_BADGE_COLORS = {"secondary", "info", "success", "warning", "danger"}
+
+
+def _assert_valid_badge_tree(node: Any) -> None:
+    assert isinstance(node, dict)
+    node_type = node.get("type")
+    assert node_type in _ALLOWED_NODE_TYPES
+    children = node.get("children", [])
+    assert isinstance(children, list)
+    if node_type == "row":
+        props = node.get("props")
+        assert isinstance(props, dict)
+        gap = props.get("gap")
+        assert isinstance(gap, int) and not isinstance(gap, bool) and gap >= 0
+    elif node_type == "badge":
+        props = node.get("props", {})
+        assert isinstance(props, dict)
+        if "color" in props:
+            assert props["color"] in _ALLOWED_BADGE_COLORS
+        assert len(children) == 1 and isinstance(children[0], str)
+    elif node_type == "spacer":
+        assert children == []
+    for child in children:
+        if isinstance(child, dict):
+            _assert_valid_badge_tree(child)
+        else:
+            assert isinstance(child, str)
+
+
+@pytest.mark.parametrize(
+    "app",
+    [
+        {},
+        {"cli_version": None},
+        {"cli_version": "0.173.9"},
+        {"cli_version": "garbage"},
+        {"cli_version": "0.174"},
+    ],
+)
+def test_older_or_invalid_cli_version_matches_plain_layout(app: dict[str, Any]) -> None:
+    baseline = hook.render(_state(workspace={"cwd": "/tmp/project"}), now=NOW, lang="en")
+    with_app = _state(workspace={"cwd": "/tmp/project"})
+    with_app["app"] = app
+
+    assert hook.render(with_app, now=NOW, lang="en") == baseline
+
+
+@pytest.mark.parametrize("cli_version", ["0.174.0", "0.178.0-alpha.5"])
+def test_codex_0174_plus_uses_two_sided_row_with_spacer(cli_version: str) -> None:
+    state = _state(workspace={"cwd": "/tmp/project"})
+    state["app"] = {"cli_version": cli_version}
+
+    tree = hook.render(state, now=NOW, lang="en")
+
+    _assert_valid_badge_tree(tree)
+    assert isinstance(tree, dict)
+    assert tree["type"] == "row"
+    assert isinstance(tree["props"]["gap"], int)
+    spacers = [
+        child
+        for child in tree["children"]
+        if isinstance(child, dict) and child.get("type") == "spacer"
+    ]
+    assert len(spacers) == 1
+    spacer_idx = tree["children"].index(spacers[0])
+    left_text = "".join(_flat(child) for child in tree["children"][:spacer_idx])
+    right_text = "".join(_flat(child) for child in tree["children"][spacer_idx + 1 :])
+    assert "project" in left_text and "5h:" in left_text and "7d:" in left_text
+    assert (
+        "Session:" in right_text and "GPT-6.1 Terra/Deep" in right_text and "Context:" in right_text
+    )
+
+
+def test_heavy_context_warning_renders_as_leading_danger_badge() -> None:
+    state = _state(workspace={"cwd": "/tmp/project"})
+    state["app"] = {"cli_version": "0.174.0"}
+    state["thread"]["usage"]["context"]["used_percentage"] = 72
+
+    tree = hook.render(state, now=NOW, lang="en")
+
+    _assert_valid_badge_tree(tree)
+    assert isinstance(tree, dict)
+    first = tree["children"][0]
+    assert isinstance(first, dict)
+    assert first["type"] == "badge"
+    assert first["props"]["color"] == "danger"
+    assert first["children"][0].startswith("⚠")
+    assert "/clear" in first["children"][0]
+    assert "/compact" in first["children"][0]
+    assert "longer chats lose the middle" not in _flat(tree)
+
+
+def test_update_hint_renders_as_trailing_info_badge() -> None:
+    prefs = {
+        "last_update_check": {
+            "latest_version": "1.9.0",
+            "current_version": "1.8.0",
+            "checked_at": NOW - 60,
+        }
+    }
+    Path(hook.PREFERENCES_FILE).write_text(json.dumps(prefs), encoding="utf-8")
+    state = _state()
+    state["app"] = {"cli_version": "0.174.0"}
+
+    tree = hook.render(state, now=NOW, lang="en")
+
+    _assert_valid_badge_tree(tree)
+    assert isinstance(tree, dict)
+    last = tree["children"][-1]
+    assert isinstance(last, dict)
+    assert last["type"] == "badge"
+    assert last["props"]["color"] == "info"
+    assert last["children"] == ["🆕 v1.9.0 available"]
+
+
+@requires_tzset
+def test_exhausted_quota_window_renders_as_danger_badge() -> None:
+    state = _state()
+    state["app"] = {"cli_version": "0.174.0"}
+    state["account"]["rate_limits"][0]["secondary_limit"] = {
+        "used_percent": 100,
+        "resets_at": NOW + 60,
+    }
+
+    tree = hook.render(state, now=NOW, lang="en")
+
+    _assert_valid_badge_tree(tree)
+    assert isinstance(tree, dict)
+    danger_badges = [
+        child
+        for child in tree["children"]
+        if isinstance(child, dict)
+        and child.get("type") == "badge"
+        and child.get("props", {}).get("color") == "danger"
+    ]
+    assert len(danger_badges) == 1
+    assert danger_badges[0]["children"] == ["7d:10:14(1min left)"]
+
+
+def test_one_sided_and_empty_states_on_0174_omit_spacer() -> None:
+    assert hook.render({"app": {"cli_version": "0.174.0"}}, now=NOW, lang="en") == "usage"
+
+    right_only = {
+        "app": {"cli_version": "0.174.0"},
+        "thread": {"id": "thread-1", "model": {"display_name": "GPT-6.1 Terra"}},
+    }
+    tree = hook.render(right_only, now=NOW, lang="en")
+    _assert_valid_badge_tree(tree)
+    assert isinstance(tree, dict)
+    assert not any(
+        isinstance(child, dict) and child.get("type") == "spacer" for child in tree["children"]
+    )

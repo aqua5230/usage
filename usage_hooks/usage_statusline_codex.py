@@ -59,6 +59,7 @@ CONTEXT_BURN_FAST_PERCENT_PER_MIN = 2.0
 CONTEXT_BURN_VERY_FAST_PERCENT_PER_MIN = 4.0
 CONTEXT_BURN_FAST_THRESHOLD_PERCENT = 60.0
 CONTEXT_BURN_VERY_FAST_THRESHOLD_PERCENT = 55.0
+BADGE_LAYOUT_MIN_VERSION = (0, 174, 0)
 
 # usage_statusline.py's xterm-256 colours as hex, which Codex's UI tree accepts.
 GREEN, ORANGE, RED = "#00d787", "#ffaf00", "#d70000"  # 42, 214, 160
@@ -227,6 +228,49 @@ def _text(value: str, color: Optional[str] = None) -> Node:
     return {"type": "text", "props": {"color": color}, "children": [value]}
 
 
+def _badge(color: str, label: str) -> Node:
+    return {"type": "badge", "props": {"color": color}, "children": [safe_text(label)]}
+
+
+def _parse_cli_version(version: Any) -> Optional[Tuple[int, int, int]]:
+    if not isinstance(version, str):
+        return None
+    core = version.strip().split("-", 1)[0].split("+", 1)[0]
+    parts = core.split(".")
+    if len(parts) < 3:
+        return None
+    nums: List[int] = []
+    for part in parts[:3]:
+        if not (part.isascii() and part.isdigit()):
+            return None
+        nums.append(int(part))
+    return (nums[0], nums[1], nums[2])
+
+
+def _supports_badge_layout(state: Dict[str, Any]) -> bool:
+    parsed = _parse_cli_version(_as_dict(state.get("app")).get("cli_version"))
+    return parsed is not None and parsed >= BADGE_LAYOUT_MIN_VERSION
+
+
+def _flatten_part(nodes: List[Node]) -> str:
+    chunks: List[str] = []
+    for node in nodes:
+        if isinstance(node, str):
+            chunks.append(node)
+        else:
+            chunks.append(_flatten_part(node.get("children", [])))
+    return "".join(chunks)
+
+
+def _join_row_items(items: List[Node]) -> List[Node]:
+    joined: List[Node] = []
+    for index, item in enumerate(items):
+        if index:
+            joined.append(_text("|", GREY))
+        joined.append(item)
+    return joined
+
+
 def color_by_pct(pct: float) -> str:
     if pct < 50:
         return GREEN
@@ -348,21 +392,23 @@ def _codex_limits(state: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return snapshots[0] if snapshots else _cached_codex_limits()
 
 
-def _limit_part(label: str, window: Dict[str, Any], now: float, lang: str) -> Optional[Part]:
+def _build_limit_part(
+    label: str, window: Dict[str, Any], now: float, lang: str
+) -> Tuple[Optional[Part], bool]:
     pct = _as_float(window.get("used_percent"))
     if pct is None:
-        return None
+        return None, False
     head: Part = [_text(f"{label}:", BLUE)]
     resets_at = _as_float(window.get("resets_at"))
     if resets_at is None:
-        return head + progress_bar(pct, color_by_pct(pct))
+        return head + progress_bar(pct, color_by_pct(pct)), False
     remain = int(resets_at) - int(now)
     if remain <= 0:
-        return head + progress_bar(0.0, color_by_pct(0.0))
+        return head + progress_bar(0.0, color_by_pct(0.0)), False
     try:
         reset = datetime.fromtimestamp(resets_at)
     except (OverflowError, OSError, ValueError):
-        return head + progress_bar(pct, color_by_pct(pct))
+        return head + progress_bar(pct, color_by_pct(pct)), False
     clock = f"{reset:%H:%M}"
     if reset.date() != datetime.fromtimestamp(now).date():
         clock = f"{reset.month}/{reset.day} {clock}"
@@ -371,8 +417,15 @@ def _limit_part(label: str, window: Dict[str, Any], now: float, lang: str) -> Op
     else:
         remaining = f"{fmt_duration(remain)} {_t('remaining_prefix', lang)}"
     if pct >= 100:
-        return head + [_text(f"{clock}({remaining})", RED)]
-    return head + progress_bar(pct, color_by_pct(pct)) + [" ", _text(f"{clock}({remaining})", DIM)]
+        return head + [_text(f"{clock}({remaining})", RED)], True
+    return (
+        head + progress_bar(pct, color_by_pct(pct)) + [" ", _text(f"{clock}({remaining})", DIM)],
+        False,
+    )
+
+
+def _limit_part(label: str, window: Dict[str, Any], now: float, lang: str) -> Optional[Part]:
+    return _build_limit_part(label, window, now, lang)[0]
 
 
 def session_start(thread_id: str, now: float) -> float:
@@ -449,12 +502,14 @@ def read_update_hint(now: float) -> Optional[str]:
 
 
 def render(state: Dict[str, Any], now: Optional[float] = None, lang: Optional[str] = None) -> Node:
-    """Build the footer: the Claude hook's two lines joined into Codex's single row."""
+    """Build the footer: two-sided row with badges on Codex 0.174+, plain text on older."""
     now = time.time() if now is None else now
     lang = detect_lang() if lang is None else lang
     thread = _as_dict(state.get("thread"))
     thread_id = thread.get("id") if isinstance(thread.get("id"), str) else ""
     parts: List[Part] = []
+    left_items: List[Node] = []
+    right_items: List[Node] = []
 
     cwd = _as_dict(thread.get("workspace")).get("cwd")
     if isinstance(cwd, str) and cwd:
@@ -463,21 +518,30 @@ def render(state: Dict[str, Any], now: Optional[float] = None, lang: Optional[st
         if branch:
             name += ["(", _text(branch, MAGENTA), ")"]
         parts.append(name)
+        left_items.append({"type": "text", "children": name})
 
     limits = _as_dict(_codex_limits(state))
     for key, label_key in (("primary_limit", "five_hour"), ("secondary_limit", "seven_day")):
         window = limits.get(key)
-        part = (
-            _limit_part(_t(label_key, lang), window, now, lang)
+        part, exhausted = (
+            _build_limit_part(_t(label_key, lang), window, now, lang)
             if isinstance(window, dict)
-            else None
+            else (None, False)
         )
         if part:
             parts.append(part)
+            if exhausted:
+                left_items.append(_badge("danger", _flatten_part(part)))
+            else:
+                left_items.append({"type": "text", "children": part})
 
     if thread_id:
         elapsed = now - session_start(thread_id, now)
-        parts.append([_text(f"{_t('session_dur', lang)} {fmt_duration(elapsed)}", DIM_MAGENTA)])
+        session_part: Part = [
+            _text(f"{_t('session_dur', lang)} {fmt_duration(elapsed)}", DIM_MAGENTA)
+        ]
+        parts.append(session_part)
+        right_items.append({"type": "text", "children": session_part})
 
     model = _as_dict(thread.get("model"))
     model_name = model.get("display_name")
@@ -486,7 +550,9 @@ def render(state: Dict[str, Any], now: Optional[float] = None, lang: Optional[st
         if isinstance(level, str) and level:
             label = EFFORT_KEYS.get(level)
             model_name += f"/{_t(label, lang) if label else level}"
-        parts.append([_text(safe_text(model_name), DIM_MAGENTA)])
+        model_part: Part = [_text(safe_text(model_name), DIM_MAGENTA)]
+        parts.append(model_part)
+        right_items.append({"type": "text", "children": model_part})
 
     usage = _as_dict(thread.get("usage"))
     total = _as_dict(usage.get("total"))
@@ -494,11 +560,15 @@ def render(state: Dict[str, Any], now: Optional[float] = None, lang: Optional[st
     cached = _as_float(total.get("cache_read_input_tokens"))
     if inputs > 0 and cached is not None:
         hit = max(0.0, min(100.0, cached / inputs * 100))
-        parts.append(
-            [_text(_t("cache_hit", lang), DIM_MAGENTA), _text(f"{hit:.0f}%", cache_color(hit))]
-        )
+        cache_part: Part = [
+            _text(_t("cache_hit", lang), DIM_MAGENTA),
+            _text(f"{hit:.0f}%", cache_color(hit)),
+        ]
+        parts.append(cache_part)
+        right_items.append({"type": "text", "children": cache_part})
 
     warning: Optional[Part] = None
+    warning_badge: Optional[Node] = None
     context = _as_dict(usage.get("context"))
     ctx_pct = _as_float(context.get("used_percentage"))
     if ctx_pct is not None:
@@ -510,15 +580,38 @@ def render(state: Dict[str, Any], now: Optional[float] = None, lang: Optional[st
         if size and size > 0:
             part += [" ", _text(f"/ {fmt_tokens(size)}", DIM)]
         parts.append(part)
+        right_items.append({"type": "text", "children": part})
         if thread_id and ctx_pct >= heavy_threshold(thread_id, ctx_pct, now):
             detail = f"⚠ {_t('context', lang)} {ctx_pct:.0f}% · {_t('warn_clear', lang)}"
             warning = [_text(detail, RED)]
+            warning_badge = _badge(
+                "danger", f"⚠ {_t('context', lang)} {ctx_pct:.0f}% · /clear · /compact"
+            )
 
     update = read_update_hint(now)
     if update:
-        parts.append(
-            [_text(f"🆕 v{safe_text(update)} {_t('update_available_suffix', lang)}", CYAN)]
-        )
+        update_text = f"🆕 v{safe_text(update)} {_t('update_available_suffix', lang)}"
+        parts.append([_text(update_text, CYAN)])
+        right_items.append(_badge("info", update_text))
+
+    if _supports_badge_layout(state):
+        if warning_badge is not None:
+            left_items.insert(0, warning_badge)
+        if not left_items and not right_items:
+            return "usage"
+        row_children: List[Node] = []
+        if left_items:
+            row_children.extend(_join_row_items(left_items))
+        if left_items and right_items:
+            row_children.append({"type": "spacer"})
+        if right_items:
+            row_children.extend(_join_row_items(right_items))
+        return {
+            "type": "row",
+            "props": {"gap": 1, "rowGap": 0, "wrap": "wrap"},
+            "children": row_children,
+        }
+
     # Codex 0.172 gives a provider one row and cuts the right end, so the warning leads.
     if warning:
         parts.insert(0, warning)
