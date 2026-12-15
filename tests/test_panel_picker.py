@@ -23,7 +23,9 @@ def storage(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
 
 def test_picker_catalog_order_localization_and_new_flags(storage: Path) -> None:
-    prefs._save_preferences({SEEN_KEY: ["phoenix", "unknown", 7], "keep": True})
+    prefs._save_preferences(
+        {SEEN_KEY: ["phoenix", "sun_moon_lake", "sky_lanterns", "unknown", 7], "keep": True}
+    )
     state = PickerState("classic")
     data = picker_data(state, "classic", "ja")
     assert data.keys() == {"current", "language", "panels"}
@@ -38,7 +40,7 @@ def test_picker_catalog_order_localization_and_new_flags(storage: Path) -> None:
     assert not state.mark_seen("christmas_eve")
     assert state.menu_title("en") == "Switch Panel…"
     assert prefs._load_preferences() == {
-        SEEN_KEY: ["christmas_eve", "classic", "phoenix"],
+        SEEN_KEY: ["christmas_eve", "classic", "phoenix", "sky_lanterns", "sun_moon_lake"],
         "keep": True,
     }
     assert not PickerState("classic").is_new("christmas_eve")

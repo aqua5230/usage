@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import type { RenderPropsOf } from 'claude-code'
+import type { ModelCompleteRequest, RenderPropsOf } from 'claude-code'
 
 const normalizePath = (path: string) => path.replaceAll('\\','/').replace(/^[A-Za-z]:/, '')
 const band: RenderPropsOf['AbovePrompt'] = {
@@ -231,6 +231,7 @@ test('the answer is framed as data, and a reply with no array logs what Haiku sa
   on('fs.exists', () => ({ value: false }))
   on('fs.read', () => ({ value: '{}' }))
   on('ui.log', (_$, e) => { logs.push(e.text); logged(); return { value: undefined } })
+  on('fs.write', () => ({ value: undefined }))
   on('model.complete', async (_$, e) => {
     expect(e.prompt).toContain('<answer>\nWant me to rebase now? ')
     expect(e.prompt).toMatch(/<\/answer>\n\nList the terms from the answer above\. Return ONLY the JSON array\.$/)
@@ -241,6 +242,63 @@ test('the answer is framed as data, and a reply with no array logs what Haiku sa
   await $.turn.complete({ reason: 'answer', answer: 'Want me to rebase now? '.repeat(10), durationMs: 1, isAborted: false, turnId: 'prose' })
   await done
   expect(logs[0]).toContain('Expected a JSON array (30 chars, 9 tokens): "Sure, I can rebase it for you."')
+})
+
+test('a read-only Bash turn sends the exact same Haiku request as a turn with no tools', async ($, on) => {
+  const calls: ModelCompleteRequest[] = []
+  const answer = 'API '.repeat(51)
+  let data = '{"version":1,"terms":{}}'
+  on('env.get', () => ({ value: '/test' }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', (_$, e) => ({ value: normalizePath(e.path) === '/test/.usage/glossary.json' ? data : '{}' }))
+  on('fs.write', (_$, e) => { data = e.text; return { value: undefined } })
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_$, e) => ({ text: e.answer }))
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false } }))
+  on('model.complete', (_$, e) => {
+    calls.push(e)
+    return { value: { isAnswered: true, text: '[]', usage: {
+      input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0,
+    } } }
+  })
+  for (const turnId of ['no-tools', 'read-only']) {
+    await $.turn.start({ text: 'Check the files', turnId })
+    if (turnId === 'read-only') await $.tool.call({ tool: 'Bash', command: 'git status && cat /test/config.json | head' })
+    await $.turn.complete({ reason: 'answer', answer, durationMs: 1, isAborted: false, turnId })
+    await settle()
+  }
+  expect(calls).toHaveLength(2)
+  expect(calls[1]).toEqual(calls[0])
+  expect(calls[1]!.prompt).toBe(`<answer>\n${answer}\n</answer>\n\nList the terms from the answer above. Return ONLY the JSON array.`)
+  expect(JSON.parse(data).focus_schedule).toBeUndefined()
+})
+
+test('commands that failed are marked so Haiku does not report them as done', async ($, on) => {
+  const calls: ModelCompleteRequest[] = []
+  on('env.get', () => ({ value: '/test' }))
+  on('clock.now', () => ({ value: 1_000_000 }))
+  on('fs.exists', () => ({ value: true }))
+  on('fs.read', () => ({ value: '{"version":1,"terms":{}}' }))
+  on('fs.write', () => ({ value: undefined }))
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_$, e) => ({ text: e.answer }))
+  on('tool.call', { tool: 'Bash' }, (_$, e) => e.command.includes('missing')
+    ? { result: { stdout: '', stderr: 'No such file', interrupted: false }, isError: true }
+    : { result: { stdout: '', stderr: '', interrupted: false } })
+  on('model.complete', (_$, e) => {
+    calls.push(e)
+    return { value: { isAnswered: true, text: '[]', usage: {
+      input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0,
+    } } }
+  })
+  await $.turn.start({ text: 'Clean up', turnId: 'cleanup' })
+  await $.tool.call({ tool: 'Bash', command: 'rm /test/missing.log' })
+  await $.tool.call({ tool: 'Bash', command: 'rm /test/old.log' })
+  await $.turn.complete({ reason: 'answer', answer: 'Done.', durationMs: 1, isAborted: false, turnId: 'cleanup' })
+  await settle()
+  expect(calls).toHaveLength(1)
+  expect(calls[0]!.prompt).toContain('[failed] rm /test/missing.log\nrm /test/old.log')
 })
 
 test('a new conversation draws the day\'s quiz once and grades the answer', async ($, on) => {
@@ -270,7 +328,7 @@ test('a new conversation draws the day\'s quiz once and grades the answer', asyn
   expect(await ui.find({ key: 'quiz-close' })).toBeUndefined()
 })
 
-test('a single message avoids redundant write-path read when nothing changes and recognizes typed aliases', async ($, on) => {
+test('a single message records usage without rewriting known terms and recognizes typed aliases', async ($, on) => {
   const path = '/test/.usage/glossary.json'
   let data = JSON.stringify({
     version: 1,
@@ -295,6 +353,7 @@ test('a single message avoids redundant write-path read when nothing changes and
   expect(JSON.parse(data).terms.branch.user_typed_at).toBe(123)
   await $.turn.complete({ reason: 'answer', answer: 'SQLite '.repeat(40), durationMs: 1, isAborted: false, turnId: 'one' })
   await settle()
-  expect(reads).toBe(2)
-  expect(writes).toBe(1)
+  expect(reads).toBe(3)
+  expect(writes).toBe(2)
+  expect(JSON.parse(data).haiku_usage).toHaveLength(1)
 })

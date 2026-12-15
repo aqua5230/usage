@@ -49,6 +49,8 @@ CARD_PANEL_FILENAMES = (
     "firefly_forest.html",
     "phoenix.html",
     "christmas_eve.html",
+    "sun_moon_lake.html",
+    "sky_lanterns.html",
     "win95.html",
 )
 
@@ -95,6 +97,8 @@ def test_registered_panel_ids_are_unique() -> None:
         "firefly_forest",
         "phoenix",
         "christmas_eve",
+        "sun_moon_lake",
+        "sky_lanterns",
     )
     assert len(ids) == len(set(ids))
 
@@ -126,6 +130,8 @@ def test_registered_panel_i18n_keys() -> None:
         "panel_firefly_forest",
         "panel_phoenix",
         "panel_christmas_eve",
+        "panel_sun_moon_lake",
+        "panel_sky_lanterns",
     ]
 
 

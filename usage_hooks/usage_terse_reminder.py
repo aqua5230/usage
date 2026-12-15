@@ -30,7 +30,7 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-__version__ = "1.6"
+__version__ = "1.7"
 
 
 def _read_stdin_utf8() -> str:
@@ -45,27 +45,27 @@ _SIDECAR_UNSET = object()
 
 _DEFAULT_REMINDER: dict[str, str] = {
     "zh-TW": (
-        "[好懂模式：先講結論；提到前面講過的東西，重新說它是什麼；只給做決定需要的資訊；程式碼和錯"
-        "誤訊息照原文；風險和沒驗證的事講清楚；使用者要詳細時照使用者。]"
+        "[好懂模式：直接寫成對方說「看不懂」後你會重寫的版本；先講結論、幾句白話；細節對方問了再"
+        "說；程式碼和錯誤訊息照原文；風險和沒驗證的事講清楚。]"
     ),
     "en": (
-        "[Clear Replies: conclusion first; when you mention something from earlier, say again what "
-        "it is; give only what's needed to decide; code and error messages stay byte-exact; spell "
-        "out risks and anything unverified; if the user wants detail, follow them.]"
+        "[Clear Replies: write the version you'd rewrite to if the user said \"I don't get it\""
+        "; conclusion first, a few plain sentences; details only when asked; code and error mes"
+        "sages stay byte-exact; spell out risks and anything unverified.]"
     ),
     "zh-CN": (
-        "[好懂模式：先讲结论；提到前面讲过的东西，重新说它是什么；只给做决定需要的信息；代码和错误"
-        "信息照原文；风险和没验证的事讲清楚；用户要详细时照用户的要求。]"
+        "[好懂模式：直接写成对方说「看不懂」后你会重写的版本；先讲结论、几句大白话；细节对方问了"
+        "再说；代码和错误信息照原文；风险和没验证的事讲清楚。]"
     ),
     "ja": (
-        "[わかりやすいモード：結論から書く；前に出てきたものは何かをもう一度説明する；判断に必要な"
-        "情報だけ出す；コードとエラーメッセージは原文のまま；リスクと未検証のことははっきり書く；ユ"
-        "ーザーが詳しさを求めたらそれに従う。]"
+        "[わかりやすいモード：相手に「わからない」と言われたら書き直すはずの版を最初から書く；結"
+        "論から、平易な数文で；細部は聞かれてから；コードとエラーメッセージは原文のまま；リスク"
+        "と未検証のことははっきり書く。]"
     ),
     "ko": (
-        "[쉬운 답변 모드: 결론부터; 앞에서 나온 것은 무엇인지 다시 설명; 결정에 필요한 정보만; "
-        "코드와 오류 메시지는 원문 그대로; 위험과 검증하지 않은 일은 분명히; 사용자가 자세히 "
-        "원하면 그에 따름.]"
+        "[쉬운 답변 모드: 상대가 '이해가 안 돼요'라고 하면 다시 쓸 답을 처음부터 쓴다; 결론부터"
+        ", 쉬운 말 몇 문장; 세부 사항은 물어볼 때; 코드와 오류 메시지는 원문 그대로; 위험과 검증"
+        "하지 않은 일은 분명히.]"
     ),
 }
 

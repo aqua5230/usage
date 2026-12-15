@@ -2,20 +2,58 @@
 // same millisecond-scale window can still overwrite each other's changes. An interrupted
 // write can leave a damaged file; glossary operations then stop quietly without overwriting it.
 import type { EngineInterface } from 'claude-code'
-import { clean } from './clean'
+import { clean, cleanCodeLine } from './clean'
+import { FOCUS_HISTORY_LIMIT, FOCUS_NOTE_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
 import { keyOf, termOf } from './glossary'
 import type { Entry, Glossary } from './glossary'
 
 const emptyGlossary = (): Glossary => ({ version: 1, terms: Object.create(null) })
 const invalid = new Map<string, { length: number; hash: number; error: unknown }>()
 const valid = new Map<string, { text: string; data: Glossary }>()
+const pending = new Map<string, Promise<unknown>>()
 
 function cloneGlossary(data: Glossary): Glossary {
   const terms: Record<string, Entry> = Object.create(null)
   for (const [key, row] of Object.entries(data.terms)) {
     terms[key] = row.aliases ? { ...row, aliases: [...row.aliases] } : { ...row }
   }
-  return data.quizzed_at === undefined ? { version: 1, terms } : { version: 1, terms, quizzed_at: data.quizzed_at }
+  return {
+    ...data, terms,
+    ...(data.focus_history && { focus_history: data.focus_history.map(row => ({ ...row })) }),
+    ...(data.focus_schedule && { focus_schedule: { ...data.focus_schedule } }),
+    ...(data.haiku_usage && { haiku_usage: data.haiku_usage.map(row => ({ ...row })) }),
+  }
+}
+
+const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+
+function readFocusData(value: Record<string, unknown>, data: Glossary): void {
+  // Optional metadata can be repaired independently of the learner's existing terms.
+  if (Array.isArray(value.focus_history)) {
+    data.focus_history = value.focus_history.slice(-FOCUS_HISTORY_LIMIT).flatMap(row => {
+      if (!row || !Number.isFinite(row.time) || row.time < 0 || row.time > 8.64e15 ||
+          (row.kind !== 'note' && row.kind !== 'question') || typeof row.text !== 'string') return []
+      const hasLocation = typeof row.file === 'string' && typeof row.lines === 'string'
+      if (!hasLocation && (row.file !== undefined || row.lines !== undefined || row.kind === 'question')) return []
+      const text = clean(row.text, row.kind === 'note' ? FOCUS_NOTE_LIMIT : 160)
+      const file = hasLocation ? cleanCodeLine(row.file) : '', lines = hasLocation ? clean(row.lines, 20) : ''
+      if (!text || (hasLocation && (!file || !lines))) return []
+      return [{ time: row.time, kind: row.kind, text, ...(hasLocation && { file, lines }) }]
+    })
+  }
+  const schedule = value.focus_schedule as Partial<NonNullable<Glossary['focus_schedule']>> | undefined
+  if (schedule && count(schedule.turns) && count(schedule.unopened)) {
+    data.focus_schedule = { turns: schedule.turns, unopened: Math.min(4, schedule.unopened) }
+    if (count(schedule.last_question_turn) && schedule.last_question_turn <= schedule.turns) {
+      data.focus_schedule.last_question_turn = schedule.last_question_turn
+    }
+  }
+  if (Array.isArray(value.haiku_usage)) {
+    data.haiku_usage = value.haiku_usage.slice(-USAGE_HISTORY_LIMIT).flatMap(row =>
+      row && count(row.input_tokens) && count(row.output_tokens) && typeof row.has_changes === 'boolean'
+        ? [{ input_tokens: row.input_tokens, output_tokens: row.output_tokens, has_changes: row.has_changes }]
+        : [])
+  }
 }
 
 function contentHash(text: string): number {
@@ -63,6 +101,7 @@ function parseGlossary(path: string, text: string): Glossary {
       }
     }
     if (value.quizzed_at !== undefined) data.quizzed_at = value.quizzed_at
+    readFocusData(value, data)
     invalid.delete(path)
     valid.set(path, { text, data: cloneGlossary(data) })
     return data
@@ -82,6 +121,17 @@ export async function readGlossary($: EngineInterface, path: string): Promise<Gl
 
 // Mutations are synchronous. Return undefined when there is no change to save.
 export async function updateGlossary<T>($: EngineInterface, path: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
+  // Detached extraction, rendering and key presses can write through the same host at once.
+  const write = (pending.get(path) ?? Promise.resolve()).catch(() => {}).then(() => writeGlossary($, path, mutate))
+  pending.set(path, write)
+  try {
+    return await write
+  } finally {
+    if (pending.get(path) === write) pending.delete(path)
+  }
+}
+
+async function writeGlossary<T>($: EngineInterface, path: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
   const data = await $.fs.exists(path)
     ? parseGlossary(path, await $.fs.read(path))
     : (invalid.delete(path), valid.delete(path), emptyGlossary())

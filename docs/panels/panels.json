@@ -274,5 +274,29 @@
       "ja": "クリスマスイブ",
       "ko": "크리스마스이브"
     }
+  },
+  {
+    "id": "sun_moon_lake",
+    "width": 364.0,
+    "height": 1324.0,
+    "names": {
+      "en": "Sun Moon Lake",
+      "zh-TW": "日月潭",
+      "zh-CN": "日月潭",
+      "ja": "日月潭",
+      "ko": "르웨탄 호수"
+    }
+  },
+  {
+    "id": "sky_lanterns",
+    "width": 364.0,
+    "height": 1324.0,
+    "names": {
+      "en": "Sky Lanterns",
+      "zh-TW": "平溪天燈",
+      "zh-CN": "平溪天灯",
+      "ja": "平渓の天灯",
+      "ko": "핑시 천등"
+    }
   }
 ]
