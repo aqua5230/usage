@@ -29,6 +29,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Antigravity quota now follows agy 1.5.22 and newer.** usage reads it with `agy usage --json`, which does not stop at the folder-trust prompt, and a reset time of 1970-01-01 is treated as unknown instead of "resets in 0m".
 - **The agy status line's context bar matches its window size again.** Since agy 1.5.30 the reported percentage is measured against the auto-compaction limit, while the bar is labelled with the full window.
 - **Estimated cost can no longer bill cache writes left over from Claude Code's compaction copy.** The 1-hour cache-write part is now capped at the total.
+- **Resume Last Session no longer quotes an API error as Claude's last reply.** When a reply was blocked or failed, Claude Code saves the error message in its place, and the next session opened with "Claude's last reply: API Error: …". Error messages are now skipped.
 
 ## [0.35.7] - 2026-12-13
 
