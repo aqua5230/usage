@@ -173,35 +173,32 @@ Claude Code を離れずに、使用量、他の会話、バックグラウン�
 UIから直接 **23種類のビジュアルテーマ**を切り替えられます。
 
 <p align="center">
-  <img src="classic.en.png" width="24%" align="top" alt="Classicテーマ" />
-  <img src="matrix.en.png" width="24%" align="top" alt="Matrixテーマ" />
-  <img src="win95.en.png" width="24%" align="top" alt="Windows 95テーマ" />
-  <img src="newspaper.en.png" width="24%" align="top" alt="Newspaperテーマ" />
+  <img src="gallery.en.png" alt="クリスマスイブテーマ · 鳳凰テーマ · World Cup 2026テーマ · 手描きノートテーマ" />
 </p>
 
 <details>
 <summary>他の19テーマを見る</summary>
 
 <p align="center">
+  <img src="classic.en.png" width="24%" align="top" alt="Classicテーマ" />
+  <img src="matrix.en.png" width="24%" align="top" alt="Matrixテーマ" />
+  <img src="win95.en.png" width="24%" align="top" alt="Windows 95テーマ" />
+  <img src="newspaper.en.png" width="24%" align="top" alt="Newspaperテーマ" />
   <img src="cloud_observation.en.png" width="24%" align="top" alt="Cloud Observationテーマ" />
   <img src="aquarium.en.png" width="24%" align="top" alt="Aquariumテーマ" />
   <img src="prism_arcade.en.png" width="24%" align="top" alt="Prism Arcadeテーマ" />
   <img src="stained_glass.en.png" width="24%" align="top" alt="Stained Glassテーマ" />
   <img src="origami.en.png" width="24%" align="top" alt="Origamiテーマ" />
   <img src="black_hole.en.png" width="24%" align="top" alt="Black Holeテーマ" />
-  <img src="world_cup.en.png" width="24%" align="top" alt="World Cup 2026テーマ" />
   <img src="lepidoptera.en.png" width="24%" align="top" alt="Lepidopteraテーマ" />
   <img src="migration.en.png" width="24%" align="top" alt="渡り鳥テーマ" />
   <img src="catppuccin.en.png" width="24%" align="top" alt="Catppuccinテーマ" />
-  <img src="sketchbook.en.png" width="24%" align="top" alt="手描きノートテーマ" />
   <img src="heart_monitor.en.png" width="24%" align="top" alt="心電図モニターテーマ" />
   <img src="maple.en.png" width="24%" align="top" alt="紅葉の夕暮れテーマ" />
   <img src="felt.en.png" width="24%" align="top" alt="ぬいぐるみのなかまテーマ" />
   <img src="skyline.en.png" width="24%" align="top" alt="スカイラインテーマ" />
   <img src="snow_village.en.png" width="24%" align="top" alt="雪国の小さな町テーマ" />
   <img src="firefly_forest.en.png" width="24%" align="top" alt="ホタルの森テーマ" />
-  <img src="phoenix.en.png" width="24%" align="top" alt="鳳凰テーマ" />
-  <img src="christmas_eve.en.png" width="24%" align="top" alt="クリスマスイブテーマ" />
 </p>
 
 </details>
