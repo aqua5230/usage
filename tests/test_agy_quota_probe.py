@@ -1802,8 +1802,8 @@ def test_usage_subcommand_support_uses_no_browser_env_and_does_not_cache_failure
     def run(command: list[str], **kwargs: object) -> object:
         env = kwargs.get("env")
         assert isinstance(env, dict)
-        path_parts = env.get("PATH", "").split(os.pathsep)
-        assert str(agy_dir) in path_parts
+        if sys.platform != "win32":  # cli_env prepends the CLI directory on Unix only
+            assert str(agy_dir) in env.get("PATH", "").split(os.pathsep)
         calls.append(command[1])
         returncode, stdout = next(outcomes)
         return type("Completed", (), {"returncode": returncode, "stdout": stdout})()
