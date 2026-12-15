@@ -12,6 +12,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **Beginner Mode says what Claude changed in each turn.** When Claude edits or creates files, one or two plain sentences ("This turn's highlight") appear above the terms, saying what changed for you first, and mentioning a deletion, a push, an install, or a file you never asked about. Press 7 to see the file and up to four changed lines, each with a plain explanation. `/terms` keeps a history of past highlights. Haiku receives up to 4,000 characters of the changes, so it uses a little more Claude quota on those turns; turns without file edits ask the same as before.
 
+### Changed
+- **Clear Replies writes the way Claude rewrites after you say you don't understand.** In 0.35.8 it asked Claude to explain again everything mentioned earlier, and replies grew long. Now Claude asks itself how it would rewrite a reply if you said "I don't get it", and sends that version first: conclusion first, a few plain sentences, details only when you ask. Code, commands, paths, and error messages still stay byte-exact. If the mode is already on, it switches the next time usage starts.
+
 ## [0.35.8] - 2026-12-15
 
 ### Added

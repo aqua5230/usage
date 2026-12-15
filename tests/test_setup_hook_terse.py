@@ -72,7 +72,7 @@ def test_enable_registers_hook_and_writes_sidecar(
         assert bundle[lang]["reminder"] == i18n[lang]["terse_reminder_instruction"]
     assert "Clear Replies is on for this conversation" in bundle["en"]["instruction"]
     assert "第一句講結論" in bundle["zh-TW"]["instruction"]
-    assert "不要假設對方記得" in bundle["zh-TW"]["instruction"]
+    assert "如果對方回『看不懂』，我會怎麼重寫" in bundle["zh-TW"]["instruction"]
     assert bundle["en"]["reminder"].startswith("[Clear Replies:")
 
 
