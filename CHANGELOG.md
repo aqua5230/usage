@@ -7,16 +7,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.8] - 2026-12-15
+
 ### Added
 - **A Christmas Eve panel.** Look out through fir branches at a full moon over a snowy village. Every so often Santa's sleigh crosses the moon: gold dust drifts up to the hanging star, light runs down the branches, and the village windows brighten one by one. When a quota is nearly used up, the lights and windows go out bit by bit until it recovers. Reduce Motion shows a still scene.
 
 ### Changed
+- **Switch Panel now opens a list beside the panel.** The old menu had grown to more than twenty entries. Settings → Switch Panel… now shows all the names next to the panel, and clicking one (or pressing Up and Down) switches the real panel at once. Panels you have not seen are marked New and listed first. It works the same on macOS and Windows.
 - **Token Saver is now Clear Replies, and it aims at replies you understand on the first read.** Models keep getting better: they already answer briefly without being told, so trimming replies further saves little quota, and each new model does more with the same quota. So the mode now puts understanding first. The new instructions set one goal: each reply makes sense on its own, with the conclusion and the next step clear without scrolling back through earlier messages. Three habits serve it: lead with the conclusion, say again what an earlier item is instead of assuming the reader remembers it, and give only the numbers a decision needs. They replace about 25 sentence-level rules and are half as long. Code, commands, paths, and error messages still stay byte-exact. If the mode is already on, it switches to the new instructions the next time usage starts.
 
 ### Fixed
 - **Clear Replies uses the language you picked in the menu.** Its hooks read the terminal's `LANG` before the menu choice, so an English terminal with a Chinese menu got English instructions. They now follow the app's order (menu choice, then `LANG`, skipping `C.UTF-8`), and switching the menu language updates them.
 - **Turning on a Claude Code-only feature without Claude Code now says Claude Code is missing.** Clear Replies, Resume Last Session, and Quota-Aware Mode said "Claude Code or Codex was not found" even when Codex was installed.
 - **`usage doctor` no longer warns about the Codex hook when Codex or Clear Replies isn't set up.** It warns only when Codex has not approved the hook or has disabled it, the same cases the menu flags. The row's label no longer runs into its value either.
+- **Codex no longer asks you to approve the Clear Replies hook again after usage updates it.** When another SessionStart hook came after usage's, the update moved usage's entry to the end of the list, and Codex treated it as a new, unapproved hook. It is now updated in place.
+- **Claude quota no longer stays weeks old when you only use Claude Code inside the desktop app.** That setup never runs the status line hook, so usage showed an old cache, often 0%. A newer reading from the desktop app, for the same organization, now replaces it.
+- **The usage-dash side panel no longer overlaps itself in the Claude desktop app.** Section titles covered the first row of each box, and long session previews ran past the border. The terminal layout is unchanged.
+- **Windows: switching panels no longer leaves the panel shifted sideways.** Near the right screen edge, or at 125%, 150% or 175% scaling, the panel could move left and never come back, and that position was saved.
+- **Windows: choosing the panel that is already showing no longer freezes it.** It stayed frozen until usage was restarted.
+- **Windows: the taskbar quota label no longer covers a taskbar button right after you change display scaling.** It could overlap for up to 2 seconds.
+- **Antigravity quota now follows agy 1.5.22 and newer.** usage reads it with `agy usage --json`, which does not stop at the folder-trust prompt, and a reset time of 1970-01-01 is treated as unknown instead of "resets in 0m".
+- **The agy status line's context bar matches its window size again.** Since agy 1.5.30 the reported percentage is measured against the auto-compaction limit, while the bar is labelled with the full window.
+- **Estimated cost can no longer bill cache writes left over from Claude Code's compaction copy.** The 1-hour cache-write part is now capped at the total.
 
 ## [0.35.7] - 2026-12-13
 
