@@ -316,6 +316,8 @@ def test_html_panels_expose_analyze_action() -> None:
         "firefly_forest.html",
         "phoenix.html",
         "christmas_eve.html",
+        "sun_moon_lake.html",
+        "sky_lanterns.html",
         "win95.html",
     }
 

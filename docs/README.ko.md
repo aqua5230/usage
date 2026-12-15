@@ -29,7 +29,7 @@
 - **컴퓨터에 이미 있는 데이터 읽기:** Claude Code, Codex, Grok CLI, Muse Code의 토큰과 비용은 로컬 로그에서 가져옵니다. Antigravity 할당량은 먼저 자체 CLI에서 가져오고(모델 호출 없음), 안 되면 CLI가 이미 저장해 둔 로그인 정보로 Google 공식 엔드포인트에서 가져옵니다. Muse 할당량은 먼저 모델을 호출하지 않는 `muse usage --json`(Muse 1.4.13부터 지원)을 실행해 가져오고, 읽지 못할 때만 빈 폴더에서 `muse exec`로 백그라운드 소규모 모델 호출을 실행합니다.
 - **token이 낭비되기 전에 경고:** Claude Code 상태 줄이 컨텍스트 창 비대화와 식은 prompt cache를 미리 알립니다. 배너는 Claude 또는 Codex의 장애를 표시합니다.
 - **Claude Code 내부 도우미:** 사이드 패널, 한 번에 이해되는 답변, 새 세션을 위한 진행 상황 인계, 할당량 인식 계획. 모두 선택 사항입니다.
-- **보고서와 23가지 테마:** token 추세와 비용을 보여주는 HTML 보고서, 그리고 선택할 수 있는 23가지 패널 테마.
+- **보고서와 25가지 테마:** token 추세와 비용을 보여주는 HTML 보고서, 그리고 선택할 수 있는 25가지 패널 테마.
 
 ## 설치
 
@@ -171,14 +171,14 @@ Claude Code를 떠나지 않고 사용량, 다른 대화, 백그라운드 작업
 
 ## 테마 갤러리
 
-UI에서 직접 **23가지 시각 테마**를 전환하세요.
+UI에서 직접 **25가지 시각 테마**를 전환하세요.
 
 <p align="center">
   <img src="gallery.en.png" alt="크리스마스이브 테마 · 봉황 테마 · World Cup 2026 테마 · 손그림 노트 테마" />
 </p>
 
 <details>
-<summary>다른 19가지 테마 보기</summary>
+<summary>다른 21가지 테마 보기</summary>
 
 <p align="center">
   <img src="classic.en.png" width="24%" align="top" alt="Classic 테마" />
@@ -200,6 +200,8 @@ UI에서 직접 **23가지 시각 테마**를 전환하세요.
   <img src="skyline.en.png" width="24%" align="top" alt="스카이라인 테마" />
   <img src="snow_village.en.png" width="24%" align="top" alt="눈 내린 마을 테마" />
   <img src="firefly_forest.en.png" width="24%" align="top" alt="반딧불이 숲 테마" />
+  <img src="sun_moon_lake.en.png" width="24%" align="top" alt="르웨탄 호수 테마" />
+  <img src="sky_lanterns.en.png" width="24%" align="top" alt="핑시 천등 테마" />
 </p>
 
 </details>
@@ -227,7 +229,7 @@ UI에서 직접 **23가지 시각 테마**를 전환하세요.
 
 ## Windows 지원
 
-Windows에서도 핵심 기능을 모두 네이티브로 사용할 수 있습니다: macOS와 동일한 23가지 테마를 갖춘 시스템 트레이 UI, Claude Code 상태 줄 hook, Codex 기록 분석이 모두 네이티브로 작동합니다. 시스템 트레이 UI에는 Microsoft Edge WebView2 Runtime이 필요하며, 보통 Windows 10과 11에 이미 포함되어 있습니다.
+Windows에서도 핵심 기능을 모두 네이티브로 사용할 수 있습니다: macOS와 동일한 25가지 테마를 갖춘 시스템 트레이 UI, Claude Code 상태 줄 hook, Codex 기록 분석이 모두 네이티브로 작동합니다. 시스템 트레이 UI에는 Microsoft Edge WebView2 Runtime이 필요하며, 보통 Windows 10과 11에 이미 포함되어 있습니다.
 
 <details>
 <summary>트레이 아이콘, 작업 표시줄 라벨 및 기타 차이점</summary>

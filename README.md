@@ -29,7 +29,7 @@
 - **Reads what's already on your machine:** Claude Code, Codex, Grok CLI, and Muse Code tokens and cost come from local logs. Antigravity quota comes from its own CLI (no model call), or from Google's official endpoint using the sign-in that CLI already stores. Muse quota comes from `muse usage --json` (no model call, Muse 1.4.13+), or from a small background model call through `muse exec` in an empty folder when that has no reading.
 - **Warns before tokens go to waste:** The Claude Code status line flags a bloating context window and a cold prompt cache. A banner shows Claude or Codex outages.
 - **Helpers inside Claude Code:** A side pane, replies you get on the first read, a progress hand-off for new sessions, and quota-aware planning. All optional.
-- **Reports and 23 themes:** HTML reports of token trends and cost, and 23 panel themes to pick from.
+- **Reports and 25 themes:** HTML reports of token trends and cost, and 25 panel themes to pick from.
 
 ## Install
 
@@ -171,14 +171,14 @@ See your quota, other conversations, and background jobs without leaving Claude 
 
 ## Theme Gallery
 
-Switch between **23 visual themes** directly from the UI:
+Switch between **25 visual themes** directly from the UI:
 
 <p align="center">
   <img src="docs/gallery.en.png" alt="Christmas Eve theme · Phoenix theme · World Cup 2026 theme · Sketchbook theme" />
 </p>
 
 <details>
-<summary>See the other 19 themes</summary>
+<summary>See the other 21 themes</summary>
 
 <p align="center">
   <img src="docs/classic.en.png" width="24%" align="top" alt="Classic theme" />
@@ -200,6 +200,8 @@ Switch between **23 visual themes** directly from the UI:
   <img src="docs/skyline.en.png" width="24%" align="top" alt="Skyline theme" />
   <img src="docs/snow_village.en.png" width="24%" align="top" alt="Snow Village theme" />
   <img src="docs/firefly_forest.en.png" width="24%" align="top" alt="Firefly Forest theme" />
+  <img src="docs/sun_moon_lake.en.png" width="24%" align="top" alt="Sun Moon Lake theme" />
+  <img src="docs/sky_lanterns.en.png" width="24%" align="top" alt="Sky Lanterns theme" />
 </p>
 
 </details>
@@ -227,7 +229,7 @@ As of October 2026. ccusage and TokenTracker read many more AI tools; `usage` fo
 
 ## Windows Support
 
-Windows has the full core experience: the system-tray UI with the same 23 themes as macOS, the Claude Code status-line hook, and Codex history parsing all work natively. The tray UI requires Microsoft Edge WebView2 Runtime, which is normally included with Windows 10 and 11.
+Windows has the full core experience: the system-tray UI with the same 25 themes as macOS, the Claude Code status-line hook, and Codex history parsing all work natively. The tray UI requires Microsoft Edge WebView2 Runtime, which is normally included with Windows 10 and 11.
 
 <details>
 <summary>Tray icon, taskbar label, and other differences</summary>

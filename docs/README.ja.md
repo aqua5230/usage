@@ -29,7 +29,7 @@
 - **マシン上の既存データを読み取り：** Claude Code、Codex、Grok CLI、Muse Code のトークンと費用はローカルログから読み取ります。Antigravity のクォータはまず自身の CLI から取得し（モデル呼び出しなし）、取得できないときはその CLI が保存しているサインイン情報を使って Google の公式エンドポイントから取得します。Muse のクォータはまずモデル呼び出しなしの `muse usage --json`（Muse 1.4.13 以降対応）で取得し、取得できない場合のみ空のフォルダーで `muse exec` による小さなバックグラウンドのモデル呼び出しにフォールバックします。
 - **tokenが無駄になる前に警告：** Claude Code のステータスラインがコンテキストウィンドウの膨張や prompt cache の冷えを警告します。バナーで Claude や Codex の障害も表示します。
 - **Claude Code 内の支援機能：** サイドペイン、一読でわかる回答、新しいセッションへの進捗引き継ぎ、クォータを意識した計画立案。すべて任意です。
-- **レポートと23種類のテーマ：** token推移とコストのHTMLレポート、および選べる23種類のパネルテーマ。
+- **レポートと25種類のテーマ：** token推移とコストのHTMLレポート、および選べる25種類のパネルテーマ。
 
 ## インストール
 
@@ -171,14 +171,14 @@ Claude Code を離れずに、使用量、他の会話、バックグラウン�
 
 ## テーマギャラリー
 
-UIから直接 **23種類のビジュアルテーマ**を切り替えられます。
+UIから直接 **25種類のビジュアルテーマ**を切り替えられます。
 
 <p align="center">
   <img src="gallery.en.png" alt="クリスマスイブテーマ · 鳳凰テーマ · World Cup 2026テーマ · 手描きノートテーマ" />
 </p>
 
 <details>
-<summary>他の19テーマを見る</summary>
+<summary>他の21テーマを見る</summary>
 
 <p align="center">
   <img src="classic.en.png" width="24%" align="top" alt="Classicテーマ" />
@@ -200,6 +200,8 @@ UIから直接 **23種類のビジュアルテーマ**を切り替えられま�
   <img src="skyline.en.png" width="24%" align="top" alt="スカイラインテーマ" />
   <img src="snow_village.en.png" width="24%" align="top" alt="雪国の小さな町テーマ" />
   <img src="firefly_forest.en.png" width="24%" align="top" alt="ホタルの森テーマ" />
+  <img src="sun_moon_lake.en.png" width="24%" align="top" alt="日月潭テーマ" />
+  <img src="sky_lanterns.en.png" width="24%" align="top" alt="平渓の天灯テーマ" />
 </p>
 
 </details>
@@ -227,7 +229,7 @@ UIから直接 **23種類のビジュアルテーマ**を切り替えられま�
 
 ## Windows対応
 
-Windowsでも主要機能をすべてネイティブで利用できます：macOSと同じ23種類のテーマを備えたシステムトレイUI、Claude Codeのステータスラインhook、Codex履歴の解析に対応しています。システムトレイUIにはMicrosoft Edge WebView2 Runtimeが必要ですが、通常はWindows 10/11に含まれています。
+Windowsでも主要機能をすべてネイティブで利用できます：macOSと同じ25種類のテーマを備えたシステムトレイUI、Claude Codeのステータスラインhook、Codex履歴の解析に対応しています。システムトレイUIにはMicrosoft Edge WebView2 Runtimeが必要ですが、通常はWindows 10/11に含まれています。
 
 <details>
 <summary>トレイアイコン、タスクバーラベル、その他の相違点</summary>
