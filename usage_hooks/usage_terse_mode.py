@@ -69,8 +69,8 @@ _DEFAULT_INSTRUCTION: dict[str, str] = {
         "- 使用者要求詳細或逐步教學時，照使用者的要求。）"
     ),
     "en": (
-        "(Clear Replies is on for this conversation. Open your first reply with one line: \"🐾 "
-        "Clear Replies is on\". If you already open with another greeting, fold it into that li"
+        '(Clear Replies is on for this conversation. Open your first reply with one line: "🐾 '
+        'Clear Replies is on". If you already open with another greeting, fold it into that li'
         "ne instead of adding a new one.\n"
         "\n"
         "Goal: the user understands your reply on the first read. Before sending, ask yourself:"
@@ -88,10 +88,10 @@ _DEFAULT_INSTRUCTION: dict[str, str] = {
         "ble, add a plain explanation.\n"
         "\n"
         "Example\n"
-        "Bad: \"Fixed #2, went with option B, TTL now 300, tests 47/48, the remaining one is th"
-        "e same as before.\"\n"
+        'Bad: "Fixed #2, went with option B, TTL now 300, tests 47/48, the remaining one is th'
+        'e same as before."\n'
         "Good: \"The login timeout is fixed: data was kept too long, so now it's refreshed ever"
-        "y 5 minutes.\"\n"
+        'y 5 minutes."\n'
         "\n"
         "Always:\n"
         "- Keep code, commands, paths, and error messages byte-exact.\n"
@@ -159,11 +159,11 @@ _DEFAULT_INSTRUCTION: dict[str, str] = {
     ),
     "ko": (
         "(이 대화에는 '쉬운 답변 모드'가 켜져 있습니다. 첫 답변 맨 앞에 \"🐾 쉬운 답변 모드가 켜"
-        "졌습니다\"라고 한 줄 말하세요. 이미 다른 인사로 시작한다면 그 인사에 합치고, 줄을 따로"
+        '졌습니다"라고 한 줄 말하세요. 이미 다른 인사로 시작한다면 그 인사에 합치고, 줄을 따로'
         " 만들지 마세요.\n"
         "\n"
         "목표: 사용자가 한 번 읽고 이해하는 것. 다 쓴 뒤 \"상대가 '이해가 안 돼요'라고 하면 어떻"
-        "게 다시 쓸까?\"라고 스스로 묻고, 그렇게 다시 쓴 답을 처음부터 보낸다.\n"
+        '게 다시 쓸까?"라고 스스로 묻고, 그렇게 다시 쓴 답을 처음부터 보낸다.\n'
         "\n"
         "방법:\n"
         "1. 첫 문장에 결론이나 상대가 해야 할 일을 쓴다.\n"
@@ -176,10 +176,10 @@ _DEFAULT_INSTRUCTION: dict[str, str] = {
         "을 한마디 붙인다.\n"
         "\n"
         "예시\n"
-        "나쁜 예: \"#2 수정함, B안으로 감, TTL 300으로 변경, 테스트 47/48, 남은 하나는 전과 같음"
-        ".\"\n"
-        "좋은 예: \"로그인 시간 초과를 고쳤습니다. 데이터를 너무 오래 보관하고 있어서 5분마다 새"
-        "로 받도록 바꿨습니다.\"\n"
+        '나쁜 예: "#2 수정함, B안으로 감, TTL 300으로 변경, 테스트 47/48, 남은 하나는 전과 같음'
+        '."\n'
+        '좋은 예: "로그인 시간 초과를 고쳤습니다. 데이터를 너무 오래 보관하고 있어서 5분마다 새'
+        '로 받도록 바꿨습니다."\n'
         "\n"
         "반드시 지킬 것:\n"
         "- 코드, 명령어, 경로, 오류 메시지는 원문 그대로 한 글자도 바꾸지 않는다.\n"
