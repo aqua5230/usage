@@ -15,7 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **A Sky Lanterns panel.** Paper lanterns rise over the Pingxi old street and its railway, in three sizes so near ones drift past large and far ones fade into a river of lights. The sky stays between dusk and night: it shows dusk by day and turns to night between 6:30 and 7:30 pm on your Mac or PC clock. When a quota is nearly used up, wind and cloud roll in and the stars fade until it recovers. Reduce Motion shows a still scene, and the animation pauses after 30 seconds unattended like every other panel.
 
 ### Changed
-- **Clear Replies writes the way Claude rewrites after you say you don't understand.** In 0.35.8 it asked Claude to explain again everything mentioned earlier, and replies grew long. Now Claude asks itself how it would rewrite a reply if you said "I don't get it", and sends that version first: conclusion first, a few plain sentences, details only when you ask. Code, commands, paths, and error messages still stay byte-exact. If the mode is already on, it switches the next time usage starts.
+- **Clear Replies gives shorter replies.** In 0.35.8 Clear Replies re-explained everything mentioned earlier in the conversation, so replies often ran long. Replies now open with the conclusion, finish in a few plain sentences, and leave the checking steps and details until you ask. Code, commands, paths, and error messages are still quoted exactly. If Clear Replies is already on, the change applies the next time usage starts.
 
 ## [0.35.8] - 2026-12-15
 
