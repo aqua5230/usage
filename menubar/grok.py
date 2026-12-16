@@ -19,6 +19,7 @@ from menubar.state import (
     QuotaRowState,
     _quota_row,
 )
+from quota.burn_rate import WEEKLY_WINDOW_SECONDS
 from usage_common.i18n import _t
 from usage_common.time_utils import parse_iso8601_utc_or_raise
 
@@ -63,6 +64,9 @@ def project_quota(
             current_time,
             GROK_COLOR,
             language,
+            time_window_seconds=(
+                WEEKLY_WINDOW_SECONDS if quota.period_type == "USAGE_PERIOD_TYPE_WEEKLY" else None
+            ),
         ),
         stale=stale,
     )

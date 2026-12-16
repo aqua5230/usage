@@ -181,6 +181,10 @@ _WEEKLY_RESET_MATCH_TOLERANCE_SECONDS = 10 * 60
 # Models omit the period; keep known weekly resets weekly near expiry.
 # In memory only: after restart, unseen resets use the time heuristic again.
 _weekly_reset_times: set[str] = set()
+_PERIOD_DURATION_LABELS = {
+    "weekly": r"\b(?:week(?:ly)?|7d|(?:7|seven)[ -]day)\b",
+    "session": r"\b(?:5h|(?:5|five)[ -]hour)\b",
+}
 
 
 def _user_agent() -> str:
@@ -203,6 +207,7 @@ class AgyQuotaWindow:
     resets_in: str | None
     resets_in_minutes: int | None
     resets_at: str | None = None
+    reported_period: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -950,12 +955,15 @@ def _build_result(
         for bucket in buckets:
             if not isinstance(bucket, dict) or _bucket_disabled(bucket):
                 continue
-            period = _bucket_period(bucket)
+            label = _bucket_label(bucket)
+            period = _bucket_period(label)
             if period is None or period in slot:
                 continue
             window = _bucket_to_window(bucket)
             if window is None:
                 continue
+            if window.resets_at and re.search(_PERIOD_DURATION_LABELS[period], label):
+                window = replace(window, reported_period=period)
             slot[period] = window
     result_groups = _assemble_groups(windows, group_models)
     if not any(_group_id(group) == "gemini" for group in groups_raw):
@@ -1050,8 +1058,8 @@ def _group_id(group: dict[str, object]) -> str | None:
     return None
 
 
-def _bucket_period(bucket: dict[str, object]) -> str | None:
-    label = " ".join(
+def _bucket_label(bucket: dict[str, object]) -> str:
+    return " ".join(
         [
             _coerce_str(bucket.get("bucketId")) or "",
             _coerce_str(bucket.get("id")) or "",
@@ -1060,6 +1068,9 @@ def _bucket_period(bucket: dict[str, object]) -> str | None:
             _coerce_str(bucket.get("window")) or "",
         ]
     ).lower()
+
+
+def _bucket_period(label: str) -> str | None:
     if "week" in label or "7d" in label or "seven" in label:
         return "weekly"
     if "session" in label or "5" in label or "hour" in label:
@@ -1275,6 +1286,7 @@ def _window_to_payload(
         "resets_in": window.resets_in,
         "resets_in_minutes": window.resets_in_minutes,
         **({"resets_at": window.resets_at} if window.resets_at is not None else {}),
+        **({"reported_period": window.reported_period} if window.reported_period else {}),
     }
 
 
@@ -1357,6 +1369,7 @@ def _window_from_payload(payload: object) -> AgyQuotaWindow | None:
     resets_in = payload.get("resets_in")
     resets_in_minutes = payload.get("resets_in_minutes")
     resets_at = payload.get("resets_at")
+    reported_period = payload.get("reported_period")
     if (
         not isinstance(remaining_percent, (int, float))
         or isinstance(remaining_percent, bool)
@@ -1376,4 +1389,9 @@ def _window_from_payload(payload: object) -> AgyQuotaWindow | None:
         resets_in=resets_in,
         resets_in_minutes=resets_in_minutes,
         resets_at=resets_at,
+        reported_period=(
+            reported_period
+            if isinstance(reported_period, str) and reported_period in ("session", "weekly")
+            else None
+        ),
     )

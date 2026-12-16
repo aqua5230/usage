@@ -73,7 +73,8 @@
     .gauge-edge { fill: none; stroke: var(--ink); stroke-width: 1.8; }
     .gauge-progress { fill: none; stroke: var(--fill-color, var(--ink)); stroke-width: 11; }
     .gauge-floor { stroke: var(--ink); stroke-width: 2; }
-    .gauge-threshold { stroke: var(--ink); stroke-width: 2.5; }
+    .track > .time-mark { display: none; }
+    .gauge-time-mark { stroke: var(--ink); stroke-width: 2; filter: drop-shadow(0 0 1px #fff); }
     .gauge-needle { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
     .gauge-hub { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
     .percent { grid-row: 3; margin-top: 2px; padding: 0 4px; color: var(--ink) !important; font-size: 20px; line-height: 1.2; font-weight: 800; text-align: center; white-space: nowrap; background: linear-gradient(transparent 55%, color-mix(in srgb, var(--fill-color, transparent) 55%, transparent) 55%); }
@@ -261,7 +262,7 @@
 
   <script>
     window.PanelHooks = {
-      applyFillVisual(fillEl, { available, percent, color }) {
+      applyFillVisual(fillEl, { available, percent, color, timePercent }) {
         const value = available && Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 0;
         fillEl.style.setProperty("--pct", value);
         (fillEl.closest(".row") || fillEl).style.setProperty("--fill-color", color);
@@ -282,13 +283,9 @@
           add("path", "gauge-edge", { d: "M 6.5 62 A 53.5 53.5 0 0 1 113.5 62" });
           add("path", "gauge-edge", { d: "M 17.5 62 A 42.5 42.5 0 0 1 102.5 62" });
           add("line", "gauge-floor", { x1: 8, y1: 62, x2: 112, y2: 62 });
-          const tickAngle = Math.PI * 0.2;
-          add("line", "gauge-threshold", {
-            x1: 60 + 45 * Math.cos(tickAngle), y1: 62 - 45 * Math.sin(tickAngle),
-            x2: 60 + 55 * Math.cos(tickAngle), y2: 62 - 55 * Math.sin(tickAngle)
-          });
           add("line", "gauge-needle", { x1: 60, y1: 62, x2: 23, y2: 62 });
           add("circle", "gauge-hub", { cx: 60, cy: 62, r: 5.5 });
+          add("line", "gauge-time-mark", { x1: 60, y1: 6, x2: 60, y2: 20 });
           fillEl.append(svg);
         }
         const arcLength = Math.PI * 48;
@@ -297,6 +294,13 @@
         const needle = fillEl.querySelector(".gauge-needle");
         needle.setAttribute("x2", 60 + 37 * Math.cos(angle));
         needle.setAttribute("y2", 62 - 37 * Math.sin(angle));
+        const timeMark = fillEl.querySelector(".gauge-time-mark");
+        if (timePercent === null) {
+          timeMark.setAttribute("display", "none");
+        } else {
+          timeMark.removeAttribute("display");
+          timeMark.setAttribute("transform", `rotate(${timePercent * 1.8 - 90} 60 62)`);
+        }
       }
     };
   </script>

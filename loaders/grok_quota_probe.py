@@ -38,6 +38,7 @@ class GrokQuotaResult:
     period_end: str
     fetched_at: str
     subscription_tier: str | None
+    period_type: str | None = None
 
 
 def find_grok() -> Path | None:
@@ -129,9 +130,11 @@ def _result_from_line(line: bytes) -> GrokQuotaResult | None:
     except (TypeError, ValueError):
         return None
     tier = context.get("subscriptionTier")
+    period_type = period.get("type")
     return GrokQuotaResult(
         used_percent=float(used_percent),
         period_end=period_end,
         fetched_at=fetched_at,
         subscription_tier=tier if isinstance(tier, str) else None,
+        period_type=period_type if isinstance(period_type, str) else None,
     )

@@ -22,7 +22,12 @@ from quota.burn_rate import BurnRateTracker
 from usage_common import prefs
 
 
-def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("reported_period", [None, "session"])
+def test_state_payload_includes_agy_card_data(
+    reported_period: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = 1_767_225_600.0
+    monkeypatch.setattr("panels.payload.time.time", lambda: now)
     quota = AgyQuotaResult(
         groups=[
             AgyQuotaGroup(
@@ -32,6 +37,8 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
                     remaining_percent=75,
                     resets_in="1h",
                     resets_in_minutes=60,
+                    resets_at="2026-01-01T01:00:30+00:00",
+                    reported_period=reported_period,
                 ),
                 weekly=AgyQuotaWindow(
                     remaining_percent=50,
@@ -43,7 +50,7 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
         fetched_at="2026-01-01T00:00:00+00:00",
     )
     monkeypatch.setattr(menubar_agy, "_last_quota", quota)
-    projection = menubar_agy.project_quota(quota, "en", now=1_767_225_600.0)
+    projection = menubar_agy.project_quota(quota, "en", now=now)
     assert projection is not None
     state = menubar._empty_state("en")
     state.agy_session = projection.session
@@ -71,6 +78,7 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
     assert payload["agy"] == {
         "session": {
             "percent": 25.0,
+            "timePercent": None if reported_period is None else pytest.approx(79.8333333333),
             "percentText": "25% used",
             "percentTextCompact": "25%",
             "resetText": "Resets in 1h 0m",
@@ -91,6 +99,7 @@ def test_state_payload_includes_agy_card_data(monkeypatch: pytest.MonkeyPatch) -
         },
         "weekly": {
             "percent": 50.0,
+            "timePercent": None,
             "percentText": "50% used",
             "percentTextCompact": "50%",
             "resetText": "Resets in 1d 0h",
@@ -144,8 +153,10 @@ def test_state_payload_includes_available_grok_card_data() -> None:
     assert payload["hideGrok"] is False
     assert grok_weekly["available"] is True
     assert grok_weekly["percent"] == 18.0
+    assert grok_weekly["timePercent"] is None
     assert grok_weekly.keys() == {
         "percent",
+        "timePercent",
         "percentText",
         "percentTextCompact",
         "resetText",
@@ -204,6 +215,44 @@ def test_row_payload_includes_expected_time_to_empty_with_warning() -> None:
     assert payload["warning"] is True
     assert payload["emptyText"] == "18m"
     assert payload["emptyAt"] == 1800
+
+
+@pytest.mark.parametrize(
+    ("percent", "seconds_until_reset", "window_seconds", "expected"),
+    [
+        (82.0, 9_000, 5 * 3_600, 50.0),
+        (82.0, 3 * 86_400, 7 * 86_400, 400 / 7),
+        (0.0, 5 * 3_600, 5 * 3_600, 0.0),
+        (82.0, None, 5 * 3_600, None),
+        (82.0, -1, 5 * 3_600, None),
+        (82.0, 0, 5 * 3_600, None),
+        (82.0, 18_001, 5 * 3_600, None),
+        (82.0, 9_000, None, None),
+        (None, 9_000, 5 * 3_600, None),
+    ],
+)
+def test_row_payload_time_percent(
+    percent: float | None,
+    seconds_until_reset: int | None,
+    window_seconds: int | None,
+    expected: float | None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = 100_000.0
+    monkeypatch.setattr("panels.payload.time.time", lambda: now)
+    row = menubar._quota_row(
+        "Quota",
+        percent,
+        None if seconds_until_reset is None else now + seconds_until_reset,
+        now - 60,
+        menubar.CLAUDE_COLOR,
+        allow_unknown_reset=True,
+        time_window_seconds=window_seconds,
+    )
+
+    payload = _row_payload(row)
+
+    assert payload["timePercent"] == (None if expected is None else pytest.approx(expected))
 
 
 def test_row_payload_rounds_empty_at_to_deduplicate_minor_forecast_drift(

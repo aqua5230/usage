@@ -26,7 +26,6 @@
       --text: #1f1a15;
       --muted: #665e54;
       --track: rgba(38, 33, 27, 0.06);
-      --tick: rgba(38, 33, 27, 0.62);
       --button: rgba(38, 33, 27, 0.04);
       --button-border: rgba(38, 33, 27, 0.48);
       --button-hover: rgba(38, 33, 27, 0.10);
@@ -719,17 +718,6 @@
       overflow: hidden;
       background: var(--track);
       filter: url(#pen-wobble-track);
-    }
-
-    /* Tick marks the 80% danger threshold from colorFor(); drawn above the fill
-       so a bar past it still shows where the line was crossed. */
-    .track::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 calc(80% - 1px);
-      width: 1.5px;
-      background: var(--tick);
-      pointer-events: none;
     }
 
     .fill {
@@ -2357,7 +2345,6 @@
             "--text": "#221416",
             "--muted": "#695053",
             "--track": "rgba(46, 30, 33, 0.06)",
-            "--tick": "rgba(46, 30, 33, 0.62)",
             "--button": "rgba(46, 30, 33, 0.04)",
             "--button-border": "rgba(46, 30, 33, 0.48)",
             "--button-hover": "rgba(46, 30, 33, 0.10)",
@@ -2430,7 +2417,6 @@
             "--text": "#1a1f24",
             "--muted": "#58636e",
             "--track": "rgba(34, 38, 43, 0.06)",
-            "--tick": "rgba(34, 38, 43, 0.62)",
             "--button": "rgba(34, 38, 43, 0.04)",
             "--button-border": "rgba(34, 38, 43, 0.48)",
             "--button-hover": "rgba(34, 38, 43, 0.10)",
@@ -2503,7 +2489,6 @@
             "--text": "#241512",
             "--muted": "#6a4f44",
             "--track": "rgba(44, 27, 24, 0.07)",
-            "--tick": "rgba(44, 27, 24, 0.64)",
             "--button": "rgba(44, 27, 24, 0.045)",
             "--button-border": "rgba(44, 27, 24, 0.48)",
             "--button-hover": "rgba(44, 27, 24, 0.11)",
@@ -2576,7 +2561,6 @@
             "--text": "#f0f5fd",
             "--muted": "#a0b4d0",
             "--track": "rgba(185, 205, 232, 0.09)",
-            "--tick": "rgba(240, 245, 253, 0.70)",
             "--button": "rgba(185, 205, 232, 0.08)",
             "--button-border": "rgba(185, 205, 232, 0.36)",
             "--button-hover": "rgba(185, 205, 232, 0.17)",

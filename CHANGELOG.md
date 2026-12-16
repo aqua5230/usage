@@ -7,6 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **Quota bars show how far through the window you are.** A thin line on each bar marks the time elapsed in the 5-hour or weekly window, so a fill past the line means you are using quota faster than time is passing. No line is drawn when the reset time or window length is unknown.
+
+### Removed
+- **The fixed 80% line on quota bars.** The bar already changes color at 80%.
+
 ## [0.35.9] - 2026-12-15
 
 ### Added
