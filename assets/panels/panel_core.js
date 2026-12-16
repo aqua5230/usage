@@ -86,6 +86,21 @@
     const I18N = {{I18N_BUNDLE}};
     const FALLBACK_LANGUAGE = "en";
     const root = document.documentElement;
+    const timeMarkStyle = document.createElement("style");
+    timeMarkStyle.textContent = `
+      :where(.track) { position: relative; }
+      .track > .time-mark {
+        position: absolute;
+        inset-block: -2px;
+        left: clamp(0px, calc(var(--time-percent) - 1px), calc(100% - 2px));
+        width: 2px;
+        border-radius: 1px;
+        background: linear-gradient(90deg, #17191c 50%, #f9fafb 50%);
+        z-index: 4;
+        pointer-events: none;
+      }
+    `;
+    document.head.appendChild(timeMarkStyle);
     const switchHostStyle = document.createElement("style");
     switchHostStyle.textContent = `
       .usage-switch-host > h1,
@@ -964,7 +979,7 @@
             <div class="row-title"></div>
             <div class="percent"></div>
           </div>
-          <div class="track"><div class="fill"></div></div>
+          <div class="track"><div class="fill"></div><span class="time-mark" aria-hidden="true" hidden></span></div>
           <div class="reset"></div>
         `;
         el.dataset.rowReady = "true";
@@ -973,7 +988,8 @@
       const percent = el.querySelector(".percent");
       const reset = el.querySelector(".reset");
       const fill = el.querySelector(".fill");
-      if (!title || !percent || !reset || !fill) return;
+      const timeMark = el.querySelector(".time-mark");
+      if (!title || !percent || !reset || !fill || !timeMark) return;
       const base = data.title != null ? data.title : labels()[key];
       if (data.titleNote) {
         titleNotes.set(title, {
@@ -1009,7 +1025,11 @@
       percent.style.color = available
         ? colorFor(data.percent, window.PanelHooks.percentColor(accent))
         : "";
-      window.PanelHooks.applyFillVisual(fill, { available, percent: data.percent, color });
+      const timePercent = available && Number.isFinite(data.timePercent)
+        && data.timePercent >= 0 && data.timePercent <= 100 ? data.timePercent : null;
+      timeMark.hidden = timePercent === null;
+      if (timePercent !== null) timeMark.style.setProperty("--time-percent", `${timePercent}%`);
+      window.PanelHooks.applyFillVisual(fill, { available, percent: data.percent, color, timePercent });
       if (compact) percent.textContent = (available ? data.percentTextCompact : data.percentText) || "--";
     }
 

@@ -27,6 +27,7 @@ from loaders.agy_quota_probe import (
 from menubar.prefs import _agy_quota_group
 from menubar.state import (
     AGY_COLOR,
+    SESSION_WINDOW_SECONDS,
     AgyStaleState,
     QuotaRowState,
     _bar_color,
@@ -394,6 +395,9 @@ def _window_row(
                 "reset_in",
                 time=format_human_time(time_to_reset, language),
             )
+    duration = {"session": SESSION_WINDOW_SECONDS, "weekly": WEEKLY_WINDOW_SECONDS}.get(
+        window.reported_period or ""
+    )
     return _AgyQuotaRow(
         title=title,
         percent=100.0 - remaining,
@@ -411,6 +415,11 @@ def _window_row(
         ),
         empty_text=empty_text,
         empty_seconds=warning_seconds,
+        time_window=(
+            (parse_iso8601_utc_or_raise(window.resets_at).timestamp(), duration)
+            if duration is not None and window.resets_at is not None
+            else None
+        ),
     )
 
 

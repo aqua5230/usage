@@ -297,6 +297,19 @@
       background: var(--codex);
     }
 
+    .duel-track > .time-mark {
+      position: absolute;
+      inset-block: 2px;
+      width: 2px;
+      border-radius: 1px;
+      background: linear-gradient(90deg, #17191c 50%, #f9fafb 50%);
+      z-index: 1;
+      pointer-events: none;
+      --time-position: clamp(50% + 1px, 50% + var(--time-offset) - 1px, 100% - 2px);
+    }
+    .duel-track > .time-mark.left { right: var(--time-position); }
+    .duel-track > .time-mark.right { left: var(--time-position); }
+
     .reset-line {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -652,6 +665,8 @@
               <div class="duel-fill left" id="claude-session-fill"></div>
               <div class="duel-center"></div>
               <div class="duel-fill right" id="codex-session-fill"></div>
+              <span class="time-mark left" id="claude-session-time" aria-hidden="true" hidden></span>
+              <span class="time-mark right" id="codex-session-time" aria-hidden="true" hidden></span>
             </div>
             <div class="duel-pct right" id="codex-session-percent">--</div>
           </div>
@@ -669,6 +684,8 @@
               <div class="duel-fill left" id="claude-weekly-fill"></div>
               <div class="duel-center"></div>
               <div class="duel-fill right" id="codex-weekly-fill"></div>
+              <span class="time-mark left" id="claude-weekly-time" aria-hidden="true" hidden></span>
+              <span class="time-mark right" id="codex-weekly-time" aria-hidden="true" hidden></span>
             </div>
             <div class="duel-pct right" id="codex-weekly-percent">--</div>
           </div>
@@ -846,6 +863,13 @@
       node.dataset.warning = data.warning === true ? "true" : "false";
     }
 
+    function updateDuelTimeMark(id, timePercent, available) {
+      const mark = document.getElementById(id);
+      if (!mark) return;
+      mark.hidden = !available || !Number.isFinite(timePercent) || timePercent < 0 || timePercent > 100;
+      if (!mark.hidden) mark.style.setProperty("--time-offset", `${timePercent / 2}%`);
+    }
+
     function updateDuel(key, claudeRow, codexRow) {
       const claude = claudeRow || {};
       const codex = codexRow || {};
@@ -871,6 +895,8 @@
       codexFill.style.width = `${codexActive ? (safeCodex / 100) * 50 : 0}%`;
       claudeFill.style.background = claudeColor;
       codexFill.style.background = codexColor;
+      updateDuelTimeMark(`claude-${key}-time`, claude.timePercent, claudeActive);
+      updateDuelTimeMark(`codex-${key}-time`, codex.timePercent, codexActive);
       claudePercent.textContent = claudeActive ? (claude.percentText || "--") : "--";
       codexPercent.textContent = codexActive ? (codex.percentText || "--") : "--";
       claudePercent.style.color = claudeActive ? claudeColor : "";

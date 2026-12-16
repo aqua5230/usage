@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from loaders import muse_quota_probe as probe
 from menubar.state import MUSE_COLOR, MuseStaleState, QuotaRowState, _missing_row, _quota_row
+from quota.burn_rate import WEEKLY_WINDOW_SECONDS
 from usage_common.i18n import _t
 
 
@@ -53,8 +54,12 @@ def project_quota(
             current,
             MUSE_COLOR,
             language,
+            time_window_seconds=seconds,
         )
-        for window, label in ((quota["window"], "session_label"), (quota["weekly"], "weekly_label"))
+        for window, label, seconds in (
+            (quota["window"], "session_label", probe.WINDOW_SECONDS),
+            (quota["weekly"], "weekly_label", WEEKLY_WINDOW_SECONDS),
+        )
     ]
     return MuseQuotaProjection(session=rows[0], weekly=rows[1], stale=stale)
 

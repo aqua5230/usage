@@ -74,6 +74,8 @@ const vm = require('node:vm');
 const classes = new Set();
 const nodes = Object.fromEntries(['.row-title', '.percent', '.reset', '.fill'].map(k =>
   [k, {style: {}, dataset: {}}]));
+const timeStyle = new Map();
+nodes['.time-mark'] = {style: {setProperty: (key, value) => timeStyle.set(key, value)}};
 let headDisplay = 'flex';
 let headRight = 140;
 const head = {getBoundingClientRect: () => ({right: headRight})};
@@ -128,15 +130,18 @@ hasCards = true;
 for (const compact of [true, false, true]) {
   vm.runInContext(compact ? 'toggle({})' : 'toggle({hideGrok:true,hideMuse:true})', context);
   for (const [percent, short] of [[18.5, '18.5%'], [100, '100%']]) {
-    context.data = {percent, available:true, percentText: short + ' used',
+    context.data = {percent, available:true, timePercent: 50, percentText: short + ' used',
       percentTextCompact:short, resetText:'full reset', resetTextCompact:'short reset'};
     vm.runInContext('renderRow("claude", "session", data)', context);
     assert.equal(nodes['.percent'].textContent, compact ? short : short + ' used');
     assert.equal(nodes['.reset'].textContent, compact ? 'short reset' : 'full reset');
+    assert.equal(nodes['.time-mark'].hidden, false);
+    assert.equal(timeStyle.get('--time-percent'), '50%');
     context.data.available = false;
     context.data.percentText = 'unavailable';
     vm.runInContext('renderRow("claude", "session", data)', context);
     assert.equal(nodes['.percent'].textContent, 'unavailable');
+    assert.equal(nodes['.time-mark'].hidden, true);
   }
 }
 context.data = {

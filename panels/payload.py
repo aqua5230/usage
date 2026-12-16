@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import re
 import sys
@@ -90,6 +91,16 @@ def _encode_asset(asset_name: str) -> str:
     return f"data:{mime};base64,{data}"
 
 
+def _time_percent(row: QuotaRowState) -> float | None:
+    if row.time_window is None or not row.available or row.percent is None:
+        return None
+    resets_at, duration = row.time_window
+    remaining = resets_at - time.time()
+    if not math.isfinite(duration) or not 0 < remaining <= duration:
+        return None
+    return 100 * ((duration - remaining) / duration)
+
+
 def _row_payload(row: QuotaRowState) -> dict[str, object]:
     from menubar.state import _format_percent
 
@@ -99,6 +110,7 @@ def _row_payload(row: QuotaRowState) -> dict[str, object]:
         empty_at = round((time.time() + row.empty_seconds) / 600) * 600
     return {
         "percent": row.display_percent,
+        "timePercent": _time_percent(row),
         "percentText": row.percent_text,
         "percentTextCompact": (
             f"{_format_percent(float(percent))}%"

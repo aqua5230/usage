@@ -14,7 +14,6 @@
       --text: rgba(255, 255, 255, 0.94);
       --muted: rgba(255, 255, 255, 0.58);
       --track: rgba(255, 255, 255, 0.07);
-      --tick: rgba(255, 255, 255, 0.34);
       --button: rgba(255, 255, 255, 0.08);
       --button-border: rgba(255, 255, 255, 0.18);
       --button-hover: rgba(255, 255, 255, 0.13);
@@ -40,7 +39,6 @@
         --text: rgba(12, 18, 26, 0.9);
         --muted: rgba(12, 18, 26, 0.55);
         --track: rgba(12, 18, 26, 0.08);
-        --tick: rgba(12, 18, 26, 0.32);
         --button: rgba(12, 18, 26, 0.05);
         --button-border: rgba(12, 18, 26, 0.14);
         --button-hover: rgba(12, 18, 26, 0.10);
@@ -425,17 +423,6 @@
       overflow: hidden;
       background: var(--track);
       box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.18);
-    }
-
-    /* Tick marks the 80% danger threshold from colorFor(); drawn above the fill
-       so a bar past it still shows where the line was crossed. */
-    .track::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 calc(80% - 1px);
-      width: 1.5px;
-      background: var(--tick);
-      pointer-events: none;
     }
 
     .fill {
@@ -871,7 +858,6 @@
   color-scheme: light;
   --bg: #efe6da; --text: #4a3a2e; --muted: #8a7563;
   --line: color-mix(in srgb, #4a3a2e 16%, transparent);
-  --tick: color-mix(in srgb, #4a3a2e 45%, transparent);
   --button: #f7efe4; --button-border: color-mix(in srgb, #4a3a2e 18%, transparent);
   --button-hover: #f7efe4;
   --claude: #e8734a; --codex: #2fa7b8; --agy: #5b7fe0; --grok: #6c6470; --muse: #2f7de0;
@@ -918,7 +904,6 @@ body {
   border-image: url("{{ASSET:panels/felt/track.webp}}") 0 60 fill / 0 9px / 0 stretch;
   padding: 2px 3px; box-sizing: border-box;
 }
-.track::after { inset: 3px auto 3px calc(80% - 1px); border-radius: 2px; }
 .fill {
   position: relative; min-width: 14px; height: 100%; border-radius: 0; box-shadow: none;
   background: var(--fill-color, var(--accent)); background-image: none;

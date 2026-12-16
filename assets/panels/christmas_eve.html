@@ -23,7 +23,6 @@
       --text: #ffffff;
       --muted: rgba(248, 253, 252, 0.95);
       --track: rgba(2, 10, 14, 0.38);
-      --tick: rgba(255, 255, 255, 0.52);
       --button: rgba(6, 22, 28, 0.36);
       --button-border: rgba(255, 255, 255, 0.24);
       --button-hover: rgba(255, 255, 255, 0.20);
@@ -454,17 +453,6 @@
       overflow: hidden;
       background: var(--track);
       box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.08);
-    }
-
-    /* Tick marks the 80% danger threshold from colorFor(); drawn above the fill
-       so a bar past it still shows where the line was crossed. */
-    .track::after {
-      content: "";
-      position: absolute;
-      inset: 0 auto 0 calc(80% - 1px);
-      width: 1.5px;
-      background: var(--tick);
-      pointer-events: none;
     }
 
     .fill {

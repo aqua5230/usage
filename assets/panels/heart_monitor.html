@@ -100,10 +100,6 @@
       grid-column: 1 / -1; grid-row: 4; position: relative; height: 5px; margin-top: 4px;
       border-radius: 3px; background: var(--track); overflow: visible;
     }
-    .track::after {
-      content: ""; position: absolute; z-index: 1; top: -2px; bottom: -2px;
-      left: calc(80% - 1px); width: 2px; border-radius: 1px; background: #d7efe2;
-    }
     .fill { width: 0; height: 100%; border-radius: inherit; background: var(--trace-color, var(--accent)); }
     .row[data-available="false"] .percent, .row[data-available="false"] .reset { color: var(--muted) !important; text-shadow: none; }
     .row[data-available="false"] .ecg-trace, .row[data-available="false"] .ecg-dot { animation: none; }

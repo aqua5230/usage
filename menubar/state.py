@@ -78,6 +78,7 @@ WARN_COLOR = (255 / 255, 196 / 255, 57 / 255)
 DANGER_COLOR = (255 / 255, 69 / 255, 58 / 255)
 WEEKLY_FORECAST_WINDOW_SECONDS = 30 * 60
 WEEKLY_FORECAST_MIN_SPAN_SECONDS = 30 * 60
+SESSION_WINDOW_SECONDS = 5 * 3600
 BUTTON_HEIGHT = 32.0
 INSTALL_BUTTON_EXTRA_HEIGHT = BUTTON_HEIGHT + 10.0
 SERVICE_ALERT_GAP = 4.0
@@ -126,6 +127,7 @@ class QuotaRowState:
     paused_by_weekly: bool = field(default=False, kw_only=True)
     codex_limit_id: str = field(default="codex", kw_only=True)
     suppress_restored: bool = field(default=False, kw_only=True)
+    time_window: tuple[float, float] | None = field(default=None, kw_only=True)  # (reset, duration)
 
     # Keep percent unchanged for quota notifications; renderers use display_percent.
 
@@ -787,6 +789,7 @@ def codex_rows(
                 CODEX_COLOR,
                 language,
                 forecast_seconds=burn_rate_trackers["codex_session"].forecast_seconds(),
+                time_window_seconds=SESSION_WINDOW_SECONDS,
             ),
             _quota_row(
                 _t(language, "weekly_label"),
@@ -798,6 +801,7 @@ def codex_rows(
                 forecast_seconds=burn_rate_trackers["codex_weekly"].forecast_seconds(),
                 warning_max_seconds=24 * 3600,
                 window_seconds=WEEKLY_WINDOW_SECONDS,
+                time_window_seconds=WEEKLY_WINDOW_SECONDS,
             ),
         )
         return rows, 12, "gpt-5", None, None
@@ -857,6 +861,8 @@ def codex_rows(
         if weekly_absent
         else _codex_window_title(rate_limits.seven_day_window_minutes, "weekly_label", language)
     )
+    session_minutes = rate_limits.five_hour_window_minutes
+    weekly_minutes = rate_limits.seven_day_window_minutes
     rows = (
         _expired_codex_row(session_title, language)
         if rate_limits.five_hour_pct == 0.0 and rate_limits.five_hour_resets_at is None
@@ -868,6 +874,7 @@ def codex_rows(
             CODEX_COLOR,
             language,
             forecast_seconds=burn_rate_trackers["codex_session"].forecast_seconds(),
+            time_window_seconds=None if session_minutes is None else session_minutes * 60,
         ),
         _expired_codex_row(weekly_title, language)
         if rate_limits.seven_day_pct == 0.0 and rate_limits.seven_day_resets_at is None
@@ -888,6 +895,7 @@ def codex_rows(
                 if rate_limits.seven_day_window_minutes is not None
                 else WEEKLY_WINDOW_SECONDS
             ),
+            time_window_seconds=None if weekly_minutes is None else weekly_minutes * 60,
         ),
     )
     credits: CodexCreditsState | None = (
@@ -975,6 +983,7 @@ def build_popover_state(
             forecast_seconds=burn_rate_trackers["claude_session"].forecast_seconds(),
             # The hook reader leaves a missing five_hour resets_at unknown.
             allow_unknown_reset=True,
+            time_window_seconds=SESSION_WINDOW_SECONDS,
         )
         claude_weekly = _quota_row(
             _t(language, "weekly_label"),
@@ -990,6 +999,7 @@ def build_popover_state(
             warning_max_seconds=24 * 3600,
             window_seconds=WEEKLY_WINDOW_SECONDS,
             allow_unknown_reset=snapshot.data_source == "claude-desktop",
+            time_window_seconds=WEEKLY_WINDOW_SECONDS,
         )
         status_value = _status_message_value(outcome, "status_synced", language)
         if snapshot.is_stale or snapshot.data_source != "hook":
@@ -1118,6 +1128,7 @@ def _quota_row(
     *,
     window_seconds: float | None = None,
     allow_unknown_reset: bool = False,
+    time_window_seconds: float | None = None,
 ) -> QuotaRowState:
     if pct is None or (resets_at is None and not allow_unknown_reset):
         return _missing_row(title, color, language)
@@ -1185,6 +1196,7 @@ def _quota_row(
         empty_at=(
             round((now + warning_seconds) / 600) * 600 if warning_seconds is not None else None
         ),
+        time_window=None if time_window_seconds is None else (resets_at, time_window_seconds),
     )
     if empty_text is not None:
         row.reset_text_compact = _t(language, "burn_warning_compact", empty=empty_text)
