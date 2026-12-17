@@ -426,7 +426,13 @@ def test_simple_cache_fresh_response_outlives_stale_history(tmp_path: Path) -> N
         json.dumps(
             {
                 "version": 2,
-                "samples": [{"t": (NOW - 86400) * 1000, "org": "org-a", "u": {"fh": 5, "sd": 58}}],
+                "samples": [
+                    {
+                        "t": (NOW - desktop.MAX_AGE_SECONDS - 1) * 1000,
+                        "org": "org-a",
+                        "u": {"fh": 5, "sd": 58},
+                    }
+                ],
             }
         ),
         encoding="utf-8",

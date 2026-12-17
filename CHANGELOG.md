@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Removed
 - **The fixed 80% line on quota bars.** The bar already changes color at 80%.
 
+### Fixed
+- **Claude Desktop quota on Windows after Desktop's data move.** Recent Claude Desktop versions keep their files in `%LOCALAPPDATA%\Claude-Data`, so usage could no longer find them and the Claude card stayed stale. usage now looks there too. Desktop only updates its quota while you use it, so readings up to 24 hours old now stay on the card, marked stale with their age, instead of disappearing after 2 hours. A 5-hour reading older than its window is hidden rather than shown as current. When Desktop is installed but nothing is readable, the log lists every place usage looked.
+
 ## [0.35.9] - 2026-12-15
 
 ### Added

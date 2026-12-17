@@ -47,7 +47,7 @@ def test_unusable_http_response_cannot_revive_expired_history(
     tmp_path: Path, response: Response
 ) -> None:
     path = tmp_path / desktop.HISTORY_NAME
-    _history(path, 6 * 3600)
+    _history(path, desktop.MAX_AGE_SECONDS + 1)
     _cache(tmp_path / "Cache/Cache_Data", response)
     assert desktop._read_history(path, NOW) is None
 

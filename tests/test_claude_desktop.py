@@ -218,3 +218,25 @@ def test_unreadable_log_lists_searched_paths_once(
         desktop.log_unreadable_once()
         desktop.log_unreadable_once()
     assert [str(searched) in record.getMessage() for record in caplog.records] == [True]
+
+
+def test_idle_desktop_keeps_hours_old_reading(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / desktop.HISTORY_NAME
+    monkeypatch.setattr(desktop, "desktop_history_paths", lambda: (path,))
+    _history(path, [_sample(age=3 * 3600, fh=23, sd=91)])
+    assert desktop.load_desktop_quota(NOW) == desktop.DesktopQuota(23, 91, NOW - 3 * 3600)
+
+
+def test_session_reading_past_its_window_without_reset_is_dropped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / desktop.HISTORY_NAME
+    monkeypatch.setattr(desktop, "desktop_history_paths", lambda: (path,))
+    _history(path, [_sample(age=desktop.SESSION_WINDOW_SECONDS, fh=23, sd=91)])
+    assert desktop.load_desktop_quota(NOW) == desktop.DesktopQuota(
+        None, 91, NOW - desktop.SESSION_WINDOW_SECONDS
+    )
+    _history(path, [_sample(age=desktop.SESSION_WINDOW_SECONDS, fh=23)])
+    assert desktop.load_desktop_quota(NOW) is None
