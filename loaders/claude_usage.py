@@ -585,6 +585,7 @@ class ClaudeUsageClient:
                     message_key = "usage_status_missing_active"
                 elif claude_desktop.desktop_installed():
                     message_key = "claude_desktop_unreadable"
+                    claude_desktop.log_unreadable_once()
                 return PollOutcome(
                     state=PollState.TOKEN_ERROR,
                     message=_t(detect_lang(), message_key),

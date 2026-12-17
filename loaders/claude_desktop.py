@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import re
@@ -14,6 +15,8 @@ from datetime import datetime
 from pathlib import Path
 
 from loaders.chromium_cache import load_cached_json
+
+logger = logging.getLogger(__name__)
 
 HISTORY_NAME = "plan-usage-history.json"
 STALE_SECONDS = 30 * 60
@@ -72,6 +75,22 @@ def desktop_installed() -> bool:
         except OSError:
             continue
     return False
+
+
+_unreadable_logged = False
+
+
+def log_unreadable_once() -> None:
+    """Record the searched paths once, so a moved Desktop data folder is easy to diagnose."""
+    global _unreadable_logged
+    if _unreadable_logged:
+        return
+    _unreadable_logged = True
+    logger.warning(
+        "Claude Desktop is installed but no readable %s was found in: %s",
+        HISTORY_NAME,
+        ", ".join(str(path) for path in desktop_history_paths()),
+    )
 
 
 def _number(value: object) -> float | None:

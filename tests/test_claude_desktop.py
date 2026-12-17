@@ -206,3 +206,15 @@ def test_linux_xdg_config_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr("loaders.claude_desktop.sys.platform", "linux")
     monkeypatch.setattr(desktop, "desktop_history_paths", _REAL_PATHS)
     assert desktop.desktop_history_paths() == (tmp_path / "Claude" / desktop.HISTORY_NAME,)
+
+
+def test_unreadable_log_lists_searched_paths_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    searched = tmp_path / "Claude" / desktop.HISTORY_NAME
+    monkeypatch.setattr(desktop, "desktop_history_paths", lambda: (searched,))
+    monkeypatch.setattr(desktop, "_unreadable_logged", False)
+    with caplog.at_level("WARNING", logger=desktop.logger.name):
+        desktop.log_unreadable_once()
+        desktop.log_unreadable_once()
+    assert [str(searched) in record.getMessage() for record in caplog.records] == [True]
