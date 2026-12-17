@@ -180,6 +180,27 @@ def test_windows_appdata_environment_and_store_discovery(
     )
 
 
+def test_windows_claude_data_discovery_is_case_insensitive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    roaming, local = tmp_path / "roaming", tmp_path / "local"
+    monkeypatch.setenv("APPDATA", str(roaming))
+    monkeypatch.setenv("LOCALAPPDATA", str(local))
+    monkeypatch.setattr("loaders.claude_desktop.sys.platform", "win32")
+    monkeypatch.setattr(desktop, "desktop_history_paths", _REAL_PATHS)
+    data = local / "Claude-Data"
+    lower, upper = data / "claude_pzs8sxrjxfjjc", data / "Claude_ABC"
+    lower.mkdir(parents=True)
+    upper.mkdir()
+    (data / "other").mkdir()
+    (data / "README.txt").write_text("x", encoding="utf-8")
+    assert desktop.desktop_history_paths() == (
+        roaming / "Claude" / desktop.HISTORY_NAME,
+        upper / desktop.HISTORY_NAME,
+        lower / desktop.HISTORY_NAME,
+    )
+
+
 def test_linux_xdg_config_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     monkeypatch.setattr("loaders.claude_desktop.sys.platform", "linux")

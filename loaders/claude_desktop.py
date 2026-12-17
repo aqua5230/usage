@@ -46,6 +46,13 @@ def desktop_history_paths() -> tuple[Path, ...]:
         paths.extend(
             package / "LocalCache" / "Roaming" / "Claude" / HISTORY_NAME for package in packages
         )
+        try:
+            data_dirs = sorted(
+                d for d in (local / "Claude-Data").iterdir() if d.name.lower().startswith("claude_")
+            )
+        except OSError:
+            data_dirs = []
+        paths.extend(data_dir / HISTORY_NAME for data_dir in data_dirs)
         return tuple(paths)
     if sys.platform == "darwin":
         return (home / "Library" / "Application Support" / "Claude" / HISTORY_NAME,)
