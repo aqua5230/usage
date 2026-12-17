@@ -10,7 +10,7 @@ import math
 import os
 import re
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -20,7 +20,10 @@ logger = logging.getLogger(__name__)
 
 HISTORY_NAME = "plan-usage-history.json"
 STALE_SECONDS = 30 * 60
-MAX_AGE_SECONDS = 2 * 3600
+# Desktop only appends history while someone uses it (#539: idle for hours on
+# Windows). Older readings stay visible, marked stale, instead of vanishing.
+MAX_AGE_SECONDS = 24 * 3600
+SESSION_WINDOW_SECONDS = 5 * 3600
 MAX_FILE_BYTES = 4 * 1024 * 1024
 
 
@@ -226,10 +229,25 @@ def _reset_time(
     return timestamp if observed_at < timestamp <= latest else None
 
 
+def _drop_expired_session(quota: DesktopQuota | None, now: float) -> DesktopQuota | None:
+    # A 5-hour reading older than the window, with no reset time to expire it,
+    # describes a window that has certainly ended: never show it as current.
+    if (
+        quota is None
+        or quota.current_percent is None
+        or quota.current_reset_at is not None
+        or now - quota.polled_at < SESSION_WINDOW_SECONDS
+    ):
+        return quota
+    if quota.weekly_percent is None:
+        return None
+    return replace(quota, current_percent=None)
+
+
 def load_desktop_quota(now: float, expected_org: str | None = None) -> DesktopQuota | None:
     observations = (
         quota
         for path in desktop_history_paths()
-        if (quota := _read_history(path, now, expected_org)) is not None
+        if (quota := _drop_expired_session(_read_history(path, now, expected_org), now)) is not None
     )
     return max(observations, key=lambda quota: quota.polled_at, default=None)
