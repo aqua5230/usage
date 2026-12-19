@@ -128,6 +128,9 @@ def test_normalize_model_strips_agy_suffixes() -> None:
         "gemini-4-argon-trial": "gemini-4-argon",
         "gemini-4-hydrogen": "gemini-4-hydrogen",
         "gemini-4-hydrogen-xhigh": "gemini-4-hydrogen",
+        "gemini-4-hydrogen-tiered-high": "gemini-4-hydrogen",
+        "gemini-4-helium": "gemini-4-helium",
+        "gemini-4-helium-high": "gemini-4-helium",
         "claude-sonnet-5-5-medium": "claude-sonnet-5-5",
         "claude-sonnet-5-5-low": "claude-sonnet-5-5",
         "claude-opus-5-5-high": "claude-opus-5-5",
@@ -137,8 +140,8 @@ def test_normalize_model_strips_agy_suffixes() -> None:
     assert {model: agy._normalize_model(model) for model in expected} == expected
 
 
-def test_normalize_model_only_strips_single_known_trailing_segment() -> None:
-    assert agy._normalize_model("gemini-4-argon-s-high") == "gemini-4-argon-s"
+def test_normalize_model_strips_only_known_trailing_segments() -> None:
+    assert agy._normalize_model("gemini-4-argon-s-high") == "gemini-4-argon"
     assert agy._normalize_model("gemini-4-low-argon") == "gemini-4-low-argon"
     assert agy._normalize_model("gemini-4-argon-preview") == "gemini-4-argon-preview"
     assert agy._normalize_model("-low") == "-low"

@@ -269,3 +269,14 @@ def test_daily_averages_use_local_calendar(
     assert expected in rendered
     if section != "month":
         assert t("rate_per_day", rate="7.0K") in rendered
+
+
+@pytest.mark.parametrize(
+    "raw", ["gemini-4-helium", "gemini-4-helium-high", "gemini-4-helium-xhigh"]
+)
+def test_helium_model_normalizes_and_has_short_name(raw: str) -> None:
+    from adapters import agy
+
+    model = agy._normalize_model(raw)
+    assert model == "gemini-4-helium"
+    assert tables._model_short(model) == "Helium 4"

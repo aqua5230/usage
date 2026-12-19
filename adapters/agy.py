@@ -69,6 +69,7 @@ def _normalize_model(model: str) -> str:
     if aliased is not None:
         return aliased
     stem, sep, tail = model.rpartition("-")
-    if sep and stem and tail.lower() in _AGY_SUFFIXES:
-        return stem
+    while sep and stem and tail.lower() in _AGY_SUFFIXES:
+        model = stem
+        stem, sep, tail = model.rpartition("-")
     return model
