@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [0.35.10] - 2026-12-20
 
 ### Added
-- **Quota bars show how much of the window has passed.** A thin line marks the elapsed time. If the bar goes past the line, you are using quota faster than time is passing. There is no line when the reset time is unknown.
+- **Quota bars show how much of the window has passed.** A thin line marks the elapsed time. If the bar goes past the line, you are using quota faster than time is passing. There is no line when the reset time is unknown.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.35.10/docs/changelog/v0.35.10-time-marker.en.png" alt="A Claude Code card: the thin line on each quota bar marks elapsed time" width="560">
 - **The agy card shows quota with only the Antigravity desktop app.** You no longer need the agy CLI. usage reads the quota from the desktop app while it runs, and keeps the last reading after you close it.
 - **Antigravity desktop app conversations are counted.** Before, only agy CLI conversations showed up in reports. Thanks to Mynoush (#547).
 - **Beginner Mode explains failed commands.** When a command fails, a card above the prompt quotes the error, says what it means in one sentence, and lists up to three key English words. Press 0 to close it.
