@@ -35,6 +35,16 @@ from usage_common.project_resolver import resolve_project_name
 logger = logging.getLogger(__name__)
 
 AGY_SESSIONS_DIR = Path(os.path.expanduser("~/.gemini/antigravity-cli/conversations"))
+AGY_APP_SESSIONS_DIR = Path(os.path.expanduser("~/.gemini/antigravity/conversations"))
+
+
+def session_dirs() -> tuple[Path, ...]:
+    """Return configured Antigravity conversation directories (CLI and desktop app)."""
+    dirs: list[Path] = []
+    for directory in (AGY_SESSIONS_DIR, AGY_APP_SESSIONS_DIR):
+        if directory not in dirs:
+            dirs.append(directory)
+    return tuple(dirs)
 
 # Must comfortably exceed a real user's total *.db conversation count. A cap
 # below that count evicts databases parsed during the prior refresh, causing a
@@ -116,10 +126,11 @@ def load_entries_with_stats(hours_back: int = 0) -> AgyLoadResult:
 
     _seed_caches_from_disk()
     cutoff = datetime.now(UTC) - timedelta(hours=hours_back) if hours_back > 0 else None
-    if not AGY_SESSIONS_DIR.is_dir():
+    existing_dirs = [directory for directory in session_dirs() if directory.is_dir()]
+    if not existing_dirs:
         return AgyLoadResult(entries=[], skipped_missing_dedup_key=0)
 
-    paths = tuple(AGY_SESSIONS_DIR.glob("*.db"))
+    paths = tuple(path for directory in existing_dirs for path in directory.glob("*.db"))
     _file_cache_maxsize = max(_file_cache_maxsize, 2 * len(paths))
     entries: list[AgyUsageEntry] = []
     seen_dedup_keys: set[str] = set()

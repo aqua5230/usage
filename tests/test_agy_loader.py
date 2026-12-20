@@ -132,7 +132,9 @@ def _write_database(
 @pytest.fixture
 def sessions_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     directory = tmp_path / "conversations"
+    app_directory = tmp_path / "app-conversations"
     monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", directory)
+    monkeypatch.setattr(agy_loader, "AGY_APP_SESSIONS_DIR", app_directory)
     return directory
 
 
