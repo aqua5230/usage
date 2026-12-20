@@ -1143,12 +1143,15 @@ def test_status_grok_none() -> None:
     assert status_payload._status_grok(1_000_000) == status_payload._status_agent(None, 1_000_000)
 
 
-@pytest.mark.parametrize("signed_in", [False, True])
-def test_status_antigravity_missing_quota_reason(signed_in: bool) -> None:
-    if not signed_in:
+@pytest.mark.parametrize("has_token, has_cli", [(False, False), (False, True), (True, False)])
+def test_status_antigravity_missing_quota_reason(
+    monkeypatch: pytest.MonkeyPatch, has_token: bool, has_cli: bool
+) -> None:
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/fake/agy" if has_cli else None)
+    if not has_token:
         agy_quota_probe._TOKEN_PATH.unlink()
     assert status_payload._status_antigravity(0)["reason"] == (
-        "no_data" if signed_in else "not_signed_in"
+        "no_data" if has_token or has_cli else "not_signed_in"
     )
 
 

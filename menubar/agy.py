@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from typing import cast
 
 import quota.burn_rate as burn_rate
+from loaders import agy_desktop_quota
 from loaders.agy_quota_probe import (
     AgyQuotaGroup,
     AgyQuotaResult,
@@ -205,12 +206,17 @@ def project_quota(
     )
 
 
+def quota_source_available() -> bool:
+    """Check whether the CLI is installed or the desktop app has run here."""
+    return find_agy() is not None or agy_desktop_quota.available()
+
+
 def load_refresh_result(
     language: str,
     burn_rate_trackers: dict[str, BurnRateTracker] | None = None,
 ) -> AgyRefreshResult:
     """Load/probe quota for a worker thread; never call this on the main thread."""
-    if find_agy() is None:
+    if not quota_source_available():
         global _last_quota
         _last_quota = None
         return AgyRefreshResult(projection=None, hide_agy=True)
