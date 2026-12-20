@@ -293,6 +293,7 @@ def _self_heal_log_lines() -> list[str]:
 
 def _codex_sessions() -> CheckResult:
     from loaders import codex_loader
+    from loaders.codex_session_logs import preferred_session_logs, session_log_paths
 
     sessions_dir = codex_loader.SESSIONS_DIR
     if not sessions_dir.is_dir():
@@ -303,7 +304,7 @@ def _codex_sessions() -> CheckResult:
         )
     count = 0
     newest_mtime = 0.0
-    for path in sessions_dir.rglob("*.jsonl"):
+    for path in preferred_session_logs(session_log_paths(sessions_dir)):
         count += 1
         try:
             newest_mtime = max(newest_mtime, path.stat().st_mtime)

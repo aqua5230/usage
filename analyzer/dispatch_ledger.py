@@ -17,6 +17,8 @@ from typing import Any, TypedDict
 from adapters import rate_limits
 from adapters.types import UsageEntry
 from loaders import agy_loader, agy_quota_probe, codex_loader, muse_quota_probe
+from loaders.codex_session_logs import open_session_log, preferred_session_logs, session_log_paths
+from loaders.jsonl_limits import read_bounded_jsonl_line
 from loaders.claude_paths import claude_config_dirs
 from usage_common.project_resolver import resolve_project_name
 
@@ -220,8 +222,11 @@ def _read_codex_candidate(path: Path) -> Candidate | None:
         if cached is not None and cached[0] == signature:
             return cached[1]
         candidate = None
-        with path.open(encoding="utf-8", errors="replace") as stream:
-            first = _dict(json.loads(next(stream)))
+        with open_session_log(path) as stream:
+            first_line, too_long = read_bounded_jsonl_line(stream)
+            if not first_line or too_long:
+                return None
+            first = _dict(json.loads(first_line.decode("utf-8", errors="replace")))
             meta = _dict(first.get("payload"))
             started = _timestamp(first.get("timestamp"))
             if (
@@ -230,10 +235,16 @@ def _read_codex_candidate(path: Path) -> Candidate | None:
                 and started is not None
             ):
                 message = ""
-                for line in stream:
-                    if '"user_message"' not in line:
+                while True:
+                    raw_line, too_long = read_bounded_jsonl_line(stream)
+                    if too_long:
+                        continue
+                    if not raw_line:
+                        break
+                    if b'"user_message"' not in raw_line:
                         continue
                     try:
+                        line = raw_line.decode("utf-8", errors="replace")
                         payload = _dict(_dict(json.loads(line)).get("payload"))
                     except json.JSONDecodeError:
                         continue
@@ -242,14 +253,14 @@ def _read_codex_candidate(path: Path) -> Candidate | None:
                         break
                 candidate = Candidate(
                     "codex",
-                    str(meta.get("id") or path.stem),
+                    str(meta.get("id") or path.name.removesuffix(".zst").removesuffix(".jsonl")),
                     started,
                     str(meta.get("cwd") or ""),
                     message,
                 )
         _codex_cache[path] = (signature, candidate)
         return candidate
-    except (OSError, StopIteration, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError):
         return None
 
 
@@ -260,7 +271,9 @@ def _codex_candidates(cutoff: datetime, now: datetime) -> list[Candidate]:
         day_dirs.append(codex_loader.SESSIONS_DIR / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}")
         day += timedelta(days=1)
     result: list[Candidate] = []
-    for path in (path for day_dir in day_dirs for path in day_dir.glob("*.jsonl")):
+    for path in preferred_session_logs(
+        path for day_dir in day_dirs for path in session_log_paths(day_dir, recursive=False)
+    ):
         candidate = _read_codex_candidate(path)
         if candidate is not None and cutoff <= candidate.timestamp <= now:
             result.append(candidate)

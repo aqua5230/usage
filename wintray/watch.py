@@ -147,6 +147,7 @@ class WindowsWatchSpec:
     recursive: bool
     filenames: frozenset[str] = frozenset()
     history_jsonl: bool = False
+    compressed_history: bool = False
 
     def classify(self, path: Path, action: int) -> WindowsFileEventChanges:
         if self.filenames:
@@ -154,7 +155,10 @@ class WindowsWatchSpec:
                 return WindowsFileEventChanges(frozenset({path}))
             return WindowsFileEventChanges(frozenset())
 
-        if self.history_jsonl and path.suffix.casefold() == ".jsonl":
+        name = path.name.casefold()
+        if self.history_jsonl and (
+            name.endswith(".jsonl") or (self.compressed_history and name.endswith(".jsonl.zst"))
+        ):
             return WindowsFileEventChanges(frozenset({path}))
         if self.history_jsonl:
             # FILE_NOTIFY_INFORMATION does not carry a file-vs-directory bit.
@@ -190,13 +194,14 @@ def usage_watch_specs() -> list[WindowsWatchSpec]:
             )
         )
 
-    for root in (
-        *(path / "projects" for path in claude_config_dirs()),
-        codex_loader.SESSIONS_DIR,
-        codex_loader.ARCHIVED_SESSIONS_DIR,
-    ):
+    codex_roots = (codex_loader.SESSIONS_DIR, codex_loader.ARCHIVED_SESSIONS_DIR)
+    for root in (*(path / "projects" for path in claude_config_dirs()), *codex_roots):
         if root.is_dir():
-            specs.append(WindowsWatchSpec(root, recursive=True, history_jsonl=True))
+            specs.append(
+                WindowsWatchSpec(
+                    root, recursive=True, history_jsonl=True, compressed_history=root in codex_roots
+                )
+            )
     return specs
 
 

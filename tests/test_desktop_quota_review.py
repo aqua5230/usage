@@ -241,6 +241,7 @@ class BlockDecoder(importlib.abc.MetaPathFinder):
             raise ImportError("missing wheel")
 sys.meta_path.insert(0, BlockDecoder())
 from loaders import claude_usage as usage_client
+from loaders import codex_loader
 from adapters import rate_limits
 root = Path(sys.argv[1])
 for module in (usage_client, rate_limits):

@@ -3251,6 +3251,17 @@ def test_windows_history_watcher_uses_dirty_paths_and_full_scan_fallback(
     )
 
 
+def test_windows_codex_history_watcher_recognizes_compression(tmp_path: Path) -> None:
+    spec = windows_watch.WindowsWatchSpec(
+        tmp_path, recursive=True, history_jsonl=True, compressed_history=True
+    )
+    compressed = tmp_path / "session.jsonl.zst"
+
+    assert spec.classify(compressed, 5) == windows_watch.WindowsFileEventChanges(
+        frozenset({compressed})
+    )
+
+
 def test_quit_cancels_file_timer_stops_watcher_and_joins_workers() -> None:
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     calls: list[str] = []

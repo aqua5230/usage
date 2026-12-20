@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+import zstandard
 
 from adapters import agy, rate_limits
 from adapters.types import UsageEntry
@@ -82,10 +83,17 @@ def _agy(root: Path, session: str, cwd: str = "/work/a") -> None:
     os.utime(path, (NOW.timestamp(), NOW.timestamp()))
 
 
-def test_foreground_dispatch_matches_real_fake_files(paths: tuple[Path, Path, Path]) -> None:
+@pytest.mark.parametrize("compressed", [False, True])
+def test_foreground_dispatch_matches_real_fake_files(
+    paths: tuple[Path, Path, Path], compressed: bool
+) -> None:
     claude, codex, _ = paths
     _claude(claude, A, "codex exec 'do work'")
     _codex(codex, "child")
+    if compressed:
+        plain = next(codex.rglob("*.jsonl"))
+        plain.with_suffix(".jsonl.zst").write_bytes(zstandard.compress(plain.read_bytes()))
+        plain.unlink()
     result = ledger.build_ledger({("codex", "child", "codex"): 1}, NOW)
     assert len(result["rows"]) == 1
     assert result["rows"][0]["title"] == "Task A"
