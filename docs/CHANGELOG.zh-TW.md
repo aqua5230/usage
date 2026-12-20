@@ -13,6 +13,7 @@
 - **額度條上固定的 80% 線。** 超過 80% 時長條本來就會變色。
 
 ### 修正
+- **Windows Claude 桌面版換用 SQL 快取後的精確重設時間。** usage 現在能唯讀讀取 Chromium 的 SQLite 快取分片，桌面版關閉後可從兩小時內的回應取得重設時間。鎖定或損壞的分片會略過，上游檢查也能辨識新格式。
 - **Windows 上 Claude 桌面版搬資料夾後的額度。** 新版 Claude 桌面版把檔案改放在 `%LOCALAPPDATA%\Claude-Data`，usage 找不到，Claude 卡片停在舊數字。現在也會去那裡找。桌面版只在你使用時才更新額度，所以 24 小時內的數字會留在卡片上，標示過期與更新時間，不再超過 2 小時就消失。超過 5 小時的 5 小時額度不再當成目前的數字顯示。桌面版有安裝卻什麼都讀不到時，log 會列出找過的所有位置。
 - **報表以短名稱顯示 Gemini Helium，Hydrogen 不再拆成兩列。** Antigravity 新出的 Gemini Helium 在模型表顯示為「Helium 4」。帶兩層尾碼的模型 ID（例如 `gemini-4-hydrogen-tiered-high`）原本只剝掉一層，Hydrogen 會出現兩列、其中一列被截成 `gemini-4-hydrog`；現在兩層都會剝掉。
 

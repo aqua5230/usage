@@ -333,7 +333,8 @@ def check_claude_desktop() -> Result:
                 len(header) >= 4
                 and struct.unpack_from("<I", header)[0] == chromium_cache.BLOCK_MAGIC
             )
-            if not simple and not block:
+            sql = header.startswith(chromium_cache.SQL_MAGIC)
+            if not simple and not block and not sql:
                 broken.append(f"{index}: unrecognized HTTP cache index format ({header.hex()})")
         if path.exists():
             try:

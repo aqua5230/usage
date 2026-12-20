@@ -14,8 +14,10 @@ import hashlib
 import json
 import os
 import re
+import sqlite3
 import struct
 import zlib
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -43,6 +45,7 @@ SIMPLE_HAS_KEY_SHA256 = 2
 MAX_SIMPLE_ENTRY = MAX_BODY + 256 * 1024
 MAX_SIMPLE_CANDIDATES = 4096
 FRESH_SECONDS = 7200
+SQL_MAGIC = b"SQLCache"
 
 
 @dataclass(frozen=True)
@@ -308,6 +311,81 @@ class _SimpleCache:
         return CachedResponse(_decode(body, headers), fetched_at)
 
 
+class _SqlCache:
+    """Read immutable SQLite shards; check_sum is not verified (algorithm unknown)."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def responses(self, url: bytes, earliest: float, now: float) -> list[CachedResponse]:
+        shards = sorted(
+            (
+                shard
+                for shard in self.path.iterdir()
+                if re.fullmatch(r"sqldb\d+", shard.name) and shard.is_file()
+            ),
+            key=lambda shard: int(shard.name[5:]),
+        )[:16]
+        results = []
+        for shard in shards:
+            try:
+                with closing(
+                    sqlite3.connect(f"{shard.as_uri()}?mode=ro&immutable=1", uri=True)
+                ) as connection:
+                    rows = connection.execute(
+                        "SELECT res_id, cache_key, head, body_end FROM resources "
+                        "WHERE doomed = 0 AND instr(cache_key, ?) > 0",
+                        (url.decode(),),
+                    )
+                    for res_id, key, head, body_end in rows:
+                        try:
+                            if (
+                                not isinstance(res_id, int)
+                                or not isinstance(key, str)
+                                or not isinstance(head, bytes)
+                                or not isinstance(body_end, int)
+                                or not _matches(key.encode(), url)
+                                or not 0 < body_end <= MAX_BODY
+                            ):
+                                continue
+                            fetched_at, headers = _response_info(head)
+                            if not max(earliest, now - FRESH_SECONDS) <= fetched_at <= now + 60:
+                                continue
+                            body = bytearray()
+                            for start, end, blob in connection.execute(
+                                "SELECT start, end, blob FROM blobs "
+                                "WHERE res_id = ? ORDER BY start",
+                                (res_id,),
+                            ):
+                                if (
+                                    not isinstance(start, int)
+                                    or not isinstance(end, int)
+                                    or not isinstance(blob, bytes)
+                                    or start != len(body)
+                                    or len(blob) != end - start
+                                    or end > body_end
+                                ):
+                                    break
+                                body.extend(blob)
+                            else:
+                                if len(body) == body_end:
+                                    results.append(
+                                        CachedResponse(_decode(bytes(body), headers), fetched_at)
+                                    )
+                        except (
+                            sqlite3.Error,
+                            OSError,
+                            ValueError,
+                            struct.error,
+                            zlib.error,
+                            RecursionError,
+                        ):
+                            continue
+            except (sqlite3.Error, OSError, ValueError, struct.error, zlib.error, RecursionError):
+                continue
+        return results
+
+
 def _simple_name(key: bytes) -> str:
     # Chromium names a simple-cache entry after the first 8 bytes of SHA-1(key).
     digest = hashlib.sha1(key, usedforsecurity=False).digest()
@@ -331,10 +409,13 @@ def _matches(key: bytes, url: bytes) -> bool:
     return key[key.rfind(b"https://") :].partition(b"?")[0] == url
 
 
-def _open_cache(path: Path) -> _BlockCache | _SimpleCache:
+def _open_cache(path: Path) -> _BlockCache | _SimpleCache | _SqlCache:
     # The simple backend keeps only a 24-byte placeholder `index` that starts
     # with the same magic as its entry files; the real index is in index-dir/.
-    if read_range(path / "index", 0, 8) == struct.pack("<Q", SIMPLE_MAGIC):
+    header = read_range(path / "index", 0, 8)
+    if header == SQL_MAGIC:
+        return _SqlCache(path)
+    if header == struct.pack("<Q", SIMPLE_MAGIC):
         return _SimpleCache(path)
     return _BlockCache(path)
 

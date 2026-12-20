@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The fixed 80% line on quota bars.** The bar already changes color at 80%.
 
 ### Fixed
+- **Exact reset times from Claude Desktop on Windows with the new SQL cache.** usage now reads Chromium SQLite cache shards without changing them, restoring reset times from fresh responses after Desktop closes. Locked or corrupt shards are skipped, and the upstream check recognizes the new cache format.
 - **Claude Desktop quota on Windows after Desktop's data move.** Recent Claude Desktop versions keep their files in `%LOCALAPPDATA%\Claude-Data`, so usage could no longer find them and the Claude card stayed stale. usage now looks there too. Desktop only updates its quota while you use it, so readings up to 24 hours old now stay on the card, marked stale with their age, instead of disappearing after 2 hours. A 5-hour reading older than its window is hidden rather than shown as current. When Desktop is installed but nothing is readable, the log lists every place usage looked.
 - **Reports show Gemini Helium by its short name, and keep Hydrogen in one row.** Antigravity's new Gemini Helium model now reads "Helium 4" in the model table. Model IDs carrying two suffixes, such as `gemini-4-hydrogen-tiered-high`, were only partly normalized, so Hydrogen appeared twice with one row cut to `gemini-4-hydrog`; both suffixes are now removed.
 

@@ -209,8 +209,9 @@ def test_claude_desktop_not_installed(desktop_history: Path) -> None:
     [
         (struct.pack("<Q", chromium_cache.SIMPLE_MAGIC), 1),
         (struct.pack("<II", chromium_cache.BLOCK_MAGIC, 0x30000), 2),
+        (b"SQLCacheWal3", 2),
     ],
-    ids=["simple-cache", "block-file"],
+    ids=["simple-cache", "block-file", "sql-cache"],
 )
 def test_claude_desktop_known_cache_index(
     desktop_history: Path, header: bytes, version: int
