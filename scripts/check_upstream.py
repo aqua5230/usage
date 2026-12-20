@@ -402,7 +402,8 @@ def check_codex_sessions() -> Result:
     for rate in limits:
         new += _new(rate, KNOWN_CODEX_LIMITS, "rate_limits")
         slots = [slot for slot in ("primary", "secondary") if rate.get(slot) is not None]
-        if not slots:
+        # A dedicated limit such as premium may report no windows; the general one must.
+        if not slots and rate.get("limit_id") in (None, "", "codex"):
             broken.append("missing rate_limits.primary/secondary")
         for slot in slots:
             broken += _required(rate, {f"{slot}.{key}": _number for key in KNOWN_CODEX_WINDOW})
@@ -498,6 +499,48 @@ def check_agy_quota_cache() -> Result:
         if agy_quota_probe._group_from_payload(group) is None:
             broken.append(f"groups[{index}]: missing or invalid weekly or five_hour")
     return _result(path, broken)
+
+
+def _storage_layouts() -> list[tuple[Path, str, tuple[str, ...]]]:
+    """Each folder the loaders read: (root, files to inspect, patterns the loaders read).
+
+    Patterns are matched against the path relative to root with Path.full_match.
+    """
+    codex = ("**/*.jsonl", "**/*.jsonl.zst")
+    agy = ("*.db", "*.db-wal", "*.db-shm")
+    # Only session-ID-named files: projects/ also holds tool results, memory and notes.
+    claude = ("*/*.jsonl", "*/*.desktop-released.json")
+    return [
+        (CLAUDE_PROJECTS_DIR, "*/????????-????-????-????-????????????*", claude),
+        (codex_loader.SESSIONS_DIR, "**/*", codex),
+        (codex_loader.ARCHIVED_SESSIONS_DIR, "**/*", codex),
+        (agy_loader.AGY_SESSIONS_DIR, "**/*", agy),
+        (agy_loader.AGY_APP_SESSIONS_DIR, "**/*", agy),
+    ]
+
+
+def check_storage_formats() -> Result:
+    # Catches a new storage format the field checks cannot see, such as Codex
+    # compressing week-old sessions to *.jsonl.zst, which went unnoticed for months.
+    found, new = [], []
+    for root, scan, known in _storage_layouts():
+        if not root.is_dir():
+            continue
+        found.append(str(root))
+        skipped = sorted(
+            path.relative_to(root)
+            for path in root.glob(scan)
+            if path.is_file()
+            and path.name != ".DS_Store"
+            and not any(path.relative_to(root).full_match(p) for p in known)
+        )
+        if skipped:
+            new.append(f"{root}: {len(skipped)} unread files, e.g. {skipped[0]}")
+    if not found:
+        return "NO_DATA", "no session folders"
+    if new:
+        return "NEW", "; ".join(new)
+    return "OK", ", ".join(found)
 
 
 def check_muse_quota_cache() -> Result:
@@ -666,6 +709,7 @@ def main() -> int:
         ("codex_sqlite", check_codex_sqlite),
         ("agy_conversations", check_agy_conversations),
         ("agy_quota_cache", check_agy_quota_cache),
+        ("storage_formats", check_storage_formats),
         ("grok", check_grok),
         ("muse_quota_cache", check_muse_quota_cache),
     ]

@@ -49,6 +49,7 @@ def isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(check, "CLAUDE_STATUS_PATH", tmp_path / "claude/usage-status.json")
     monkeypatch.setattr(check, "CLAUDE_PROJECTS_DIR", tmp_path / "claude/projects")
     monkeypatch.setattr(check.codex_loader, "SESSIONS_DIR", tmp_path / "codex/sessions")
+    monkeypatch.setattr(check.codex_loader, "ARCHIVED_SESSIONS_DIR", tmp_path / "codex/archived")
     for constant, filename in (
         ("STATE_DB", "state_5.sqlite"),
         ("LOGS_DB", "logs_2.sqlite"),
@@ -56,6 +57,7 @@ def isolate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     ):
         monkeypatch.setattr(check.codex_loader, constant, tmp_path / "codex" / filename)
     monkeypatch.setattr(check.agy_loader, "AGY_SESSIONS_DIR", tmp_path / "agy/conversations")
+    monkeypatch.setattr(check.agy_loader, "AGY_APP_SESSIONS_DIR", tmp_path / "agy-app")
     monkeypatch.setattr(
         check.agy_quota_probe, "CACHE_PATH", tmp_path / "usage/agy_quota_cache.json"
     )
@@ -347,6 +349,16 @@ def test_codex_checks_session_with_usage_before_limit(codex_event: dict[str, Any
     assert detail.endswith("used.jsonl")
 
 
+@pytest.mark.parametrize(("limit_id", "state"), [("premium", "OK"), ("codex", "BROKEN")])
+def test_codex_limit_without_windows(
+    codex_event: dict[str, Any], limit_id: str, state: str
+) -> None:
+    empty = json.loads(json.dumps(codex_event))
+    empty["payload"]["rate_limits"].update(limit_id=limit_id, primary=None, secondary=None)
+    write_rows(check.codex_loader.SESSIONS_DIR / "session.jsonl", [codex_event, empty])
+    assert check.check_codex_sessions()[0] == state
+
+
 @pytest.mark.parametrize("field", ["rate_limits", "info"])
 def test_codex_missing(codex_event: dict[str, Any], field: str) -> None:
     del codex_event["payload"][field]
@@ -604,6 +616,45 @@ def test_invalid_json_is_reported() -> None:
     assert state == "BROKEN" and str(path) in detail
 
 
+SESSION_ID = "2b6e8c1a-0d69-4b43-8dae-eea0bb276d6c"
+
+
+@pytest.mark.parametrize(
+    "files,unread",
+    [
+        ([], None),
+        (
+            [
+                f"claude/projects/p/{SESSION_ID}.jsonl",
+                f"claude/projects/p/{SESSION_ID}.desktop-released.json",
+                f"claude/projects/p/{SESSION_ID}/tool-results/out.txt",
+                "claude/projects/p/notes.md",
+                "codex/sessions/2026/12/20/rollout.jsonl",
+                "codex/archived/rollout.jsonl.zst",
+                "agy/conversations/a.db",
+                "agy-app/a.db-wal",
+                "agy/conversations/.DS_Store",
+            ],
+            None,
+        ),
+        (["codex/sessions/2026/12/20/rollout.jsonl.br"], "2026/12/20/rollout.jsonl.br"),
+        ([f"claude/projects/p/{SESSION_ID}.jsonl.zst"], f"p/{SESSION_ID}.jsonl.zst"),
+        (["agy/conversations/2026/a.db"], "2026/a.db"),
+    ],
+)
+def test_storage_formats(tmp_path: Path, files: list[str], unread: str | None) -> None:
+    for name in files:
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_bytes(b"")
+    state, detail = check.check_storage_formats()
+    if not files:
+        assert state == "NO_DATA"
+    elif unread is None:
+        assert state == "OK"
+    else:
+        assert state == "NEW" and f"1 unread files, e.g. {unread}" in detail
+
+
 @pytest.mark.parametrize("status,exit_code", [("OK", 0), ("NEW", 0), ("BROKEN", 1)])
 def test_main_exit_and_report(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], status: str, exit_code: int
@@ -612,7 +663,7 @@ def test_main_exit_and_report(
     monkeypatch.setattr(check.sys, "argv", ["check_upstream.py", "--offline"])
     assert check.main() == exit_code
     output = capsys.readouterr().out.splitlines()
-    assert len(output) == 21
+    assert len(output) == 22
     assert f"{status} codex_sqlite — sample" in output
     assert "NO_DATA claude_desktop — Claude Desktop is not installed" in output
     assert output[-1].startswith("TOTAL OK=")
