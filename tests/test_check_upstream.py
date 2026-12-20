@@ -652,7 +652,7 @@ def test_storage_formats(tmp_path: Path, files: list[str], unread: str | None) -
     elif unread is None:
         assert state == "OK"
     else:
-        assert state == "NEW" and f"1 unread files, e.g. {unread}" in detail
+        assert state == "NEW" and f"1 unread files, e.g. {Path(unread)}" in detail
 
 
 @pytest.mark.parametrize("status,exit_code", [("OK", 0), ("NEW", 0), ("BROKEN", 1)])
