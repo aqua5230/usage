@@ -194,7 +194,13 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
 def _isolate_dispatch_ledger_sources(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Keep report builds from reading real Codex/Antigravity sessions and quota caches."""
     from adapters import rate_limits
-    from loaders import agy_loader, agy_quota_probe, codex_loader, grok_quota_probe
+    from loaders import (
+        agy_desktop_quota,
+        agy_loader,
+        agy_quota_probe,
+        codex_loader,
+        grok_quota_probe,
+    )
 
     monkeypatch.setattr(codex_loader, "SESSIONS_DIR", tmp_path / "codex-home" / "sessions")
     monkeypatch.setattr(codex_loader, "LOGS_DB", tmp_path / "codex-home" / "logs_2.sqlite")
@@ -209,6 +215,7 @@ def _isolate_dispatch_ledger_sources(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", tmp_path / "agy-conversations")
     monkeypatch.setattr(agy_loader, "AGY_APP_SESSIONS_DIR", tmp_path / "agy-app-conversations")
     monkeypatch.setattr(agy_loader, "AGY_CACHE_PATH", tmp_path / "agy_db_cache.json")
+    monkeypatch.setattr(agy_desktop_quota, "DAEMON_DIR", tmp_path / "agy-daemon")
     monkeypatch.setattr(agy_quota_probe, "CACHE_PATH", tmp_path / "agy_quota_cache.json")
     monkeypatch.setattr(agy_quota_probe, "AUTH_EXPIRED_PATH", tmp_path / "agy_auth_expired")
     monkeypatch.setattr(agy_quota_probe, "NOT_SIGNED_IN_PATH", tmp_path / "agy_not_signed_in")

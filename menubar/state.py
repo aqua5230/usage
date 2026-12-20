@@ -1344,7 +1344,7 @@ def _empty_state(language: str = "en") -> PopoverState:
         # Otherwise startup shows the shorter layout until agy finishes, which
         # looks like the integration never loaded even though the child process
         # is already active.
-        hide_agy=menubar_agy.find_agy() is None,
+        hide_agy=not menubar_agy.quota_source_available(),
         hide_grok=True,
         muse_session=_missing_row(_t(language, "session_label"), MUSE_COLOR, language),
         muse_weekly=_missing_row(_t(language, "weekly_label"), MUSE_COLOR, language),
