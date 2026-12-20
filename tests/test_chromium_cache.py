@@ -4,9 +4,11 @@ import gzip
 import hashlib
 import json
 import os
+import sqlite3
 import struct
 import sys
 import zlib
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -127,6 +129,160 @@ def _simple_cache(path: Path, *responses: Response, mtime: float = NOW) -> list[
 
 def _iso(timestamp: float) -> str:
     return datetime.fromtimestamp(timestamp, UTC).isoformat()
+
+
+def _sql_cache(path: Path, *shards: tuple[Response, ...]) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    (path / "index").write_bytes(b"SQLCacheWal3")
+    for number, responses in enumerate(shards):
+        with closing(sqlite3.connect(path / f"sqldb{number}")) as connection:
+            connection.executescript(
+                "CREATE TABLE resources(res_id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,"
+                "last_used INTEGER NOT NULL,hints INTEGER NOT NULL,body_end INTEGER NOT NULL,"
+                "bytes_usage INTEGER NOT NULL,doomed INTEGER NOT NULL,check_sum INTEGER NOT NULL,"
+                "cache_key_hash INTEGER NOT NULL,cache_key TEXT NOT NULL,head BLOB);"
+                "CREATE TABLE blobs(blob_id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,"
+                "res_id INTEGER NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,"
+                "check_sum INTEGER NOT NULL,blob BLOB NOT NULL);"
+                "CREATE TABLE meta(key LONGVARCHAR NOT NULL UNIQUE PRIMARY KEY, value LONGVARCHAR);"
+                "INSERT INTO meta VALUES ('version', '8');"
+            )
+            for res_id, response in enumerate(responses, 1):
+                body, head = _streams(response)
+                connection.execute(
+                    "INSERT INTO resources VALUES (?, 0, 0, ?, 0, ?, 123, 0, ?, ?)",
+                    (res_id, len(body), response.state, (b"1/0/" + response.url).decode(), head),
+                )
+                split = len(body) // 2
+                # Insert backwards to exercise ORDER BY start.
+                for start, end in [(split, len(body)), (0, split)]:
+                    connection.execute(
+                        "INSERT INTO blobs(res_id, start, end, check_sum, blob) "
+                        "VALUES (?, ?, ?, 456, ?)",
+                        (res_id, start, end, body[start:end]),
+                    )
+            connection.commit()
+
+
+def test_sql_reads_response_without_modifying_files(tmp_path: Path) -> None:
+    _sql_cache(
+        tmp_path,
+        (Response(url=URL + b"?via=plan&pace=1"),),
+        (Response(url=URL + b"-other", fetched=NOW + 1),),
+    )
+    original = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+    responses = cache._open_cache(tmp_path).responses(URL, NOW - 60, NOW)
+    assert len(responses) == 1
+    result = cache.load_cached_json(tmp_path, URL, NOW - 60, NOW)
+    assert result is not None and result.fetched_at == NOW
+    assert result.data == {
+        "five_hour": {"utilization": 14, "resets_at": _iso(NOW + 100)},
+        "seven_day": {"utilization": 1, "resets_at": _iso(NOW + 200)},
+    }
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+def test_sql_ignores_doomed_response(tmp_path: Path) -> None:
+    _sql_cache(tmp_path, (Response(state=1),))
+    assert cache.load_cached_json(tmp_path, URL, NOW - 60, NOW) is None
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "UPDATE blobs SET start = start + 1, end = end + 1 WHERE start = 0",
+        "UPDATE blobs SET start = start + 1 WHERE start > 0",
+        "UPDATE blobs SET end = end + 1 WHERE start = 0",
+        "UPDATE resources SET body_end = body_end + 1",
+        "UPDATE resources SET body_end = body_end - 1",
+        "UPDATE resources SET body_end = 0",
+        f"UPDATE resources SET body_end = {cache.MAX_BODY + 1}",
+    ],
+    ids=["nonzero-start", "gap", "wrong-blob-length", "short", "long", "empty", "oversized"],
+)
+def test_sql_rejects_invalid_body(tmp_path: Path, statement: str) -> None:
+    _sql_cache(tmp_path, (Response(),))
+    with closing(sqlite3.connect(tmp_path / "sqldb0")) as connection:
+        connection.execute(statement)
+        connection.commit()
+    assert cache.load_cached_json(tmp_path, URL, NOW - 60, NOW) is None
+
+
+@pytest.mark.parametrize(
+    "fetched,earliest", [(NOW - 7201, NOW - 10000), (NOW - 61, NOW - 60), (NOW + 61, NOW - 60)]
+)
+def test_sql_rejects_response_outside_freshness_window(
+    tmp_path: Path, fetched: float, earliest: float
+) -> None:
+    _sql_cache(tmp_path, (Response(fetched=fetched),))
+    assert cache.load_cached_json(tmp_path, URL, earliest, NOW) is None
+
+
+def test_sql_skips_corrupt_shard(tmp_path: Path) -> None:
+    _sql_cache(tmp_path, (), (Response(),))
+    (tmp_path / "sqldb0").write_bytes(b"not SQLite")
+    result = cache.load_cached_json(tmp_path, URL, NOW - 60, NOW)
+    assert result is not None and result.fetched_at == NOW
+
+
+def test_sql_selects_latest_response_across_shards(tmp_path: Path) -> None:
+    _sql_cache(
+        tmp_path,
+        (Response(fetched=NOW - 10, payload={"old": True}), Response(payload={"new": True})),
+        (Response(fetched=NOW - 5, payload={"middle": True}),),
+    )
+    assert len(cache._open_cache(tmp_path).responses(URL, NOW - 60, NOW)) == 3
+    result = cache.load_cached_json(tmp_path, URL, NOW - 60, NOW)
+    assert result is not None and result.fetched_at == NOW and result.data == {"new": True}
+
+
+def test_sql_skips_invalid_row_within_shard(tmp_path: Path) -> None:
+    _sql_cache(tmp_path, (Response(fetched=NOW + 1), Response()))
+    with closing(sqlite3.connect(tmp_path / "sqldb0")) as connection:
+        connection.execute("UPDATE resources SET head = ? WHERE res_id = 1", (b"invalid",))
+        connection.commit()
+    result = cache.load_cached_json(tmp_path, URL, NOW - 60, NOW)
+    assert result is not None and result.fetched_at == NOW
+
+
+def test_sql_shards_are_sorted_numerically_and_limited(tmp_path: Path) -> None:
+    _sql_cache(tmp_path, *((Response(payload={"shard": i}),) for i in range(17)))
+    for name in ["sqldb0-wal", "sqldb1-shm", "sqldb2-journal", "sqldb3extra"]:
+        (tmp_path / name).write_bytes(b"ignored")
+    responses = cache._open_cache(tmp_path).responses(URL, NOW - 60, NOW)
+    assert [response.data["shard"] for response in responses] == list(range(16))
+
+
+def test_sql_locked_shard_returns_no_response(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _sql_cache(tmp_path, (Response(),))
+    original = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    def locked(database: str, *, uri: bool) -> sqlite3.Connection:
+        assert database == f"{(tmp_path / 'sqldb0').as_uri()}?mode=ro&immutable=1"
+        assert uri is True
+        raise sqlite3.OperationalError("unable to open database file")
+
+    monkeypatch.setattr(sqlite3, "connect", locked)
+    assert cache.load_cached_json(tmp_path, URL, NOW - 60, NOW) is None
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == original
+
+
+def test_sql_cache_supplies_desktop_reset_times(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    history = tmp_path / desktop.HISTORY_NAME
+    history.write_text(
+        json.dumps({"version": 2, "samples": [{"t": NOW * 1000, "org": "org-a", "u": {"fh": 14}}]}),
+        encoding="utf-8",
+    )
+    _sql_cache(tmp_path / "Cache/Cache_Data", (Response(url=URL + b"?via=plan&pace=1"),))
+    monkeypatch.setattr(desktop, "desktop_history_paths", lambda: (history,))
+    quota = desktop.load_desktop_quota(NOW)
+    assert quota is not None
+    assert quota.current_reset_at == NOW + 100
+    assert quota.weekly_reset_at == NOW + 200
 
 
 @pytest.mark.parametrize("encoding", ["plain", "gzip", "deflate", "zstd"])
