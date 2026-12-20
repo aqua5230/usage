@@ -163,6 +163,11 @@ def test_normalize_model_strips_agy_suffixes() -> None:
     assert {model: agy._normalize_model(model) for model in expected} == expected
 
 
+def test_normalize_model_applies_aliases_after_stripping_suffixes() -> None:
+    assert agy._normalize_model("gemini-3-flash-thinking") == "gemini-3-flash-preview"
+    assert agy._normalize_model("gemini-3-flash-a-thinking") == "gemini-3-flash-preview"
+
+
 def test_normalize_model_strips_only_known_trailing_segments() -> None:
     assert agy._normalize_model("gemini-4-argon-s-high") == "gemini-4-argon"
     assert agy._normalize_model("gemini-4-low-argon") == "gemini-4-low-argon"

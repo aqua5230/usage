@@ -487,6 +487,13 @@ def _desktop_snapshot(
     if desktop.current_percent is None and fallback is not None:
         current_percent = fallback.current_percent
         current_reset_at = fallback.current_reset_at
+        # The fallback is older than the Desktop reading; a 5-hour value with
+        # no reset time from before the window describes a window that ended.
+        if (
+            current_reset_at is None
+            and now - fallback.polled_at >= claude_desktop.SESSION_WINDOW_SECONDS
+        ):
+            current_percent = None
     else:
         current_percent = desktop.current_percent
         current_reset_at = desktop.current_reset_at

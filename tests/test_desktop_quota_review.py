@@ -267,3 +267,28 @@ print("ok")
         check=True,
     )
     assert result.stdout.strip() == "ok"
+
+
+@pytest.mark.parametrize(
+    ("hook_age_hours", "hook_reset_at", "expected"),
+    [(8, None, None), (2, None, 85), (8, NOW + 600, 85)],
+)
+def test_desktop_without_five_hour_keeps_only_a_live_fallback_window(
+    hook_age_hours: int, hook_reset_at: float | None, expected: int | None
+) -> None:
+    desktop = claude_desktop.DesktopQuota(
+        current_percent=None, weekly_percent=42, polled_at=NOW - 3600, org="org-1"
+    )
+    hook = usage_client.UsageSnapshot(
+        current_percent=85,
+        current_reset_at=hook_reset_at,
+        weekly_percent=10,
+        weekly_reset_at=None,
+        current_status="",
+        polled_at=NOW - hook_age_hours * 3600,
+    )
+
+    snapshot = usage_client._desktop_snapshot(desktop, NOW, "acct-1", hook)
+
+    assert snapshot.current_percent == expected
+    assert snapshot.weekly_percent == 42

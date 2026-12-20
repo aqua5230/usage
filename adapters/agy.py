@@ -89,4 +89,4 @@ def _normalize_model(model: str) -> str:
     while sep and stem and tail.lower() in _AGY_SUFFIXES:
         model = stem
         stem, sep, tail = model.rpartition("-")
-    return model
+    return _MODEL_ALIASES.get(model.lower(), model)
