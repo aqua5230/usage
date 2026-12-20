@@ -22,8 +22,28 @@ from usage_common.i18n import t
 @pytest.fixture
 def sessions_dir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     directory = tmp_path / "conversations"
+    app_directory = tmp_path / "app-conversations"
     monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", directory)
+    monkeypatch.setattr(agy_loader, "AGY_APP_SESSIONS_DIR", app_directory)
     return directory
+
+
+def test_detect_falls_back_to_antigravity_app_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cli_dir = tmp_path / "cli-conversations"
+    app_dir = tmp_path / "app-conversations"
+    app_dir.mkdir()
+    (app_dir / "session.db").touch()
+    monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", cli_dir)
+    monkeypatch.setattr(agy_loader, "AGY_APP_SESSIONS_DIR", app_dir)
+
+    assert agy.detect() == AgentInfo(
+        id="antigravity",
+        name=t("agy_name"),
+        data_dir=str(app_dir),
+        installed=True,
+    )
 
 
 def test_detect_uses_antigravity_sessions_directory(sessions_dir: Path) -> None:
