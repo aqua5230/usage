@@ -92,3 +92,26 @@ def test_partial_fresh_response_does_not_fill_from_expired_history(tmp_path: Pat
     )
     quota = desktop._read_history(path, NOW)
     assert quota == desktop.DesktopQuota(14, None, NOW)
+
+
+@pytest.mark.parametrize(("five_hour", "current_reset"), [(14, NOW + 100), (15, None)])
+def test_older_http_response_supplies_resets_for_matching_windows(
+    tmp_path: Path, five_hour: int, current_reset: float | None
+) -> None:
+    path = tmp_path / desktop.HISTORY_NAME
+    path.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "samples": [{"t": NOW * 1000, "org": "org-a", "u": {"fh": five_hour, "sd": 1}}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    # Windows Desktop observed: the cached response was 64 s older than history.
+    _cache(tmp_path / "Cache/Cache_Data", Response(fetched=NOW - 64))
+    quota = desktop._read_history(path, NOW)
+    assert quota is not None
+    assert (quota.current_percent, quota.weekly_percent, quota.polled_at) == (five_hour, 1, NOW)
+    assert quota.current_reset_at == current_reset
+    assert quota.weekly_reset_at == NOW + 200

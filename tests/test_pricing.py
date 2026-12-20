@@ -374,6 +374,17 @@ def test_resolve_model_key_resolves_gemini_prefix_and_keeps_hydrogen_unpriced() 
     )
 
 
+def test_resolve_model_key_uses_alias_only_without_direct_key() -> None:
+    aliased: pricing.PricingTable = {"gemini/gemini-helium": {"input_cost_per_token": 1e-6}}
+    assert pricing._resolve_model_key("gemini-4-helium", aliased) == "gemini/gemini-helium"
+    direct: pricing.PricingTable = {
+        **aliased,
+        "gemini/gemini-4-helium": {"input_cost_per_token": 2e-6},
+    }
+    assert pricing._resolve_model_key("gemini-4-helium", direct) == "gemini/gemini-4-helium"
+    assert pricing._resolve_model_key("gemini-4-helium", {}) is None
+
+
 def test_gemini_argon_priced_and_hydrogen_unpriced_with_mocked_table(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

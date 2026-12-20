@@ -19,6 +19,8 @@
 - **Windows 上 Claude 桌面版搬資料夾後的額度。** 新版 Claude 桌面版把檔案改放在 `%LOCALAPPDATA%\Claude-Data`，usage 找不到，Claude 卡片停在舊數字。現在也會去那裡找。桌面版只在你使用時才更新額度，所以 24 小時內的數字會留在卡片上，標示過期與更新時間，不再超過 2 小時就消失。超過 5 小時的 5 小時額度不再當成目前的數字顯示。桌面版有安裝卻什麼都讀不到時，log 會列出找過的所有位置。
 - **報表以短名稱顯示 Gemini Helium，Hydrogen 不再拆成兩列。** Antigravity 新出的 Gemini Helium 在模型表顯示為「Helium 4」。帶兩層尾碼的模型 ID（例如 `gemini-4-hydrogen-tiered-high`）原本只剝掉一層，Hydrogen 會出現兩列、其中一列被截成 `gemini-4-hydrog`；現在兩層都會剝掉。
 
+- **Claude 桌面版更常顯示精確的重設時間。** usage 從桌面版快取的額度回應取得重設時間。這份回應原本只要比桌面版最新一筆紀錄早超過 60 秒就不用，重設時間就顯示不出來。現在 2 小時內的回應都可以用，但每個額度窗口的百分比要跟紀錄一致；重設之前的舊窗口對不上，因為它的重設時間已經過了。
+- **Antigravity 的 Gemini Helium 和 Claude Opus 4.6 thinking 算得出估算費用。** 價目表把 Helium 寫成 `gemini-helium`，Antigravity 回報的是 `gemini-4-helium`，所以費用一直是未知；`claude-opus-4-6-thinking` 現在照 Claude Opus 4.6 計價，結尾是 `-control` 或 `-minimal` 的模型也照原本的模型計價。
 - **Codex 一週以前的對話重新算進來。** Codex 0.140 起會把大約一週以前的對話壓縮成 `*.jsonl.zst`，usage 原本不讀這種檔，所以它們從報表、年度回顧和帳本裡消失了。現在會讀，過去幾個月的 Codex 用量因此可能比以前多很多。更新後第一次打開會重算存下的資料，大約要 1 分鐘。
 
 ## [0.35.9] - 2026-12-15

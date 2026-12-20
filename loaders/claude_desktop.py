@@ -170,7 +170,7 @@ def _read_history(path: Path, now: float, expected_org: str | None = None) -> De
         if now - polled_at <= MAX_AGE_SECONDS
         else None
     )
-    return _with_cached_usage(path, now, org, quota, polled_at - 60)
+    return _with_cached_usage(path, now, org, quota)
 
 
 def _with_cached_usage(
@@ -178,12 +178,14 @@ def _with_cached_usage(
     now: float,
     org: str,
     quota: DesktopQuota | None = None,
-    earliest: float = 0,
 ) -> DesktopQuota | None:
     if not re.fullmatch(r"[A-Za-z0-9_-]+", org):
         return None
     url = f"https://claude.ai/api/organizations/{org}/usage".encode()
-    earliest = max(earliest, now - MAX_AGE_SECONDS)
+    # A response older than the history sample still supplies reset times, but only
+    # for windows whose percentages match it (_reset_time); a previous window's reset
+    # has already passed.
+    earliest = now - MAX_AGE_SECONDS
     response = load_cached_json(path.parent / "Cache" / "Cache_Data", url, earliest, now)
     if response is None:
         return quota
