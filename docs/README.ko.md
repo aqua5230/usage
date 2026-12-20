@@ -26,7 +26,7 @@
 </p>
 
 - **모든 할당량을 한눈에:** Claude Code, Codex, Antigravity, Muse Code의 세션 및 주간 한도와 리셋 카운트다운, 그리고 Grok CLI의 주간 크레딧.
-- **컴퓨터에 이미 있는 데이터 읽기:** Claude Code, Codex, Grok CLI, Muse Code의 토큰과 비용은 로컬 로그에서 가져옵니다. Antigravity 할당량은 먼저 자체 CLI에서 가져오고(모델 호출 없음), 안 되면 CLI가 이미 저장해 둔 로그인 정보로 Google 공식 엔드포인트에서 가져옵니다. Muse 할당량은 먼저 모델을 호출하지 않는 `muse usage --json`(Muse 1.4.13부터 지원)을 실행해 가져오고, 읽지 못할 때만 빈 폴더에서 `muse exec`로 백그라운드 소규모 모델 호출을 실행합니다.
+- **컴퓨터에 이미 있는 데이터 읽기:** Claude Code, Codex, Grok CLI, Muse Code의 토큰과 비용은 로컬 로그에서 가져옵니다. Antigravity 할당량은 먼저 CLI에서 조회합니다. 실패하면 이 컴퓨터에서 실행 중인 데스크톱 앱에 요청합니다. 그래도 조회할 수 없으면 CLI에 저장된 로그인 정보로 Google 공식 엔드포인트에 요청합니다. 이 조회들은 모델을 호출하지 않습니다. Muse 할당량은 먼저 모델을 호출하지 않는 `muse usage --json`(Muse 1.4.13부터 지원)을 실행해 가져오고, 읽지 못할 때만 빈 폴더에서 `muse exec`로 백그라운드 소규모 모델 호출을 실행합니다.
 - **token이 낭비되기 전에 경고:** Claude Code 상태 줄이 컨텍스트 창 비대화와 식은 prompt cache를 미리 알립니다. 배너는 Claude 또는 Codex의 장애를 표시합니다.
 - **Claude Code 내부 도우미:** 사이드 패널, 한 번에 이해되는 답변, 새 세션을 위한 진행 상황 인계, 할당량 인식 계획. 모두 선택 사항입니다.
 - **보고서와 25가지 테마:** token 추세와 비용을 보여주는 HTML 보고서, 그리고 선택할 수 있는 25가지 패널 테마.
@@ -254,13 +254,13 @@ Windows에서도 핵심 기능을 모두 네이티브로 사용할 수 있습니
 | 상태에 "N minutes stale" 표시 | Claude Code가 실행 중이 아님 | Claude Code를 열고 실행 상태로 두세요 |
 | Codex 섹션이 비어 있음 | Codex 기록을 찾지 못함 | Codex 대화를 실행하여 로그를 생성하세요 |
 | 오늘 비용이 $0.00으로 표시 | 모델 가격 정보 없음 | `~/.usage/pricing_cache.json`을 삭제하거나 `USAGE_DEBUG=1`을 확인하세요 |
-| Antigravity 카드가 표시되지 않음 | Antigravity CLI가 설치되지 않았거나 로그인되지 않음 | Antigravity CLI를 설치하고 로그인하세요. 백그라운드 할당량 조회가 성공하면 카드가 자동으로 나타납니다 |
+| Antigravity 카드가 표시되지 않음 | 데스크톱 앱이 꺼져 있고 CLI를 사용할 수 없음 | Antigravity 데스크톱 앱을 켜 두거나 CLI를 설치하고 로그인하세요 |
 
 ## 개인정보 보호와 데이터 소스
 
 - **로컬 로그:** Claude Code, Codex, Grok CLI, Muse Code 토큰과 비용 수치는 컴퓨터의 로컬 로그 파일에서 읽습니다. 그 내용은 절대 업로드되지 않습니다.
 - **Claude Desktop:** Claude Code CLI나 상태 줄이 없어도 Claude 데스크톱을 열어 두면 `usage`가 로컬 플랜 사용 기록을 읽습니다. 쿠키, 로그인 토큰, API 호출이 필요하지 않습니다. 재설정 시간은 로컬 캐시에서 확인될 때만 표시되며 결코 추정하지 않습니다.
-- **Antigravity**는 실제로 사용하는 경우에만 네트워크 연결이 필요합니다: 할당량은 먼저 `agy -p /usage`(모델 호출 없음)로 Antigravity CLI에서 가져오고, 실패할 때만 Antigravity CLI가 로그인 후 저장한 OAuth 자격 증명으로 Google의 공식 할당량 엔드포인트에 조회해 가져옵니다——CLI 버전에 따라 macOS 키체인, Windows 자격 증명 관리자, 또는 로컬 token 파일에서 읽습니다. `usage`는 그 자격 증명을 다시 쓰지 않으며, 갱신된 access token도 메모리에만 보관합니다. 이 호출 자체는 할당량 메타데이터를 읽습니다.
+- **Antigravity**는 실제로 사용하는 경우에만 네트워크 연결이 필요합니다. 할당량은 먼저 `agy -p /usage`로 조회합니다. 이 명령은 모델을 호출하지 않습니다. CLI를 사용할 수 없거나 조회에 실패하면 usage는 실행 중인 Antigravity 데스크톱 앱에 요청합니다. 이때 이 컴퓨터의 `127.0.0.1`에만 연결합니다. 이 방법도 실패하면 CLI가 로그인할 때 저장한 OAuth 자격 증명으로 Google의 공식 할당량 엔드포인트에 연결합니다. CLI 버전에 따라 macOS 키체인, Windows 자격 증명 관리자 또는 로컬 token 파일에서 자격 증명을 읽습니다. `usage`는 그 자격 증명을 다시 쓰지 않으며, 갱신된 access token도 메모리에만 보관합니다. 이 호출 자체는 할당량 메타데이터를 읽습니다.
 - **Muse 할당량:** Muse는 로컬에 할당량 파일을 저장하지 않습니다. `usage`는 먼저 모델을 호출하지 않는 `muse usage --json`(Muse 1.4.13부터 지원)을 실행해 반환된 할당량을 `~/.usage/muse_quota.json`에 저장합니다. 읽을 수 없을 때만 빈 폴더에서 `--no-session-log`와 함께 Muse 자체 로그인으로 `muse exec`를 실행하며, 이때 Muse에 연결해 작은 모델 호출을 수행하므로 Muse 할당량을 조금 사용합니다. Muse가 설치되어 있고 대화가 있으면 첫 스냅샷을 가져옵니다. 스냅샷이 5분을 넘으면 최대 5분에 한 번 `muse usage --json`을 다시 실행합니다. `muse exec`로 대체하는 것은 스냅샷이 30분을 넘었고 더 새로운 Muse 대화가 있을 때뿐입니다. `muse exec`가 실패한 뒤에는 최소 30분을 기다리고 새로운 Muse 사용이 있어야 다시 시도합니다. `muse usage --json`이 계정에 구독 할당량이 없다고 알리면 `usage`는 스냅샷을 삭제하고 카드가 사라집니다. ‘섹션 숨기기’에서 Muse 카드를 숨길 수 있습니다.
 - **Codex 사용량 리셋:** Codex CLI가 설치되어 있으면 `usage`는 최대 30분마다 `codex app-server`를 실행해 사용량 리셋을 조회합니다(`account/rateLimits/read`). 값은 Codex CLI가 사용자의 Codex 계정에서 가져옵니다. 모델을 호출하지 않으며 할당량도 쓰지 않습니다. 결과는 `~/.usage/codex_reset_credits.json`에 저장됩니다.
 - **기타 백그라운드 네트워크 활동:** 장애를 알리기 위한 Claude와 Codex의 공개 상태 페이지, 비용 추정을 위한 공개 모델 가격표(오프라인에서는 내장 가격 사용), 그리고 가끔 GitHub에서 새 버전을 확인하는 작업입니다.

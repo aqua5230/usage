@@ -12,7 +12,13 @@ from typing import Any
 
 from adapters.rate_limits import load_rate_limits as load_claude_rate_limits
 from adapters.types import RateLimits
-from loaders import agy_quota_probe, codex_loader, grok_quota_probe, muse_quota_probe
+from loaders import (
+    agy_desktop_quota,
+    agy_quota_probe,
+    codex_loader,
+    grok_quota_probe,
+    muse_quota_probe,
+)
 from usage_common.time_utils import parse_optional_iso8601_utc
 
 
@@ -102,13 +108,19 @@ def _status_agent(
 
 def _status_antigravity(now: int) -> dict[str, Any]:
     if agy_quota_probe.not_signed_in() or agy_quota_probe.auth_expired():
-        return _status_agent(None, now, "not_signed_in")
+        reason = "no_data" if agy_desktop_quota.available() else "not_signed_in"
+        return _status_agent(None, now, reason)
     try:
         quota = agy_quota_probe._read_cache()
     except (OSError, UnicodeError, ValueError):
         return _status_agent(None, now, "error")
     if quota is None:
-        reason = "no_data" if agy_quota_probe._TOKEN_PATH.exists() else "not_signed_in"
+        source_available = (
+            agy_quota_probe._TOKEN_PATH.exists()
+            or agy_quota_probe.find_agy() is not None
+            or agy_desktop_quota.available()
+        )
+        reason = "no_data" if source_available else "not_signed_in"
         return _status_agent(None, now, reason)
     fetched_at = parse_optional_iso8601_utc(quota.fetched_at)
     if fetched_at is None:

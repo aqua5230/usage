@@ -4,11 +4,12 @@
 # Part of "usage". Free software licensed under the GNU Affero General Public
 # License v3.0 only; see the LICENSE file for full terms and the warranty disclaimer.
 
-"""Fetch Antigravity quota from the Antigravity CLI, or the official Cloud Code quota API.
+"""Fetch Antigravity quota from the CLI, desktop app, or Cloud Code quota API.
 
 First runs ``agy usage --json`` (``agy -p /usage --output-format json`` before agy
-1.5.22), which returns every quota group as JSON without a model call. When that
-fails, reads the OAuth token that the Antigravity CLI stores in the platform
+1.5.22), which returns every quota group as JSON without a model call. If that
+fails, queries the running desktop app's local quota service. The final fallback
+reads the OAuth token that the Antigravity CLI stores in the platform
 credential store (with its legacy token file as fallback), refreshes it through
 Google's token endpoint when stale, then POSTs the internal
 ``retrieveUserQuotaSummary`` endpoint for the quota summary.
@@ -39,6 +40,7 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from loaders import agy_desktop_quota
 from loaders.cache_quarantine import quarantine
 from usage_common.cli_lookup import resolve_cli
 from usage_common.network import google_auth_reachable
@@ -279,11 +281,15 @@ def _record_login_status(timeout: float) -> None:
 
 
 def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
-    """Fetch the quota from the Antigravity CLI, else the Cloud Code API; None on failure."""
+    """Try the Antigravity CLI, desktop app, then the Cloud Code API."""
     if timeout_seconds <= 0:
         return None
     result = _probe_via_cli(timeout_seconds)
     if result is not None:
+        _clear_auth_markers()
+        return result
+    desktop_groups = _extract_groups(agy_desktop_quota.fetch_quota(timeout_seconds))
+    if desktop_groups and (result := _build_result(desktop_groups)) is not None:
         _clear_auth_markers()
         return result
     access_token, account = _resolve_access_token(timeout_seconds)
@@ -311,7 +317,7 @@ def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
 
 
 def _probe_via_cli(timeout: float) -> AgyQuotaResult | None:
-    """Read ``agy usage`` JSON, the only source that reports the Gemini weekly window.
+    """Read all quota windows from ``agy usage`` JSON.
 
     Neither ``agy usage`` nor the older ``agy -p /usage`` makes a model call, and the
     subcommand skips the folder-trust prompt. ``--log-file`` reuses one file instead of
