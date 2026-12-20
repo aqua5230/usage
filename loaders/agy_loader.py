@@ -46,6 +46,7 @@ def session_dirs() -> tuple[Path, ...]:
             dirs.append(directory)
     return tuple(dirs)
 
+
 # Must comfortably exceed a real user's total *.db conversation count. A cap
 # below that count evicts databases parsed during the prior refresh, causing a
 # permanent full SQLite/protobuf reparse on every load (LRU thrashing).

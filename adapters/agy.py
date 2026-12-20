@@ -31,7 +31,9 @@ _PROJECT_NAME = "Antigravity"
 def detect() -> AgentInfo | None:
     existing = [directory for directory in shared_agy_loader.session_dirs() if directory.is_dir()]
     if existing:
-        chosen = next((directory for directory in existing if any(directory.glob("*.db"))), existing[0])
+        chosen = next(
+            (directory for directory in existing if any(directory.glob("*.db"))), existing[0]
+        )
         return AgentInfo(
             id="antigravity",
             name=t("agy_name"),
