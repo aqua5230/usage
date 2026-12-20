@@ -52,6 +52,12 @@ from loaders.codex_fork_replay import (
     _token_usage_events_after_embedded_parent,
 )
 from loaders.codex_paths import codex_home
+from loaders.codex_session_logs import (
+    is_compressed_session_log,
+    open_session_log,
+    preferred_session_logs,
+    session_log_paths,
+)
 from loaders.disk_cache_lifecycle import (
     flush_caches_if_due,
     needs_cache_seed,
@@ -172,7 +178,7 @@ def _sqlite_file_fingerprint(path: Path) -> _SqliteFileFingerprint:
 
 # Disk cache for JSONL parsing results. Schema version must be bumped when the
 # serialization format or parsing logic changes incompatibly.
-_CODEX_JSONL_CACHE_SCHEMA = 7
+_CODEX_JSONL_CACHE_SCHEMA = 8
 JSONL_CACHE_PATH = Path(os.path.expanduser("~/.usage/codex_jsonl_cache.json"))
 
 # Module-level flag to ensure seed loading happens exactly once.
@@ -330,11 +336,11 @@ def _load_jsonl_entries(
         roots = [root for root in _session_roots(sessions_dir) if root.is_dir()]
         if not roots:
             return []
-        jsonl_path_list = [path for root in roots for path in root.rglob("*.jsonl")]
-    else:
-        jsonl_path_list = list(jsonl_paths)
-        if not jsonl_path_list:
-            return []
+        jsonl_paths = (path for root in roots for path in session_log_paths(root))
+    candidates = list(jsonl_paths)
+    jsonl_path_list = preferred_session_logs(candidates)
+    if not jsonl_path_list:
+        return []
 
     _jsonl_cache_maxsize = max(_jsonl_cache_maxsize, 2 * len(jsonl_path_list))
 
@@ -350,15 +356,52 @@ def _load_jsonl_entries(
     _prune_missing_cache_paths(_file_info_cache, path_set)
     _prune_missing_cache_paths(_fork_replay_cache, path_set)
 
+    entries = _collect_session_entries(jsonl_path_list, models, cutoff)
+    # Codex can replace a log between discovery and opening it. Retry once
+    # with any replacements, rebuilding the parent lookup for forks as well.
+    vanished_plain = {
+        path for path in jsonl_path_list if path.suffix == ".jsonl" and not path.exists()
+    }
+    if vanished_plain:
+        remaining = [path for path in candidates if path not in vanished_plain]
+        for path in vanished_plain:
+            compressed = path.with_name(path.name + ".zst")
+            if compressed.is_file():
+                remaining.append(compressed)
+            _jsonl_cache.pop(path, None)
+            _file_info_cache.pop(path, None)
+            _fork_replay_cache.pop(path, None)
+        entries = _collect_session_entries(preferred_session_logs(remaining), models, cutoff)
+
+    # Flush to disk if any file was newly parsed or re-parsed (content changed)
+    if {str(p): (e.mtime, e.size) for p, e in _jsonl_cache.items()} != jsonl_snapshot or {
+        str(p): (v[0], v[1]) for p, v in _file_info_cache.items()
+    } != file_info_snapshot:
+        _disk_cache_dirty = True
+        _flush_caches_to_disk()
+    elif _disk_cache_dirty:
+        _flush_caches_to_disk()
+
+    if not per_turn_models:
+        # The adapter retains its session-wide model policy without mutating parse caches.
+        return [
+            replace(entry, model=models.get(entry.session_id, entry.model)) for entry in entries
+        ]
+    return entries
+
+
+def _collect_session_entries(
+    paths: list[Path], models: dict[str, str], cutoff: datetime | None
+) -> list[UsageEntry]:
     entries_by_session: dict[str, list[UsageEntry]] = {}
     cutoff_ts = cutoff.timestamp() if cutoff else None
-    file_info = {path: _read_session_file_info(path) for path in jsonl_path_list}
+    file_info = {path: _read_session_file_info(path) for path in paths}
     paths_by_session: dict[str, list[Path]] = {}
     for path, info in file_info.items():
         if info.session_id:
             paths_by_session.setdefault(info.session_id, []).append(path)
 
-    for jsonl_path in jsonl_path_list:
+    for jsonl_path in paths:
         if cutoff_ts is not None:
             try:
                 if jsonl_path.stat().st_mtime < cutoff_ts:
@@ -386,24 +429,7 @@ def _load_jsonl_entries(
         if existing is None or _is_better_session_log(parsed, existing):
             entries_by_session[parsed[0].session_id] = parsed
 
-    # Flush to disk if any file was newly parsed or re-parsed (content changed)
-    if {str(p): (e.mtime, e.size) for p, e in _jsonl_cache.items()} != jsonl_snapshot or {
-        str(p): (v[0], v[1]) for p, v in _file_info_cache.items()
-    } != file_info_snapshot:
-        _disk_cache_dirty = True
-        _flush_caches_to_disk()
-    elif _disk_cache_dirty:
-        _flush_caches_to_disk()
-
-    entries = [
-        entry for session_entries in entries_by_session.values() for entry in session_entries
-    ]
-    if not per_turn_models:
-        # The adapter retains its session-wide model policy without mutating parse caches.
-        return [
-            replace(entry, model=models.get(entry.session_id, entry.model)) for entry in entries
-        ]
-    return entries
+    return [entry for session_entries in entries_by_session.values() for entry in session_entries]
 
 
 def _is_better_session_log(candidate: list[UsageEntry], existing: list[UsageEntry]) -> bool:
@@ -420,7 +446,7 @@ def _session_total_tokens(entries: list[UsageEntry]) -> int:
 
 def _read_session_file_info_uncached(path: Path) -> _SessionFileInfo:
     try:
-        with path.open("rb") as file:
+        with open_session_log(path) as file:
             while True:
                 raw_line, too_long = read_bounded_jsonl_line(file)
                 if too_long:
@@ -1100,18 +1126,21 @@ def _recent_jsonl_files(
     jsonl_candidates: Iterable[tuple[Path, float]] | None = None,
 ) -> list[Path]:
     if jsonl_candidates is not None:
+        candidate_mtimes = dict(jsonl_candidates)
         visible_candidates = [
-            (mtime, path) for path, mtime in jsonl_candidates if _is_visible_jsonl(path)
+            (candidate_mtimes[path], path)
+            for path in preferred_session_logs(candidate_mtimes)
+            if _is_visible_jsonl(path)
         ]
         visible_candidates.sort(key=lambda item: item[0], reverse=True)
         return [path for _, path in visible_candidates[:_RECENT_JSONL_SCAN_LIMIT]]
     try:
-        paths = [
+        paths = preferred_session_logs(
             path
             for root in _session_roots(SESSIONS_DIR)
-            for path in root.rglob("*.jsonl")
+            for path in session_log_paths(root)
             if _is_visible_jsonl(path)
-        ]
+        )
     except OSError:
         return []
     return _sort_recent_jsonl_files(paths)
@@ -1150,7 +1179,7 @@ def _extract_rate_limits_and_rejection(
     last_general_rate_limits: tuple[dict[str, Any], str] | None = None
     rejections: dict[str, _RateLimitRejection] = {}
     try:
-        with path.open("rb") as file:
+        with open_session_log(path) as file:
             while True:
                 raw_line, too_long = read_bounded_jsonl_line(file)
                 if too_long:
@@ -1439,7 +1468,10 @@ def _refresh_linear_jsonl_cache(
 ) -> _JsonlCacheEntry | None:
     prefix_hasher = (
         _confirmed_prefix_hasher(path, cached)
-        if cached is not None and st.st_size >= cached.confirmed_offset and st.st_size > cached.size
+        if cached is not None
+        and not is_compressed_session_log(path)
+        and st.st_size >= cached.confirmed_offset
+        and st.st_size > cached.size
         else None
     )
     if prefix_hasher is not None:
@@ -1476,7 +1508,7 @@ def _refresh_linear_jsonl_cache(
     state = _JsonlParseState()
     digest = hashlib.blake2b(digest_size=16)
     try:
-        with path.open("rb") as file:
+        with open_session_log(path) as file:
             confirmed_offset = _parse_linear_jsonl_bytes(
                 file,
                 session_id=session_id,
@@ -1574,7 +1606,7 @@ def _parse_jsonl(
     previous_usage: _TokenUsage | None = None
     token_count_index = 0
     try:
-        with path.open("rb") as file:
+        with open_session_log(path) as file:
             line_number = 0
             while True:
                 raw_line, too_long = read_bounded_jsonl_line(file)

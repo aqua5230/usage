@@ -96,7 +96,7 @@ def test_history_source_tracker_skips_directory_io_when_unchanged(
     jsonl_calls = 0
     stat_calls = 0
 
-    def count_jsonl(_root: Path) -> tuple[Path, ...]:
+    def count_jsonl(_root: Path, **_kwargs: bool) -> tuple[Path, ...]:
         nonlocal jsonl_calls
         jsonl_calls += 1
         return ()
@@ -227,6 +227,28 @@ def test_history_source_tracker_scans_every_time_without_fsevents(
     tracker.scan(now=1.0)
 
     assert calls == 2
+
+
+def test_history_source_tracker_detects_codex_compression(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    claude, sessions, archived = _patch_history_sources(monkeypatch, tmp_path)
+    plain = sessions / "session.jsonl"
+    compressed = sessions / "session.jsonl.zst"
+    archived_log = archived / "archived.jsonl.zst"
+    for path in (plain, archived_log, claude / "not-codec.jsonl.zst"):
+        path.touch()
+    tracker = menubar_state.HistorySourceTracker(incremental_enabled=True)
+    before = tracker.scan(now=0.0)
+    assert set(before.codex_paths) == {plain, archived_log}
+    assert before.claude_paths == ()
+
+    plain.rename(compressed)
+    tracker.record_changes({plain, compressed}, needs_full_scan=False)
+    after = tracker.scan(now=1.0)
+    assert set(after.codex_paths) == {compressed, archived_log}
+    assert {path for path, _ in after.codex_rate_limit_candidates} == {compressed, archived_log}
+    assert before.fingerprint != after.fingerprint
 
 
 @pytest.mark.parametrize(

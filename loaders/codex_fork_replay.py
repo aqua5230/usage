@@ -25,6 +25,8 @@ from loaders.codex_events import (
     _token_usage_from_payload,
     _TokenUsage,
 )
+from loaders.codex_session_logs import open_session_log
+from loaders.jsonl_limits import read_bounded_jsonl_line
 
 _ReplayCacheKey = tuple[str, float, int, int] | None
 _ReplayLookupKey = tuple[float, int, tuple[tuple[str, float, int], ...]]
@@ -56,9 +58,16 @@ def _token_usage_events_after_embedded_parent(
     root_seen = False
     events: list[tuple[int, _TokenUsage]] = []
     try:
-        with path.open(encoding="utf-8") as file:
-            for line_number, line in enumerate(file, start=1):
-                data = _load_json_line(line)
+        with open_session_log(path) as file:
+            line_number = 0
+            while True:
+                line, too_long = read_bounded_jsonl_line(file)
+                if not line and not too_long:
+                    break
+                line_number += 1
+                if too_long:
+                    continue
+                data = _load_json_line(line.decode("utf-8"))
                 if data is None:
                     continue
                 if data.get("type") == "session_meta":
@@ -79,9 +88,14 @@ def _token_usage_events_after_embedded_parent(
 def _raw_token_usage_sequence(path: Path) -> list[_TokenUsage]:
     usage_events: list[_TokenUsage] = []
     try:
-        with path.open(encoding="utf-8") as file:
-            for line in file:
-                data = _load_json_line(line)
+        with open_session_log(path) as file:
+            while True:
+                line, too_long = read_bounded_jsonl_line(file)
+                if too_long:
+                    continue
+                if not line:
+                    break
+                data = _load_json_line(line.decode("utf-8"))
                 if data is None:
                     continue
                 usage = _token_usage_from_event(data)

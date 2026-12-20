@@ -22,6 +22,7 @@ from loaders import agy_loader, codex_loader, grok_loader, muse_loader
 from loaders.claude_paths import claude_config_dirs
 from loaders.claude_usage import PollOutcome, PollState
 from loaders.codex_paths import codex_home
+from loaders.codex_session_logs import is_compressed_session_log, session_log_paths
 from loaders.history_loader import UsageEntry, load_entries
 from menubar.prefs import _hide_claude_enabled, _hide_codex_enabled, _quota_card_order
 from quota.burn_rate import (
@@ -296,11 +297,11 @@ def history_cache_needs_reload(
     return not has_cached_result or previous_fingerprint != current_fingerprint
 
 
-def _jsonl_paths(root: Path) -> tuple[Path, ...]:
+def _jsonl_paths(root: Path, *, codex: bool) -> tuple[Path, ...]:
     if not root.exists():
         return ()
     try:
-        return tuple(root.rglob("*.jsonl"))
+        return tuple(session_log_paths(root) if codex else root.rglob("*.jsonl"))
     except OSError:
         return ()
 
@@ -335,8 +336,10 @@ def _stat_index_entry(path: Path) -> tuple[int, int] | None:
 
 def _build_history_source_index(now: float) -> HistorySourceIndex:
     file_stats: dict[Path, tuple[int, int]] = {}
-    for root in _history_directory_sources():
-        for path in _jsonl_paths(root):
+    *claude_roots, sessions_root, archived_root = _history_directory_sources()
+    codex_roots = (sessions_root, archived_root)
+    for root in (*claude_roots, *codex_roots):
+        for path in _jsonl_paths(root, codex=root in codex_roots):
             entry = _stat_index_entry(path)
             if entry is not None:
                 file_stats[path] = entry
@@ -352,7 +355,9 @@ def _is_indexed_history_path(
 ) -> bool:
     if path in file_sources:
         return True
-    if path.suffix != ".jsonl":
+    if is_compressed_session_log(path):
+        directory_sources = directory_sources[-2:]
+    elif path.suffix != ".jsonl":
         return False
     return any(path == root or root in path.parents for root in directory_sources)
 
@@ -414,7 +419,7 @@ def _history_scan_from_index(index: HistorySourceIndex) -> HistorySourceScan:
     codex_paths = tuple(
         path
         for path in index.file_stats
-        if path.suffix == ".jsonl"
+        if (path.suffix == ".jsonl" or is_compressed_session_log(path))
         and any(
             path.parts[: len(root_parts[root])] == root_parts[root]
             for root in (sessions_root, archived_root)

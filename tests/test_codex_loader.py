@@ -16,8 +16,15 @@ from typing import Any, Self
 from unittest.mock import Mock
 
 import pytest
+import zstandard
 
-from loaders import cache_quarantine, codex_disk_cache, codex_loader, disk_cache_common
+from loaders import (
+    cache_quarantine,
+    codex_disk_cache,
+    codex_loader,
+    codex_session_logs,
+    disk_cache_common,
+)
 from loaders.history_loader import UsageEntry
 from tests.helpers import write_codex_session as _write_session
 from tests.helpers import (
@@ -79,6 +86,132 @@ def _rate_limits() -> dict[str, Any]:
         "primary": {"used_percent": 30, "resets_at": 9_999_999_999},
         "secondary": {"used_percent": 60, "resets_at": 9_999_999_999},
     }  # noqa: E501
+
+
+def _compress_session(path: Path) -> Path:
+    compressed = path.with_name(path.name + ".zst")
+    compressed.write_bytes(
+        zstandard.ZstdCompressor(write_checksum=True).compress(path.read_bytes())
+    )
+    return compressed
+
+
+def test_compressed_codex_archive_loads_usage_and_rate_limits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain = codex_loader.ARCHIVED_SESSIONS_DIR / "archive.jsonl"
+    now = datetime.now(UTC)
+    _write_session(
+        plain,
+        session_id="archive",
+        timestamp=now.isoformat(),
+        usage={"input_tokens": 99, "output_tokens": 12},
+        rate_limits=_rate_limits(),
+    )
+    compressed = _compress_session(plain)
+    plain.unlink()
+
+    entries = codex_loader.load_entries(hours_back=1)
+    assert [(entry.session_id, entry.input_tokens, entry.output_tokens) for entry in entries] == [
+        ("archive", 99, 12)
+    ]
+    assert codex_loader.load_entries(jsonl_paths=[compressed]) == entries
+    limits = codex_loader.load_rate_limits()
+    assert limits is not None and limits.five_hour_pct == 30
+    limits = codex_loader.load_rate_limits(
+        jsonl_candidates=[(compressed, compressed.stat().st_mtime)]
+    )
+    assert limits is not None and limits.five_hour_pct == 30
+    codex_loader._jsonl_cache.clear()
+    codex_loader._file_info_cache.clear()
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    monkeypatch.setattr(
+        codex_loader, "open_session_log", lambda _: pytest.fail("expected a disk cache hit")
+    )
+    assert codex_loader.load_entries() == entries
+
+
+@pytest.mark.parametrize("in_archive", [False, True])
+def test_codex_prefers_plain_session_over_newer_compressed_copy(in_archive: bool) -> None:
+    plain = codex_loader.SESSIONS_DIR / "same.jsonl"
+    now = datetime.now(UTC)
+    _write_session(
+        plain,
+        session_id="same",
+        timestamp=now.isoformat(),
+        usage={"input_tokens": 999},
+        rate_limits={**_rate_limits(), "primary": {"used_percent": 90}},
+    )
+    compressed = _compress_session(plain)
+    if in_archive:
+        codex_loader.ARCHIVED_SESSIONS_DIR.mkdir()
+        compressed = compressed.rename(codex_loader.ARCHIVED_SESSIONS_DIR / compressed.name)
+    _write_session(
+        plain,
+        session_id="same",
+        timestamp=(now - timedelta(minutes=1)).isoformat(),
+        usage={"input_tokens": 50},
+        rate_limits=_rate_limits(),
+        mtime=now.timestamp() - 60,
+    )
+
+    entries = codex_loader.load_entries()
+    assert [entry.input_tokens for entry in entries] == [50]
+    assert codex_loader.load_entries(jsonl_paths=[compressed, plain]) == entries
+    limits = codex_loader.load_rate_limits(
+        jsonl_candidates=[(compressed, compressed.stat().st_mtime), (plain, plain.stat().st_mtime)]
+    )
+    assert limits is not None and limits.five_hour_pct == 30
+
+
+def test_codex_replaces_plain_log_that_disappears_after_discovery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    plain = codex_loader.SESSIONS_DIR / "transition.jsonl"
+    _write_session(plain, session_id="transition", timestamp="2026-11-10T00:00:00Z")
+    expected = codex_loader.load_entries()
+    compressed = _compress_session(plain)
+    plain.unlink()
+
+    assert codex_loader.load_entries(jsonl_paths=[plain]) == expected
+    assert plain not in codex_loader._jsonl_cache
+    assert compressed in codex_loader._jsonl_cache
+
+
+def test_codex_without_zstandard_skips_compressed_logs_and_warns_once(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    plain = codex_loader.SESSIONS_DIR / "active.jsonl"
+    old = codex_loader.SESSIONS_DIR / "old.jsonl"
+    _write_session(plain, session_id="active", timestamp="2026-11-10T00:00:00Z")
+    _write_session(old, session_id="old", timestamp="2026-11-09T00:00:00Z")
+    _compress_session(old)
+    old.unlink()
+    assert len(codex_loader.load_entries()) == 2
+
+    monkeypatch.setitem(sys.modules, "zstandard", None)
+    codex_session_logs._zstandard.cache_clear()
+    try:
+        assert [entry.session_id for entry in codex_loader.load_entries()] == ["active"]
+        assert [entry.session_id for entry in codex_loader.load_entries()] == ["active"]
+        assert sum("zstandard is unavailable" in record.message for record in caplog.records) == 1
+    finally:
+        codex_session_logs._zstandard.cache_clear()
+
+
+def test_bad_compressed_codex_session_does_not_hide_other_usage() -> None:
+    good = codex_loader.SESSIONS_DIR / "good.jsonl"
+    bad = codex_loader.SESSIONS_DIR / "bad.jsonl"
+    _write_session(good, session_id="good", timestamp="2026-11-10T00:00:00Z")
+    _write_session(bad, session_id="bad", timestamp="2026-11-09T00:00:00Z")
+    _compress_session(good)
+    broken = _compress_session(bad)
+    raw = broken.read_bytes()
+    broken.write_bytes(raw[:-1] + bytes([raw[-1] ^ 1]))
+    good.unlink()
+    bad.unlink()
+
+    assert [entry.session_id for entry in codex_loader.load_entries()] == ["good"]
 
 
 def _write_session_with_usage_events(
@@ -164,6 +297,35 @@ def _write_fork_session(
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+
+
+def test_compressing_codex_fork_and_parent_preserves_usage() -> None:
+    parent = codex_loader.ARCHIVED_SESSIONS_DIR / "parent.jsonl"
+    child = codex_loader.SESSIONS_DIR / "child.jsonl"
+    earlier = "2026-11-10T00:00:00Z"
+    later = "2026-11-11T00:00:00Z"
+    parent_usage = {"input_tokens": 100, "output_tokens": 30}
+    _write_session_with_usage_events(parent, session_id="parent", events=[(earlier, parent_usage)])
+    _write_fork_session(
+        child,
+        session_id="child",
+        parent_session_id="parent",
+        timestamp=later,
+        replay_events=[parent_usage],
+        own_events=[(later, {"input_tokens": 60, "output_tokens": 8})],
+    )
+    expected = codex_loader.load_entries()
+    assert [(entry.session_id, entry.total_tokens) for entry in expected] == [
+        ("parent", 130),
+        ("child", 68),
+    ]
+
+    for path in (parent, child):
+        _compress_session(path)
+        assert codex_loader.load_entries() == expected
+        path.unlink()
+        assert codex_loader.load_entries() == expected
+        assert path not in codex_loader._jsonl_cache
 
 
 def test_load_entries_returns_empty_list_when_sessions_dir_missing(
@@ -3523,6 +3685,20 @@ def test_disk_cache_invalid_schema_fails_safely(
     assert len(codex_loader._jsonl_cache) == 0
     assert len(codex_loader._file_info_cache) == 0
     assert not cache_file.exists()
+
+
+def test_old_codex_cache_shard_is_not_quarantined(monkeypatch: pytest.MonkeyPatch) -> None:
+    shard = disk_cache_common._shard_path(codex_loader.JSONL_CACHE_PATH, 0)
+    shard.parent.mkdir(parents=True)
+    shard.write_text(json.dumps({"schema_version": 7, "files": {}}), encoding="utf-8")
+    quarantine = Mock()
+    monkeypatch.setattr(disk_cache_common, "quarantine", quarantine)
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+
+    codex_loader._seed_caches_from_disk()
+
+    quarantine.assert_not_called()
+    assert not codex_loader._jsonl_cache
 
 
 def test_disk_cache_corrupted_json_fails_safely(
