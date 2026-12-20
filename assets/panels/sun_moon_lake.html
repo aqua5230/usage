@@ -8,19 +8,18 @@
       --muse: #0082FB;
       color-scheme: dark;
       --bg: #0b242c;
-      --panel: rgba(2, 10, 14, 0.10);
+      --panel: transparent;
       --shade: rgba(2, 10, 14, 0.34);
       /* Subtitle-style halo: darkens the scene only around glyphs, so cards can stay clear. */
       --glyph-shade:
         0 0 2px rgba(2, 10, 14, 0.85),
         0 0 5px rgba(2, 10, 14, 0.70),
-        0 0 11px rgba(2, 10, 14, 0.60),
-        0 0 18px rgba(2, 10, 14, 0.45);
+        0 0 9px rgba(2, 10, 14, 0.55);
       --panel-border: rgba(214, 246, 242, 0.24);
       --line: rgba(214, 246, 242, 0.16);
       --text: #ffffff;
       --muted: rgba(248, 253, 252, 0.95);
-      --track: rgba(2, 10, 14, 0.38);
+      --track: rgba(2, 10, 14, 0.16);
       --button: rgba(6, 22, 28, 0.36);
       --button-border: rgba(255, 255, 255, 0.24);
       --button-hover: rgba(255, 255, 255, 0.20);
@@ -116,11 +115,7 @@
 
     .card {
       padding: 13px 15px 12px;
-      /* Shade the label and number columns; the empty middle shows the lake. */
-      background:
-        linear-gradient(90deg, var(--shade) 0%, transparent 34%),
-        linear-gradient(270deg, var(--shade) 0%, var(--shade) 20%, transparent 52%),
-        var(--panel);
+      background: var(--panel);
     }
 
     .card[data-card="projects"],
@@ -1141,7 +1136,8 @@
           var firstBottom = paddingTop * zoom + height;
           var gapLimit = firstBottom + gap * 0.9 * zoom;
           var horizon = Math.max(120.0 * zoom, firstBottom + 10.0 * zoom);
-          lakeWaterline = contentTop + Math.min(horizon, gapLimit, 260.0 * zoom);
+          // Sit the shore 55px lower so the island and pagoda clear the first card's text.
+          lakeWaterline = contentTop + Math.min(horizon, gapLimit, 260.0 * zoom) + 55.0 * zoom;
           break;
         }
       }
