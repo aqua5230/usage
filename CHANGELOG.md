@@ -7,20 +7,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.10] - 2026-12-20
+
 ### Added
-- **Quota bars show how far through the window you are.** A thin line on each bar marks the time elapsed in the 5-hour or weekly window, so a fill past the line means you are using quota faster than time is passing. No line is drawn when the reset time or window length is unknown.
-- **Antigravity quota with only the desktop app installed.** Without the agy CLI, the agy card had no quota. usage now asks the running Antigravity desktop app on your own computer (`127.0.0.1`) for the same windows `agy usage` shows, including the Gemini weekly window, without a model call. The card stays visible with the last reading while the app is closed.
-- **Development:** `scripts/check_upstream.py` reports `NEW` when a session folder of Claude Code, Codex or Antigravity holds files usage does not read, such as a new compressed format.
+- **Quota bars show how much of the window has passed.** A thin line marks the elapsed time. If the bar goes past the line, you are using quota faster than time is passing. There is no line when the reset time is unknown.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.35.10/docs/changelog/v0.35.10-time-marker.en.png" alt="A Claude Code card: the thin line on each quota bar marks elapsed time" width="560">
+- **The agy card shows quota with only the Antigravity desktop app.** You no longer need the agy CLI. usage reads the quota from the desktop app while it runs, and keeps the last reading after you close it.
+- **Antigravity desktop app conversations are counted.** Before, only agy CLI conversations showed up in reports. Thanks to Mynoush (#547).
+- **Beginner Mode explains failed commands.** When a command fails, a card above the prompt quotes the error, says what it means in one sentence, and lists up to three key English words. Press 0 to close it.
+- **Development:** `scripts/check_upstream.py` reports `NEW` when a session folder holds files usage does not read, such as a new compressed format.
 
 ### Removed
-- **The fixed 80% line on quota bars.** The bar already changes color at 80%.
+- **Quota bars no longer have a fixed 80% line.** The bar already changes color at 80%.
 
 ### Fixed
-- **Exact reset times from Claude Desktop on Windows with the new SQL cache.** usage now reads Chromium SQLite cache shards without changing them, restoring reset times from fresh responses after Desktop closes. Locked or corrupt shards are skipped, and the upstream check recognizes the new cache format.
-- **Claude Desktop quota on Windows after Desktop's data move.** Recent Claude Desktop versions keep their files in `%LOCALAPPDATA%\Claude-Data`, so usage could no longer find them and the Claude card stayed stale. usage now looks there too. Desktop only updates its quota while you use it, so readings up to 24 hours old now stay on the card, marked stale with their age, instead of disappearing after 2 hours. A 5-hour reading older than its window is hidden rather than shown as current. When Desktop is installed but nothing is readable, the log lists every place usage looked.
-- **Reports show Gemini Helium by its short name, and keep Hydrogen in one row.** Antigravity's new Gemini Helium model now reads "Helium 4" in the model table. Model IDs carrying two suffixes, such as `gemini-4-hydrogen-tiered-high`, were only partly normalized, so Hydrogen appeared twice with one row cut to `gemini-4-hydrog`; both suffixes are now removed.
-
-- **Codex sessions older than a week count again.** Since Codex 0.140, Codex compresses sessions older than about a week into `*.jsonl.zst` files, which usage did not read, so they dropped out of reports, the year view and the ledger. usage now reads them, so Codex totals for past months can be much higher than before. The first launch after updating rebuilds the saved data, which can take about a minute.
+- **Codex sessions older than about a week count again.** Codex 0.140 started compressing old sessions into `*.jsonl.zst`, and usage could not read them, so they were missing from reports, the year view and the ledger. Past months may now show much higher Codex totals. The first launch after updating takes about a minute to rebuild saved data.
+- **The Claude card updates again with Claude Desktop on Windows.** Recent Desktop versions moved their files to `%LOCALAPPDATA%\Claude-Data` and switched to a new cache format. usage now reads both, so the card and its reset times update again.
+- **Claude Desktop readings no longer disappear after 2 hours.** Desktop only updates its quota while you use it. Readings up to 24 hours old now stay on the card, marked with their age. A 5-hour reading older than 5 hours is hidden.
+- **Claude Desktop reset times show up more often.** usage used to ignore a cached quota response more than a minute older than Desktop's latest reading. It now uses one up to 2 hours old when the percentages match.
+- **Gemini Helium shows a short name and a cost.** Reports list it as "Helium 4" with an estimated cost. Claude Opus 4.6 thinking in Antigravity is priced too.
+- **Hydrogen no longer appears twice in reports.** Model IDs such as `gemini-4-hydrogen-tiered-high` left a second row cut off as `gemini-4-hydrog`.
 
 ## [0.35.9] - 2026-12-15
 

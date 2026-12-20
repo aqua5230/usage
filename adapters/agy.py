@@ -23,7 +23,21 @@ _MODEL_ALIASES = {
     "gemini-3-pro-high": "gemini-3-pro",
     "gemini-3-pro-low": "gemini-3-pro",
 }
-_AGY_SUFFIXES = frozenset({"n", "s", "trial", "tiered", "low", "medium", "high", "xhigh"})
+_AGY_SUFFIXES = frozenset(
+    {
+        "n",
+        "s",
+        "trial",
+        "tiered",
+        "control",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "thinking",
+    }
+)
 
 _PROJECT_NAME = "Antigravity"
 
@@ -75,4 +89,4 @@ def _normalize_model(model: str) -> str:
     while sep and stem and tail.lower() in _AGY_SUFFIXES:
         model = stem
         stem, sep, tail = model.rpartition("-")
-    return model
+    return _MODEL_ALIASES.get(model.lower(), model)

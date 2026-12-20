@@ -154,10 +154,18 @@ def test_normalize_model_strips_agy_suffixes() -> None:
         "claude-sonnet-5-5-medium": "claude-sonnet-5-5",
         "claude-sonnet-5-5-low": "claude-sonnet-5-5",
         "claude-opus-5-5-high": "claude-opus-5-5",
+        "claude-opus-4-6-thinking": "claude-opus-4-6",
+        "gemini-4-neon-xhigh-control": "gemini-4-neon",
+        "gemini-4-helium-control-minimal": "gemini-4-helium",
         "gpt-oss-120b-medium": "gpt-oss-120b",
     }
 
     assert {model: agy._normalize_model(model) for model in expected} == expected
+
+
+def test_normalize_model_applies_aliases_after_stripping_suffixes() -> None:
+    assert agy._normalize_model("gemini-3-flash-thinking") == "gemini-3-flash-preview"
+    assert agy._normalize_model("gemini-3-flash-a-thinking") == "gemini-3-flash-preview"
 
 
 def test_normalize_model_strips_only_known_trailing_segments() -> None:

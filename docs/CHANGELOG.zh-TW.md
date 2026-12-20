@@ -6,20 +6,25 @@
 
 ## [Unreleased]
 
+## [0.35.10] - 2026-12-20
+
 ### 新增
-- **額度條上看得到時間走到哪。** 每條上多一條細線，標出 5 小時或本週已經過了多少；長條超過這條線，代表額度花得比時間快。查不到重設時間或週期長度時不畫線。
-- **只裝 Antigravity 桌面版也看得到額度。** 沒裝 agy CLI 時，agy 卡片原本沒有額度。現在 usage 會向你電腦上（`127.0.0.1`）正在執行的 Antigravity 桌面版詢問，拿到跟 `agy usage` 一樣的額度，包括 Gemini 週額度，不會呼叫模型。桌面版關掉時，卡片保留上次讀到的數字。
-- **開發：** Claude Code、Codex 或 Antigravity 的對話資料夾裡出現 usage 不會讀的檔案（例如新的壓縮格式）時，`scripts/check_upstream.py` 會回報 `NEW`。
+- **額度條看得出週期過了多少。** 條上多一條細線，標出已經過去的時間。長條超過這條線，就是額度用得比時間快。不知道重設時間時不畫線。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.35.10/docs/changelog/v0.35.10-time-marker.png" alt="Claude Code 卡片：額度條上的細線標出已經過去的時間" width="560">
+- **只裝 Antigravity 桌面版，agy 卡片也有額度。** 不用再裝 agy CLI。桌面版開著時 usage 會向它讀額度，關掉後卡片留著上次的數字。
+- **Antigravity 桌面版的對話也算進用量。** 以前報表只算 agy CLI 的對話。感謝 Mynoush（#547）。
+- **新手模式會解釋失敗的指令。** 指令失敗時，輸入框上方會出現一張卡片：原本的錯誤句子、一句白話意思，加上最多 3 個關鍵英文單字。按 0 收起。
+- **開發：** 對話資料夾裡出現 usage 不讀的檔案（例如新的壓縮格式）時，`scripts/check_upstream.py` 會回報 `NEW`。
 
 ### 移除
-- **額度條上固定的 80% 線。** 超過 80% 時長條本來就會變色。
+- **額度條不再有固定的 80% 線。** 超過 80% 長條本來就會變色。
 
 ### 修正
-- **Windows Claude 桌面版換用 SQL 快取後的精確重設時間。** usage 現在能唯讀讀取 Chromium 的 SQLite 快取分片，桌面版關閉後可從兩小時內的回應取得重設時間。鎖定或損壞的分片會略過，上游檢查也能辨識新格式。
-- **Windows 上 Claude 桌面版搬資料夾後的額度。** 新版 Claude 桌面版把檔案改放在 `%LOCALAPPDATA%\Claude-Data`，usage 找不到，Claude 卡片停在舊數字。現在也會去那裡找。桌面版只在你使用時才更新額度，所以 24 小時內的數字會留在卡片上，標示過期與更新時間，不再超過 2 小時就消失。超過 5 小時的 5 小時額度不再當成目前的數字顯示。桌面版有安裝卻什麼都讀不到時，log 會列出找過的所有位置。
-- **報表以短名稱顯示 Gemini Helium，Hydrogen 不再拆成兩列。** Antigravity 新出的 Gemini Helium 在模型表顯示為「Helium 4」。帶兩層尾碼的模型 ID（例如 `gemini-4-hydrogen-tiered-high`）原本只剝掉一層，Hydrogen 會出現兩列、其中一列被截成 `gemini-4-hydrog`；現在兩層都會剝掉。
-
-- **Codex 一週以前的對話重新算進來。** Codex 0.140 起會把大約一週以前的對話壓縮成 `*.jsonl.zst`，usage 原本不讀這種檔，所以它們從報表、年度回顧和帳本裡消失了。現在會讀，過去幾個月的 Codex 用量因此可能比以前多很多。更新後第一次打開會重算存下的資料，大約要 1 分鐘。
+- **一週以前的 Codex 對話重新算進來。** Codex 0.140 起會把舊對話壓縮成 `*.jsonl.zst`，usage 讀不到，報表、年度回顧和帳本都少了這些對話。現在過去幾個月的 Codex 用量可能會變多很多。更新後第一次打開要花大約 1 分鐘重算。
+- **Windows 上用 Claude 桌面版，Claude 卡片恢復更新。** 新版桌面版把檔案搬到 `%LOCALAPPDATA%\Claude-Data`，快取也換了格式。現在兩個都讀得到，卡片和重設時間會照常更新。
+- **Claude 桌面版的數字不再 2 小時就消失。** 桌面版只在你使用時更新額度。現在 24 小時內的數字都會留在卡片上，標出是多久前的。超過 5 小時的 5 小時額度不顯示。
+- **Claude 桌面版更常顯示重設時間。** 以前桌面版快取的額度回應只要比最新紀錄早超過 1 分鐘，usage 就不用。現在 2 小時內、百分比對得上就會用。
+- **Gemini Helium 有短名稱，也算得出費用。** 報表顯示為「Helium 4」並附估算費用。Antigravity 裡的 Claude Opus 4.6 thinking 也有價格了。
+- **報表裡的 Hydrogen 不再出現兩列。** `gemini-4-hydrogen-tiered-high` 這類模型 ID 以前會多出一列被截成 `gemini-4-hydrog`。
 
 ## [0.35.9] - 2026-12-15
 

@@ -54,6 +54,8 @@ PROVIDER_PREFIXES = (
 DATE_SUFFIX_RE = re.compile(r"-(?:\d{8}|\d{4}-\d{2}-\d{2})$")
 # Bedrock appends its own model version, e.g. claude-sonnet-4-5-20250929-v1:0.
 BEDROCK_VERSION_SUFFIX_RE = re.compile(r"-v\d+:\d+$")
+# Model IDs whose LiteLLM key uses a different name; tried only when no direct key exists.
+MODEL_KEY_ALIASES = {"gemini-4-helium": "gemini/gemini-helium"}
 
 PricingTable = dict[str, dict[str, float]]
 PricingSource = Literal["cache", "stale", "fetched", "fallback"]
@@ -397,6 +399,10 @@ def _resolve_model_key(model: str, pricing: PricingTable) -> str | None:
         gemini_key = f"gemini/{normalized}"
         if gemini_key in pricing:
             return gemini_key
+
+    alias = MODEL_KEY_ALIASES.get(normalized)
+    if alias is not None and alias in pricing:
+        return alias
 
     dated_matches = [key for key in pricing if DATE_SUFFIX_RE.sub("", key) == normalized]
     if dated_matches:
