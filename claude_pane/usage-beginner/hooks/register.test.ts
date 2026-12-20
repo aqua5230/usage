@@ -299,6 +299,8 @@ test('commands that failed are marked so Haiku does not report them as done', as
   await settle()
   expect(calls).toHaveLength(1)
   expect(calls[0]!.prompt).toContain('[failed] rm /test/missing.log\nrm /test/old.log')
+  expect(calls[0]!.prompt).toContain('<errors>\nNo such file\n</errors>')
+  expect(calls[0]!.system).toContain('Omit words.')
 })
 
 test('a new conversation draws the day\'s quiz once and grades the answer', async ($, on) => {
