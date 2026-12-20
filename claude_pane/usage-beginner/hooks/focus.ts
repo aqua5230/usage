@@ -4,7 +4,8 @@ import { languageName, MAX_CANDIDATES, parseTerms } from './glossary'
 
 type EditResult = ToolResultOf<'Edit' | 'Write'>
 export type Change = { file: string; diff: string }
-export type ChangedTurn = { request: string; changes: Change[]; commands?: string[] }
+export type ChangedTurn = { request: string; changes: Change[]; commands?: string[]; errors?: string[] }
+export type ErrorCard = { text: string; plain: string; words: { word: string; plain: string }[] }
 export type FocusKind = 'note' | 'question'
 export type FocusRecord = { time: number; kind: FocusKind; text: string; file?: string; lines?: string }
 type FocusExplanation = { op: 'add' | 'del'; code: string; plain: string }
@@ -79,6 +80,17 @@ export function changesExcerpt(changes: Change[]): string {
 
 export function commandsExcerpt(commands: string[]): string {
   return excerpt(commands.join('\n'), COMMANDS_LIMIT)
+}
+
+export function bashError(result: unknown, text?: string): string | undefined {
+  const { stderr, stdout } = (result ?? {}) as Partial<ToolResultOf<'Bash'>>
+  for (const output of [stderr, stdout, result, text]) {
+    if (typeof output !== 'string') continue
+    // "Exit code 1" alone, as when grep finds nothing, says nothing worth explaining.
+    const lines = output.split(/\r\n?|\n/).reverse().map(line => clean(line, Infinity)).filter(line => line && !/^Exit code \d+$/i.test(line))
+    const line = lines.find(line => /\p{L}/u.test(line)) ?? lines[0]
+    if (line) return clean(line, 200)
+  }
 }
 
 const READ_ONLY = new Set(['cd', 'ls', 'cat', 'head', 'tail', 'wc', 'grep', 'rg', 'find', 'pwd', 'echo', 'which', 'file', 'stat', 'du', 'df'])
@@ -188,14 +200,37 @@ function focusOf(value: unknown, changes: Change[], hasCommands: boolean): Focus
   }
 }
 
-export function parseTurnReply(text: string, changes: Change[], hasCommands = false) {
-  if (changes.length || hasCommands) {
+function errorOf(value: unknown, errors: string[], lang: string): ErrorCard | undefined {
+  if (!errors.length || !value || typeof value !== 'object') return
+  const row = value as Record<string, unknown>
+  if (typeof row.text !== 'string' || typeof row.plain !== 'string') return
+  const phrase = clean(row.text, Infinity)
+  const plain = clean(row.plain, 40)
+  if (!phrase || !plain || !errors.some(line => line.toLowerCase().includes(phrase.toLowerCase()))) return
+  const words: ErrorCard['words'] = []
+  if (lang !== 'en' && Array.isArray(row.words)) {
+    for (const item of row.words) {
+      if (typeof item?.word !== 'string' || typeof item.plain !== 'string') continue
+      const word = clean(item.word, 80), plain = clean(item.plain, 40)
+      if (!word || !plain) continue
+      words.push({ word, plain })
+      if (words.length === 3) break
+    }
+  }
+  return { text: [...phrase].slice(0, 80).join(''), plain, words }
+}
+
+export function parseTurnReply(text: string, changes: Change[], hasCommands = false, errors: string[] = [], lang = 'en'):
+  { terms: ReturnType<typeof parseTerms>; focus?: FocusReply; error?: ErrorCard } {
+  if (changes.length || hasCommands || errors.length) {
     const blocks = [text, ...Array.from(text.matchAll(/```json[ \t]*\r?\n([\s\S]*?)\r?\n[ \t]*```/gi), match => match[1]!)]
     for (const block of blocks) {
       let value
       try { value = JSON.parse(block) } catch { continue }
       if (Array.isArray(value?.terms)) {
-        return { terms: parseTerms(JSON.stringify(value.terms)), focus: focusOf(value.focus, changes, hasCommands) }
+        const error = errorOf(value.error, errors, lang)
+        return { terms: parseTerms(JSON.stringify(value.terms)), focus: focusOf(value.focus, changes, hasCommands),
+          ...(error && { error }) }
       }
     }
   }

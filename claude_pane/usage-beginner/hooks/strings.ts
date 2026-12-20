@@ -1,6 +1,7 @@
 const defaults: Record<string, string> = {
   "claude_beginner_menu": "Beginner Mode",
-  "claude_beginner_tooltip": "Understand Claude’s answers: after each answer, see up to 3 technical terms explained above the prompt. Press 4–6 to mark one as understood, or 9 for all of them, so they stop appearing; a new conversation will later quiz you on them with a multiple-choice question. Uses a small amount of Claude quota. Press 7 to show or hide the code for the turn’s highlight.",
+  "claude_beginner_tooltip": "Understand Claude’s answers: after each answer, see up to 3 technical terms explained above the prompt. Press 4–6 to mark one as understood, or 9 for all of them, so they stop appearing; a new conversation will later quiz you on them with a multiple-choice question. Uses a small amount of Claude quota. Press 7 to show or hide the code for the turn’s highlight. When a command fails, it explains the English error message in plain words.",
+  "claude_beginner_read_error": "What the error says",
   "claude_beginner_focus_note": "This turn’s highlight",
   "claude_beginner_focus_question": "Your turn to think",
   "claude_beginner_focus_open_note": "See where it changed",
