@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **Quota bars show how far through the window you are.** A thin line on each bar marks the time elapsed in the 5-hour or weekly window, so a fill past the line means you are using quota faster than time is passing. No line is drawn when the reset time or window length is unknown.
 - **Antigravity quota with only the desktop app installed.** Without the agy CLI, the agy card had no quota. usage now asks the running Antigravity desktop app on your own computer (`127.0.0.1`) for the same windows `agy usage` shows, including the Gemini weekly window, without a model call. The card stays visible with the last reading while the app is closed.
+- **Beginner Mode explains failed commands.** When a command Claude runs fails, a "What the error says" card above the prompt shows the original error phrase, one plain sentence on what it means and up to three key English words with their meanings (the word list is left out in English). It uses the same Haiku request as the other Beginner Mode notes, and 0 dismisses it.
 - **Development:** `scripts/check_upstream.py` reports `NEW` when a session folder of Claude Code, Codex or Antigravity holds files usage does not read, such as a new compressed format.
 
 ### Removed
