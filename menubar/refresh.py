@@ -19,6 +19,7 @@ from typing import Any, Protocol
 import quota.agy_window_keeper as agy_window_keeper
 import quota.codex_window_keeper as codex_window_keeper
 import quota.window_keeper as window_keeper
+from loaders import codex_reset_credits
 from loaders.claude_usage import PollOutcome, PollState
 from loaders.history_loader import UsageEntry
 from menubar import agy as menubar_agy
@@ -84,6 +85,7 @@ class RefreshSources:
     muse_result: menubar_muse.MuseRefreshResult
     muse_projection: menubar_muse.MuseQuotaProjection
     reset_notices: ResetNoticeBatch = field(default_factory=ResetNoticeBatch)
+    force_codex: bool = False
 
     def measure(self, stage: str, started_at: float) -> None:
         if self.debug_timing:
@@ -91,9 +93,10 @@ class RefreshSources:
             logger.debug("refresh_timing stage=%s elapsed_ms=%.1f", stage, elapsed_ms)
 
 
-def load_sources(app: _RefreshApp) -> RefreshSources:
+def load_sources(app: _RefreshApp, *, force_codex: bool = False) -> RefreshSources:
     debug_timing = os.environ.get("USAGE_DEBUG") == "1"
     started_at = time.monotonic() if debug_timing else 0.0
+    reading = codex_reset_credits.load(force=True) if force_codex and not app.mock else None
     codex_result = app._load_codex_refresh_result()
     reset_notices = ResetNoticeBatch()
     if not app.mock:
@@ -103,6 +106,7 @@ def load_sources(app: _RefreshApp) -> RefreshSources:
                 app.language,
                 stale=codex_result.get("codex_stale") is not None,
                 notices=reset_notices,
+                reading=reading,
             )
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
@@ -140,6 +144,7 @@ def load_sources(app: _RefreshApp) -> RefreshSources:
         grok_projection=grok_projection,
         debug_timing=debug_timing,
         reset_notices=reset_notices,
+        force_codex=force_codex,
     )
 
 

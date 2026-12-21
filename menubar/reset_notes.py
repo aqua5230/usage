@@ -105,6 +105,7 @@ def update_codex_rows(
     *,
     stale: bool,
     notices: reset_notifications.ResetNoticeBatch | None = None,
+    reading: codex_reset_credits.CreditReading | None = None,
 ) -> tuple[QuotaRowState, QuotaRowState]:
     weekly_title = _t(language, "weekly_label")
     session, weekly = rows
@@ -143,7 +144,8 @@ def update_codex_rows(
             )
         )
     )
-    reading = codex_reset_credits.load(force=force)
+    if reading is None:
+        reading = codex_reset_credits.load(force=force)
     now = time.time()
     credits = reading.current if not force or reading.fresh or reading.account_only_fresh else None
     account = credits.account_id if credits is not None else None

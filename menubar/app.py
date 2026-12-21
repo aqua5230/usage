@@ -695,7 +695,11 @@ class AppDelegate(NSObject):
                 self._refresh_queued = True
             return
         self._refresh_in_flight = True
-        thread = threading.Thread(target=self._refresh_in_background, daemon=True)
+        thread = threading.Thread(
+            target=self._refresh_in_background,
+            args=(manual_refresh.codex_probe_due(self.latest_state),),
+            daemon=True,
+        )
         thread.start()
 
     def refreshFromFileEvent_(self, changes: FileEventChanges) -> None:
@@ -728,10 +732,10 @@ class AppDelegate(NSObject):
         self._last_file_event_refresh_started_at = time.monotonic()
         self._refresh(queue_if_busy=True)
 
-    def _refresh_in_background(self) -> None:
+    def _refresh_in_background(self, force_codex: bool = False) -> None:
         submitted = False
         try:
-            sources = menubar_refresh.load_sources(self)
+            sources = menubar_refresh.load_sources(self, force_codex=force_codex)
             started_at = time.monotonic() if sources.debug_timing else 0.0
             self.performSelectorOnMainThread_withObject_waitUntilDone_(
                 "_applyCodexRefreshResult:",

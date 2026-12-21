@@ -2697,7 +2697,7 @@ def test_refresh_worker_logs_unexpected_error(
 ) -> None:
     calls: list[str] = []
 
-    def fail(app: object) -> object:
+    def fail(app: object, *, force_codex: bool) -> object:
         raise RuntimeError("source exploded")
 
     monkeypatch.setattr("menubar.refresh.load_sources", fail)

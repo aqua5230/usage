@@ -16,21 +16,26 @@ from concurrent.futures import Future
 from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import IO, TypeGuard
+from typing import IO
 
 from loaders.cache_quarantine import quarantine
+from loaders.codex_live_limits import (
+    LiveLimits,
+    parse_live_limits,
+    response_limits,
+    valid_timestamp,
+)
 from usage_common.app_version import current_version
 from usage_common.atomic_json import write_atomic_json
 from usage_common.cli_lookup import cli_env, resolve_cli
 from usage_common.subprocess_utils import hidden_console_kwargs
 
 CACHE_PATH = Path.home() / ".usage" / "codex_reset_credits.json"
-_SCHEMA_VERSION = 1
+_SCHEMA_VERSION = 2
 _TIMEOUT_SECONDS = 15
 _PROBE_INTERVAL = 30 * 60
 _CACHE_MAX_AGE = 24 * 3600
 _MAX_LINE_LENGTH = 4 * 1024 * 1024
-_MAX_TIMESTAMP = 253402214399  # Last UTC day supported by datetime (with room for local offsets).
 _CODEX_BIN_FALLBACKS = (
     "/opt/homebrew/bin/codex",
     "/usr/local/bin/codex",
@@ -54,6 +59,7 @@ class ResetCredits:
     credits: tuple[ResetCredit, ...] | None
     account_id: str | None = None
     weekly_resets: dict[str, int] | None = None
+    live_limits: dict[str, LiveLimits] | None = None
 
     def available(self, now: float) -> tuple[int, ...]:
         return tuple(credit.expires_at for credit in self.credits or () if credit.expires_at > now)
@@ -81,33 +87,21 @@ class _CreditCache:
     last_credits: tuple[ResetCredit, ...] | None = None
 
 
-def _timestamp(value: object) -> TypeGuard[int | float]:
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and 0 <= value <= _MAX_TIMESTAMP
-    )
-
-
 def parse_credits(result: object, now: float) -> ResetCredits | None:
-    if not isinstance(result, dict):
+    if not isinstance(result, dict) or not valid_timestamp(now):
         return None
     raw_account = result.get("accountId")
     account_id = raw_account if isinstance(raw_account, str) and raw_account else None
     data = result.get("rateLimitResetCredits")
     credits = _parse_credits(data, now)
-    if credits is None and account_id is None:
+    limits = response_limits(result)
+    live_limits = parse_live_limits(limits)
+    if credits is None and account_id is None and not live_limits:
         return None
-    return ResetCredits(now, credits, account_id, _weekly_resets(result))
+    return ResetCredits(now, credits, account_id, _weekly_resets(limits), live_limits or None)
 
 
-def _weekly_resets(result: dict[str, object]) -> dict[str, int] | None:
-    by_limit = result.get("rateLimitsByLimitId")
-    limits = by_limit.copy() if isinstance(by_limit, dict) else {}
-    general = result.get("rateLimits")
-    if isinstance(general, dict):
-        limit_id = _credit_id(general.get("limitId")) or "codex"
-        limits.setdefault(limit_id, general)
+def _weekly_resets(limits: dict[str, object]) -> dict[str, int] | None:
     if not limits:
         return None
     resets: dict[str, int] = {}
@@ -118,7 +112,7 @@ def _weekly_resets(result: dict[str, object]) -> dict[str, int] | None:
             window = snapshot.get(name)
             if isinstance(window, dict) and window.get("windowDurationMins") == 10080:
                 reset = window.get("resetsAt")
-                if type(reset) is int and 0 <= reset <= _MAX_TIMESTAMP:
+                if valid_timestamp(reset) and type(reset) is int:
                     resets[limit_id] = reset
                     break
     return resets
@@ -135,7 +129,7 @@ def _parse_credits(data: object, now: float) -> tuple[ResetCredit, ...] | None:
         if credit["status"] != "available":
             continue
         expiry = credit.get("expiresAt")
-        if type(expiry) is not int or not 0 <= expiry <= _MAX_TIMESTAMP:
+        if not valid_timestamp(expiry) or type(expiry) is not int:
             return None
         if expiry > now:
             credit_id = credit.get("id")
@@ -257,8 +251,8 @@ def _cached_list(data: object) -> tuple[ResetCredit, ...] | None:
             raise ValueError("invalid credit")
         expiry, credit_id = item.get("expires_at"), item.get("id")
         if (
-            type(expiry) is not int
-            or not 0 <= expiry <= _MAX_TIMESTAMP
+            not valid_timestamp(expiry)
+            or type(expiry) is not int
             or (credit_id is not None and _credit_id(credit_id) is None)
         ):
             raise ValueError("invalid credit")
@@ -278,7 +272,7 @@ def _cached_uses(data: object) -> tuple[CreditUse, ...]:
         account_id = item.get("account_id")
         if (
             credit_id is None
-            or not _timestamp(detected_at)
+            or not valid_timestamp(detected_at)
             or (account_id is not None and not isinstance(account_id, str))
         ):
             raise ValueError("invalid credit use")
@@ -289,33 +283,37 @@ def _cached_uses(data: object) -> tuple[CreditUse, ...]:
 def _decode_cache(data: dict[str, object]) -> _CreditCache:
     fetched_at = data.get("fetched_at")
     account_id = data.get("accountId")
-    if not _timestamp(fetched_at) or (account_id is not None and not isinstance(account_id, str)):
+    if not valid_timestamp(fetched_at) or (
+        account_id is not None and not isinstance(account_id, str)
+    ):
         raise ValueError("invalid credit reading")
     available = _cached_list(data.get("credits"))
-    if available is None and not account_id:
+    live_limits = parse_live_limits(data.get("live_limits"))
+    if available is None and not account_id and not live_limits:
         raise ValueError("empty credit reading")
     weekly_resets = data.get("weekly_resets")
     if weekly_resets is not None and (
         not isinstance(weekly_resets, dict)
         or any(
-            not isinstance(key, str) or type(at) is not int or not _timestamp(at)
+            not isinstance(key, str) or type(at) is not int or not valid_timestamp(at)
             for key, at in weekly_resets.items()
         )
     ):
         raise ValueError("invalid weekly reset times")
-    reading = ResetCredits(fetched_at, available, account_id, weekly_resets)
+    reading = ResetCredits(fetched_at, available, account_id, weekly_resets, live_limits or None)
     return _CreditCache(
         reading, _cached_uses(data.get("used")), _cached_list(data.get("last_credits"))
     )
 
 
-def _read_cache() -> _CreditCache | None:
+def _read_cache(*, quarantine_invalid: bool = True) -> _CreditCache | None:
     try:
         data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
     except OSError:
         return None
     except (ValueError, RecursionError):
-        quarantine(CACHE_PATH, "invalid-json")
+        if quarantine_invalid:
+            quarantine(CACHE_PATH, "invalid-json")
         return None
 
     if isinstance(data, dict):
@@ -326,8 +324,19 @@ def _read_cache() -> _CreditCache | None:
             return _decode_cache(data)
         except ValueError:
             pass
-    quarantine(CACHE_PATH, "invalid-payload")
+    if quarantine_invalid:
+        quarantine(CACHE_PATH, "invalid-payload")
     return None
+
+
+def read_cached_live(limit_id: str) -> tuple[float, LiveLimits] | None:
+    cached = _read_cache(quarantine_invalid=False)
+    if cached is None or cached.reading.fetched_at > time.time():
+        return None
+    limits = cached.reading.live_limits
+    if limits is None or limit_id not in limits:
+        return None
+    return cached.reading.fetched_at, limits[limit_id]
 
 
 def _cached_reading(cached: _CreditCache | None) -> CreditReading:
@@ -375,6 +384,8 @@ def _refresh_cache() -> CreditReading:
     }
     if current.weekly_resets is not None:
         payload["weekly_resets"] = current.weekly_resets
+    if current.live_limits is not None:
+        payload["live_limits"] = current.live_limits
     write_atomic_json(CACHE_PATH, payload)
     return CreditReading(
         updated.reading,

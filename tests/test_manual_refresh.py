@@ -60,3 +60,19 @@ def test_mac_manual_refresh_pushes_status_and_failure_restores_it() -> None:
     manual_refresh.fail_mac(app)
     assert pushed == ["Status: ↻ Refreshing…", expected]
     assert app._refresh_in_flight is False
+
+
+def test_mac_manual_refresh_runs_after_queued_automatic_refresh_fails() -> None:
+    state = _empty_state()
+    started: list[bool] = []
+    app = SimpleNamespace(
+        latest_state=state,
+        _refresh_in_flight=True,
+        _refresh_queued=True,
+        _refresh=lambda: started.append(manual_refresh.codex_probe_due(state)),
+        _panel_window_is_visible=lambda: False,
+    )
+    manual_refresh.begin(state, queued=True)
+    manual_refresh.fail_mac(app)
+    assert started == [True]
+    assert not app._refresh_queued
