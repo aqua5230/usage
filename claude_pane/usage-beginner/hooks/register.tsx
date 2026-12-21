@@ -273,7 +273,10 @@ async function toggleFocus($: EngineInterface, view: FocusView): Promise<void> {
     })
   } catch (error) { await $.ui.log(t('error', { error: String(error) })) }
 }
+const pendingAnswers = new WeakSet<Quiz>()
 async function answer($: EngineInterface, shown: Quiz, index: number): Promise<void> {
+  if (quiz !== shown || quizResult !== undefined || pendingAnswers.has(shown)) return
+  pendingAnswers.add(shown)
   const correct = index === shown.answer
   let row: Entry | undefined
   try {
@@ -281,6 +284,8 @@ async function answer($: EngineInterface, shown: Quiz, index: number): Promise<v
   } catch (error) {
     await $.ui.log(t('error', { error: String(error) }))
     return
+  } finally {
+    pendingAnswers.delete(shown)
   }
   if (quiz !== shown) return
   if (!row) { hide($); return }

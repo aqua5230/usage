@@ -338,6 +338,56 @@ test('quiz picks the longest-waiting due term, masks it, and skips overlapping o
   expect(quizOf({ version: 1, terms: { commit: data.terms.commit } }, 6, () => 0)).toBeUndefined()
   expect(quizOf({ version: 1, terms: { later: data.terms.later, merge: data.terms.merge } }, 6, () => 0)).toBeUndefined()
 })
+test('quiz skips identifiers, bare flags, code fragments, and cut-off explanations in either role', () => {
+  for (const [name, plain] of [
+    ['zettel/', 'A project folder'], ['-p', 'Print output'], ['--force', 'Skip confirmation'],
+    ['-u', 'Set the upstream'], ['if not path:', 'Check for a missing path'], ['cache', 'A copy saved for…'],
+  ] as const) {
+    const quiz = quizOf({ version: 1, terms: {
+      [keyOf(name)]: learned(name, plain, 1),
+      'git push --force': learned('git push --force', 'Overwrite the remote history', 2),
+      'mode=ro': learned('mode=ro', 'Open for reading only', 3),
+    } }, 3, () => 0)!
+    expect(quiz.key).toBe('git push --force')
+    expect(quiz.options).toEqual(['Open for reading only', 'Overwrite the remote history'])
+  }
+  expect(quizOf({ version: 1, terms: {
+    'mode=ro': learned('mode=ro', 'Open for reading only', 1),
+    'git push --force': learned('git push --force', 'Overwrite the remote history', 2),
+  } }, 2, () => 0)?.key).toBe('mode=ro')
+})
+test('quiz continues in due order when the oldest term has no valid distractors', () => {
+  const quiz = quizOf({ version: 1, terms: {
+    merge: learned('merge', 'Join branches', 3),
+    tag: learned('tag', 'A branch label', 2),
+    branch: learned('branch', 'An independent branch', 1),
+    pull: learned('pull', 'Fetch branch changes'),
+  } }, 3, () => 0)!
+  expect(quiz.key).toBe('tag')
+})
+test('quiz deduplicates displayed choices after masking, keeping the correct choice', () => {
+  const quiz = quizOf({ version: 1, terms: {
+    ram: learned('RAM', 'RAM stores temporary data.', 1),
+    cache: learned('cache', '  ___ STORES TEMPORARY DATA。 '),
+    disk: learned('disk', 'Persistent storage.'),
+    ssd: learned('SSD', ' persistent STORAGE。 '),
+  } }, 1, () => 0)!
+  expect(quiz.options).toEqual(['Persistent storage.', '___ stores temporary data.'])
+  expect(quiz.answer).toBe(1)
+})
+test('quiz masks ASCII terms only at ASCII letter and digit boundaries', () => {
+  for (const [name, plain, expected] of [
+    ['RAM', 'RAM holds programs (ram), RAM2 and 2RAM', '___ holds programs (___), RAM2 and 2RAM'],
+    ['git', 'Git tracks a digit', '___ tracks a digit'],
+    ['CI/CD', 'CI/CD and xCI/CD and CI/CD2', '___ and xCI/CD and CI/CD2'],
+    ['分支', '建立分支後切換', '建立___後切換'],
+  ] as const) {
+    const quiz = quizOf({ version: 1, terms: {
+      [keyOf(name)]: learned(name, plain, 1), merge: learned('merge', 'Join two lines of work'),
+    } }, 1, () => 0)!
+    expect(quiz.options[quiz.answer]).toBe(expected)
+  }
+})
 test('understanding schedules a 7-day quiz; right answers move it to 21, 60, then none; a wrong one forgets it', () => {
   const known = withKnown(entry('API'), true, 0)
   expect(known).toEqual({ ...entry('API', true), review_at: 7 * DAY, reviews: 0 })

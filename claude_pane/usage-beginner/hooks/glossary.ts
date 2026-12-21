@@ -104,23 +104,37 @@ function shuffle<T>(items: T[], random: () => number): T[] {
 }
 const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// At most one quiz a day, on the understood term that has waited longest; the other options are other terms' explanations.
+function quizzable(row: Entry): boolean {
+  return !isIdentifier(row.term) && !/^--?[A-Za-z0-9][\w.-]*$/.test(row.term) &&
+    !row.term.endsWith(':') && !row.plain.endsWith('…')
+}
+const optionKey = (text: string): string => text.trim().replace(/[。.]+$/, '').trimEnd().toLowerCase()
+
+// At most one quiz a day, on the longest-waiting term with usable alternatives.
 export function quizOf(data: Glossary, now: number, random: () => number): Quiz | undefined {
   if (data.quizzed_at !== undefined && now - data.quizzed_at < DAY) return undefined
-  const due = Object.entries(data.terms)
+  const candidates = Object.entries(data.terms).filter(([, row]) => quizzable(row))
+  const due = candidates
     // A word the user types themselves needs no quiz.
     .filter(([, row]) => row.known && row.user_typed_at === undefined && row.review_at !== undefined && row.review_at <= now)
-    .sort(([, a], [, b]) => a.review_at! - b.review_at!)[0]
-  if (!due) return undefined
-  const [key, row] = due, same = new Set(sameIdea(data, key))
-  // Overlapping names ("branch", "分支 (branch)") are the same idea; an explanation naming the term gives it away.
-  const others = [...new Set(Object.entries(data.terms)
-    .filter(([other, o]) => !same.has(other) && !other.includes(key) && !key.includes(other) && !o.plain.toLowerCase().includes(key) && o.plain !== row.plain)
-    .map(([, o]) => o.plain))]
-  if (!others.length) return undefined
-  const mask = new RegExp(escape(row.term.trim()), 'gi')
-  const options = shuffle([row.plain, ...shuffle(others, random).slice(0, 3)], random)
-  return { key, term: row.term, options: options.map(text => text.replace(mask, '___')), answer: options.indexOf(row.plain) }
+    .sort(([, a], [, b]) => a.review_at! - b.review_at!)
+  for (const [key, row] of due) {
+    const same = new Set(sameIdea(data, key)), term = escape(row.term.trim())
+    const mask = new RegExp(/[^\x00-\x7f]/.test(row.term) ? term : `(?<![a-z0-9])${term}(?![a-z0-9])`, 'gi')
+    const correct = row.plain.replace(mask, '___')
+    const seen = new Set([optionKey(correct)]), others: string[] = []
+    // Overlapping names ("branch", "分支 (branch)") are the same idea; an explanation naming the term gives it away.
+    for (const [other, candidate] of candidates) {
+      if (same.has(other) || other.includes(key) || key.includes(other) || candidate.plain.toLowerCase().includes(key)) continue
+      const option = candidate.plain.replace(mask, '___'), normalized = optionKey(option)
+      if (seen.has(normalized)) continue
+      seen.add(normalized)
+      others.push(option)
+    }
+    if (!others.length) continue
+    const options = shuffle([correct, ...shuffle(others, random).slice(0, 3)], random)
+    return { key, term: row.term, options, answer: options.indexOf(correct) }
+  }
 }
 
 export function termOf(value: unknown): Term | null {
