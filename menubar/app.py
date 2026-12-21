@@ -378,6 +378,7 @@ class AppDelegate(NSObject):
         self._reschedule_poll_timer(self.interval)
 
     def _panel_window_did_show(self) -> None:
+        self.popover_controller.startActivityPolling()
         self.refreshNow_(None)
 
     def _panel_window_did_hide(self) -> None:

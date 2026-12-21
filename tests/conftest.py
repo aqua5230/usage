@@ -201,7 +201,9 @@ def _isolate_dispatch_ledger_sources(monkeypatch: pytest.MonkeyPatch, tmp_path: 
         codex_loader,
         grok_quota_probe,
     )
+    from usage_common import ai_activity
 
+    monkeypatch.setattr(ai_activity, "CLAUDE_SESSIONS_DIR", tmp_path / "claude-sessions")
     monkeypatch.setattr(codex_loader, "SESSIONS_DIR", tmp_path / "codex-home" / "sessions")
     monkeypatch.setattr(codex_loader, "LOGS_DB", tmp_path / "codex-home" / "logs_2.sqlite")
     monkeypatch.setattr(codex_loader, "STATE_DB", tmp_path / "codex-home" / "state_5.sqlite")

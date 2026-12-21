@@ -101,6 +101,36 @@
       }
     `;
     document.head.appendChild(timeMarkStyle);
+
+    const activityStyle = document.createElement("style");
+    activityStyle.textContent = `
+      @keyframes usage-busy-breathe {
+        0%, 100% { opacity: 1 }
+        50% { opacity: .45 }
+      }
+      .card[data-activity="busy"] .fill {
+        animation: usage-busy-breathe 1.1s ease-in-out infinite;
+      }
+      html.usage-idle .card[data-activity="busy"] .fill {
+        animation-play-state: running !important;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .card[data-activity="busy"] .fill { animation: none; }
+      }
+    `;
+    document.head.appendChild(activityStyle);
+
+    window.usageSetActivity = function usageSetActivity(map) {
+      for (const provider of ["claude", "codex", "agy"]) {
+        for (const card of document.querySelectorAll(`.card[data-card="${provider}"]`)) {
+          if (map[provider]) {
+            card.setAttribute("data-activity", "busy");
+          } else {
+            card.removeAttribute("data-activity");
+          }
+        }
+      }
+    };
     const switchHostStyle = document.createElement("style");
     switchHostStyle.textContent = `
       .usage-switch-host > h1,

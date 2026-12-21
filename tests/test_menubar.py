@@ -3669,7 +3669,7 @@ def test_hiding_panel_evicts_inactive_views_via_existing_teardown() -> None:
 def test_panel_window_hide_prunes_cache_and_keeps_slow_poll() -> None:
     from unittest.mock import Mock
 
-    controller = SimpleNamespace(evictInactivePanelViews=Mock())
+    controller = SimpleNamespace(evictInactivePanelViews=Mock(), activity=Mock())
     reschedule = Mock()
     delegate = SimpleNamespace(
         popover_controller=controller,
@@ -3680,6 +3680,7 @@ def test_panel_window_hide_prunes_cache_and_keeps_slow_poll() -> None:
         codex_5h_pct=None,
     )
     menubar.AppDelegate._panel_window_did_hide(cast(Any, delegate))
+    controller.activity.stop.assert_called_once_with()
     controller.evictInactivePanelViews.assert_called_once_with()
     reschedule.assert_called_once_with(300.0)
 

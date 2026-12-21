@@ -55,6 +55,7 @@ from menubar.prefs import (
     toggle_quota_threshold,
     visible_notification_events,
 )
+from panels.activity import PanelActivity
 from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
@@ -979,6 +980,10 @@ class _WindowsTrayController:
         self.quota_label_enabled = label_enabled()
         self.quota_label: TaskbarQuotaLabel | None = None
         self._native_ready = False
+        self._activity_ready = False
+        self._panel_activity = PanelActivity(
+            self._dispatch_window_mutation, self._push_activity_script
+        )
         self._switch_pending = False
         self._next_panel_navigation: Callable[[], None] | None = None
         self._panel_navigation_lock = threading.Lock()
@@ -1153,6 +1158,8 @@ class _WindowsTrayController:
     def on_loaded(self) -> None:
         loaded_panel_id = self.active_panel_id
         self._native_ready = True
+        if not self.mock:
+            self._dispatch_window_mutation(lambda: self._replay_activity(loaded_panel_id))
         self._sync_quota_label()
         if not self.visible:
             self._dispatch_window_mutation(self._sync_webview2_visibility)
@@ -2198,6 +2205,16 @@ class _WindowsTrayController:
         self.window.evaluate_js(f"window.usageApplyState({encoded})")
         self._last_injected_state = encoded
 
+    def _replay_activity(self, loaded_panel_id: str) -> None:
+        if loaded_panel_id == self.active_panel_id:
+            self._activity_ready = True
+            self._panel_activity.replay()
+
+    def _push_activity_script(self, script: str) -> None:
+        if self._activity_ready and not self.stopping.is_set():
+            # Use the asynchronous WebView2 call on the WinForms UI thread.
+            self.window.native.browser.webview.ExecuteScriptAsync(script)
+
     def show_panel(self, _icon: Any = None, _item: Any = None) -> None:
         with self._panel_action_lock:
             self._toggle_panel_visibility()
@@ -2208,6 +2225,7 @@ class _WindowsTrayController:
         if self.visible:
             self._save_window_position()
             self.visible = False
+            self._panel_activity.stop()
             self._positioned_this_show = False
             if self.panel_picker.is_open:
                 self._dispatch_window_mutation(self.panel_picker.close)
@@ -2223,6 +2241,8 @@ class _WindowsTrayController:
 
     def _sync_webview2_visibility(self) -> None:
         """Run on the UI thread, using the latest requested panel visibility."""
+        if not self.visible:
+            self._panel_activity.stop()
         if self.window is None:
             return
         try:
@@ -2236,6 +2256,8 @@ class _WindowsTrayController:
         if self.visible and not self.stopping.is_set() and self.window is not None:
             self._sync_webview2_visibility()
             self.window.show()
+            if not self.mock:
+                self._panel_activity.start()
 
     def _activate_panel(self) -> None:
         """Show or foreground the existing tray panel without toggling it closed."""
@@ -2256,6 +2278,7 @@ class _WindowsTrayController:
         if panel_id == self.active_panel_id:
             return
         url = _panel_url(self.panel_filename(panel_id))
+        self._activity_ready = False
         self.active_panel_id = panel_id
         # Deliberately keep the previous panel's measured height instead of
         # resetting to None: on_loaded() clamps the window to fit before the
@@ -3013,6 +3036,7 @@ class _WindowsTrayController:
 
     def quit(self, _icon: Any = None, _item: Any = None) -> None:
         self.stopping.set()
+        self._panel_activity.stop()
         if self.quota_label is not None:
             self.quota_label.close()
             self.quota_label = None
@@ -3326,4 +3350,5 @@ def run_app(
         )
     finally:
         controller.stopping.set()
+        controller._panel_activity.stop()
         _release_single_instance_lock()
