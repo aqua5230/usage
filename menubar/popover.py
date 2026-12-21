@@ -27,6 +27,7 @@ from Quartz import CGColorCreateGenericRGB
 from menubar import panel_picker
 from menubar.state import PopoverState
 from panels import panel_window_state
+from panels.activity import PanelActivity
 from panels.base import Panel as UsagePanel
 from panels.base import next_panel_eviction_id
 from panels.dynamic_height import clamp_content_height
@@ -47,11 +48,15 @@ class PopoverViewController(NSViewController):
     latest_state = objc.ivar()
     pending_panel_evictions = objc.ivar()
     panel_scales = objc.ivar()
+    activity = objc.ivar()
 
     def initWithPanel_delegate_(self, panel: UsagePanel, delegate: Any) -> PopoverViewController:
         self = objc.super(PopoverViewController, self).init()
         if self is None:
             return None
+        from PyObjCTools.AppHelper import callAfter
+
+        self.activity = PanelActivity(callAfter, self.pushActivityScript_)
         self.panel = panel
         self.delegate = delegate
         self.panel_views = {}
@@ -111,12 +116,26 @@ class PopoverViewController(NSViewController):
         for panel_id, view in list(self.panel_views.items()):
             view.setHidden_(panel_id != panel.id)
         content_view.setHidden_(False)
+        self.activity.replay()
         if self.latest_state is not None:
             self.setState_(self.latest_state)
         self.evictPanelViewsIfNeeded()
 
     def currentContentView(self) -> Any:
         return self.content_view
+
+    def startActivityPolling(self) -> None:
+        if not self.delegate.mock:
+            self.activity.start()
+
+    def panelActivityReady_(self, view: Any) -> None:
+        if view is self.content_view:
+            self.activity.replay()
+
+    def pushActivityScript_(self, script: str) -> None:
+        view = self.content_view
+        if getattr(view, "_ready", False):
+            view.evaluateJavaScript_completionHandler_(script, None)
 
     def panelDidFirstPaint_(self, view: Any) -> None:
         if view is self.content_view:
@@ -172,6 +191,7 @@ class PopoverViewController(NSViewController):
         NSAnimationContext.runAnimationGroup_completionHandler_(_fade, _remove)
 
     def teardown(self) -> None:
+        self.activity.stop()
         panel_picker.close_picker(self.delegate)
         for panel_id, view in list(self.panel_views.items()):
             self.removeTransitionOverlay_(panel_id)
@@ -331,5 +351,6 @@ def resize_panel_window(app: Any, size: Any, *, restored: bool) -> None:
 
 def panel_window_hidden(app: Any) -> None:
     controller = app.popover_controller
+    controller.activity.stop()
     panel_picker.close_picker(app)
     controller.evictInactivePanelViews()

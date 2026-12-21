@@ -299,6 +299,9 @@ class WebPanelView(WKWebView):
 
     def webView_didFinishNavigation_(self, web_view: Any, navigation: Any) -> None:
         self._ready = True
+        controller = getattr(self.delegate_ref, "popover_controller", None)
+        if controller is not None:
+            controller.panelActivityReady_(self)
         if self._pending is not None:
             payload = self._pending
             self._pending = None
