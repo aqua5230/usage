@@ -29,7 +29,7 @@ import quota.window_keeper as window_keeper
 from analyzer import diagnosis_snapshot, history_persist
 from installer.setup_hook import _atomic_write_text
 from installer.statusline_settings import _statusline_enabled, _toggle_statusline_settings
-from loaders import codex_loader, grok_loader, muse_loader
+from loaders import codex_loader, codex_reset_credits, grok_loader, muse_loader
 from loaders.claude_usage import ClaudeUsageClient, PollState
 from loaders.history_loader import UsageEntry, load_entries
 from menubar import agy as menubar_agy
@@ -1814,12 +1814,16 @@ class _WindowsTrayController:
         with self.refresh_lock:
             if self.stopping.is_set():
                 return
-            manual_refresh.begin(self.latest_state, queued=self._refresh_in_flight)
+            queued = self._refresh_in_flight
+            manual_refresh.begin(self.latest_state, queued=queued)
+            if queued:
+                self._refresh_queued = True
         try:
             if self.visible:
                 self.inject_state()
         finally:
-            self.refresh()
+            if not queued:
+                self.refresh()
 
     def refresh(self) -> None:
         with self.refresh_lock:
@@ -1847,11 +1851,14 @@ class _WindowsTrayController:
 
         while True:
             try:
+                with self.refresh_lock:
+                    force_codex = manual_refresh.codex_probe_due(self.latest_state)
                 notices = reset_notifications.ResetNoticeBatch()
                 state = self._build_state(
                     measure=measure,
                     debug_timing=debug_timing,
                     notices=notices,
+                    force_codex=force_codex,
                 )
                 with self.refresh_lock:
                     self.latest_state = manual_refresh.finish(
@@ -1948,8 +1955,10 @@ class _WindowsTrayController:
         measure: Any = lambda _stage, _started_at: None,
         debug_timing: bool = False,
         notices: reset_notifications.ResetNoticeBatch | None = None,
+        force_codex: bool = False,
     ) -> menubar_state.PopoverState:
         started_at = time.monotonic() if debug_timing else 0.0
+        reading = codex_reset_credits.load(force=True) if force_codex and not self.mock else None
         scan = self._history_source_scan()
         codex_rows, _codex_pct, _model, codex_stale, codex_credits = menubar_state.codex_rows(
             mock=self.mock,
@@ -1960,7 +1969,11 @@ class _WindowsTrayController:
         if not self.mock:
             try:
                 codex_rows = reset_notes.update_codex_rows(
-                    codex_rows, self.language, stale=codex_stale is not None, notices=notices
+                    codex_rows,
+                    self.language,
+                    stale=codex_stale is not None,
+                    notices=notices,
+                    reading=reading,
                 )
             except Exception:
                 if os.environ.get("USAGE_DEBUG") == "1":

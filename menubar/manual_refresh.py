@@ -18,6 +18,10 @@ def begin(state: PopoverState, *, queued: bool = False) -> None:
     state.status_long = False
 
 
+def codex_probe_due(state: PopoverState) -> bool:
+    return state.refresh_status is not None and not state.refresh_queued
+
+
 def finish(
     previous: PopoverState | None, state: PopoverState, *, queued: bool = False
 ) -> PopoverState:
@@ -44,8 +48,12 @@ def start_mac(app: Any) -> None:
 
 def fail_mac(app: Any) -> None:
     state = getattr(app, "latest_state", None)
+    queued = state is not None and state.refresh_queued
     if state is not None:
-        finish(state, state)
+        finish(state, state, queued=queued)
     app._refresh_in_flight = False
+    if queued:
+        app._refresh_queued = False
+        app._refresh()
     if state is not None and app._panel_window_is_visible():
         app.popover_controller.setState_(state)

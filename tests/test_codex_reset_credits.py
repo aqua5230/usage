@@ -298,7 +298,7 @@ def test_cache_retained_and_expires_on_failed_read(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(credits, "time", SimpleNamespace(time=lambda: now, monotonic=lambda: now))
     assert credits.load(force=True) == credits.CreditReading(reading, fresh=True)
     assert json.loads(credits.CACHE_PATH.read_text()) == {
-        "schema_version": 1,
+        "schema_version": 2,
         "fetched_at": NOW,
         "credits": [{"id": "credit-a", "expires_at": expiry}],
         "accountId": "account-a",
@@ -331,7 +331,7 @@ def test_corrupt_cache_quarantined_and_old_schema_ignored() -> None:
     assert len(backups) == 1
     assert not credits.CACHE_PATH.exists()
 
-    credits.CACHE_PATH.write_text('{"schema_version": 4}')
+    credits.CACHE_PATH.write_text('{"schema_version": 1}')
     assert credits.load().current is None
     assert credits.CACHE_PATH.exists()
     assert list(cache_quarantine.QUARANTINE_DIR.glob("*.bak")) == backups

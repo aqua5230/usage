@@ -51,6 +51,7 @@ from loaders.codex_fork_replay import (
     _ReplayLookupKey,
     _token_usage_events_after_embedded_parent,
 )
+from loaders.codex_live_limits import prefer_live
 from loaders.codex_paths import codex_home
 from loaders.codex_session_logs import (
     is_compressed_session_log,
@@ -493,6 +494,13 @@ def _read_session_file_info(path: Path) -> _SessionFileInfo:
 def load_rate_limits(
     *,
     jsonl_candidates: Iterable[tuple[Path, float]] | None = None,
+) -> CodexRateLimits | None:
+    return prefer_live(_load_local_rate_limits(jsonl_candidates=jsonl_candidates))
+
+
+def _load_local_rate_limits(
+    *,
+    jsonl_candidates: Iterable[tuple[Path, float]] | None,
 ) -> CodexRateLimits | None:
     sqlite_limits = _load_sqlite_rate_limits()
     jsonl_limits, rejections = _load_jsonl_rate_limits_with_rejection(
