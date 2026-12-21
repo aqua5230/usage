@@ -17,6 +17,36 @@ import pytest
 from usage_hooks import usage_terse_reminder as mod
 
 
+@pytest.fixture(autouse=True)
+def _unset_claude_entrypoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
+
+
+@pytest.mark.parametrize(
+    "entrypoint", ["sdk-cli", "cli", "claude-desktop", "sdk-ts", "sdk-py", None]
+)
+def test_main_checks_claude_entrypoint(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    entrypoint: str | None,
+) -> None:
+    if entrypoint is not None:
+        monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+    monkeypatch.setenv("USAGE_LANG", "en")
+    _sidecar(tmp_path, monkeypatch)
+    monkeypatch.setattr("sys.stdin", _FakeStdin(json.dumps({"prompt": "hi"})))
+
+    assert mod.main() == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    if entrypoint == "sdk-cli":
+        assert output.out == ""
+    else:
+        context = json.loads(output.out)["hookSpecificOutput"]["additionalContext"]
+        assert context == "REMINDER::EN"
+
+
 @pytest.mark.parametrize(
     ("code", "expected"),
     [
