@@ -17,6 +17,11 @@ import pytest
 from usage_hooks import usage_terse_mode as mod
 
 
+@pytest.fixture(autouse=True)
+def _unset_claude_entrypoint(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
+
+
 @pytest.mark.parametrize(
     ("code", "expected"),
     [
@@ -283,9 +288,7 @@ def test_main_emits_instruction_for_empty_payload(
 def test_main_handles_codex_style_payload(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The script is tool-agnostic — Codex's SessionStart input uses a different field
-    shape (``source`` as an enum, ``session_id``/``permission_mode`` etc.) than Claude
-    Code's, but the hook ignores the contents and emits the instruction regardless."""
+    """A missing Codex transcript leaves injection enabled."""
     monkeypatch.setenv("USAGE_LANG", "en")
     _sidecar(tmp_path, monkeypatch)
     monkeypatch.setattr(
@@ -298,7 +301,7 @@ def test_main_handles_codex_style_payload(
                     "cwd": "/tmp/demo",
                     "model": "gpt-5",
                     "session_id": "abc-123",
-                    "transcript_path": "/tmp/t.jsonl",
+                    "transcript_path": str(tmp_path / "missing.jsonl"),
                     "permission_mode": "default",
                 }
             )
@@ -309,6 +312,69 @@ def test_main_handles_codex_style_payload(
     out = json.loads(capsys.readouterr().out)
     assert out["hookSpecificOutput"]["hookEventName"] == "SessionStart"
     assert out["hookSpecificOutput"]["additionalContext"] == "TERSE::EN"
+
+
+@pytest.mark.parametrize(
+    ("first_line", "skip"),
+    [
+        (b'{"type":"session_meta","payload":{"source":"exec"}}', True),
+        (b'{"type":"session_meta","payload":{"originator":"codex_exec"}}', True),
+        (b'{"type":"session_meta","payload":{"originator":"codex-tui","source":"vscode"}}', False),
+        (b'{"type":"session_meta","payload":{"source":{"subagent":"review"}}}', False),
+        (b'{"type":"other","payload":{"source":"exec"}}', False),
+        (b"garbage", False),
+        (None, False),
+    ],
+)
+def test_main_checks_first_transcript_line(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    first_line: bytes | None,
+    skip: bool,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    _sidecar(tmp_path, monkeypatch)
+    transcript = tmp_path / "transcript.jsonl"
+    transcript_path = None
+    if first_line is not None:
+        transcript.write_bytes(
+            first_line + b'\n{"type":"session_meta","payload":{"source":"exec"}}\n'
+        )
+        transcript_path = str(transcript)
+    monkeypatch.setattr("sys.stdin", _FakeStdin(json.dumps({"transcript_path": transcript_path})))
+
+    assert mod.main() == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    if skip:
+        assert output.out == ""
+    else:
+        assert json.loads(output.out)["hookSpecificOutput"]["additionalContext"] == "TERSE::EN"
+
+
+@pytest.mark.parametrize(
+    "entrypoint", ["sdk-cli", "cli", "claude-desktop", "sdk-ts", "sdk-py", None]
+)
+def test_main_checks_claude_entrypoint(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    entrypoint: str | None,
+) -> None:
+    if entrypoint is not None:
+        monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", entrypoint)
+    monkeypatch.setenv("USAGE_LANG", "en")
+    _sidecar(tmp_path, monkeypatch)
+    monkeypatch.setattr("sys.stdin", _FakeStdin("{}"))
+
+    assert mod.main() == 0
+    output = capsys.readouterr()
+    assert output.err == ""
+    if entrypoint == "sdk-cli":
+        assert output.out == ""
+    else:
+        assert json.loads(output.out)["hookSpecificOutput"]["additionalContext"] == "TERSE::EN"
 
 
 def test_default_instruction_matches_i18n() -> None:

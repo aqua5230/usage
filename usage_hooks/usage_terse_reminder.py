@@ -12,6 +12,7 @@ JSON on stdin. ``usage_terse_mode.py`` only fires once at SessionStart; over a l
 conversation the terse style drifts back to verbose. This hook appends a one-line
 bracketed nudge — not a request the model must answer — so terseness holds across
 turns. Code, commands, paths, and error messages are explicitly left byte-exact.
+The hook skips Claude print mode to avoid adding a reminder to machine-read replies.
 
 Stdlib-only and 3.9-safe — same constraint as ``usage_statusline.py`` and
 ``usage_terse_mode.py``: it may run under macOS's bundled ``/usr/bin/python3``
@@ -30,7 +31,7 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-__version__ = "1.7"
+__version__ = "1.8"
 
 
 def _read_stdin_utf8() -> str:
@@ -151,6 +152,8 @@ def _load_reminder(lang: str, sidecar: Any = _SIDECAR_UNSET) -> str:
 
 
 def main() -> int:
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli":
+        return 0
     try:
         payload = json.loads(_read_stdin_utf8() or "{}")
     except (OSError, ValueError, TypeError):

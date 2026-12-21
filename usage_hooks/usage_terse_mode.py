@@ -5,13 +5,12 @@
 # Part of "usage". Free software licensed under the GNU Affero General Public
 # License v3.0 only; see the LICENSE file for full terms and the warranty disclaimer.
 
-"""usage SessionStart hook — inject terse-mode instructions into a new Claude session.
+"""usage SessionStart hook — inject terse-mode instructions into a new session.
 
-Claude Code runs this on SessionStart (matcher ``startup|clear``) and pipes the
-session JSON on stdin. Unlike ``usage_session_resume.py``, this hook does not
-inspect transcripts or git state: if stdin parses as a JSON object at all, it
-prints a fixed instruction telling Claude to keep replies terse while leaving
-code, commands, file paths, and error messages untouched.
+Claude Code and Codex pipe session JSON on stdin. The hook prints an instruction
+to keep replies terse while leaving code, commands, file paths, and error messages
+untouched. It skips Claude print mode and Codex exec to avoid adding instructions
+to machine-read replies, using the entrypoint and the first transcript line.
 
 Stdlib-only and 3.9-safe — same constraint as ``usage_statusline.py`` and
 ``usage_session_resume.py``: it may run under macOS's bundled
@@ -29,7 +28,7 @@ import sys
 from pathlib import Path
 from typing import Any, cast
 
-__version__ = "1.16"
+__version__ = "1.17"
 
 
 def _read_stdin_utf8() -> str:
@@ -272,12 +271,34 @@ def _load_instruction(lang: str, sidecar: Any = _SIDECAR_UNSET) -> str:
     return _DEFAULT_INSTRUCTION.get(lang, _DEFAULT_INSTRUCTION["en"])
 
 
+def _is_codex_exec(transcript_path: Any) -> bool:
+    if not isinstance(transcript_path, str):
+        return False
+    limit = 64 * 1024
+    try:
+        with open(transcript_path, "rb") as transcript:
+            first_line = transcript.readline(limit)
+        if len(first_line) == limit and not first_line.endswith(b"\n"):
+            return False
+        record = json.loads(first_line.decode("utf-8", "replace"))
+    except (OSError, ValueError, RecursionError):
+        return False
+    if not isinstance(record, dict) or record.get("type") != "session_meta":
+        return False
+    metadata = record.get("payload")
+    return isinstance(metadata, dict) and (
+        metadata.get("source") == "exec" or metadata.get("originator") == "codex_exec"
+    )
+
+
 def main() -> int:
+    if os.environ.get("CLAUDE_CODE_ENTRYPOINT") == "sdk-cli":
+        return 0
     try:
         payload = json.loads(_read_stdin_utf8() or "{}")
     except (OSError, ValueError, TypeError):
         return 0
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or _is_codex_exec(payload.get("transcript_path")):
         return 0
     output: dict[str, Any] = {
         "hookSpecificOutput": {
