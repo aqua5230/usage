@@ -1102,13 +1102,19 @@
       var attr = lakeRoot.getAttribute("data-lake-rain");
       if (attr === "1") return 1.0;
       if (attr === "0") return 0.0;
-      var criticalCards = document.querySelectorAll('.card[data-critical="true"]');
-      for (var i = 0; i < criticalCards.length; i++) {
-        if (getComputedStyle(criticalCards[i]).display !== "none") {
-          return 1.0;
-        }
+      // Weather follows the busiest visible quota: clear below 50%, clouds and
+      // drizzle build toward 90%, full rain from the critical threshold.
+      var peak = 0;
+      var rows = document.querySelectorAll('.card .row[data-available="true"] .fill');
+      for (var i = 0; i < rows.length; i++) {
+        var card = rows[i].closest(".card");
+        if (!card || getComputedStyle(card).display === "none" || rows[i].closest("[hidden]")) continue;
+        var pct = parseFloat(rows[i].style.width);
+        if (pct > peak) peak = pct;
       }
-      return 0.0;
+      if (peak >= 90) return 1.0;
+      var t = Math.max(0, Math.min(1, (peak - 50) / 40));
+      return Math.pow(t, 0.7) * 0.85;
     }
 
     function lakeMeasureLayout() {
@@ -1514,7 +1520,7 @@
       "    float yCoord = tilted.y / yStep - rainRows + colOff;",
       "    float rowIdx = mod(floor(yCoord) + 64.0, 128.0) - 64.0;",
       "    float rowRnd = hash21(vec2(colIdx, rowIdx + fl * 53.0));",
-      "    if (rowRnd > 0.45) {",
+      "    if (rowRnd > 1.0 - 0.55 * uRain) {",
       "      float localY = fract(yCoord);",
       "      float streakLen = 0.26 + 0.22 * rowRnd;",
       "      float yMask = smoothstep(0.0, 0.07, localY) * (1.0 - smoothstep(streakLen - 0.15, streakLen, localY));",

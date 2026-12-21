@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - **The Sun Moon Lake panel shows more of the lake.** The island and pagoda sit lower, below the Claude Code card, and the cards are see-through, so the text no longer covers the scenery.
+- **Sun Moon Lake weather follows your quota.** Below 50% the sky is clear. From 50% to 90% clouds gather and a drizzle grows heavier. From 90% it rains hard, as before.
 
 ## [0.35.10] - 2026-12-20
 
