@@ -330,6 +330,47 @@ test('a new conversation draws the day\'s quiz once and grades the answer', asyn
   expect(await ui.find({ key: 'quiz-close' })).toBeUndefined()
 })
 
+test('repeated quiz presses only grade the displayed question once', async ($, on) => {
+  const path = '/test/.usage/glossary.json'
+  const row = (term: string, plain: string) => ({ term, plain, example: 'e', first_seen: 1, seen_count: 1, known: false })
+  let data = JSON.stringify({ version: 1, terms: {
+    push: { ...row('push', 'Upload commits'), known: true, review_at: 2, reviews: 0 },
+    merge: row('merge', 'Join two branches'),
+  } })
+  let release: () => void = () => {}, started: () => void = () => {}, grades = 0
+  const grading = new Promise<void>(resolve => { started = resolve })
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  on('env.get', () => ({ value: '/test' }))
+  on('clock.now', () => ({ value: 10 * 86_400_000 }))
+  on('fs.exists', (_$, e) => ({ value: normalizePath(e.path) === path }))
+  on('fs.read', () => ({ value: data }))
+  on('fs.write', async (_$, e) => {
+    if (JSON.parse(e.text).terms.push.reviews !== 0) {
+      grades++
+      started()
+      await waiting
+    }
+    data = e.text
+    return { value: undefined }
+  })
+  on('command.register', (_$, e) => ({ value: { command: e.name } }))
+  on('session.start', (_$, e) => ({ cwd: e.cwd }))
+  on('ui.render', () => ({ type: 'Box', props: {}, children: [] }))
+  await $.session.start({ cwd: '/test', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'usage-beginner', surface: 'terminal', component: 'AbovePrompt', props: band })
+  const right = (await ui.find({ key: 'quiz-0' }))?.text?.includes('Upload commits') ? 'quiz-0' : 'quiz-1'
+  const first = ui.press({ key: right })
+  await grading
+  const second = ui.press({ key: right })
+  await settle()
+  release()
+  await Promise.all([first, second])
+  expect(await ui.find({ text: 'Correct! Next quiz in 21 days.' })).toBeDefined()
+  expect(await ui.find({ key: right })).toBeUndefined()
+  expect(grades).toBe(1)
+  expect(JSON.parse(data).terms.push.reviews).toBe(1)
+})
+
 test('a single message records usage without rewriting known terms and recognizes typed aliases', async ($, on) => {
   const path = '/test/.usage/glossary.json'
   let data = JSON.stringify({
