@@ -6,24 +6,30 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import statistics
 import time
-from collections.abc import Callable
-from datetime import datetime, timezone
+from collections.abc import Callable, Iterable
+from datetime import datetime, timedelta, timezone
+from typing import Protocol
 
-from loaders.history_loader import UsageEntry, load_entries
+from loaders import agy_loader, codex_loader, grok_loader, history_loader, muse_loader
+
+logger = logging.getLogger(__name__)
 
 # Fallback until there is enough history to compare against.
-BURN_RATE_THRESH_NORMAL = 500.0  # tokens/min
-BURN_RATE_THRESH_ACTIVE = 2500.0
+BURN_RATE_THRESH_ACTIVE = 2500.0  # tokens/min
 BURN_RATE_THRESH_HEAVY = 6000.0
 
-# Levels are measured against the user's own hours with any usage in the last
-# 30 days: below p25 is Idle, p25-p75 Normal, p75-p95 Active, p95 and up Heavy.
-# Fixed limits labelled a normal Opus session Heavy all the time.
+# The last 15 minutes are compared with the user's own 15-minute slots that had
+# any usage in the last 30 days: below p50 is Normal, p50-p90 Active, p90 and up
+# Heavy. No usage in the window is Idle. Both sides must cover the same length of
+# time: averaging a session's first minutes against full hours made nearly half
+# of every first half hour Heavy.
+WINDOW_MINUTES = 15
 BASELINE_HOURS = 30 * 24
-BASELINE_MIN_HOURS = 24
+BASELINE_MIN_SLOTS = 24 * 60 // WINDOW_MINUTES
 BASELINE_TTL_SECONDS = 3600
 
 GROUP_NAMES = ["Idle", "Normal", "Active", "Heavy"]
@@ -33,16 +39,47 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)  # noqa: UP017 - keep timezone.utc explicit.
 
 
-def baseline_thresholds(entries: list[UsageEntry]) -> tuple[float, float, float]:
-    tokens_by_hour: dict[datetime, int] = {}
+class RateEntry(Protocol):
+    @property
+    def timestamp(self) -> datetime: ...
+
+    @property
+    def active_tokens(self) -> int: ...
+
+
+def _load(name: str, load: Callable[[int], Iterable[RateEntry]], hours: int) -> list[RateEntry]:
+    try:
+        return list(load(hours))
+    except Exception:
+        # One unreadable tool must not hide what the others are doing.
+        logger.debug("rate: %s usage load failed", name, exc_info=True)
+        return []
+
+
+def _load_agy(hours_back: int) -> list[RateEntry]:
+    return _load("agy", agy_loader.load_entries, hours_back)
+
+
+def _load_all(hours_back: int) -> list[RateEntry]:
+    return [
+        *_load("claude", history_loader.load_entries, hours_back),
+        *_load("codex", codex_loader.load_entries, hours_back),
+        *_load("grok", grok_loader.load_entries, hours_back),
+        *_load("muse", muse_loader.load_entries, hours_back),
+        *_load_agy(hours_back),
+    ]
+
+
+def baseline_thresholds(entries: Iterable[RateEntry]) -> tuple[float, float]:
+    tokens_by_slot: dict[int, int] = {}
     for entry in entries:
-        hour = entry.timestamp.replace(minute=0, second=0, microsecond=0)
-        tokens_by_hour[hour] = tokens_by_hour.get(hour, 0) + entry.active_tokens
-    rates = [tokens / 60.0 for tokens in tokens_by_hour.values() if tokens > 0]
-    if len(rates) < BASELINE_MIN_HOURS:
-        return BURN_RATE_THRESH_NORMAL, BURN_RATE_THRESH_ACTIVE, BURN_RATE_THRESH_HEAVY
+        slot = int(entry.timestamp.timestamp() // (WINDOW_MINUTES * 60))
+        tokens_by_slot[slot] = tokens_by_slot.get(slot, 0) + entry.active_tokens
+    rates = [tokens / WINDOW_MINUTES for tokens in tokens_by_slot.values() if tokens > 0]
+    if len(rates) < BASELINE_MIN_SLOTS:
+        return BURN_RATE_THRESH_ACTIVE, BURN_RATE_THRESH_HEAVY
     cuts = statistics.quantiles(rates, n=100, method="inclusive")
-    return cuts[24], cuts[74], cuts[94]
+    return cuts[49], cuts[89]
 
 
 class UsageRateTracker:
@@ -50,17 +87,22 @@ class UsageRateTracker:
         self,
         forced_group: int | None = None,
         mock: bool = False,
-        load: Callable[[int], list[UsageEntry]] | None = None,
+        load: Callable[[int], Iterable[RateEntry]] = _load_all,
     ) -> None:
         self.forced_group = forced_group
         self.mock = mock
         self._load = load
         self._cached_group: int | None = None
         self._cache_expires_at = 0.0
-        self._thresholds: tuple[float, float, float] | None = None
+        self._thresholds: tuple[float, float] | None = None
         self._thresholds_expire_at = 0.0
 
-    def group(self) -> int:
+    def group(self, history: Iterable[RateEntry] | None = None) -> int:
+        """Return the current level, an index into GROUP_NAMES.
+
+        ``history`` is the app's already loaded usage, which holds every tool but
+        Antigravity; passing it saves reading the same files again.
+        """
         forced_group = self._forced_group()
         if forced_group is not None:
             return forced_group
@@ -68,46 +110,40 @@ class UsageRateTracker:
             return 0
 
         now = time.monotonic()
-        if self._cached_group is not None and now < self._cache_expires_at:
+        if history is None and self._cached_group is not None and now < self._cache_expires_at:
             return self._cached_group
 
-        entries = self._load(1) if self._load is not None else load_entries(hours_back=1)
-        if not entries:
+        window_start = _utc_now() - timedelta(minutes=WINDOW_MINUTES)
+        tokens = sum(
+            entry.active_tokens
+            for entry in self._entries(1, history)
+            if entry.timestamp >= window_start
+        )
+        if tokens <= 0:
             result = 0
-            self._cached_group = result
-            self._cache_expires_at = time.monotonic() + 30
-            return result
-
-        active_tokens = sum(entry.active_tokens for entry in entries)
-        elapsed_seconds = (_utc_now() - entries[0].timestamp).total_seconds()
-        # Match burn_rate's 5-minute floor: a single cache-creation burst should
-        # not trigger Heavy on its own.
-        elapsed_minutes = max(elapsed_seconds / 60.0, 5.0)
-        burn_rate = active_tokens / min(elapsed_minutes, 60.0)
-
-        normal, active, heavy = self._baseline()
-        if burn_rate < normal:
-            result = 0
-        elif burn_rate < active:
-            result = 1
-        elif burn_rate < heavy:
-            result = 2
         else:
-            result = 3
+            active, heavy = self._baseline(history)
+            rate = tokens / WINDOW_MINUTES
+            result = 1 + (rate >= active) + (rate >= heavy)
 
         self._cached_group = result
         self._cache_expires_at = time.monotonic() + 30
         return result
 
-    def _baseline(self) -> tuple[float, float, float]:
+    def _entries(self, hours_back: int, history: Iterable[RateEntry] | None) -> Iterable[RateEntry]:
+        if history is None:
+            return self._load(hours_back)
+        return [*history, *_load_agy(hours_back)]
+
+    def _baseline(self, history: Iterable[RateEntry] | None) -> tuple[float, float]:
         now = time.monotonic()
         if self._thresholds is None or now >= self._thresholds_expire_at:
-            entries = (
-                self._load(BASELINE_HOURS)
-                if self._load is not None
-                else load_entries(hours_back=BASELINE_HOURS)
+            cutoff = _utc_now() - timedelta(hours=BASELINE_HOURS)
+            self._thresholds = baseline_thresholds(
+                entry
+                for entry in self._entries(BASELINE_HOURS, history)
+                if entry.timestamp >= cutoff
             )
-            self._thresholds = baseline_thresholds(entries)
             self._thresholds_expire_at = now + BASELINE_TTL_SECONDS
         return self._thresholds
 

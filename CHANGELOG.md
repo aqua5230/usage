@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
+- **The Rate label follows what you are doing now.** It compares your last 15 minutes with your own past 30 days: Normal is your lighter half, Active is above that, and Heavy is your busiest 10%. After 15 minutes without usage it says Idle. It now counts every tool instead of only Claude Code, and no longer jumps to Heavy when you start working.
 - **The Sun Moon Lake panel shows more of the lake.** The island and pagoda sit lower, below the Claude Code card, and the cards are see-through, so the text no longer covers the scenery.
 - **Sun Moon Lake weather follows your quota.** Below 50% the sky is clear. From 50% to 90% clouds gather and a drizzle grows heavier. From 90% it rains hard, as before.
 

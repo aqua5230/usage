@@ -51,8 +51,6 @@ class _RefreshApp(Protocol):
     language: str
     mock: bool
     tracker: UsageRateTracker
-    codex_tracker: UsageRateTracker
-    agy_tracker: UsageRateTracker
     burn_rate_trackers: dict[str, BurnRateTracker]
     latest_state: menubar_state.PopoverState
     active_panel: Any
@@ -228,7 +226,7 @@ def build_result(app: _RefreshApp, sources: RefreshSources) -> dict[str, Any]:
         )
         if not app.mock:
             service_status.write_snapshot(service_statuses)
-        group = int(app.tracker.group())
+        group = int(app.tracker.group(all_entries))
         state = menubar_state.build_popover_state(
             outcome=outcome,
             codex_rows=codex_rows,

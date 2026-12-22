@@ -6,11 +6,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 import quota.usage_rate as usage_rate
+from loaders import agy_loader
 from loaders.history_loader import UsageEntry
 
 START_TIME = datetime(2026, 1, 1, tzinfo=UTC)
@@ -65,200 +67,147 @@ def test_group_reads_force_group_env(
     expected: int,
 ) -> None:
     monkeypatch.setenv("USAGE_FORCE_GROUP", value)
-    monkeypatch.setattr(usage_rate, "load_entries", lambda hours_back: [_entry(10)])
+    tracker = usage_rate.UsageRateTracker(load=lambda hours_back: [])
 
-    assert usage_rate.UsageRateTracker().group() == expected
+    assert tracker.group() == expected
 
 
 @pytest.mark.parametrize(
-    ("tokens", "expected_group"),
-    [
-        (499, 0),
-        (500, 1),
-        (2500, 2),
-        (6000, 3),
-    ],
+    ("rate", "expected_group"),
+    [(1, 1), (2_499, 1), (2_500, 2), (5_999, 2), (6_000, 3)],
 )
-def test_group_burn_rate_buckets(
-    monkeypatch: pytest.MonkeyPatch,
-    tokens: int,
-    expected_group: int,
+def test_group_uses_fixed_limits_without_history(
+    monkeypatch: pytest.MonkeyPatch, rate: int, expected_group: int
 ) -> None:
-    total_tokens = tokens * 5
-    entries = [
-        _entry(total_tokens // 2),
-        _entry(
-            total_tokens - total_tokens // 2,
-            timestamp=START_TIME + timedelta(minutes=5),
-        ),
-    ]
-    monkeypatch.setattr(usage_rate, "load_entries", lambda hours_back: entries)
     _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+    entries = [_entry(rate * 15)]
 
-    assert usage_rate.UsageRateTracker().group() == expected_group
-
-
-def test_group_short_cache_creation_burst_does_not_trigger_heavy(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    entries = [
-        _entry(100),
-        _entry(
-            0,
-            timestamp=START_TIME + timedelta(seconds=30),
-            cache_creation_tokens=6000,
-        ),
-    ]
-    monkeypatch.setattr(usage_rate, "load_entries", lambda hours_back: entries)
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(seconds=30))
-
-    assert usage_rate.UsageRateTracker().group() == 1
+    assert usage_rate.UsageRateTracker(load=lambda hours_back: entries).group() == expected_group
 
 
-def test_group_sustained_high_burn_rate_is_heavy(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    entries = [
-        _entry(21_000),
-        _entry(21_000, timestamp=START_TIME + timedelta(minutes=6)),
-    ]
-    monkeypatch.setattr(usage_rate, "load_entries", lambda hours_back: entries)
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=6))
-
-    assert usage_rate.UsageRateTracker().group() == 3
-
-
-def test_group_excludes_cache_read_tokens(monkeypatch: pytest.MonkeyPatch) -> None:
-    entry = UsageEntry(
-        timestamp=datetime(2026, 1, 1, tzinfo=UTC),
-        session_id="session",
-        message_id="message",
-        request_id="request",
-        model="claude-sonnet",
-        input_tokens=100,
-        output_tokens=100,
-        cache_creation_tokens=0,
-        cache_read_tokens=5_000_000,
-        cost_usd=None,
-        project="project",
-    )
-    monkeypatch.setattr(usage_rate, "load_entries", lambda hours_back: [entry])
+def test_group_counts_cache_creation_but_not_cache_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+    read = replace(_entry(0), cache_read_tokens=5_000_000)
+    created = _entry(0, cache_creation_tokens=2_500 * 15)
 
-    assert usage_rate.UsageRateTracker().group() == 0
-
-
-def test_group_caches_result(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = 0
-
-    def fake_load_entries(hours_back: int) -> list[UsageEntry]:
-        nonlocal calls
-        calls += 1
-        return [_entry(2500)]
-
-    monkeypatch.setattr(usage_rate, "load_entries", fake_load_entries)
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
-    tracker = usage_rate.UsageRateTracker()
-
-    assert tracker.group() == 1
-    assert tracker.group() == 1
-    # One load for the last hour, one for the 30-day baseline.
-    assert calls == 2
+    assert usage_rate.UsageRateTracker(load=lambda hours_back: [read]).group() == 0
+    assert usage_rate.UsageRateTracker(load=lambda hours_back: [read, created]).group() == 2
 
 
-def test_group_uses_custom_loader(monkeypatch: pytest.MonkeyPatch) -> None:
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
-    tracker = usage_rate.UsageRateTracker(load=lambda hours_back: [_entry(12_500)])
-
-    assert tracker.group() == 2
-
-
-def test_group_decays_after_usage_stops(monkeypatch: pytest.MonkeyPatch) -> None:
-    entries = [
-        _entry(50_000),
-        _entry(50_000, timestamp=START_TIME + timedelta(minutes=10)),
-    ]
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=10))
-
+def test_group_is_idle_fifteen_minutes_after_usage_stops(monkeypatch: pytest.MonkeyPatch) -> None:
+    entries = [_entry(1_000_000)]
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=14))
     assert usage_rate.UsageRateTracker(load=lambda hours_back: entries).group() == 3
 
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=50))
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=16))
+    assert usage_rate.UsageRateTracker(load=lambda hours_back: entries).group() == 0
+
+
+def test_group_does_not_overrate_the_start_of_a_session(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two minutes in, a typical slot's worth of tokens is still typical, not Heavy."""
+    history = _slots([rate * 100 for rate in range(1, 101)])
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=2))
+    entries = [*history, _entry(4_000 * 15)]
 
     assert usage_rate.UsageRateTracker(load=lambda hours_back: entries).group() == 1
 
 
-def test_group_keeps_five_minute_floor(monkeypatch: pytest.MonkeyPatch) -> None:
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=2))
-    tracker = usage_rate.UsageRateTracker(load=lambda hours_back: [_entry(20_000)])
+def test_group_levels_follow_the_users_own_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    history = _slots([rate * 1_000 for rate in range(1, 101)])
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
 
-    assert tracker.group() == 2
+    def group(rate: int) -> int:
+        entries = [*history, _entry(rate * 15)]
+        return usage_rate.UsageRateTracker(load=lambda hours_back: entries).group()
+
+    # 30,000/min is Heavy on the fixed limits.
+    assert [group(rate) for rate in (30_000, 70_000, 99_000)] == [1, 2, 3]
 
 
-def _hours(rates: list[int]) -> list[UsageEntry]:
+def test_group_counts_every_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+    loaders = {
+        name: getattr(usage_rate, f"{name}_loader")
+        for name in ("history", "codex", "grok", "muse", "agy")
+    }
+    for active in loaders:
+        for name, module in loaders.items():
+            entries = [_entry(6_000 * 15)] if name == active else []
+            monkeypatch.setattr(module, "load_entries", lambda hours_back, found=entries: found)
+        assert usage_rate.UsageRateTracker().group() == 3, active
+
+
+def test_group_survives_one_unreadable_tool(monkeypatch: pytest.MonkeyPatch) -> None:
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+
+    def broken(hours_back: int) -> list[UsageEntry]:
+        raise OSError("locked")
+
+    monkeypatch.setattr(agy_loader, "load_entries", broken)
+
+    assert usage_rate.UsageRateTracker().group([_entry(6_000 * 15)]) == 3
+
+
+def test_group_reuses_loaded_history_and_adds_antigravity(monkeypatch: pytest.MonkeyPatch) -> None:
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+    monkeypatch.setattr(agy_loader, "load_entries", lambda hours_back: [_entry(3_000 * 15)])
+    tracker = usage_rate.UsageRateTracker(
+        load=lambda hours_back: pytest.fail("loaded history must be reused")
+    )
+
+    assert tracker.group([]) == 2
+    # New history counts at once instead of waiting for the 30-second cache.
+    assert tracker.group([_entry(3_000 * 15)]) == 3
+
+
+def test_group_caches_level_and_baseline(monkeypatch: pytest.MonkeyPatch) -> None:
+    loads: list[int] = []
+
+    def load(hours_back: int) -> list[UsageEntry]:
+        loads.append(hours_back)
+        return [_entry(2_500)]
+
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+    tracker = usage_rate.UsageRateTracker(load=load)
+    assert tracker.group() == tracker.group() == 1
+    assert loads == [1, usage_rate.BASELINE_HOURS]
+
+    tracker._cache_expires_at = 0.0
+    tracker.group()
+    assert loads == [1, usage_rate.BASELINE_HOURS, 1]
+
+
+def test_baseline_ignores_history_older_than_thirty_days(monkeypatch: pytest.MonkeyPatch) -> None:
+    old = [
+        replace(entry, timestamp=entry.timestamp - timedelta(days=40))
+        for entry in _slots([100_000] * 100)
+    ]
+    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
+
+    assert usage_rate.UsageRateTracker().group([*old, _entry(6_000 * 15)]) == 3
+
+
+def _slots(rates: list[int]) -> list[UsageEntry]:
     return [
-        _entry(rate * 60, timestamp=START_TIME - timedelta(hours=index + 1))
+        _entry(rate * 15, timestamp=START_TIME - timedelta(minutes=15 * (index + 1)))
         for index, rate in enumerate(rates)
     ]
 
 
 def test_baseline_uses_own_percentiles() -> None:
-    assert usage_rate.baseline_thresholds(_hours(list(range(1, 101)))) == (
-        25.75,
-        75.25,
-        95.05,
-    )
+    assert usage_rate.baseline_thresholds(_slots(list(range(1, 101)))) == (50.5, 90.1)
 
 
-def test_baseline_falls_back_without_enough_hours() -> None:
-    assert usage_rate.baseline_thresholds(_hours([10_000] * 23)) == (500.0, 2500.0, 6000.0)
-
-
-def test_baseline_sums_an_hour_and_skips_cache_reads() -> None:
-    entries = _hours([100] * 23) + [
-        _entry(3_000, timestamp=START_TIME),
-        _entry(3_000, timestamp=START_TIME + timedelta(minutes=30)),
-        UsageEntry(
-            timestamp=START_TIME + timedelta(hours=1),
-            session_id="session",
-            message_id="message",
-            request_id="request",
-            model="claude-sonnet",
-            input_tokens=0,
-            output_tokens=0,
-            cache_creation_tokens=0,
-            cache_read_tokens=5_000_000,
-            cost_usd=None,
-            project="project",
-        ),
+def test_baseline_sums_a_slot_and_skips_empty_ones() -> None:
+    entries = [
+        *_slots([100] * 95),
+        _entry(750),
+        _entry(750, timestamp=START_TIME + timedelta(minutes=14)),
+        _entry(0, timestamp=START_TIME + timedelta(minutes=15)),
     ]
 
-    # 24 hours with usage: 23 at 100/min and one at 6,000 tokens / 60 = 100/min.
-    assert usage_rate.baseline_thresholds(entries) == (100.0, 100.0, 100.0)
+    assert usage_rate.baseline_thresholds(entries) == (100.0, 100.0)
 
 
-def test_group_uses_baseline_levels(monkeypatch: pytest.MonkeyPatch) -> None:
-    history = _hours(list(range(1_000, 101_000, 1_000)))
-    recent = [_entry(30_000 * 5)]
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
-    tracker = usage_rate.UsageRateTracker(
-        load=lambda hours_back: history if hours_back == usage_rate.BASELINE_HOURS else recent
-    )
-
-    # 30,000/min is Heavy on fixed limits but between p25 and p75 here.
-    assert tracker.group() == 1
-
-
-def test_baseline_is_cached_across_refreshes(monkeypatch: pytest.MonkeyPatch) -> None:
-    loads: list[int] = []
-
-    def load(hours_back: int) -> list[UsageEntry]:
-        loads.append(hours_back)
-        return [_entry(2500)]
-
-    _freeze_utc_now(monkeypatch, START_TIME + timedelta(minutes=5))
-    tracker = usage_rate.UsageRateTracker(load=load)
-    tracker.group()
-    tracker._cache_expires_at = 0.0
-    tracker.group()
-
-    assert loads == [1, usage_rate.BASELINE_HOURS, 1]
+def test_baseline_falls_back_without_enough_history() -> None:
+    assert usage_rate.baseline_thresholds(_slots([10_000] * 95)) == (2500.0, 6000.0)

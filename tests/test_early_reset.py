@@ -574,7 +574,7 @@ def test_reset_note_errors_leave_refresh_rows_intact(
             mock=False,
             language="en",
             latest_state=base,
-            tracker=SimpleNamespace(group=lambda: 0),
+            tracker=SimpleNamespace(group=lambda history: 0),
             burn_rate_trackers={
                 "claude_session": BurnRateTracker(),
                 "claude_weekly": BurnRateTracker(),

@@ -2055,7 +2055,7 @@ class _WindowsTrayController:
             projects_30d=projects[3],
             projects_all=projects[4],
             language=self.language,
-            group=self.tracker.group(),
+            group=self.tracker.group(history.entries),
             burn_rate_trackers=self.burn_rate_trackers,
             today_total=(
                 menubar_state.PeriodTotal(tokens=50_193_442, cost=45.20)
