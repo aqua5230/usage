@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.11] - 2026-12-22
+
 ### Heads-up
 - **Claude is giving you one free usage reset, but only until December 24.** Go to Settings > Usage in Claude (or `clau.de/reset`) and use it. Your 5-hour and weekly usage go back to zero, and your usual reset times stay the same. It expires at 11:59pm PT. You get one if your Pro, Max, Ultra, Team or seat-based Enterprise plan started before December 21, 10am PT, with [some exceptions](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion). Usage on these plans also counts half until January 3, 4pm PT. The team wrote a holiday letter too: type `/letter` in Claude Code to read it.
 
