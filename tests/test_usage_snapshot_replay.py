@@ -148,7 +148,7 @@ def _sandbox_report(
     monkeypatch.setattr(
         reporter, "_load_year_data_cached", lambda _agents, **_kwargs: _empty_year_payload()
     )
-    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: None)
+    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: (None, {}))
     monkeypatch.setattr(reporter, "is_model_priced", lambda model: model != "unknown")
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
     monkeypatch.setattr(html_report, "_detect_lang", lambda env=None: "zh-TW")

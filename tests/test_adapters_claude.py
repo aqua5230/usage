@@ -340,3 +340,33 @@ def test_load_entries_drops_deleted_files_but_keeps_cutoff_filtered_files(
     assert deleted_path not in claude._file_cache
     assert old_path in claude._file_cache
     assert recent_path in claude._file_cache
+
+
+def test_load_entries_keeps_starting_project_across_subfolders_and_subagents(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from usage_common import project_resolver
+
+    projects_dir = tmp_path / "projects"
+    start_dir = tmp_path / "Developer" / "LINE"
+    sub_dir = start_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    encoded = project_resolver._encode(str(start_dir))
+    now = datetime.now(UTC).isoformat()
+    main_log = projects_dir / encoded / "sess-1.jsonl"
+    sub_log = projects_dir / encoded / "sess-1" / "subagents" / "agent-1.jsonl"
+    _write_assistant_log(main_log, timestamp=now, usage={"input_tokens": 5}, cwd=str(sub_dir))
+    _write_assistant_log(sub_log, timestamp=now, usage={"input_tokens": 7}, cwd=str(sub_dir))
+    sub_data = json.loads(sub_log.read_text(encoding="utf-8"))
+    sub_data["requestId"] = "request-2"
+    sub_data["message"]["id"] = "message-2"
+    sub_log.write_text(json.dumps(sub_data), encoding="utf-8")
+    monkeypatch.setattr(claude, "get_claude_dirs", lambda: [str(projects_dir)])
+
+    entries = claude.load_entries()
+
+    assert {entry.message_id: entry.project for entry in entries} == {
+        "message-1": "LINE",
+        "message-2": "LINE",
+    }

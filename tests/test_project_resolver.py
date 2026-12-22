@@ -6,16 +6,19 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
+import shutil
 import subprocess
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from unittest.mock import Mock
 
 import pytest
 
+from loaders import claude_scratchpads
 from usage_common import project_resolver
-from usage_common.project_resolver import project_from_encoded_path
+from usage_common.project_resolver import project_from_encoded_path, resolve_conversation_project
 
 
 @pytest.fixture(autouse=True)
@@ -78,11 +81,19 @@ def test_resolve_project_name_skips_git_without_directory(
     path = tmp_path / "missing-project"
     if is_file:
         path.write_text("not a directory", encoding="utf-8")
-    run = Mock()
+    run = Mock(return_value=_completed(128, stderr="fatal: not a git repository\n"))
     monkeypatch.setattr("usage_common.project_resolver.subprocess.run", run)
 
     assert project_resolver.resolve_project_name(path) == "missing-project"
-    run.assert_not_called()
+    run.assert_called_once()
+    assert run.call_args.args[0] == [
+        "git",
+        "-C",
+        str(tmp_path.resolve()),
+        "worktree",
+        "list",
+        "--porcelain",
+    ]
 
 
 def test_resolve_project_name_removes_bare_repo_suffix(
@@ -348,3 +359,262 @@ def test_encoded_cache_handles_missing_growing_truncated_and_deleted_journal(
         assert project_from_encoded_path(path, projects) == "real"
     path.unlink()
     assert project_from_encoded_path(path, projects) == "real"
+
+
+# CI runners have no git identity, and git on Windows refuses to guess one.
+_GIT_AUTHOR = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+
+
+def _init_git_repo(repo: Path) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    repo.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+
+def test_resolve_project_name_missing_subdir_uses_ancestor_git_worktree(tmp_path: Path) -> None:
+    repo = tmp_path / "usage"
+    _init_git_repo(repo)
+    missing = repo / ".claude" / "worktrees" / "foo"
+
+    assert project_resolver.resolve_project_name(missing) == "usage"
+
+
+def test_resolve_project_name_missing_dir_ignores_home_git_repo(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    _init_git_repo(home)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    missing = home / "Developer" / "deleted-project"
+
+    assert project_resolver.resolve_project_name(missing) == "deleted-project"
+
+
+@pytest.mark.parametrize(
+    "repo_url",
+    [
+        "https://github.com/aqua5230/usage.git",
+        "https://github.com/aqua5230/usage.git/",
+        "git@github.com:aqua5230/usage.git",
+        "git@github.com:aqua5230/usage/",
+    ],
+)
+def test_resolve_project_name_uses_repo_url_only_when_matching_dir_exists_up_to_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, repo_url: str
+) -> None:
+    home = tmp_path / "home"
+    dev = home / "Developer"
+    (dev / "usage").mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    deleted_wt = dev / "usage-wt-kamakura"
+
+    assert project_resolver.resolve_project_name(deleted_wt, repo_url) == "usage"
+
+
+def test_resolve_project_name_does_not_rename_alpha_to_tickbase(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    dev = home / "Developer"
+    dev.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    deleted_alpha = dev / "alpha"
+
+    assert (
+        project_resolver.resolve_project_name(
+            deleted_alpha, "https://github.com/TickBase/TickBase.git"
+        )
+        == "alpha"
+    )
+
+
+def test_resolve_project_name_repo_url_search_stops_at_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A directory named "usage" above home must not match.
+    (tmp_path / "usage").mkdir()
+    home = tmp_path / "home"
+    dev = home / "Developer"
+    dev.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+
+    assert (
+        project_resolver.resolve_project_name(
+            dev / "usage-wt", "https://github.com/aqua5230/usage.git"
+        )
+        == "usage-wt"
+    )
+
+
+def test_resolve_project_name_scratchpad_clone_vs_external_worktree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    if shutil.which("git") is None:
+        pytest.skip("git not installed")
+    claude_dir = tmp_path / "claude"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_dir))
+    from loaders import claude_paths
+
+    claude_paths.cache_clear()
+    owner = tmp_path / "owner-project"
+    owner.mkdir()
+    encoded_owner = _claude_encode(owner)
+    scratchpad_root = tmp_path / "s" / "123" / "scratchpad"
+    log_path = claude_dir / "projects" / encoded_owner / "session.jsonl"
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text(
+        json.dumps({"cwd": str(owner), "scratchpadDirectory": str(scratchpad_root)}) + "\n",
+        encoding="utf-8",
+    )
+
+    # A repo cloned inside scratchpad belongs to the dispatching conversation's project.
+    cloned = scratchpad_root / "third-party-repo"
+    _init_git_repo(cloned)
+    assert project_resolver.resolve_project_name(cloned) == "owner-project"
+
+    # A git worktree inside scratchpad whose main worktree is outside counts toward main repo.
+    main_usage = tmp_path / "usage"
+    _init_git_repo(main_usage)
+    subprocess.run(
+        ["git", "-C", str(main_usage), *_GIT_AUTHOR, "commit", "--allow-empty", "-m", "init"],
+        check=True,
+        capture_output=True,
+    )
+    wt = scratchpad_root / "usage-wt"
+    subprocess.run(
+        ["git", "-C", str(main_usage), "worktree", "add", "-q", str(wt)],
+        check=True,
+    )
+    assert project_resolver.resolve_project_name(wt) == "usage"
+
+
+def test_resolve_project_name_does_not_cache_unresolved_scratchpad(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    claude_dir = tmp_path / "claude"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(claude_dir))
+    from loaders import claude_paths
+
+    claude_paths.cache_clear()
+    now = 100.0
+    monkeypatch.setattr(claude_scratchpads, "_monotonic", lambda: now)
+    scratchpad_root = tmp_path / "s" / "456" / "scratchpad"
+    bug_dir = scratchpad_root / "bugA"
+    bug_dir.mkdir(parents=True)
+
+    assert project_resolver.resolve_project_name(bug_dir) == "bugA"
+
+    owner = tmp_path / "my-app"
+    owner.mkdir()
+    log_path = claude_dir / "projects" / _claude_encode(owner) / "session.jsonl"
+    log_path.parent.mkdir(parents=True)
+    log_path.write_text(
+        json.dumps({"cwd": str(owner), "scratchpadDirectory": str(scratchpad_root)}) + "\n",
+        encoding="utf-8",
+    )
+    now = 106.0
+    assert project_resolver.resolve_project_name(bug_dir) == "my-app"
+
+
+def test_resolve_conversation_project_keeps_start_folder_across_subfolders(
+    tmp_path: Path,
+) -> None:
+    projects = tmp_path / "projects"
+    line_dir = tmp_path / "Developer" / "LINE"
+    sub_dir = line_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    jsonl_path = projects / _claude_encode(line_dir) / "session.jsonl"
+
+    assert resolve_conversation_project(sub_dir, jsonl_path, projects) == "LINE"
+    # Still works after the subfolder and start folder are deleted.
+    sub_dir.rmdir()
+    line_dir.rmdir()
+    assert resolve_conversation_project(sub_dir, jsonl_path, projects) == "LINE"
+
+
+def test_resolve_conversation_project_switches_to_another_git_repo(tmp_path: Path) -> None:
+    projects = tmp_path / "projects"
+    line_dir = tmp_path / "Developer" / "LINE"
+    line_dir.mkdir(parents=True)
+    other_repo = tmp_path / "Developer" / "usage"
+    _init_git_repo(other_repo)
+    sub_in_repo = other_repo / "loaders"
+    sub_in_repo.mkdir()
+    jsonl_path = projects / _claude_encode(line_dir) / "session.jsonl"
+
+    assert resolve_conversation_project(sub_in_repo, jsonl_path, projects) == "usage"
+
+
+def test_resolve_conversation_project_home_start_keeps_cwd_basename(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    sub = home / "Developer" / "LINE" / "v16"
+    sub.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    projects = tmp_path / "projects"
+    jsonl_path = projects / _claude_encode(home) / "session.jsonl"
+
+    assert resolve_conversation_project(sub, jsonl_path, projects) == "v16"
+
+
+def test_resolve_conversation_project_deleted_worktree_start_and_subagent_and_empty_cwd(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "usage"
+    _init_git_repo(repo)
+    projects = tmp_path / "projects"
+    deleted_wt = repo / ".claude" / "worktrees" / "foo"
+    jsonl_path = projects / _claude_encode(deleted_wt) / "session-1" / "subagents" / "agent-a.jsonl"
+
+    assert resolve_conversation_project(deleted_wt / "bar", jsonl_path, projects) == "usage"
+    assert resolve_conversation_project("", jsonl_path, projects) == jsonl_path.parts[
+        -4
+    ].removeprefix("-")
+
+
+def test_resolve_conversation_project_empty_cwd_decodes_real_git_repo(tmp_path: Path) -> None:
+    repo = tmp_path / "usage"
+    _init_git_repo(repo)
+    subprocess.run(
+        ["git", "-C", str(repo), *_GIT_AUTHOR, "commit", "--allow-empty", "-m", "init"],
+        check=True,
+        capture_output=True,
+    )
+    wt = tmp_path / "usage-wt"
+    subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", str(wt)], check=True)
+    projects = tmp_path / "projects"
+    jsonl_path = projects / _claude_encode(wt) / "session.jsonl"
+
+    assert resolve_conversation_project("", jsonl_path, projects) == "usage"
+
+
+def test_resolve_conversation_project_windows_path_encoding(tmp_path: Path) -> None:
+    projects = tmp_path / "projects"
+    win_start = PureWindowsPath("C:\\Users\\me\\LINE")
+    win_cwd = PureWindowsPath("C:\\Users\\me\\LINE\\v16")
+    encoded = project_resolver._encode(str(win_start))
+    assert encoded == "C--Users-me-LINE"
+    jsonl_path = projects / encoded / "session.jsonl"
+
+    assert resolve_conversation_project(str(win_cwd), jsonl_path, projects) == "LINE"
+
+
+def test_resolve_conversation_project_caches_git_calls(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    projects = tmp_path / "projects"
+    line_dir = tmp_path / "LINE"
+    sub_dir = line_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    jsonl_a = projects / _claude_encode(line_dir) / "s1.jsonl"
+    jsonl_b = projects / _claude_encode(line_dir) / "s1" / "subagents" / "agent.jsonl"
+    run = Mock(return_value=_completed(128, stderr="fatal: not a git repository\n"))
+    monkeypatch.setattr("usage_common.project_resolver.subprocess.run", run)
+
+    assert resolve_conversation_project(sub_dir, jsonl_a, projects) == "LINE"
+    assert resolve_conversation_project(sub_dir, jsonl_a, projects) == "LINE"
+    assert resolve_conversation_project(sub_dir, jsonl_b, projects) == "LINE"
+
+    assert run.call_count == 2

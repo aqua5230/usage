@@ -45,21 +45,24 @@ def test_summary_names_last_complete_week() -> None:
 
 
 @pytest.mark.parametrize(
-    "start,days,partial",
+    "start,days,partial,drawn",
     [
-        (date(2026, 8, 1), 9, True),
-        (date(2026, 8, 3), 14, False),
-        (date(2026, 8, 1), 1, True),
+        (date(2026, 8, 1), 16, True, True),
+        (date(2026, 8, 3), 14, False, True),
+        (date(2026, 8, 1), 9, True, False),
+        (date(2026, 8, 1), 1, True, False),
     ],
 )
-def test_partial_week_does_not_drive_next_delta(start: date, days: int, partial: bool) -> None:
+def test_partial_week_does_not_drive_next_delta(
+    start: date, days: int, partial: bool, drawn: bool
+) -> None:
     result = html_report._trend_ascii(daily(start, days), "en", start + timedelta(days=days - 1))
+    if not drawn:
+        assert result == ""
+        return
     assert ("only" in result) is partial
-    if days > 7:
-        second = result.split('class="trend-row weekly-column')[2].split('class="trend-summary"')[0]
-        assert ('class="delta flat"></span>' in second) is partial
-        if partial:
-            assert "Fewer than two complete weeks" in result
+    second = result.split('class="trend-row weekly-column')[2].split('class="trend-summary"')[0]
+    assert ('class="delta flat"></span>' in second) is partial
 
 
 @pytest.mark.parametrize(
@@ -199,7 +202,7 @@ def test_cold_read_labels_and_active_day_definition(lang: str) -> None:
     assert f'"kpiActiveHint": "{hint}"' in result
     assert "shareConfig.kpiActiveHint" in result
     data.pop("cube")
-    assert html_report._summary_cards(data, lang)[2][2] == hint
+    assert html_report._summary_cards(data, lang)[2][3] == hint
 
 
 @pytest.mark.parametrize("codex,agy", [(0, 0), (3, 0), (0, 4), (3, 4)])

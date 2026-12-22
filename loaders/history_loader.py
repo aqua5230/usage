@@ -30,7 +30,11 @@ from loaders.disk_cache_lifecycle import (
 )
 from loaders.history_disk_cache import _shard_index, flush_caches, seed_caches
 from loaders.jsonl_limits import read_bounded_jsonl_line
-from usage_common.project_resolver import project_from_encoded_path, resolve_project_name
+from usage_common.project_resolver import (
+    project_from_encoded_path,
+    resolve_conversation_project,
+    resolve_project_name,
+)
 from usage_common.time_utils import parse_optional_iso8601_utc
 
 logger = logging.getLogger(__name__)
@@ -56,7 +60,7 @@ class _FileCacheEntry:
 _file_cache: OrderedDict[Path, _FileCacheEntry] = OrderedDict()
 
 HISTORY_CACHE_PATH = Path(os.path.expanduser("~/.usage/history_jsonl_cache.json"))
-_HISTORY_JSONL_CACHE_SCHEMA = 5
+_HISTORY_JSONL_CACHE_SCHEMA = 6
 _disk_cache_seeded = False
 _DISK_CACHE_FLUSH_INTERVAL_S = 300.0
 _disk_cache_dirty = False
@@ -136,8 +140,16 @@ def load_entries(
             except OSError as exc:
                 logger.warning("failed to stat Claude project log %s: %s", jsonl_path, exc)
                 continue
-        project = _project_from_path(jsonl_path)
-        if not _load_file(jsonl_path, project, cutoff, seen, entries) and read_failures is not None:
+        projects_dir = _projects_dir_for_path(jsonl_path)
+        project = (
+            project_from_encoded_path(jsonl_path, projects_dir)
+            if projects_dir is not None
+            else "unknown"
+        )
+        if (
+            not _load_file(jsonl_path, project, cutoff, seen, entries, projects_dir=projects_dir)
+            and read_failures is not None
+        ):
             read_failures.append(jsonl_path)
 
     current_file_cache = {path: (entry.mtime, entry.size) for path, entry in _file_cache.items()}
@@ -209,6 +221,8 @@ def _load_file(
     cutoff: datetime | None,
     seen: set[str],
     entries: list[UsageEntry],
+    *,
+    projects_dir: Path | None = None,
 ) -> bool:
     """Append the file's entries; return False when it could not be read."""
     try:
@@ -230,7 +244,7 @@ def _load_file(
             entries.append(entry)
         return True
 
-    refreshed = _refresh_cache(path, st, project, cached)
+    refreshed = _refresh_cache(path, st, project, cached, projects_dir=projects_dir)
     if refreshed is None:
         return False
 
@@ -256,6 +270,8 @@ def _refresh_cache(
     st: os.stat_result,
     project: str,
     cached: _FileCacheEntry | None,
+    *,
+    projects_dir: Path | None = None,
 ) -> _FileCacheEntry | None:
     prefix_hasher = (
         _confirmed_prefix_hasher(path, cached)
@@ -274,6 +290,8 @@ def _refresh_cache(
                     incremental_entries,
                     prefix_hasher,
                     cached.confirmed_offset,
+                    jsonl_path=path,
+                    projects_dir=projects_dir,
                 )
         except OSError as exc:
             logger.warning("failed to read Claude project log %s: %s", path, exc)
@@ -290,7 +308,15 @@ def _refresh_cache(
     digest = hashlib.blake2b(digest_size=16)
     try:
         with path.open("rb") as file:
-            confirmed_offset = _parse_complete_lines(file, project, parsed_entries, digest, 0)
+            confirmed_offset = _parse_complete_lines(
+                file,
+                project,
+                parsed_entries,
+                digest,
+                0,
+                jsonl_path=path,
+                projects_dir=projects_dir,
+            )
     except OSError as exc:
         logger.warning("failed to read Claude project log %s: %s", path, exc)
         return None
@@ -330,6 +356,9 @@ def _parse_complete_lines(
     parsed_entries: list[UsageEntry],
     digest: Any,
     confirmed_offset: int,
+    *,
+    jsonl_path: Path | None = None,
+    projects_dir: Path | None = None,
 ) -> int:
     index = {_dedup_key(entry): i for i, entry in enumerate(parsed_entries)}
     while True:
@@ -341,7 +370,12 @@ def _parse_complete_lines(
             continue
         if not line:
             return confirmed_offset
-        parsed_entries_for_line = _parse_line(line.decode("utf-8", errors="replace"), project)
+        parsed_entries_for_line = _parse_line(
+            line.decode("utf-8", errors="replace"),
+            project,
+            jsonl_path=jsonl_path,
+            projects_dir=projects_dir,
+        )
         if not line.endswith(b"\n") and parsed_entries_for_line is None:
             return line_start
         digest.update(line)
@@ -361,7 +395,13 @@ def _parse_complete_lines(
                 parsed_entries.append(entry)
 
 
-def _parse_line(line: str, project: str) -> list[UsageEntry] | None:
+def _parse_line(
+    line: str,
+    project: str,
+    *,
+    jsonl_path: Path | None = None,
+    projects_dir: Path | None = None,
+) -> list[UsageEntry] | None:
     try:
         data = json.loads(line)
     except (json.JSONDecodeError, RecursionError):
@@ -394,7 +434,13 @@ def _parse_line(line: str, project: str) -> list[UsageEntry] | None:
     )
 
     cwd = data.get("cwd")
-    if isinstance(cwd, str) and cwd:
+    if jsonl_path is not None and projects_dir is not None:
+        project = resolve_conversation_project(
+            cwd if isinstance(cwd, str) else "",
+            jsonl_path,
+            projects_dir,
+        )
+    elif isinstance(cwd, str) and cwd:
         project = _project_from_cwd(cwd)
 
     session_id = sys.intern(_as_str(data.get("sessionId")))
@@ -467,14 +513,21 @@ def _parse_timestamp(value: Any) -> datetime | None:
     return parse_optional_iso8601_utc(value)
 
 
-def _project_from_path(jsonl_path: Path) -> str:
+def _projects_dir_for_path(jsonl_path: Path) -> Path | None:
     for projects_dir in _claude_projects_dirs():
         try:
             jsonl_path.relative_to(projects_dir)
         except ValueError:
             continue
-        return project_from_encoded_path(jsonl_path, projects_dir)
-    return "unknown"
+        return projects_dir
+    return None
+
+
+def _project_from_path(jsonl_path: Path) -> str:
+    projects_dir = _projects_dir_for_path(jsonl_path)
+    if projects_dir is None:
+        return "unknown"
+    return project_from_encoded_path(jsonl_path, projects_dir)
 
 
 def _project_from_cwd(cwd: str) -> str:

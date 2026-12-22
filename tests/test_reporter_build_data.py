@@ -32,6 +32,7 @@ from usage_common import pricing
 from usage_common.file_lock import LockTimeout
 
 _LOAD_YEAR_DATA_CACHED = reporter._load_year_data_cached
+_LOAD_PERSONA_FOR_PERIOD = reporter._load_persona_for_period
 
 
 @pytest.mark.parametrize("mixed", [False, True])
@@ -183,7 +184,7 @@ def _sandbox_reporter_dependencies(
     monkeypatch.setattr(
         reporter, "_load_year_data_cached", lambda _agents, **_kwargs: _empty_year_payload()
     )
-    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: None)
+    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: (None, {}))
     monkeypatch.setattr(reporter, "is_model_priced", lambda model: model != "unknown")
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
 
@@ -580,6 +581,7 @@ def test_build_report_data_month_comparison_uses_previous_full_window(
         "prev_tokens": 200,
         "prev_cost": 2.0,
         "prev_projects": ["legacy", "usage"],
+        "prev_project_tokens": {"legacy": 80, "usage": 120},
         "prev_model_share": {"gpt-5-codex": 60.0, "gpt-5-mini": 40.0},
     }
 
@@ -1003,13 +1005,15 @@ def test_cube_reconciles_with_existing_report_totals_and_sessions(
             "duration_min": row["duration_min"],
             "tokens": row["tokens"],
             "cost": row["cost"],
+            **{
+                key: row[key]
+                for key in ("title", "dispatched", "quota_pct", "quota_name")
+                if key in row
+            },
         }
         for row in indexed_sessions
     ]
-    assert decoded_sessions == [
-        {key: value for key, value in row.items() if key != "weekly_quota_pct"}
-        for row in data["top_sessions"]
-    ]
+    assert decoded_sessions == data["top_sessions"]
 
 
 def test_cube_boundary_values_do_not_create_empty_indexes(
@@ -1447,6 +1451,82 @@ def test_report_does_not_backfill_corrected_agy_tokens_from_stale_ledger(
         usage_snapshot.period_totals(usage_snapshot.read_snapshot(), day, day).total_tokens == 3000
     )
     assert data["summary"]["total_tokens"] == 3000
+
+
+def test_all_report_yearly_part_adds_up_to_its_own_total(monkeypatch: pytest.MonkeyPatch) -> None:
+    when = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(when))
+    # An outdated Antigravity count, which the report leaves out of its totals.
+    _write_year_ledger_days(
+        {
+            "2026-10-30": _ledger_day_payload(
+                total_tokens=6000,
+                cost=0.0,
+                agent_tokens={"antigravity": 5000, "codex": 1000},
+                model_tokens={"gemini-3-pro": 5000, "gpt-5-codex": 1000},
+                project_tokens={"proj": 6000},
+                sessions=2,
+            )
+        }
+    )
+
+    def live(tokens: int) -> list[UsageEntry]:
+        return [
+            _entry(
+                when=when,
+                session_id="today",
+                model="gpt-5-codex",
+                project="usage",
+                agent_id="codex",
+                input_tokens=tokens,
+                cost_usd=2.0,
+            )
+        ]
+
+    agents = [AgentInfo("codex", "Codex", "", True)]
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: live(300))
+    reporter.build_report_data(agents, "all")
+    # The yearly cache is still fresh here, but the report must not show its older count.
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: live(4000))
+    data = reporter.build_report_data(agents, "all")
+
+    assert data["summary"]["total_tokens"] == 5000
+    assert data["contribution"]["total_tokens"] == 5000
+    assert data["wrapped"]["total_tokens"] == 5000
+    assert data["wrapped"]["total_cost"] == data["summary"]["cost_usd"]
+    assert data["wrapped"]["top_project"] == "usage"
+    grid = {day["date"]: day["tokens"] for week in data["contribution"]["weeks"] for day in week}
+    trend = {point["date"]: point["tokens"] for point in data["daily_trend"]}
+    assert {day: grid[day] for day in trend} == trend
+
+
+def test_report_omits_quota_readings_from_a_finished_week(monkeypatch: pytest.MonkeyPatch) -> None:
+    from analyzer import dispatch_ledger
+
+    when = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(when))
+    entry = _entry(
+        when=when,
+        session_id="today",
+        model="gpt-5-codex",
+        project="usage",
+        agent_id="codex",
+        input_tokens=100,
+    )
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: [entry])
+    week = timedelta(days=7)
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "load_windows",
+        lambda: {
+            "claude-code": dispatch_ledger.QuotaWindow(96.0, when - timedelta(minutes=1), week),
+            "codex": dispatch_ledger.QuotaWindow(51.0, when + timedelta(days=2), week),
+        },
+    )
+
+    data = reporter.build_report_data([AgentInfo("codex", "Codex", "", True)], "today")
+
+    assert data["dispatch_ledger"]["used_pct"] == {"codex": 51.0}
 
 
 def test_merge_year_ledger_keeps_old_agy_day_when_other_agent_missing() -> None:
@@ -1913,8 +1993,9 @@ def test_year_streaks_include_activity_only_days(
     heatmap = html_report._render_contribution_section(data, "en")
     assert html_report._t("en", "title_streak", days=expected) in heatmap
     days = html_report._t("en", "contribution_days_unit")
-    assert heatmap.count(f"<b>{expected} {days}</b>") == 2
-    assert f"<b>{expected} {days}</b>" in html_report._render_wrapped_section(data, "en")
+    assert f"<b>{expected} {days}</b>" not in heatmap
+    assert f"<b>{expected} {days}</b>" not in html_report._render_wrapped_section(data, "en")
+    assert f"<b>{len(dates) - inactive_gap}</b>" in heatmap
     assert data["contribution"]["current_streak"] == expected
     assert data["contribution"]["longest_streak"] == expected
     assert data["wrapped"]["longest_streak"] == expected
@@ -2104,3 +2185,149 @@ with (
     saved = json.loads(ledger_path.read_text(encoding="utf-8"))["days"]
     assert saved[legacy_day]["agent_tokens"] == {"codex": 100}
     assert saved[new_day]["total_tokens"] == 50
+
+
+def test_build_report_data_session_titles_dispatch_and_largest_quota(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from analyzer import dispatch_ledger
+
+    fixed_now = datetime(2026, 9, 26, 18, tzinfo=UTC)
+    agents = [
+        AgentInfo("claude-code", "Claude Code", "~/.claude", True),
+        AgentInfo("codex", "Codex", "~/.codex", True),
+        AgentInfo("antigravity", "Antigravity", "~/.gemini", True),
+    ]
+    entries: list[UsageEntry] = []
+    # Day 1 (2026-09-25): 7 Claude sessions; only top 5 by (tokens, cost) keep title.
+    day1 = datetime(2026, 9, 25, 10, tzinfo=UTC)
+    for idx, (tokens, cost) in enumerate(
+        [(500, 1.0), (500, 5.0), (400, 2.0), (300, 3.0), (200, 4.0), (100, 9.0), (50, 9.0)]
+    ):
+        entries.append(
+            _entry(
+                when=day1 + timedelta(minutes=idx),
+                session_id=f"c-{idx}",
+                model="claude-sonnet-4",
+                project="proj",
+                agent_id="claude-code",
+                input_tokens=tokens,
+                cost_usd=cost,
+            )
+        )
+    # Day 2 (2026-09-26): dispatched Codex and dispatched AGY (fallback title).
+    day2 = datetime(2026, 9, 26, 10, tzinfo=UTC)
+    entries.extend(
+        [
+            _entry(
+                when=day2,
+                session_id="codex-child",
+                model="gpt-5-codex",
+                project="proj",
+                agent_id="codex",
+                input_tokens=800,
+                cost_usd=8.0,
+            ),
+            _entry(
+                when=day2 + timedelta(minutes=5),
+                session_id="agy-child",
+                model="gemini-3-flash",
+                project="proj",
+                agent_id="antigravity",
+                input_tokens=700,
+                cost_usd=7.0,
+            ),
+        ]
+    )
+
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(fixed_now))
+    monkeypatch.setattr(
+        reporter,
+        "_load_agent_entries",
+        lambda agent, _hours_back=0: [e for e in entries if e.agent_id == agent.id],
+    )
+    monkeypatch.setattr(reporter, "_load_persona_for_period", _LOAD_PERSONA_FOR_PERIOD)
+    monkeypatch.setattr(
+        persona_loader,
+        "load_report_profile",
+        lambda _days: persona_loader.ReportProfile(
+            hour_histogram=[0] * 24,
+            recent_titles=[],
+            titles_by_session={
+                **{f"c-{i}": f"Claude Title {i}" for i in range(7)},
+                "owner-claude": "Owner AI Title",
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "load_windows",
+        lambda: {
+            "codex": dispatch_ledger.QuotaWindow(
+                40.0, fixed_now + timedelta(days=1), timedelta(days=7)
+            ),
+        },
+    )
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "estimate_sessions",
+        lambda *_args: (
+            {
+                ("codex", "codex-child", "codex"): 12.345,
+                ("antigravity", "agy-child", "antigravity:GEMINI MODELS"): 4.0,
+                ("antigravity", "agy-child", "antigravity:CLAUDE AND GPT MODELS"): 18.765,
+                ("claude-code", "c-0", "claude-code"): 0.0,
+            },
+            set(),
+        ),
+    )
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "build_ledger",
+        lambda *_args: {
+            "rows": [],
+            "unowned_codex": 0,
+            "unowned_agy": 0,
+            "used_pct": {"codex": 40.0},
+            "owners": {
+                ("codex", "codex-child"): "owner-claude",
+                ("antigravity", "agy-child"): "owner-fallback",
+            },
+            "owner_titles": {"owner-fallback": "Fallback User Prompt"},
+        },
+    )
+
+    data = reporter.build_report_data(agents, "last7")
+
+    assert all("weekly_quota_pct" not in row for row in data["top_sessions"])
+    by_tokens_day1 = [row for row in data["sessions"] if row["start_time"].startswith("2026-09-25")]
+    by_tokens_day1.sort(key=lambda r: (r["tokens"], r["cost"]), reverse=True)
+    # Top 5 on day 1 have titles; 6th and 7th (100 and 50 tokens) must omit title.
+    assert [row.get("title") for row in by_tokens_day1] == [
+        "Claude Title 1",
+        "Claude Title 0",
+        "Claude Title 2",
+        "Claude Title 3",
+        "Claude Title 4",
+        None,
+        None,
+    ]
+    assert all("title" not in row for row in by_tokens_day1[5:])
+
+    codex_row = next(row for row in data["sessions"] if row["tokens"] == 800)
+    assert codex_row["title"] == "Owner AI Title"
+    assert codex_row["dispatched"] is True
+    assert codex_row["quota_pct"] == 12.35
+    assert codex_row["quota_name"] == "Codex"
+
+    agy_row = next(row for row in data["sessions"] if row["tokens"] == 700)
+    assert agy_row["title"] == "Fallback User Prompt"
+    assert agy_row["dispatched"] is True
+    # Larger of the two Antigravity quota groups wins, with short group name.
+    assert agy_row["quota_pct"] == 18.77
+    assert agy_row["quota_name"] == "Antigravity Claude/GPT"
+
+    c0_row = next(row for row in data["sessions"] if row["tokens"] == 500 and row["cost"] == 1.0)
+    assert "quota_pct" not in c0_row
+    assert "quota_name" not in c0_row
+    assert "dispatched" not in c0_row

@@ -602,6 +602,7 @@ def test_report_week_includes_previous_period_comparison(monkeypatch: Any) -> No
         "prev_tokens": 400,
         "prev_cost": 4.0,
         "prev_projects": ["old", "usage"],
+        "prev_project_tokens": {"old": 100, "usage": 300},
         "prev_model_share": {"gpt-5-codex": 75.0, "gpt-5-mini": 25.0},
     }
 
@@ -680,6 +681,7 @@ def test_report_last7_includes_previous_period_comparison(monkeypatch: Any) -> N
         "prev_tokens": 400,
         "prev_cost": 4.0,
         "prev_projects": ["old", "usage"],
+        "prev_project_tokens": {"old": 100, "usage": 300},
         "prev_model_share": {"gpt-5-codex": 75.0, "gpt-5-mini": 25.0},
     }
 
@@ -1424,8 +1426,7 @@ def test_build_report_data_by_model_includes_cost_known(monkeypatch: Any) -> Non
     # Mock _load_agent_entries directly to avoid loading real data
     monkeypatch.setattr("analyzer.reporter._load_agent_entries", lambda agent, hours_back: entries)
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
-    # Mock _load_persona_for_period to return None directly
-    monkeypatch.setattr("analyzer.reporter._load_persona_for_period", lambda period: None)
+    monkeypatch.setattr("analyzer.reporter._load_persona_for_period", lambda period: (None, {}))
     # cost_known must not depend on real LiteLLM pricing (offline CI has none)
     monkeypatch.setattr(
         "analyzer.reporter.is_model_priced",

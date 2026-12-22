@@ -348,7 +348,7 @@ def _sandbox_report_write(
             },
         },
     )
-    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: None)
+    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: (None, {}))
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
     yield
 
@@ -680,3 +680,55 @@ def test_unchanged_replayed_day_keeps_stored_versions(snapshot_path: Path) -> No
     saved = usage_snapshot.record_entries([agy(4000)])
     assert sum(row["input_tokens"] for row in saved["rows"]) == 4000
     assert saved["day_versions"]["2026-11-01"] == usage_snapshot.AGENT_VERSIONS
+
+
+def test_replayed_day_takes_project_names_from_live_sessions(snapshot_path: Path) -> None:
+    day = date(2026, 10, 21)
+
+    def at(session_id: str, project: str, tokens: int, *, hour: int = 10) -> UsageEntry:
+        return _entry(
+            when=datetime(2026, 10, 21, hour, tzinfo=UTC),
+            session_id=session_id,
+            project=project,
+            input_tokens=tokens,
+        )
+
+    # Saved before attribution improved; "gone" has lost its transcript since.
+    stored = [
+        at("worktree", "release-0340", 5000),
+        at("two-repos", "old-name", 700),
+        at("unnamed", "kept", 300),
+        at("gone", "deleted-log", 2000),
+    ]
+    usage_snapshot.record_entries(stored, entry_dates=dict.fromkeys(map(id, stored), day))
+    live = [
+        at("worktree", "usage", 5000),
+        at("two-repos", "usage", 400),
+        at("two-repos", "LINE", 300, hour=11),
+        at("unnamed", "unknown", 300),
+    ]
+    live_dates = dict.fromkeys(map(id, live), day)
+
+    merged, merged_dates = usage_snapshot.merge_live_with_snapshot(live, live_dates, day, day)
+
+    totals: dict[tuple[str, str], int] = {}
+    for entry in merged:
+        key = (entry.session_id, entry.project)
+        totals[key] = totals.get(key, 0) + entry.total_tokens
+    assert totals == {
+        ("worktree", "usage"): 5000,
+        # One stored row cannot be split between two live projects.
+        ("two-repos", "old-name"): 700,
+        ("unnamed", "kept"): 300,
+        ("gone", "deleted-log"): 2000,
+    }
+
+    # Saving the report also repairs the stored name, so it survives losing the transcript.
+    saved = usage_snapshot.record_entries(merged, entry_dates=merged_dates)
+    assert {row["session_id"]: row["project"] for row in saved["rows"]} == {
+        "worktree": "usage",
+        "two-repos": "old-name",
+        "unnamed": "kept",
+        "gone": "deleted-log",
+    }
+    assert usage_snapshot.period_totals(saved, day, day).total_tokens == 8000

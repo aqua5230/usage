@@ -150,3 +150,47 @@ def test_pricing_usage_counts_zero_cost_ledger_rows_as_unpriced() -> None:
     )
 
     assert pricing_usage(cube) == (10, 10, ["priced"])
+
+
+def test_daily_chart_context_days_fade_background_and_limit_peak_and_legend() -> None:
+    from datetime import date, timedelta
+
+    dates = [(date(2026, 5, 1) + timedelta(days=i)).isoformat() for i in range(16)]
+    cube = {
+        "dates": dates,
+        "agents": [
+            {"id": "claude-code", "name": "Claude Code"},
+            {"id": "codex", "name": "Codex"},
+        ],
+        "models": [{"name": "priced", "cost_known": True}],
+        "rows": [
+            [1, 1, 0, 0, 900, 0, 0, 0, 9.0, 1],
+            [5, 0, 0, 0, 100, 0, 0, 0, 1.0, 1],
+            [10, 0, 0, 0, 200, 0, 0, 0, 2.0, 1],
+            [15, 0, 0, 0, 300, 0, 0, 0, 3.0, 1],
+        ],
+    }
+
+    html = render_daily_chart(
+        cube,
+        _t,
+        _tokens,
+        str,
+        date_from="2026-05-16",
+        date_to="2026-05-16",
+        usual_tokens=400.0,
+    )
+
+    assert 'class="daily-segment is-context"' in html
+    assert 'class="daily-avg-line"' in html
+    # Peak label must mark the selected day (05-16: 300), not the higher background day.
+    assert "05-16 · 300" in html
+    assert "05-02 · 900" not in html
+    # The last bar sits at 96% of the chart; the label stays inside the page instead.
+    assert (
+        'daily-peak-label" style="left:clamp(calc(6.32% + 4.7em),95.86%,calc(100% - 4.7em));'
+        in html
+    )
+    # Legend sums only the selected range, so Codex (active only in background) is omitted.
+    assert "Claude Code <b>300</b>" in html
+    assert "Codex" not in html

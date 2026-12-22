@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from analyzer.reporter import DailyTrendPoint
+from analyzer.usual_day import usual_day
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from ui import html_report
@@ -132,9 +133,7 @@ def test_trend_title_daily_peak_and_weekly_heading_threshold(days: int) -> None:
         14: "08/10 用量最高",
     }.get(days, html_report._t("zh-TW", "trend_section"))
     chart = html_report._trend_ascii(daily, "zh-TW", end)
-    assert Texts(chart, "weekly-heading").values == (
-        ["08/10 那週用量最高"] if days == 14 else ["每週用量"] if days else []
-    )
+    assert Texts(chart, "weekly-heading").values == (["08/10 那週用量最高"] if days == 14 else [])
 
 
 def test_trend_partial_week_can_win_day_title_but_not_weekly_heading() -> None:
@@ -210,7 +209,7 @@ def test_heatmap_weekday_labels_are_localized(lang: str, labels: str) -> None:
 @pytest.mark.parametrize("sessions", [[], [{"tokens": 4_000_000_000}]])
 def test_session_title_branches(sessions: list[dict[str, int]]) -> None:
     assert heading("sessions", top_sessions=sessions) == (
-        "最大的一段會話用了 4.00B tokens"
+        "最大的一段對話用了 4.00B tokens"
         if sessions
         else html_report._t("zh-TW", "session_section")
     )
@@ -239,10 +238,13 @@ def test_axis_format(value: int, expected: str) -> None:
 
 
 def test_axis_and_legend_emitted_text() -> None:
-    daily: list[DailyTrendPoint] = [{"date": "2026-08-03", "tokens": 3_680_000_000, "cost": 0}]
-    chart = html_report._trend_ascii(daily, "en", date(2026, 8, 9))
+    daily: list[DailyTrendPoint] = [
+        {"date": "2026-08-03", "tokens": 3_680_000_000, "cost": 0},
+        {"date": "2026-08-10", "tokens": 1_000_000_000, "cost": 0},
+    ]
+    chart = html_report._trend_ascii(daily, "en", date(2026, 8, 16))
     assert Texts(chart, "weekly-grid").values == ["0", "1B", "2B", "3B", "4B"]
-    assert Texts(chart, "weekly-heading").values == ["Weekly usage"]
+    assert Texts(chart, "weekly-heading").values == ["The week of 08/03 was the busiest"]
     rendered = html_report._render_composition_section(
         {"summary": {"total_tokens": 200, "input_tokens": 129, "cache_read_tokens": 71}}, "zh-TW"
     )
@@ -278,6 +280,7 @@ def range_data(cube: dict[str, Any], start: str, end: str) -> dict[str, Any]:
         return sum(row[4:8])
 
     return {
+        "cube": cube,
         "date_from": start,
         "date_to": end,
         "summary": {
@@ -370,21 +373,15 @@ var sections = [env.toolsSection, env.projectSection, env.trendSection,
             ".some((row) => /% |（ | ）/.test(row.textContent)), false);\n"
         )
         weekly = html_report._trend_ascii(data["daily_trend"], lang, date.fromisoformat(end))
-        # Reindex the initial-render cube to the selected dates.
-        first = cube["dates"].index(start)
+        usual = usual_day(data)
         daily = render_daily_chart(
-            {
-                **cube,
-                "dates": [day for day in cube["dates"] if start <= day <= end],
-                "rows": [
-                    [row[0] - first, *row[1:]]
-                    for row in cube["rows"]
-                    if start <= cube["dates"][row[0]] <= end
-                ],
-            },
+            cube,
             lambda key: html_report._t(lang, key),
             html_report._fmt_tokens,
             html_report._fmt_cost,
+            date_from=start,
+            date_to=end,
+            usual_tokens=usual.tokens if usual is not None else None,
         )
         for css_class, rendered in (
             ("weekly-heading", weekly),

@@ -227,6 +227,7 @@ def test_report_profile_matches_full_profile(
 
     assert report.hour_histogram == full.hour_histogram
     assert report.recent_titles == full.recent_titles
+    assert report.titles_by_session == full.titles_by_session
     if days_back <= 0:
         assert sum(report.hour_histogram) == 4
         assert report.recent_titles == ["Future message", "At cutoff", "Alias session"]
@@ -314,15 +315,16 @@ def test_report_profile_is_empty_without_logs(
 def test_reporter_uses_report_profile_and_copies_fields(
     monkeypatch: pytest.MonkeyPatch, period: str, days: int
 ) -> None:
-    profile = persona_loader.ReportProfile(list(range(24)), ["Title"])
+    profile = persona_loader.ReportProfile(list(range(24)), ["Title"], {"s": "Title"})
     load = Mock(return_value=profile)
     monkeypatch.setattr(persona_loader, "load_report_profile", load)
     full_load = Mock(side_effect=AssertionError("report must not load full profile"))
     monkeypatch.setattr(persona_loader, "load_profile", full_load)
 
-    result = reporter._load_persona_for_period(period)
+    result, titles = reporter._load_persona_for_period(period)
 
     assert result == {"hour_histogram": profile.hour_histogram, "recent_titles": ["Title"]}
+    assert titles == {"s": "Title"}
     assert result["hour_histogram"] is not profile.hour_histogram
     assert result["recent_titles"] is not profile.recent_titles
     load.assert_called_once_with(days)
@@ -332,7 +334,7 @@ def test_reporter_uses_report_profile_and_copies_fields(
 def test_reporter_returns_none_when_report_profile_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(persona_loader, "load_report_profile", Mock(side_effect=OSError("log")))
 
-    assert reporter._load_persona_for_period("last7") is None
+    assert reporter._load_persona_for_period("last7") == (None, {})
 
 
 def test_empty_directory_returns_empty_profile(
@@ -767,3 +769,24 @@ def test_one_pass_stats_are_empty_below_comparison_thresholds(
     )
 
     assert persona_loader.load_profile().one_pass is None
+
+
+def test_top_projects_uses_conversation_start_folder_across_subfolders_and_subagents(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    start_dir = tmp_path / "Developer" / "LINE"
+    sub_dir = start_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    encoded = project_resolver._encode(str(start_dir))
+    monkeypatch.setattr(persona_loader, "_claude_projects_dirs", lambda: [projects_dir])
+    now = datetime.now(UTC)
+    _write_jsonl(
+        projects_dir / encoded / "sess-1" / "subagents" / "agent-1.jsonl",
+        [_row(timestamp=now, session_id="sess-1", cwd=str(sub_dir))],
+    )
+
+    profile = persona_loader.load_profile()
+
+    assert profile.top_projects == [("LINE", 1)]

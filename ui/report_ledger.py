@@ -8,7 +8,7 @@ from __future__ import annotations
 import html
 from typing import Any, Mapping, cast
 
-from analyzer.dispatch_ledger import LedgerData, ledger_blocks
+from analyzer.dispatch_ledger import AGY_GROUP_SHORT, LedgerData, ledger_blocks, quota_label
 from usage_common.i18n import _t
 from .report_charts import format_percent, render_trend_bar
 
@@ -27,12 +27,7 @@ def format_pct(value: float | None, lang: str) -> str:
     return _label(lang, "quota_approx", value=number)
 
 
-# Antigravity's quota groups arrive as shouty names that wrap the cell onto four lines.
-_AGY_GROUP_SHORT = {
-    "GEMINI MODELS": "Gemini",
-    "CLAUDE AND GPT MODELS": "Claude/GPT",
-    "GEMINI 4 ARGON": "Argon",
-}
+_AGY_GROUP_SHORT = AGY_GROUP_SHORT
 
 
 def _rank_line(name: str, value: float, lang: str, maximum: float, color: str) -> str:
@@ -64,8 +59,7 @@ def render_ledger(data: Mapping[str, Any], lang: str) -> str:
     for block in blocks:
         quota = block["quota"]
         color = "var(--chart-orange)" if quota == "codex" else "var(--chart-purple)"
-        group = quota.removeprefix("antigravity:")
-        name = "Codex" if quota == "codex" else _AGY_GROUP_SHORT.get(group, group)
+        name = quota_label(quota) or quota
         used = block["used_pct"]
         header = html.escape(name)
         if used is not None:

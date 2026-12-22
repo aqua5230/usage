@@ -141,7 +141,10 @@ class TopSessionReportRow(TypedDict):
     duration_min: float
     tokens: int
     cost: float
-    weekly_quota_pct: float | None
+    title: NotRequired[str]
+    dispatched: NotRequired[bool]
+    quota_pct: NotRequired[float]
+    quota_name: NotRequired[str]
 
 
 class CubeAgentData(TypedDict):
@@ -158,6 +161,8 @@ class CubePrevData(TypedDict):
     period: str
     tokens: int
     cost: float
+    project_tokens: NotRequired[dict[str, int]]
+    model_share: NotRequired[dict[str, float]]
 
 
 class CubeReportData(TypedDict):
@@ -182,6 +187,10 @@ class SessionRowData(TypedDict):
     duration_min: float
     tokens: int
     cost: float
+    title: NotRequired[str]
+    dispatched: NotRequired[bool]
+    quota_pct: NotRequired[float]
+    quota_name: NotRequired[str]
 
 
 class ComparisonReportData(TypedDict):
@@ -190,6 +199,7 @@ class ComparisonReportData(TypedDict):
     prev_tokens: int
     prev_cost: float
     prev_projects: list[str]
+    prev_project_tokens: dict[str, int]
     prev_model_share: dict[str, float]
 
 
@@ -421,16 +431,17 @@ def _round_cost(value: float) -> float:
     return round(value, 4)
 
 
-def _load_persona_for_period(period: str) -> PersonaReportData | None:
+def _load_persona_for_period(period: str) -> tuple[PersonaReportData | None, dict[str, str]]:
+    """Return the persona and every conversation title found in the same pass."""
     days_back = _period_spec(period).persona_days
     try:
         profile = persona_loader.load_report_profile(days_back)
     except Exception:
-        return None
+        return None, {}
     return {
         "hour_histogram": list(profile.hour_histogram),
         "recent_titles": list(profile.recent_titles),
-    }
+    }, profile.titles_by_session
 
 
 def _empty_comparison(period: str) -> ComparisonReportData:
@@ -440,6 +451,7 @@ def _empty_comparison(period: str) -> ComparisonReportData:
         "prev_tokens": 0,
         "prev_cost": 0.0,
         "prev_projects": [],
+        "prev_project_tokens": {},
         "prev_model_share": {},
     }
 
@@ -463,9 +475,10 @@ def _build_comparison(
 
     prev_tokens = sum(entry.total_tokens for entry in prev_entries)
     prev_cost = sum(calculate_cost(entry) for entry in prev_entries)
-    prev_projects = sorted({entry.project or "unknown" for entry in prev_entries})
+    project_tokens: dict[str, int] = defaultdict(int)
     model_tokens: dict[str, int] = defaultdict(int)
     for entry in prev_entries:
+        project_tokens[entry.project or "unknown"] += entry.total_tokens
         model_tokens[entry.model or "unknown"] += entry.total_tokens
     prev_model_share = {
         model: _pct(tokens, prev_tokens) for model, tokens in sorted(model_tokens.items())
@@ -476,7 +489,8 @@ def _build_comparison(
         "has_prev": bool(prev_entries),
         "prev_tokens": prev_tokens,
         "prev_cost": _round_cost(prev_cost),
-        "prev_projects": prev_projects,
+        "prev_projects": sorted(project_tokens),
+        "prev_project_tokens": dict(project_tokens),
         "prev_model_share": prev_model_share,
     }
 
@@ -736,23 +750,26 @@ def _new_year_day() -> _YearDay:
     }
 
 
-def _aggregate_year_days(entries: list[UsageEntry]) -> dict[str, _YearDay]:
+def _aggregate_year_days(
+    entries: list[UsageEntry], entry_dates: Mapping[int, date] | None = None
+) -> dict[str, _YearDay]:
     days: dict[str, _YearDay] = {}
     session_ids: dict[str, set[str]] = defaultdict(set)
     for entry in entries:
-        day_key = _entry_date(entry).isoformat()
-        day = days.setdefault(day_key, _new_year_day())
+        day = _entry_date(entry) if entry_dates is None else entry_dates[id(entry)]
+        day_key = day.isoformat()
+        totals = days.setdefault(day_key, _new_year_day())
         entry_tokens = entry.total_tokens
-        day["total_tokens"] += entry_tokens
-        day["cost"] += calculate_cost(entry)
-        day["model_tokens"][entry.model or "unknown"] = (
-            day["model_tokens"].get(entry.model or "unknown", 0) + entry_tokens
+        totals["total_tokens"] += entry_tokens
+        totals["cost"] += calculate_cost(entry)
+        totals["model_tokens"][entry.model or "unknown"] = (
+            totals["model_tokens"].get(entry.model or "unknown", 0) + entry_tokens
         )
-        day["project_tokens"][entry.project or "unknown"] = (
-            day["project_tokens"].get(entry.project or "unknown", 0) + entry_tokens
+        totals["project_tokens"][entry.project or "unknown"] = (
+            totals["project_tokens"].get(entry.project or "unknown", 0) + entry_tokens
         )
-        day["agent_tokens"][entry.agent_id or "unknown"] = (
-            day["agent_tokens"].get(entry.agent_id or "unknown", 0) + entry_tokens
+        totals["agent_tokens"][entry.agent_id or "unknown"] = (
+            totals["agent_tokens"].get(entry.agent_id or "unknown", 0) + entry_tokens
         )
         session_ids[day_key].add(entry.session_id)
 
@@ -1504,6 +1521,8 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             "period": comparison["period"],
             "tokens": comparison["prev_tokens"],
             "cost": comparison["prev_cost"],
+            "project_tokens": comparison["prev_project_tokens"],
+            "model_share": comparison["prev_model_share"],
         }
 
     daily_trend: list[DailyTrendPoint] = []
@@ -1529,48 +1548,119 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     group_estimates, reset_sessions = dispatch_ledger.estimate_sessions(
         weekly_entries, windows, now
     )
-    estimates: dict[tuple[str, str], float] = {}
-    for (agent_id, session_id, _), value in group_estimates.items():
+    best_group_quota: dict[tuple[str, str], tuple[float, str]] = {}
+    for (agent_id, session_id, group), value in group_estimates.items():
+        if value <= 0:
+            continue
+        label = dispatch_ledger.quota_label(group)
+        if label is None:
+            continue
         key = (agent_id, session_id)
-        estimates[key] = estimates.get(key, 0.0) + value
+        current = best_group_quota.get(key)
+        if current is None or value > current[0]:
+            best_group_quota[key] = (value, label)
+
+    ledger_data = dispatch_ledger.build_ledger(
+        group_estimates,
+        now,
+        reset_sessions,
+        # A reading from before the last reset describes a week that is already over.
+        {key: window.used_pct for key, window in windows.items() if window.resets_at > now},
+    )
+    ledger_owners = ledger_data.get("owners", {})
+    ledger_titles = ledger_data.get("owner_titles", {})
+    persona_data, titles_by_session = _load_persona_for_period(period)
+
     sessions_by_cost = sorted(
         aggregate_sessions(real_entries), key=lambda session: session.cost_usd, reverse=True
     )
     sessions_by_tokens = sorted(
         sessions_by_cost, key=lambda session: session.total_tokens, reverse=True
     )
+    # Only the top 5 sessions per day can ever appear in any filtered top-5 table;
+    # keep titles out of the rest so shareable HTML doesn't leak thousands of unseen titles.
+    day_counts: dict[int, int] = defaultdict(int)
+    top5_per_day: set[int] = set()
+    session_date_indices: dict[int, tuple[str, int]] = {}
+    for session in sessions_by_tokens:
+        start_time = _session_start_text(session.start_time)
+        date_idx = max(0, bisect_right(cube_dates, start_time[:10]) - 1)
+        session_date_indices[id(session)] = (start_time, date_idx)
+        day_counts[date_idx] += 1
+        if day_counts[date_idx] <= 5:
+            top5_per_day.add(id(session))
+
+    def _session_title_and_dispatch(session: Any, include_title: bool) -> tuple[str, bool]:
+        owner = ledger_owners.get((session.agent_id, session.session_id))
+        if owner:
+            if not include_title:
+                return "", True
+            raw = titles_by_session.get(owner) or ledger_titles.get(owner, "")
+            return raw.strip(), True
+        if include_title and session.agent_id == "claude-code":
+            return titles_by_session.get(session.session_id, "").strip(), False
+        return "", False
+
+    def _attach_session_extras(
+        row: TopSessionReportRow | SessionRowData, session: Any, *, include_title: bool
+    ) -> None:
+        title, dispatched = _session_title_and_dispatch(session, include_title)
+        if title:
+            row["title"] = title
+        if dispatched:
+            row["dispatched"] = True
+        quota = best_group_quota.get((session.agent_id, session.session_id))
+        if quota is not None:
+            rounded_pct = round(quota[0], 2)
+            if rounded_pct > 0:
+                row["quota_pct"] = rounded_pct
+                row["quota_name"] = quota[1]
+
     for session in sessions_by_tokens[:5]:
         session_row: TopSessionReportRow = {
-            "start_time": _session_start_text(session.start_time),
+            "start_time": session_date_indices[id(session)][0],
             "project": session.project or "unknown",
             "model": session.model or "unknown",
             "duration_min": session.duration_minutes,
             "tokens": session.total_tokens,
             "cost": _round_cost(session.cost_usd),
-            "weekly_quota_pct": estimates.get((session.agent_id, session.session_id)),
         }
+        _attach_session_extras(session_row, session, include_title=True)
         top_sessions.append(session_row)
 
     session_rows: list[SessionRowData] = []
     for session in sessions_by_cost:
-        start_time = _session_start_text(session.start_time)
-        session_rows.append(
-            {
-                "date_idx": max(0, bisect_right(cube_dates, start_time[:10]) - 1),
-                "project_idx": project_indices[session.project or "unknown"],
-                "model_idx": model_indices[session.model or "unknown"],
-                "start_time": start_time,
-                "duration_min": session.duration_minutes,
-                "tokens": session.total_tokens,
-                "cost": _round_cost(session.cost_usd),
-            }
-        )
+        start_time, date_idx = session_date_indices[id(session)]
+        row_data: SessionRowData = {
+            "date_idx": date_idx,
+            "project_idx": project_indices[session.project or "unknown"],
+            "model_idx": model_indices[session.model or "unknown"],
+            "start_time": start_time,
+            "duration_min": session.duration_minutes,
+            "tokens": session.total_tokens,
+            "cost": _round_cost(session.cost_usd),
+        }
+        _attach_session_extras(row_data, session, include_title=id(session) in top5_per_day)
+        session_rows.append(row_data)
 
     snapshot = usage_snapshot.record_entries(real_entries, entry_dates=entry_dates)
     year_data = _load_year_data_cached(
         agents,
         refresh=_has_verified_year_recount(snapshot, ledger_days, real_entries, entry_dates, today),
     )
+    if period == "all":
+        # This report already holds every day, so its yearly part must add up to the totals
+        # above instead of coming from a cache that lags behind and keeps retired counts.
+        grid_start, grid_end = _year_grid_bounds(today)
+        year_data = _build_year_output_from_ledger(
+            {
+                "schema_version": _YEAR_LEDGER_SCHEMA,
+                "days": _aggregate_year_days(entries, entry_dates),
+            },
+            grid_start=grid_start,
+            grid_end=grid_end,
+            today=today,
+        )
 
     return {
         "period": period,
@@ -1601,15 +1691,10 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "sessions": session_rows,
         "daily_trend": daily_trend,
         "top_sessions": top_sessions,
-        "dispatch_ledger": dispatch_ledger.build_ledger(
-            group_estimates,
-            now,
-            reset_sessions,
-            {key: window.used_pct for key, window in windows.items()},
-        ),
+        "dispatch_ledger": ledger_data,
         "comparison": comparison,
         "subscriptions": subscription.load_subscriptions(),
-        "persona": _load_persona_for_period(period),
+        "persona": persona_data,
         "contribution": year_data["contribution"],
         "wrapped": year_data["wrapped"],
     }

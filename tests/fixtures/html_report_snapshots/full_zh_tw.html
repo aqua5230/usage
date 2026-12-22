@@ -203,18 +203,15 @@ h1{
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
-.composition-section .prompt,.recent-titles-section .prompt{font-size:.9rem}
-.composition-section .rule,.recent-titles-section .rule{background:var(--faint);margin-bottom:12px}
+.composition-section .prompt{font-size:.9rem}
+.composition-section .rule{background:var(--faint);margin-bottom:12px}
 .contribution-section{margin-top:16px;border-top-color:transparent;padding-top:24px}
 .session-section{border-top-color:transparent}
 .wrap>.contribution-section{margin-top:56px;padding-top:24px}
 .fixed-group-note{display:block;margin:0 0 12px;color:var(--muted);font-family:var(--font-mono);font-size:.74rem;letter-spacing:.04em}
-.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag,.recent-titles-section .fixed-range-tag{display:none}
+.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag{display:none}
 .contribution-section .rule{height:0;margin-bottom:24px}
 .trend-section .prompt,.tools-section .prompt,.project-section .prompt,.session-section .prompt,.contribution-section .prompt{font-size:1.25rem}
-.recent-titles-section{margin-top:16px;padding-block:24px}
-.recent-titles{columns:2;column-gap:48px}
-.recent-title{break-inside:avoid;margin-bottom:12px;line-height:1.65}
 .persona-section{border-block-color:var(--card-border)}
 .session-section{margin-top:56px}
 .rank-list{display:grid;gap:4px}
@@ -288,15 +285,18 @@ h1{
 .daily-chart-toggle button{border:1px solid var(--card-border);border-radius:7px;background:var(--panel);color:var(--text);padding:5px 9px;font:inherit;font-size:.72rem;line-height:1.3;cursor:pointer}
 .daily-chart-toggle button[aria-pressed="true"]{border-color:var(--cost);color:var(--cost);background:var(--control-hover)}
 .daily-chart-toggle button:focus-visible,.daily-bar:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.daily-chart-canvas{position:relative;min-width:0;height:260px;margin-left:56px}
+.daily-chart-canvas{position:relative;min-width:0;height:260px}
 .daily-chart-svg{display:block;width:100%;height:260px;overflow:visible}
 .daily-grid{stroke:var(--faint);stroke-width:1;stroke-dasharray:3 4}
+.daily-avg-line{stroke:var(--text-soft);stroke-width:1.5;stroke-dasharray:5 4;opacity:.85;pointer-events:none}
 /* 9px 在一般螢幕上讀不到，軸標籤與峰值標籤一起提到 12px。 */
 .daily-chart-label{position:absolute;z-index:1;font-family:var(--font-mono);font-size:12px;line-height:1;pointer-events:none;white-space:nowrap}
 .daily-y-label{color:var(--muted);transform:translate(-100%,-50%)}.daily-x-label{color:var(--muted);transform:translate(-50%,-50%)}
 .daily-peak-label{color:var(--text);font-size:12.5px;font-weight:700;transform:translate(-50%,-50%)}
+.trend-section:not(:has(.weekly-chart)) .daily-heading{display:none}
 .daily-bar{cursor:crosshair;outline:none;transition:opacity 120ms ease}
-.daily-chart-svg.is-hovering .daily-bar{opacity:.4}.daily-chart-svg.is-hovering .daily-bar:hover,.daily-chart-svg.is-hovering .daily-bar:focus{opacity:1}
+.daily-bar.is-context,.daily-segment.is-context{opacity:.28}
+.daily-chart-svg.is-hovering .daily-bar{opacity:.4}.daily-chart-svg.is-hovering .daily-bar.is-context{opacity:.2}.daily-chart-svg.is-hovering .daily-bar:hover,.daily-chart-svg.is-hovering .daily-bar:focus{opacity:1}
 .daily-tooltip{position:absolute;z-index:3;top:10px;min-width:170px;max-width:min(250px,calc(100% - 12px));padding:10px 11px;border:1px solid var(--card-border);border-radius:8px;background:var(--card-bg);box-shadow:0 8px 24px var(--card-shadow);font-family:var(--font-mono);font-size:.72rem;line-height:1.45;pointer-events:none;transform:translateX(-50%)}
 .daily-tooltip.is-left{transform:none}.daily-tooltip.is-right{transform:translateX(-100%)}.daily-tooltip-date{display:block;margin-bottom:6px;color:var(--text)}
 .daily-tooltip-line{display:grid;grid-template-columns:8px minmax(0,1fr) auto;gap:7px;align-items:center;color:var(--text-soft)}
@@ -323,13 +323,12 @@ h1{
 .pricing-list{margin-top:10px}.pricing-line{grid-template-columns:20px minmax(0,1fr) 70px 100px}.pricing-line .tokens{font-size:.9rem}.pricing-models{display:inline;margin-left:8px;color:var(--muted);font-family:var(--font-mono);font-size:.68rem;font-weight:400}.pricing-hint{margin:12px 0 0;color:var(--muted);font-size:.78rem;line-height:1.55}.pricing-all{padding:8px 0;color:var(--text-soft);font-family:var(--font-mono);font-size:.82rem}
 @media (prefers-color-scheme: light){
 :where(html:not([data-theme])) .pricing-bar{background:rgba(0,0,0,.06)}
-:where(html:not([data-theme])) .scope-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
+:where(html:not([data-theme])) .scope-tag,:where(html:not([data-theme])) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 }
 :where(html[data-theme="light"]) .pricing-bar{background:rgba(0,0,0,.06)}
-:where(html[data-theme="light"]) .scope-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
+:where(html[data-theme="light"]) .scope-tag,:where(html[data-theme="light"]) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 /* Keep insight copy frameless and aligned with the surrounding section. */
-.insight-note,.insight-action{background:transparent;border:0;border-radius:0;margin-bottom:10px;padding:0;font-size:1rem;line-height:1.6;color:var(--text)}
-.insight-action{border-left-color:var(--warn);margin-bottom:0}
+.insight-note{background:transparent;border:0;border-radius:0;margin-bottom:10px;padding:0;font-size:1rem;line-height:1.6;color:var(--text)}
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
@@ -368,6 +367,14 @@ tbody tr:hover td{background:rgba(255,255,255,.05)}
 :where(html[data-theme="light"]) td{background:rgba(0,0,0,.02)}
 :where(html[data-theme="light"]) tbody tr:hover td{background:rgba(0,0,0,.04)}
 td:first-child{color:var(--muted)}
+.session-section th:not(:nth-child(2)),.session-section td:not(.session-main){white-space:nowrap}
+.session-main{width:100%;max-width:0}
+.session-title{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-weight:600;color:var(--text);font-size:.95rem}
+.session-title:has(+ .session-tag){max-width:calc(100% - 82px)}
+.session-title .name{font:inherit;color:inherit;font-weight:inherit}
+.session-tag{display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 6px;border:1px solid rgba(224,136,90,.28);border-radius:4px;background:rgba(224,136,90,.14);color:var(--warn);font-family:var(--font-mono);font-size:.66rem;font-weight:600;line-height:1.3;white-space:nowrap}
+.session-meta{display:block;margin-top:3px;color:var(--muted);font-size:.76rem;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.session-meta .name{font:inherit;color:inherit}
 .share-dialog{
   width:min(760px,calc(100vw - 28px));max-height:min(92vh,860px);border:1px solid var(--card-border);border-radius:12px;background:var(--panel);color:var(--text);padding:0;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:auto;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
 }
@@ -486,7 +493,7 @@ td:first-child{color:var(--muted)}
 :where(html:not([data-theme])) .wrapped-art img{filter:invert(1) opacity(.8)}
 }
 :where(html[data-theme="light"]) .wrapped-art img{filter:invert(1) opacity(.8)}
-.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
+.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
 .wrapped-metric{min-width:0}
 .wrapped-metric span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .wrapped-metric b{display:block;color:var(--text);font-size:1rem;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -510,7 +517,7 @@ td:first-child{color:var(--muted)}
 .contribution-section .prompt:hover{color:var(--cost)}
 .contribution-legend{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:.72rem}
 .contribution-legend .contribution-cell{width:12px;min-width:12px;height:12px;aspect-ratio:auto}
-.contribution-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.contribution-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
 .contribution-stat{padding:16px 0;border-top:1px solid var(--faint)}
 .contribution-stat span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .contribution-stat b{display:block;color:var(--text);font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
@@ -559,7 +566,8 @@ td:first-child{color:var(--muted)}
   .rank-line .pct,.rank-line .tokens,.rank-line .cost,.tool-row .pct,.tool-row .tokens,.tool-row .cost{display:flex;justify-content:space-between;gap:14px;text-align:left}
   .rank-line .pct::before,.rank-line .tokens::before,.rank-line .cost::before,.tool-row .pct::before,.tool-row .tokens::before,.tool-row .cost::before{content:attr(data-label);color:var(--muted);font-weight:500}
   .child-gauge{margin-left:0;margin-top:4px;padding-right:0;flex-wrap:wrap}
-  .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards,.cards:not(:has(.card:nth-child(4))){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cards:not(:has(.card:nth-child(4))) .card:nth-child(3){grid-column:1/-1}
   .card:nth-child(3){border-left:0}
   .card:nth-child(n+3){border-top:1px solid var(--card-border)}
   .trend-row{grid-template-columns:minmax(0,1fr) 72px 80px;gap:12px;padding:12px}
@@ -583,6 +591,7 @@ td:first-child{color:var(--muted)}
   h1{white-space:normal}
   .cards{grid-template-columns:minmax(0,1fr);gap:0}
   .cards:not(:has(.card:nth-child(4))){grid-template-columns:minmax(0,1fr)}
+  .cards:not(:has(.card:nth-child(4))) .card:nth-child(3){grid-column:auto}
   .card{padding:16px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 12px;align-items:baseline}
   .card+.card{border-left:0;border-top:1px solid var(--card-border)}
   .card span{padding:0;letter-spacing:0}
@@ -605,7 +614,7 @@ td:first-child{color:var(--muted)}
   .trend-row .week,.trend-row em,.delta{font-size:.74rem}
   .trend-summary{font-size:.8rem}
   .daily-chart-wrap{margin-bottom:18px}.daily-chart-canvas,.daily-chart-svg{height:200px}.daily-chart-canvas{margin-left:40px}.daily-tooltip{font-size:.67rem}
-  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr}
+  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr;grid-auto-flow:row}
   /* 52 欄塞進手機寬會縮成點、月份疊字：改固定格寬、框內橫捲。
      rtl 讓捲動起點落在最右邊（最近幾週），內層再轉回 ltr。 */
   .contribution-heatmap{overflow-x:auto;direction:rtl;padding-bottom:6px}
@@ -622,9 +631,8 @@ td:first-child{color:var(--muted)}
   .appendix-desc{order:4;flex-basis:100%;margin:6px 0 0}
   .appendix-caret{margin-left:auto}
   .report-appendix>.section{padding:20px 16px}
-  .recent-titles{columns:1}
-  .recent-title{margin-bottom:10px;line-height:1.55}
-  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cards,.cards:not(:has(.card:nth-child(4))){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .cards:not(:has(.card:nth-child(4))) .card:nth-child(3){grid-column:1/-1}
   .card{min-height:124px;padding:15px;display:block;align-items:start}
   .card+.card{border-left:1px solid var(--card-border)}
   .card span{padding:0 0 8px;letter-spacing:.04em}
@@ -637,16 +645,14 @@ td:first-child{color:var(--muted)}
   .project-section .rank-line .pct::before,.project-section .rank-line .tokens::before,.project-section .rank-line .cost::before{content:none}
   .session-section table,.session-section tbody{display:block;min-width:0}
   .session-section thead{display:none}
-  .session-section tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:4px 12px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--faint)}
-  .session-section td{padding:10px 16px;border:0;font-size:.85rem;white-space:nowrap;min-width:0}
+  .session-section tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--faint)}
+  .session-section tbody tr td{padding:0;border:0;background:transparent;font-size:.85rem;white-space:nowrap;min-width:0}
   .session-section td:nth-child(1){grid-column:1;grid-row:1}
-  .session-section td:nth-child(3){grid-column:2;grid-row:1;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--text)}
-  .session-section td:nth-child(6){grid-column:3;grid-row:1;text-align:right}
-  .session-section td:nth-child(7){grid-column:4;grid-row:1;text-align:right}
-  .session-section td:nth-child(2),.session-section td:nth-child(4),.session-section td:nth-child(5){color:var(--muted);font-size:.74rem}
-  .session-section td:nth-child(2){grid-column:2;grid-row:2}
-  .session-section td:nth-child(5){grid-column:3/5;grid-row:2;text-align:right}
-  .session-section td:nth-child(4){grid-column:2/5;grid-row:3;overflow:hidden;text-overflow:ellipsis}
+  .session-section td:nth-child(2){grid-column:2;grid-row:1/3;width:auto;max-width:none;white-space:normal}
+  .session-section td:nth-child(3){grid-column:3;grid-row:1;text-align:right;padding:2px 8px}
+  .session-section td:nth-child(4):not(:last-child){grid-column:2;grid-row:3;color:var(--muted);font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+  .session-section td:last-child{grid-column:3;grid-row:3;text-align:right}
+  .session-section .session-meta{white-space:normal;overflow-wrap:anywhere}
   .tools-section .tool-row{grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 14px;align-items:baseline;padding:12px 4px}
   .tools-section .tool-row>.tool-head{grid-column:1/-1}
   .tools-section .tool-row>.pct{grid-column:2}
@@ -758,6 +764,31 @@ td:first-child{color:var(--muted)}
   .hchart .htail:has(small)>small{left:10px}
   .hchart .model-child .hlabel{padding-left:22px}
 }
+/* Rows that open and rows that do not share one height and one label edge. */
+.hchart .arrow{line-height:1}
+.hchart .rank-line:not([data-project-index]) .arrow{display:none}
+.hchart .hlabel,.hchart .tool-head{font-feature-settings:"halt"}
+.rank-list.hchart>.rank-line:first-child{margin-top:0}
+/* The share stays by its bar; amounts line up in columns outside the grid lines. */
+@media(min-width:701px){
+  .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{min-height:41px}
+  .hchart .htail:has(small){position:static;margin:0}
+  .hchart .htail:has(small)>.pct{position:absolute;left:var(--value);top:0;margin-left:4px;padding:0 4px;background:var(--card-bg)}
+  .hchart .htail:has(small)>small{position:absolute;left:100%;top:0;width:var(--reserve);margin:0;display:grid;grid-template-columns:minmax(0,1fr) 92px;text-align:right;font-size:.74rem;font-variant-numeric:tabular-nums}
+  .hchart .htail small>span:not(.tokens):not(.cost){display:none}
+  .hchart .htail small>.tokens,.hchart .htail small>.cost{display:block;text-align:right}
+  .session-section table{min-width:0}
+  .hchart .model-child .htail:has(small)>.pct,.hchart .model-child .htail:has(small)>small{top:-4px}
+  .session-section th:nth-child(n+3),.session-section td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+  .session-section th:nth-child(3),.session-section td:nth-child(3){min-width:130px}
+}
+/* A thin bar under the number, so its edge never cuts through the digits. */
+.session-section td.tokens-cell .share-bar{top:auto;bottom:12px;left:16px;width:calc(100% - 32px);height:3px;border-radius:2px}
+.session-section td.tokens-cell .share-bar span{opacity:.7;border-radius:2px;margin-left:auto}
+@media(max-width:700px){
+  .session-section tbody tr td.tokens-cell{padding-right:0}
+  .session-section td.tokens-cell .share-bar{bottom:-3px;left:0;width:100%}
+}
 
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){--chart-main:rgba(22,128,106,.55);--chart-accent:#16806a;--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3);--chart-purple:#68609b;--chart-orange:#b05a2b}
@@ -771,7 +802,7 @@ td:first-child{color:var(--muted)}
     <div>
       <div class="eyebrow"><span>$ usage report</span> --period <span class="nowrap" data-report-period>2026-05-01 -&gt; 2026-05-23</span><span class="cursor">_</span></div>
       <h1>你的 AI 用量回顧</h1>
-      <p class="narrative">過去這段時間你燒了 2.3M tokens。<span class="nowrap">2026-05-13</span> 是高峰（300.0K/天），Token 用量最多的模型是 <span class="nowrap">claude-sonnet-4</span>。</p>
+      <p class="narrative">平均一天用 102.0K tokens，用最多的模型是 <span class="nowrap">claude-sonnet-4</span>。</p>
     </div>
     <div class="header-actions">
       <div class="meta">產生時間 2026-05-24 10:30:45 UTC<br>usage 版本 0.15.8</div>
@@ -800,20 +831,20 @@ td:first-child{color:var(--muted)}
   </dialog>
   <div class="filter-scope">
   <div class="date-filter" data-date-filter><div class="date-shortcuts"><button type="button" data-range="today">今日</button><button type="button" data-range="last7">最近 7 天</button><button type="button" data-range="last30">最近 30 天</button><button type="button" data-range="month">本月</button><button type="button" data-range="all">全部</button></div><div class="date-inputs"><label>起<input type="date" data-date-from min="2026-05-04" max="2026-05-20"></label><label>迄<input type="date" data-date-to min="2026-05-04" max="2026-05-20"></label></div></div><p class="composition-hint" data-history-note hidden>分工具紀錄從 2026-05-04 起；更早的每日總量只在下方熱力圖</p>
-  <section class="cards"><div class="card" data-card="tokens"><span>燒掉 Tokens</span><b>≈ 2.3M</b><i>2,345,678
-↑56% 較前期</i></div><div class="card" data-card="cost"><span>API 等值</span><b>$45.68</b><i>↑52% 較前期
-其中 80.0K tokens 沒有價格資料，未計入</i></div><div class="card" data-card="active"><span>活躍日</span><b>18 / 23 天</b><i>任一工具當天有用量就算一天</i></div><div class="card" data-card="peak"><span>燒最兇的一天</span><b>2026-05-13</b><i>300.0K Tokens</i></div></section>
+  <section class="cards"><div class="card" data-card="tokens"><span>燒掉 Tokens</span><b title="2,345,678">≈ 2.3M</b><i>↑56% 較前期
+85% 是 AI 重看舊內容</i></div><div class="card" data-card="cost"><span>API 等值</span><b>$45.68</b><i>↑52% 較前期
+其中 80.0K tokens 沒有價格資料，未計入</i></div><div class="card" data-card="active"><span>活躍日</span><b>18 / 23 天</b><i>任一工具當天有用量就算一天</i></div></section>
 
     <section class="section insights-section">
-      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">洞察</span><small class="fixed-range-tag">固定區間</small></div>
+      <div class="prompt"><span>[usage]&gt;</span> 洞察</div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="insight-note">本期燒了 2.3M tokens、$45.68，比上期多 56%。</div><div class="insight-note"><span class="insight-project" data-mask-as="Project 1">usage</span> 是這期新冒出來的專案，已佔 70.2% 用量。</div><div class="insight-action">本期用量比上期暴增，先盯一下配額水位。</div>
+      <div class="insight-note">比前期多了 845.7K tokens，主要是 <span class="insight-project" data-mask-as="Project 1">usage</span>：從 0 變成 980.0K。</div>
     </section>
   
     <section class="section trend-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">05/13 用量最高</span><div class="daily-chart-toggle"><button type="button" data-daily-mode="tokens" aria-pressed="true">Tokens</button><button type="button" data-daily-mode="cost" aria-pressed="false">API 等值</button></div></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">每日與每週 token 用量</p><div class="daily-chart-wrap"><p class="cache-heading daily-heading">每日用量</p><div class="daily-chart-canvas"><svg class="daily-chart-svg" viewBox="0 0 760 180" role="img" preserveAspectRatio="none" aria-label="每日用量"><line class="daily-grid" x1="48" y1="18.0" x2="752" y2="18.0" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="61.3" x2="752" y2="61.3" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="104.7" x2="752" y2="104.7" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="148.0" x2="752" y2="148.0" vector-effect="non-scaling-stroke"/><rect class="daily-segment" x="79.68" y="104.67" width="77.44" height="43.33" fill="#5abfa0"/><rect class="daily-segment" x="79.68" y="91.67" width="77.44" height="13.00" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="220.48" y="87.33" width="77.44" height="60.67" fill="#5abfa0"/><rect class="daily-segment" x="220.48" y="70.00" width="77.44" height="17.33" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="361.28" y="61.33" width="77.44" height="86.67" fill="#e0885a"/><rect class="daily-segment" x="361.28" y="48.33" width="77.44" height="13.00" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="502.08" y="39.67" width="77.44" height="108.33" fill="#5abfa0"/><rect class="daily-segment" x="502.08" y="18.00" width="77.44" height="21.67" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="642.88" y="87.33" width="77.44" height="60.67" fill="#e0885a" rx="2" ry="2"/></svg><span class="daily-chart-label daily-y-label" style="left:5.39%;top:10.00%">300K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:34.07%">200K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:58.15%">100K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:82.22%">0</span><span class="daily-chart-label daily-peak-label" style="left:71.16%;top:7.22%">05-13 · 300.0K</span><span class="daily-chart-label daily-x-label" style="left:15.58%;top:96.11%">05-04</span><span class="daily-chart-label daily-x-label" style="left:89.68%;top:96.11%">05-20</span></div><div class="daily-chart-legend"><span class="daily-legend-item"><i style="background:#5abfa0"></i>Claude Code <b>490.0K</b></span><span class="daily-legend-item"><i style="background:#e0885a"></i>Codex <b>410.0K</b></span><span class="daily-legend-item"><i style="background:#c7839f"></i>Grok <b>80.0K</b></span></div></div><div class="trend"><p class="cache-heading weekly-heading">05/11 那週用量最高</p><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true"><div class="weekly-grid zero" style="bottom:0.00%"><span>0</span></div><div class="weekly-grid" style="bottom:33.33%"><span>200K</span></div><div class="weekly-grid" style="bottom:66.67%"><span>400K</span></div><div class="weekly-grid" style="bottom:100.00%"><span>600K</span></div></div><div class="weekly-columns" style="--weeks:3"><div class="trend-row weekly-column" title="2026-05-04 – 2026-05-10 · 300.0K · $5.79" style="height:50.00%" tabindex="0"><span class="week">05/04–05/10</span><em>300.0K</em><span class="delta flat"></span></div><div class="trend-row weekly-column peak" title="2026-05-11 – 2026-05-17 · 560.0K · $11.13 · ↗ +87%" style="height:93.33%" tabindex="0"><span class="week">05/11–05/17</span><em>560.0K</em><span class="delta up">↗ +87%</span><strong>560.0K</strong></div><div class="trend-row weekly-column" title="2026-05-18 – 2026-05-24 · 140.0K · $2.87 · ↘ -75%" style="height:23.33%" tabindex="0"><span class="week">05/18–05/24</span><em>140.0K</em><span class="delta down">↘ -75%</span><strong>140.0K</strong></div></div><div class="weekly-xlabels" style="--weeks:3" aria-hidden="true"><span>05/04</span><span>05/11</span><span>05/18</span></div></div><div class="weekly-note">● 不完整週</div><div class="trend-summary">→ 05/18 那週比前一週少 75%。</div></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
+      <p class="report-subtitle">每日與每週 token 用量</p><div class="daily-chart-wrap"><p class="cache-heading daily-heading">每日用量</p><div class="daily-chart-canvas"><svg class="daily-chart-svg" viewBox="0 0 760 180" role="img" preserveAspectRatio="none" aria-label="每日用量"><line class="daily-grid" x1="48" y1="18.0" x2="752" y2="18.0" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="61.3" x2="752" y2="61.3" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="104.7" x2="752" y2="104.7" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="148.0" x2="752" y2="148.0" vector-effect="non-scaling-stroke"/><rect class="daily-segment" x="79.68" y="104.67" width="77.44" height="43.33" fill="#5abfa0"/><rect class="daily-segment" x="79.68" y="91.67" width="77.44" height="13.00" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="220.48" y="87.33" width="77.44" height="60.67" fill="#5abfa0"/><rect class="daily-segment" x="220.48" y="70.00" width="77.44" height="17.33" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="361.28" y="61.33" width="77.44" height="86.67" fill="#e0885a"/><rect class="daily-segment" x="361.28" y="48.33" width="77.44" height="13.00" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="502.08" y="39.67" width="77.44" height="108.33" fill="#5abfa0"/><rect class="daily-segment" x="502.08" y="18.00" width="77.44" height="21.67" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="642.88" y="87.33" width="77.44" height="60.67" fill="#e0885a" rx="2" ry="2"/></svg><span class="daily-chart-label daily-y-label" style="left:5.39%;top:10.00%">300K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:34.07%">200K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:58.15%">100K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:82.22%">0</span><span class="daily-chart-label daily-peak-label" style="left:clamp(calc(6.32% + 4.7em),71.16%,calc(100% - 4.7em));top:7.22%">05-13 · 300.0K</span><span class="daily-chart-label daily-x-label" style="left:15.58%;top:96.11%">05-04</span><span class="daily-chart-label daily-x-label" style="left:89.68%;top:96.11%">05-20</span></div><div class="daily-chart-legend"><span class="daily-legend-item"><i style="background:#5abfa0"></i>Claude Code <b>490.0K</b></span><span class="daily-legend-item"><i style="background:#e0885a"></i>Codex <b>410.0K</b></span><span class="daily-legend-item"><i style="background:#c7839f"></i>Grok <b>80.0K</b></span></div></div><div class="trend"><p class="cache-heading weekly-heading">05/11 那週用量最高</p><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true"><div class="weekly-grid zero" style="bottom:0.00%"><span>0</span></div><div class="weekly-grid" style="bottom:33.33%"><span>200K</span></div><div class="weekly-grid" style="bottom:66.67%"><span>400K</span></div><div class="weekly-grid" style="bottom:100.00%"><span>600K</span></div></div><div class="weekly-columns" style="--weeks:3"><div class="trend-row weekly-column" title="2026-05-04 – 2026-05-10 · 300.0K · $5.79" style="height:50.00%" tabindex="0"><span class="week">05/04–05/10</span><em>300.0K</em><span class="delta flat"></span></div><div class="trend-row weekly-column peak" title="2026-05-11 – 2026-05-17 · 560.0K · $11.13 · ↗ +87%" style="height:93.33%" tabindex="0"><span class="week">05/11–05/17</span><em>560.0K</em><span class="delta up">↗ +87%</span><strong>560.0K</strong></div><div class="trend-row weekly-column" title="2026-05-18 – 2026-05-24 · 140.0K · $2.87 · ↘ -75%" style="height:23.33%" tabindex="0"><span class="week">05/18–05/24</span><em>140.0K</em><span class="delta down">↘ -75%</span><strong>140.0K</strong></div></div><div class="weekly-xlabels" style="--weeks:3" aria-hidden="true"><span>05/04</span><span>05/11</span><span>05/18</span></div></div><div class="weekly-note">● 不完整週</div><div class="trend-summary">→ 05/18 那週比前一週少 75%。</div></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
     </section>
     
   
@@ -823,11 +854,6 @@ td:first-child{color:var(--muted)}
       <p class="report-subtitle">各工具 token 佔比 · 共 2.3M tokens</p><div class="tools hchart"><div class="tool-row model-group" data-agent-id="claude-code"><div class="tool-head hlabel"><span class="arrow">▸</span><span class="sub-agent">Claude</span><small class="tool-plan"><span class="sub-plan">Max</span><span class="sub-since" data-mask>訂閱起始 2026-01-15</span></small></div><div class="hlane" style="--value:62.5%"><div class="hbar" aria-hidden="true" style="width:62.5%;background:var(--chart-accent)"></div><span class="htail"><span class="pct">62.5%</span><small><span class="tokens" data-label="Tokens">1.5M</span><span class=""> · </span><span class="cost" data-label="API 等值">$28.55</span></small></span></div></div><div class="rank-line model-child" hidden><div class="hlabel"><span class="arrow">→</span><span class="name">claude-sonnet-4</span></div><div class="hlane" style="--value:52.4%"><div class="hbar" aria-hidden="true" style="width:52.4%"></div><span class="htail"><span class="pct">52.4%</span><small><span class="tokens" data-label="Tokens">1.2M</span><span class=""> · </span><span class="cost" data-label="API 等值">$23.91</span></small></span></div></div><div class="tool-row model-group" data-agent-id="codex"><div class="tool-head hlabel"><span class="arrow">▸</span><span class="sub-agent">Codex</span><small class="tool-plan"><span class="sub-plan">Plus</span><span class="sub-since" data-mask>訂閱起始 2026-03-02</span></small></div><div class="hlane" style="--value:37.5%"><div class="hbar" aria-hidden="true" style="width:37.5%"></div><span class="htail"><span class="pct">37.5%</span><small><span class="tokens" data-label="Tokens">879.6K</span><span class=""> · </span><span class="cost" data-label="API 等值">$17.13</span></small></span></div></div><div class="rank-line model-child" hidden><div class="hlabel"><span class="arrow">→</span><span class="name">gpt-5-codex</span></div><div class="hlane" style="--value:36.6%"><div class="hbar" aria-hidden="true" style="width:36.6%"></div><span class="htail"><span class="pct">36.6%</span><small><span class="tokens" data-label="Tokens">858.9K</span><span class=""> · </span><span class="cost" data-label="API 等值">$16.70</span></small></span></div></div><div class="tool-row"><div class="tool-head hlabel"><span class="sub-agent">Gemini</span><small class="tool-plan"><span class="sub-plan">Pro</span><span class="sub-since" data-mask>訂閱起始 2026-04-10</span></small></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p><p class="report-pricing">API 等值依公開 API 價目換算</p>
     </section>
     
-  <section class="section composition-section">
-      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">85% 的 token，是 AI 在重看舊內容</span></div>
-      <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">各類 token 佔比</p><div class="composition-stack"><div class="stack-segment stack-0" style="flex:2000000">85.3%</div><div class="stack-segment stack-1" style="flex:250000"></div><div class="stack-segment stack-2" style="flex:50000"></div><div class="stack-segment stack-3" style="flex:45678"></div></div><div class="rank-list composition-legend"><span class="composition-item"><i class="stack-0"></i><span><span class="name">快取讀取</span><span class=""> </span><span class="pct">85.3%</span><span class="">（</span><span class="tokens">2.0M</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-1"></i><span><span class="name">輸入</span><span class=""> </span><span class="pct">10.7%</span><span class="">（</span><span class="tokens">250.0K</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-2"></i><span><span class="name">快取寫入</span><span class=""> </span><span class="pct">2.1%</span><span class="">（</span><span class="tokens">50.0K</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-3"></i><span><span class="name">輸出</span><span class=""> </span><span class="pct">1.9%</span><span class="">（</span><span class="tokens">45.7K</span><span class="">）</span></span></span></div><p class="composition-hint" data-composition-missing hidden>另有 0 tokens 沒有輸入／輸出拆解</p><p class="cache-heading">快取命中率</p><p class="composition-hint">命中率越高越好，代表舊脈絡被重複使用而不是重送。</p><div class="rank-list hchart cache-chart"><div class="rank-line"><div class="hlabel"><span class="name">Codex</span></div><div class="hlane" style="--value:87.2%"><div class="hbar" aria-hidden="true" style="width:87.2%"></div><span class="htail"><span class="pct">87.2%</span></span></div></div><div class="rank-line"><div class="hlabel"><span class="name">Claude</span></div><div class="hlane" style="--value:86.8%"><div class="hbar" aria-hidden="true" style="width:86.8%"></div><span class="htail"><span class="pct">86.8%</span></span></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
-    </section>
   
     <section class="section project-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">專案熱區</span></div>
@@ -837,44 +863,23 @@ td:first-child{color:var(--muted)}
     
   
     <section class="section session-section">
-      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">最大的一段會話用了 98.8K tokens</span></div>
+      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">最大的一段對話用了 98.8K tokens</span></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>排名</th><th>開始時間</th><th>專案</th><th>模型</th><th>時長</th><th>Tokens</th><th>約佔週額度</th><th>API 等值</th></tr></thead>
-            <tbody>
-        <tr>
-          <td>#1</td>
-          <td>2026-05-20 09:15</td>
-          <td class="name">usage</td>
-          <td>claude-sonnet-4</td>
-          <td>2h 5m</td>
-          <td class="tokens-cell">98.8K<span class="share-bar" aria-hidden="true"><span style="width:100.00%;background:#5abfa0"></span></span></td><td>約 3%</td>
-          <td>$8.91</td>
-        </tr>
-        <tr>
-          <td>#2</td>
-          <td>2026-05-21 21:05</td>
-          <td class="name">client&lt;portal&gt;</td>
-          <td>gpt-5-codex</td>
-          <td>35m</td>
-          <td class="tokens-cell">45.7K<span class="share-bar" aria-hidden="true"><span style="width:46.25%;background:#e0885a"></span></span></td><td>—</td>
-          <td>$4.56</td>
-        </tr></tbody>
-          </table>
-        </div>
-        
+      <div class="table-wrap"><table><thead><tr><th>排名</th><th>對話</th><th>Tokens</th><th>約佔週額度</th><th>API 等值</th></tr></thead><tbody><tr><td>#1</td><td class="session-main"><strong class="session-title"><span class="name">usage</span></strong><span class="session-meta">claude-sonnet-4 · 2026-05-20 09:15 · 2h 5m</span></td><td class="tokens-cell">98.8K<span class="share-bar" aria-hidden="true"><span style="width:100.00%;background:#5abfa0"></span></span></td><td>約 3% · Claude</td><td>$8.91</td></tr><tr><td>#2</td><td class="session-main"><strong class="session-title"><span class="name">client&lt;portal&gt;</span></strong><span class="session-meta">gpt-5-codex · 2026-05-21 21:05 · 35m</span></td><td class="tokens-cell">45.7K<span class="share-bar" aria-hidden="true"><span style="width:46.25%;background:#e0885a"></span></span></td><td>—</td><td>$4.56</td></tr></tbody></table></div>
     </section>
     
-  <details class="report-appendix"><summary><span>[usage]&gt;</span> 數字怎麼算的<span class="appendix-desc">公開 API 價目換算 · API 價格覆蓋率（依 token 數）</span><i class="appendix-caret" aria-hidden="true">▸</i></summary><section class="section pricing-section"><div class="prompt"><span>[usage]&gt;</span> API 價格覆蓋率（依 token 數）</div><div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div><div class="pricing-bar" aria-hidden="true"><i style="width:91.8%;background:var(--cost)"></i><i style="width:8.2%;background:#8b8577"></i></div><div class="rank-list pricing-list"><div class="rank-line pricing-line"><span class="left-tick"></span><span class="arrow">→</span><span class="name">可換算 API 等值</span><span class="pct">91.8%</span><span class="tokens">900.0K</span></div><div class="rank-line pricing-line"><span class="left-tick" style="background:#8b8577"></span><span class="arrow">→</span><span class="name">沒有價格資料<span class="pricing-models">未知</span></span><span class="pct">8.2%</span><span class="tokens">80.0K</span></div></div><p class="pricing-hint">API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。</p></section></details>
+  <details class="report-appendix"><summary><span>[usage]&gt;</span> 數字怎麼算的<span class="appendix-desc">Token 組成 · API 價格怎麼換算</span><i class="appendix-caret" aria-hidden="true">▸</i></summary><section class="section composition-section">
+      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">85% 的 token，是 AI 在重看舊內容</span></div>
+      <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
+      <p class="report-subtitle">各類 token 佔比</p><div class="composition-stack"><div class="stack-segment stack-0" style="flex:2000000">85.3%</div><div class="stack-segment stack-1" style="flex:250000"></div><div class="stack-segment stack-2" style="flex:50000"></div><div class="stack-segment stack-3" style="flex:45678"></div></div><div class="rank-list composition-legend"><span class="composition-item"><i class="stack-0"></i><span><span class="name">快取讀取</span><span class=""> </span><span class="pct">85.3%</span><span class="">（</span><span class="tokens">2.0M</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-1"></i><span><span class="name">輸入</span><span class=""> </span><span class="pct">10.7%</span><span class="">（</span><span class="tokens">250.0K</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-2"></i><span><span class="name">快取寫入</span><span class=""> </span><span class="pct">2.1%</span><span class="">（</span><span class="tokens">50.0K</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-3"></i><span><span class="name">輸出</span><span class=""> </span><span class="pct">1.9%</span><span class="">（</span><span class="tokens">45.7K</span><span class="">）</span></span></span></div><p class="composition-hint" data-composition-missing hidden>另有 0 tokens 沒有輸入／輸出拆解</p><p class="cache-heading">快取命中率</p><p class="composition-hint">命中率越高越好，代表舊脈絡被重複使用而不是重送。</p><div class="rank-list hchart cache-chart"><div class="rank-line"><div class="hlabel"><span class="name">Codex</span></div><div class="hlane" style="--value:87.2%"><div class="hbar" aria-hidden="true" style="width:87.2%"></div><span class="htail"><span class="pct">87.2%</span></span></div></div><div class="rank-line"><div class="hlabel"><span class="name">Claude</span></div><div class="hlane" style="--value:86.8%"><div class="hbar" aria-hidden="true" style="width:86.8%"></div><span class="htail"><span class="pct">86.8%</span></span></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
+    </section><section class="section pricing-section"><div class="prompt"><span>[usage]&gt;</span> API 價格覆蓋率（依 token 數）</div><div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div><div class="pricing-bar" aria-hidden="true"><i style="width:91.8%;background:var(--cost)"></i><i style="width:8.2%;background:#8b8577"></i></div><div class="rank-list pricing-list"><div class="rank-line pricing-line"><span class="left-tick"></span><span class="arrow">→</span><span class="name">可換算 API 等值</span><span class="pct">91.8%</span><span class="tokens">900.0K</span></div><div class="rank-line pricing-line"><span class="left-tick" style="background:#8b8577"></span><span class="arrow">→</span><span class="name">沒有價格資料<span class="pricing-models">未知</span></span><span class="pct">8.2%</span><span class="tokens">80.0K</span></div></div><p class="pricing-hint">API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。</p></section></details>
   </div>
   
     <section class="section contribution-section">
       <p class="fixed-group-note">以下區塊不受上方日期篩選影響</p>
       <div class="prompt"><span>[usage]&gt;</span> 4 週貢獻熱力圖</div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="contribution-wrap"><div class="contribution-heatmap" style="--weeks:4"><div class="contribution-months"><span>4月</span><span></span><span></span><span>5月</span></div><div class="contribution-board"><div class="contribution-days"><span></span><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span></div><div class="contribution-grid"><span class="contribution-cell level-0" title="2026-04-26 · 0 tokens" aria-label="2026-04-26 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-04-27 · 0 tokens" aria-label="2026-04-27 · 0 tokens"></span><span class="contribution-cell level-1" title="2026-04-28 · 12,000 tokens" aria-label="2026-04-28 · 12,000 tokens"></span><span class="contribution-cell level-0" title="2026-04-29 · 0 tokens" aria-label="2026-04-29 · 0 tokens"></span><span class="contribution-cell level-2" title="2026-04-30 · 25,000 tokens" aria-label="2026-04-30 · 25,000 tokens"></span><span class="contribution-cell level-2" title="2026-05-01 · 40,000 tokens" aria-label="2026-05-01 · 40,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-02 · 0 tokens" aria-label="2026-05-02 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-03 · 60,000 tokens" aria-label="2026-05-03 · 60,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-04 · 120,000 tokens" aria-label="2026-05-04 · 120,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-05 · 180,000 tokens" aria-label="2026-05-05 · 180,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-06 · 0 tokens" aria-label="2026-05-06 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-07 · 90,000 tokens" aria-label="2026-05-07 · 90,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-08 · 0 tokens" aria-label="2026-05-08 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-09 · 0 tokens" aria-label="2026-05-09 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-10 · 70,000 tokens" aria-label="2026-05-10 · 70,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-11 · 110,000 tokens" aria-label="2026-05-11 · 110,000 tokens"></span><span class="contribution-cell level-4" title="2026-05-12 · 260,000 tokens" aria-label="2026-05-12 · 260,000 tokens"></span><span class="contribution-cell level-4" title="2026-05-13 · 300,000 tokens" aria-label="2026-05-13 · 300,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-14 · 150,000 tokens" aria-label="2026-05-14 · 150,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-15 · 0 tokens" aria-label="2026-05-15 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-16 · 0 tokens" aria-label="2026-05-16 · 0 tokens"></span><span class="contribution-cell level-2" title="2026-05-17 · 50,000 tokens" aria-label="2026-05-17 · 50,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-18 · 0 tokens" aria-label="2026-05-18 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-19 · 0 tokens" aria-label="2026-05-19 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-20 · 140,000 tokens" aria-label="2026-05-20 · 140,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-21 · 80,000 tokens" aria-label="2026-05-21 · 80,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-22 · 95,000 tokens" aria-label="2026-05-22 · 95,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-23 · 100,000 tokens" aria-label="2026-05-23 · 100,000 tokens"></span></div></div><div class="contribution-legend"><span>少</span><span class="contribution-cell level-0" aria-hidden="true"></span><span class="contribution-cell level-1" aria-hidden="true"></span><span class="contribution-cell level-2" aria-hidden="true"></span><span class="contribution-cell level-3" aria-hidden="true"></span><span class="contribution-cell level-4" aria-hidden="true"></span><span>多</span></div></div><div class="contribution-stats"><div class="contribution-stat"><span>目前連續活躍</span><b>4 天</b></div><div class="contribution-stat"><span>最長連續活躍</span><b>5 天</b></div><div class="contribution-stat"><span>最忙的一天</span><b>2026-05-13 · 300.0K</b></div></div></div>
+      <div class="contribution-wrap"><div class="contribution-heatmap" style="--weeks:4"><div class="contribution-months"><span>4月</span><span></span><span></span><span>5月</span></div><div class="contribution-board"><div class="contribution-days"><span></span><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span></div><div class="contribution-grid"><span class="contribution-cell level-0" title="2026-04-26 · 0 tokens" aria-label="2026-04-26 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-04-27 · 0 tokens" aria-label="2026-04-27 · 0 tokens"></span><span class="contribution-cell level-1" title="2026-04-28 · 12,000 tokens" aria-label="2026-04-28 · 12,000 tokens"></span><span class="contribution-cell level-0" title="2026-04-29 · 0 tokens" aria-label="2026-04-29 · 0 tokens"></span><span class="contribution-cell level-2" title="2026-04-30 · 25,000 tokens" aria-label="2026-04-30 · 25,000 tokens"></span><span class="contribution-cell level-2" title="2026-05-01 · 40,000 tokens" aria-label="2026-05-01 · 40,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-02 · 0 tokens" aria-label="2026-05-02 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-03 · 60,000 tokens" aria-label="2026-05-03 · 60,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-04 · 120,000 tokens" aria-label="2026-05-04 · 120,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-05 · 180,000 tokens" aria-label="2026-05-05 · 180,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-06 · 0 tokens" aria-label="2026-05-06 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-07 · 90,000 tokens" aria-label="2026-05-07 · 90,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-08 · 0 tokens" aria-label="2026-05-08 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-09 · 0 tokens" aria-label="2026-05-09 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-10 · 70,000 tokens" aria-label="2026-05-10 · 70,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-11 · 110,000 tokens" aria-label="2026-05-11 · 110,000 tokens"></span><span class="contribution-cell level-4" title="2026-05-12 · 260,000 tokens" aria-label="2026-05-12 · 260,000 tokens"></span><span class="contribution-cell level-4" title="2026-05-13 · 300,000 tokens" aria-label="2026-05-13 · 300,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-14 · 150,000 tokens" aria-label="2026-05-14 · 150,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-15 · 0 tokens" aria-label="2026-05-15 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-16 · 0 tokens" aria-label="2026-05-16 · 0 tokens"></span><span class="contribution-cell level-2" title="2026-05-17 · 50,000 tokens" aria-label="2026-05-17 · 50,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-18 · 0 tokens" aria-label="2026-05-18 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-19 · 0 tokens" aria-label="2026-05-19 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-20 · 140,000 tokens" aria-label="2026-05-20 · 140,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-21 · 80,000 tokens" aria-label="2026-05-21 · 80,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-22 · 95,000 tokens" aria-label="2026-05-22 · 95,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-23 · 100,000 tokens" aria-label="2026-05-23 · 100,000 tokens"></span></div></div><div class="contribution-legend"><span>少</span><span class="contribution-cell level-0" aria-hidden="true"></span><span class="contribution-cell level-1" aria-hidden="true"></span><span class="contribution-cell level-2" aria-hidden="true"></span><span class="contribution-cell level-3" aria-hidden="true"></span><span class="contribution-cell level-4" aria-hidden="true"></span><span>多</span></div></div><div class="contribution-stats"><div class="contribution-stat"><span>目前連續活躍</span><b>4 天</b></div><div class="contribution-stat"><span>最長連續活躍</span><b>5 天</b></div><div class="contribution-stat"><span>活躍天數</span><b>15</b></div><div class="contribution-stat"><span>用量最高的一天</span><b>2026-05-13 · 300.0K</b></div></div></div>
     </section>
     
   
@@ -884,17 +889,11 @@ td:first-child{color:var(--muted)}
       <div class="persona-card"><h3>活躍時段</h3><div class="persona-hours"><div class="persona-hour" title="00:00 0" aria-label="00:00 0"><span style="height:0%"></span><em>00</em></div><div class="persona-hour" title="01:00 0" aria-label="01:00 0"><span style="height:0%"></span><em>01</em></div><div class="persona-hour" title="02:00 0" aria-label="02:00 0"><span style="height:0%"></span><em>02</em></div><div class="persona-hour" title="03:00 0" aria-label="03:00 0"><span style="height:0%"></span><em>03</em></div><div class="persona-hour" title="04:00 0" aria-label="04:00 0"><span style="height:0%"></span><em>04</em></div><div class="persona-hour" title="05:00 0" aria-label="05:00 0"><span style="height:0%"></span><em>05</em></div><div class="persona-hour" title="06:00 0" aria-label="06:00 0"><span style="height:0%"></span><em>06</em></div><div class="persona-hour" title="07:00 0" aria-label="07:00 0"><span style="height:0%"></span><em>07</em></div><div class="persona-hour" title="08:00 0" aria-label="08:00 0"><span style="height:0%"></span><em>08</em></div><div class="persona-hour" title="09:00 2" aria-label="09:00 2"><span style="height:29%"></span><em>09</em></div><div class="persona-hour" title="10:00 0" aria-label="10:00 0"><span style="height:0%"></span><em>10</em></div><div class="persona-hour" title="11:00 0" aria-label="11:00 0"><span style="height:0%"></span><em>11</em></div><div class="persona-hour" title="12:00 0" aria-label="12:00 0"><span style="height:0%"></span><em>12</em></div><div class="persona-hour" title="13:00 0" aria-label="13:00 0"><span style="height:0%"></span><em>13</em></div><div class="persona-hour is-peak" title="14:00 7" aria-label="14:00 7"><span style="height:100%"></span><em>14</em></div><div class="persona-hour" title="15:00 0" aria-label="15:00 0"><span style="height:0%"></span><em>15</em></div><div class="persona-hour" title="16:00 0" aria-label="16:00 0"><span style="height:0%"></span><em>16</em></div><div class="persona-hour" title="17:00 0" aria-label="17:00 0"><span style="height:0%"></span><em>17</em></div><div class="persona-hour" title="18:00 0" aria-label="18:00 0"><span style="height:0%"></span><em>18</em></div><div class="persona-hour" title="19:00 0" aria-label="19:00 0"><span style="height:0%"></span><em>19</em></div><div class="persona-hour" title="20:00 0" aria-label="20:00 0"><span style="height:0%"></span><em>20</em></div><div class="persona-hour is-peak" title="21:00 5" aria-label="21:00 5"><span style="height:71%"></span><em>21</em></div><div class="persona-hour" title="22:00 0" aria-label="22:00 0"><span style="height:0%"></span><em>22</em></div><div class="persona-hour" title="23:00 0" aria-label="23:00 0"><span style="height:0%"></span><em>23</em></div></div><div class="persona-peak">峰值時段 14:00–15:00：統計期間內累計 7 則訊息（含工具呼叫）</div></div>
     </section>
     
-    <section class="section recent-titles-section">
-      <div class="prompt"><span>[usage]&gt;</span> 最近在做什麼</div>
-      <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="recent-titles"><div class="recent-title" data-mask>→ Ship HTML report</div><div class="recent-title" data-mask>→ Ignore in current renderer</div></div>
-    </section>
-    
   
     <section class="section wrapped-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">年度 Wrapped</span><small class="fixed-range-tag">固定區間</small></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="wrapped-card"><div class="wrapped-copy"><div class="wrapped-kicker">2026 Wrapped</div><h3>鳳凰加冕</h3><p class="wrapped-beast-line">近一年 Claude 的火力略勝一籌，像把灰燼一口氣吹回天空。</p><div class="wrapped-total">2,345,678</div><p class="wrapped-total-label">近 4 週總 Tokens</p><p class="wrapped-analogy">≈ 29 本書的字量</p><p class="composition-hint">含重複的快取讀取，不等於實際產出的文字量。</p></div><div class="wrapped-art"><img src="data:image/png;base64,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" alt="鳳凰加冕"></div><div class="wrapped-metrics"><div class="wrapped-metric"><span>近 4 週 API 等值</span><b>$45.68</b><small>沒有價格紀錄</small></div><div class="wrapped-metric"><span>活躍天數</span><b>118</b></div><div class="wrapped-metric"><span>最長連續</span><b>11 天</b></div><div class="wrapped-metric"><span>最常用模型</span><b>claude-sonnet-4</b></div><div class="wrapped-metric"><span>最常用專案</span><b data-mask>usage</b></div></div></div>
+      <div class="wrapped-card"><div class="wrapped-copy"><div class="wrapped-kicker">2026 Wrapped</div><h3>鳳凰加冕</h3><p class="wrapped-beast-line">近一年 Claude 的火力略勝一籌，像把灰燼一口氣吹回天空。</p><div class="wrapped-total">2,345,678</div><p class="wrapped-total-label">近一年總 Tokens</p><p class="wrapped-analogy">≈ 29 本書的字量</p><p class="composition-hint">含重複的快取讀取，不等於實際產出的文字量。</p></div><div class="wrapped-art"><img src="data:image/png;base64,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" alt="鳳凰加冕"></div><div class="wrapped-metrics"><div class="wrapped-metric"><span>近一年 API 等值</span><b>$45.68</b><small>沒有價格紀錄</small></div><div class="wrapped-metric"><span>最常用模型</span><b>claude-sonnet-4</b></div><div class="wrapped-metric"><span>最常用專案</span><b data-mask>usage</b></div></div></div>
     </section>
     
   <p class="sponsor">
@@ -935,7 +934,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "title_tools_top": "{tool} 用得最多，佔 {pct}%", "title_tools_single": "全部用量來自 {tool}", "sub_tools": "各工具 token 佔比 · 共 {total} tokens", "title_projects_top3": "前 3 個專案佔了 {pct}% 的用量", "sub_projects": "各專案 token 佔比", "title_trend_peak_day": "{date} 用量最高", "title_trend_peak_week": "{date} 那週用量最高", "sub_trend": "每日與每週 token 用量", "title_composition_top": "{pct}% 的 token 是{kind}", "title_composition_reread": "{pct}% 的 token，是 AI 在重看舊內容", "sub_composition": "各類 token 佔比", "title_sessions_top": "最大的一段會話用了 {tokens} tokens", "source_note": "資料來源：本機 {tools} 使用紀錄 · {from} – {to}", "source_pricing": "API 等值依公開 API 價目換算", "weekly_chart_title": "每週用量", "tools_section": "你的工具", "project_section": "專案熱區", "trend_section": "用量趨勢", "composition_section": "Token 組成", "session_section": "Token 用量最多的 5 段會話", "sourceSeparator": "、", "chartOther": "其他", "cost": "API 等值", "costUnpriced": "其中 {tokens} tokens 沒有價格資料，未計入", "missingUsageTitle": "沒算到的用量", "missingUsageBody": "有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。", "emptyProjects": "這段期間還沒有專案用量", "kpiActiveHint": "任一工具當天有用量就算一天", "kpiActiveValue": "{active} / {total} 天", "narrative": "過去這段時間你燒了 {tokens} tokens。{peak_date} 是高峰（{peak_tokens}/天），Token 用量最多的模型是 {top_model}。", "projectSection": "專案熱區", "share": "Token 佔比", "tokens": "Tokens", "unknown": "未知", "vsPrevious": "較前期", "compositionCacheRead": "快取讀取", "compositionCacheWrite": "快取寫入", "compositionHitRate": "快取命中率", "compositionInput": "輸入", "compositionMissing": "另有 {tokens} tokens 沒有輸入／輸出拆解", "trendPartialWeek": "僅 {days} 天", "trendIncompleteWeek": "不完整週", "compositionOutput": "輸出", "duration": "時長", "dailyChartTitle": "每日用量", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API 等值", "dailyChartTotal": "合計", "emptyDaily": "這段期間還沒有每日用量", "emptySessions": "這段期間還沒有可列出的會話", "model": "模型", "project": "專案", "pricingAllPriced": "全部用量都有公開價格。", "pricingHint": "API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。", "pricingModelSeparator": "、", "pricingPriced": "可換算 API 等值", "pricingUnpriced": "沒有價格資料", "rank": "排名", "startTime": "開始時間", "trendCompareDown": "{week} 那週比前一週少 {pct}%。", "trendCompareFirst": "尚不足兩個完整週可比較。", "trendCompareFlat": "{week} 那週跟前一週差不多。", "trendCompareNew": "{week} 那週有用量，前一週沒有。", "trendCompareUp": "{week} 那週是前一週的 {ratio} 倍。", "trendMarkerNew": "new", "trendWeekInProgress": "進行中"};
+const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "title_tools_top": "{tool} 用得最多，佔 {pct}%", "title_tools_single": "全部用量來自 {tool}", "sub_tools": "各工具 token 佔比 · 共 {total} tokens", "title_projects_top3": "前 3 個專案佔了 {pct}% 的用量", "sub_projects": "各專案 token 佔比", "title_trend_peak_day": "{date} 用量最高", "title_trend_peak_week": "{date} 那週用量最高", "title_trend_context": "跟前 14 天比", "sub_trend": "每日與每週 token 用量", "sub_trend_context": "淡色是前 14 天", "sub_trend_context_avg": "淡色是前 14 天，虛線是它們的平均", "sub_trend_daily": "每日 token 用量", "title_composition_top": "{pct}% 的 token 是{kind}", "title_composition_reread": "{pct}% 的 token，是 AI 在重看舊內容", "sub_composition": "各類 token 佔比", "title_sessions_top": "最大的一段對話用了 {tokens} tokens", "source_note": "資料來源：本機 {tools} 使用紀錄 · {dates}", "source_pricing": "API 等值依公開 API 價目換算", "weekly_chart_title": "每週用量", "tools_section": "你的工具", "project_section": "專案熱區", "trend_section": "用量趨勢", "composition_section": "Token 組成", "session_section": "用最多 token 的 5 段對話", "sourceSeparator": "、", "chartOther": "其他", "cost": "API 等值", "costUnpriced": "其中 {tokens} tokens 沒有價格資料，未計入", "missingUsageTitle": "沒算到的用量", "missingUsageBody": "有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。", "emptyProjects": "這段期間還沒有專案用量", "kpiActiveHint": "任一工具當天有用量就算一天", "kpiActiveValue": "{active} / {total} 天", "kpiUsual": "平常一天約 {value}", "kpiSameAsPrev": "跟前期差不多", "kpiReread": "{pct}% 是 AI 重看舊內容", "kpiTokens": "燒掉 Tokens", "kpiCost": "API 等值", "kpiActive": "活躍日", "narrative": "平均一天用 {avg} tokens，用最多的模型是 {top_model}。", "narrativeNone": "這段時間沒有用量。", "narrativeDayOver": "{day}是平常一天的 {ratio} 倍，用最多的模型是 {top_model}。", "narrativeDayNear": "{day}跟平常一天差不多，用最多的模型是 {top_model}。", "narrativeDayUnder": "{day}是平常一天的 {pct}%，用最多的模型是 {top_model}。", "narrativeDayPlain": "{day}用最多的模型是 {top_model}。", "dayToday": "今天到目前", "dayDate": "{date} 這天", "insightsQuiet": "沒有特別突出的變化。", "insightsMoreTop": "比{than}多了 {delta} tokens，主要是 {project}：從 {base} 變成 {cur}。", "insightsMoreSpread": "比{than}多了 {delta} tokens，分散在好幾個專案。", "insightsLessTop": "比{than}少了 {delta} tokens，主要是 {project}：從 {base} 變成 {cur}。", "insightsLessSpread": "比{than}少了 {delta} tokens，好幾個專案都用得比較少。", "thanUsualDay": "平常一天", "thanPrevious": "前期", "insightsModelNew": "{model} 是這期新用上的模型，已佔 {pct}% 的用量。", "insightsModelNewDay": "{model} 是前 14 天沒用過的模型，佔這天 {pct}% 的用量。", "insightsSpikeV2": "用量最高的一天是 {date}，用了 {tokens} tokens，是平均一天的 {mean_multiplier} 倍，佔這段時間的 {share}%。", "insightsShiftNewProject": "{project} 是這期新冒出來的專案，已佔 {pct}% 用量。", "insightsShiftNewProjectDay": "{project} 是前 14 天沒出現過的專案，佔這天 {pct}% 的用量。", "insightsShiftModelUp": "{model} 的佔比從前期 {prev_pct}% 升到 {pct}%，主要燒在 {project}。", "insightsShiftModelUpPlain": "{model} 的佔比從前期 {prev_pct}% 升到 {pct}%。", "insightsShiftModelUpDay": "{model} 的佔比從前 14 天的 {prev_pct}% 升到 {pct}%，主要燒在 {project}。", "insightsShiftModelUpDayPlain": "{model} 的佔比從前 14 天的 {prev_pct}% 升到 {pct}%。", "projectSection": "專案熱區", "share": "Token 佔比", "tokens": "Tokens", "unknown": "未知", "vsPrevious": "較前期", "compositionCacheRead": "快取讀取", "compositionCacheWrite": "快取寫入", "compositionHitRate": "快取命中率", "compositionInput": "輸入", "compositionMissing": "另有 {tokens} tokens 沒有輸入／輸出拆解", "trendPartialWeek": "僅 {days} 天", "trendIncompleteWeek": "不完整週", "compositionOutput": "輸出", "conversation": "對話", "dailyChartTitle": "每日用量", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API 等值", "dailyChartTotal": "合計", "emptyDaily": "這段期間還沒有每日用量", "emptySessions": "這段期間還沒有可列出的會話", "pricingAllPriced": "全部用量都有公開價格。", "pricingHint": "API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。", "pricingModelSeparator": "、", "pricingPriced": "可換算 API 等值", "pricingUnpriced": "沒有價格資料", "quotaApprox": "約 {value}%", "quotaShare": "約佔週額度", "rank": "排名", "sessionDispatched": "派工", "trendCompareDown": "{week} 那週比前一週少 {pct}%。", "trendCompareFirst": "尚不足兩個完整週可比較。", "trendCompareFlat": "{week} 那週跟前一週差不多。", "trendCompareNew": "{week} 那週有用量，前一週沒有。", "trendCompareUp": "{week} 那週是前一週的 {ratio} 倍。", "trendMarkerNew": "new", "trendWeekInProgress": "進行中"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1256,8 +1255,9 @@ document.addEventListener('click', async (e) => {
     return String(Math.round(number));
   }
   function formatCost(value) {
-    const number = Math.max(0, Number(value) || 0);
-    return number > 0 && number < 1 ? `$${number.toFixed(4)}` : `$${number.toFixed(2)}`;
+    const number = Math.round(Math.max(0, Number(value) || 0) * 10000) / 10000;
+    const digits = number > 0 && number < 1 ? 4 : 2;
+    return `$${number.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function niceTicks(maximum, minimumStep = 0, integerStep = false) {
     if (maximum <= 0) return [0];
@@ -1292,7 +1292,8 @@ document.addEventListener('click', async (e) => {
   function formatAxisCost(value, step) {
     const [fraction = '', exponent = 0] = String(step).split('e');
     const precision = Math.max(0, (fraction.split('.')[1] || '').length - Number(exponent));
-    return `$${value.toFixed(Math.max(precision, value > 0 && value < 1 ? 4 : 2))}`;
+    const digits = precision ? Math.max(precision, 2) : 0;
+    return `$${value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function dateLabelIndices(days, plotWidth) {
     if (!days.length) return [];
@@ -1311,21 +1312,32 @@ document.addEventListener('click', async (e) => {
     return (!text || text === 'unknown') ? (shareConfig.unknown || 'unknown') : text;
   }
   function rangeDays(summary) {
-    return cube.dates.filter((day) => day >= summary.bounds.from && day <= summary.bounds.to);
+    if (summary.totalDays >= 7) {
+      return cube.dates.filter((day) => day >= summary.bounds.from && day <= summary.bounds.to);
+    }
+    // Short ranges keep days without usage, so the faded background days stay evenly spaced.
+    const days = [];
+    const end = new Date(`${summary.bounds.to}T00:00:00Z`);
+    const cursor = new Date(`${summary.contextFrom}T00:00:00Z`);
+    while (cursor <= end) {
+      days.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return days;
   }
   function dailyData(summary) {
     const days = rangeDays(summary);
-    const positions = Object.fromEntries(cube.dates.map((day, index) => [day, index]));
+    const positions = Object.fromEntries(days.map((day, index) => [day, index]));
     const agents = (cube.agents || []).map((agent, index) => ({
       id: String(agent.id || ''), name: displayName(agent.name || agent.id || ''),
       color: agentColors[String(agent.id || '')] || '#8b8577',
       tokens: Array(days.length).fill(0), cost: Array(days.length).fill(0), index,
     }));
-    summary.rows.forEach((row) => {
+    cube.rows.forEach((row) => {
       const day = cube.dates[Number(row[0])];
-      const dayIndex = days.indexOf(day);
+      const dayIndex = positions[day];
       const agent = agents[Number(row[1])];
-      if (dayIndex < 0 || !agent) return;
+      if (dayIndex === undefined || !agent) return;
       agent.tokens[dayIndex] += tokens(row);
       agent.cost[dayIndex] += Number(row[8]) || 0;
     });
@@ -1391,11 +1403,14 @@ document.addEventListener('click', async (e) => {
       svg.append(svgNode('line', 'daily-grid', {x1: left, y1: y, x2: width - right, y2: y, 'vector-effect': 'non-scaling-stroke'}));
       canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatAxisTokens(tick), left - 7, y));
     });
-    const peak = totals.indexOf(maximum);
-    data.days.forEach((_day, dayIndex) => {
+    const selectedIndices = data.days.map((_day, index) => index).filter((index) => data.days[index] >= summary.bounds.from);
+    const selectedMax = selectedIndices.reduce((best, index) => Math.max(best, totals[index]), 0);
+    const peak = selectedMax > 0 ? selectedIndices.find((index) => totals[index] === selectedMax) : -1;
+    data.days.forEach((day, dayIndex) => {
       const x = left + dayIndex * step + barOffset;
       let cursor = top + plotHeight;
-      const group = svgNode('g', 'daily-bar', {'data-day-index': dayIndex});
+      const isContext = day < summary.bounds.from;
+      const group = svgNode('g', isContext ? 'daily-bar is-context' : 'daily-bar', {'data-day-index': dayIndex});
       data.agents.forEach((agent, agentIndex) => {
         const value = modeValue(agent, dayIndex);
         if (!value) return;
@@ -1410,19 +1425,29 @@ document.addEventListener('click', async (e) => {
       group.addEventListener('blur', () => clearHover(svg, tooltip));
       group.setAttribute('tabindex', '0');
       svg.append(group);
-      if (dayIndex === peak) canvas.append(label('daily-peak-label', `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, x + barWidth / 2, Math.max(12, cursor - 5)));
+      if (dayIndex === peak) {
+        const center = x + barWidth / 2;
+        const peakLabel = label('daily-peak-label', `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, center, Math.max(12, cursor - 5));
+        peakLabel.style.left = `clamp(calc(${(left / width * 100).toFixed(2)}% + 4.7em),${(center / width * 100).toFixed(2)}%,calc(100% - 4.7em))`;
+        canvas.append(peakLabel);
+      }
     });
+    if (summary.isSingleDay && summary.hasUsualDay && scaleMax > 0) {
+      const avgValue = mode === 'cost' ? summary.usualCost : summary.usualTokens;
+      const avgY = top + plotHeight * (1 - avgValue / scaleMax);
+      svg.append(svgNode('line', 'daily-avg-line', {x1: left, y1: avgY.toFixed(1), x2: width - right, y2: avgY.toFixed(1), 'vector-effect': 'non-scaling-stroke'}));
+    }
     dateLabelIndices(data.days, plotWidth).forEach((index) => {
       canvas.append(label('daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
     });
     canvas.append(tooltip); wrap.append(canvas);
     const legend = textNode('div', 'daily-chart-legend', '');
-    data.agents.filter((agent) => agent.tokens.some((value) => value > 0)).forEach((agent) => {
+    data.agents.filter((agent) => selectedIndices.some((index) => agent.tokens[index] > 0)).forEach((agent) => {
       const item = textNode('span', 'daily-legend-item', '');
       const dot = textNode('i', '', ''); dot.style.background = agent.color;
-      const total = agent[mode === 'cost' ? 'cost' : 'tokens'].reduce((sum, value) => sum + value, 0);
+      const total = selectedIndices.reduce((sum, index) => sum + modeValue(agent, index), 0);
       const name = !agent.id || agent.id === 'unknown' ? shareConfig.unattributedTools : agent.name;
-      item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? formatCost(total) : formatTokens(total)));
+      item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? (total > 0 ? formatCost(total) : '—') : formatTokens(total)));
       legend.append(item);
     });
     wrap.append(legend);
@@ -1548,6 +1573,10 @@ document.addEventListener('click', async (e) => {
   let activeBounds = null;
   let activeShortcut = null;
 
+  function hasOwn(object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  }
+
   function rowTokens(row) {
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
   }
@@ -1667,13 +1696,21 @@ document.addEventListener('click', async (e) => {
       1,
       Math.round((endDate - startDate) / 86400000) + 1
     );
+    const isSingleDay = bounds.from === bounds.to;
+    const isToday = Boolean(isSingleDay && cube.today && bounds.from === cube.today);
     const previousTo = shiftDate(startDate, -1);
-    const previousFrom = shiftDate(previousTo, -(totalDays - 1));
+    const previousFrom = isSingleDay
+      ? shiftDate(startDate, -14)
+      : shiftDate(previousTo, -(totalDays - 1));
     const previousBounds = {from: formatDate(previousFrom), to: formatDate(previousTo)};
     const previousRows = cube.rows.filter(rowMatches(previousBounds));
     const byDay = {};
     const claudeTokenDates = new Set();
     let unpricedTokens = 0;
+    let compInput = 0;
+    let compOutput = 0;
+    let compCacheWrite = 0;
+    let compCacheRead = 0;
     rows.forEach((row) => {
       const tokens = rowTokens(row);
       const day = cube.dates[Number(row[0])];
@@ -1682,7 +1719,58 @@ document.addEventListener('click', async (e) => {
       if (tokens > 0 && agent && agent.id === 'claude-code') claudeTokenDates.add(day);
       const model = cube.models[Number(row[2])];
       if (!model || !model.cost_known || (row[10] === 1 && !Number(row[8]))) unpricedTokens += tokens;
+      if (!row[10]) {
+        compInput += Number(row[4]);
+        compOutput += Number(row[5]);
+        compCacheWrite += Number(row[6]);
+        compCacheRead += Number(row[7]);
+      }
     });
+    const compTotal = compInput + compOutput + compCacheWrite + compCacheRead;
+    const rereadShare = compTotal > 0 ? formatPercent(compCacheRead / compTotal * 100, 0).slice(0, -1) : '0';
+    const rereadPct = rereadShare === '0' ? '' : rereadShare;
+    let hasUsualDay = false;
+    let usualTokens = 0;
+    let usualCost = 0;
+    const usualProjectTokens = Object.create(null);
+    if (isSingleDay) {
+      const usualByDay = {};
+      previousRows.forEach((row) => {
+        const day = cube.dates[Number(row[0])];
+        const project = String(cube.projects[Number(row[3])] || 'unknown');
+        const tokens = rowTokens(row);
+        usualProjectTokens[project] = (usualProjectTokens[project] || 0) + tokens;
+        if (!Object.prototype.hasOwnProperty.call(usualByDay, day)) {
+          usualByDay[day] = {tokens: 0, cost: 0};
+        }
+        usualByDay[day].tokens += tokens;
+        usualByDay[day].cost += Number(row[8]) || 0;
+      });
+      const activeUsual = Object.values(usualByDay).filter((item) => item.tokens > 0);
+      if (activeUsual.length >= 3) {
+        hasUsualDay = true;
+        usualTokens = activeUsual.reduce((sum, item) => sum + item.tokens, 0) / activeUsual.length;
+        usualCost = activeUsual.reduce((sum, item) => sum + item.cost, 0) / activeUsual.length;
+        Object.keys(usualProjectTokens).forEach((project) => {
+          usualProjectTokens[project] /= activeUsual.length;
+        });
+      }
+    }
+    let hasContextBars = false;
+    let hasContextAvg = false;
+    let contextFrom = bounds.from;
+    if (totalDays < 7) {
+      if (firstTokenDate && firstTokenDate < bounds.from) {
+        const fourteenBack = formatDate(shiftDate(startDate, -14));
+        contextFrom = fourteenBack > firstTokenDate ? fourteenBack : firstTokenDate;
+      }
+      const hasChartTokens = cube.rows.some((row) => {
+        const day = cube.dates[Number(row[0])];
+        return Boolean(day && day >= contextFrom && day <= bounds.to && rowTokens(row) > 0);
+      });
+      hasContextBars = Boolean(hasChartTokens && contextFrom < bounds.from);
+      hasContextAvg = Boolean(hasChartTokens && isSingleDay && hasUsualDay);
+    }
     let peakDate = bounds.from;
     let peakTokens = -1;
     cube.dates.forEach((day) => {
@@ -1724,11 +1812,49 @@ document.addEventListener('click', async (e) => {
         return Boolean(allBounds && bounds.from === allBounds.from && bounds.to === allBounds.to);
       })()
     );
+    let previousProjectTokens = null;
+    let previousModelShare = null;
+    if (storedPrev) {
+      previousProjectTokens = cube.prev.project_tokens || null;
+      previousModelShare = (cube.prev.model_share && typeof cube.prev.model_share === 'object')
+        ? cube.prev.model_share
+        : null;
+    } else if (hasCubePrevious) {
+      previousProjectTokens = Object.create(null);
+      const prevModelTok = Object.create(null);
+      let prevTok = 0;
+      previousRows.forEach((row) => {
+        const value = rowTokens(row);
+        prevTok += value;
+        const proj = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
+        previousProjectTokens[proj] = (previousProjectTokens[proj] || 0) + value;
+        const mod = cube.models[Number(row[2])];
+        const modName = String((mod && mod.name) || 'unknown') || 'unknown';
+        prevModelTok[modName] = (prevModelTok[modName] || 0) + value;
+      });
+      previousModelShare = Object.create(null);
+      Object.entries(prevModelTok).forEach(([modelName, value]) => {
+        previousModelShare[modelName] = prevTok > 0
+          ? Math.floor((value / prevTok * 100) * 10 + 0.5) / 10
+          : 0;
+      });
+    }
     return {
+      contextFrom,
       topModel,
       byDay,
       bounds,
       rows,
+      isSingleDay,
+      isToday,
+      hasUsualDay,
+      usualTokens,
+      usualCost,
+      usualProjectTokens,
+      hasContextBars,
+      hasContextAvg,
+      rereadPct,
+      hasWeeklyChart: false,
       tokens: tokenTotal,
       cost: costTotal,
       messages: rows.reduce((total, row) => total + Number(row[9]), 0),
@@ -1745,6 +1871,9 @@ document.addEventListener('click', async (e) => {
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
       hasPrevious: hasCubePrevious || storedPrev,
+      previousProjectTokens,
+      previousProjects: previousProjectTokens === null ? null : Object.keys(previousProjectTokens),
+      previousModelShare,
       previousTokens: storedPrev
         ? (Number(cube.prev.tokens) || 0)
         : previousRows.reduce((total, row) => total + rowTokens(row), 0),
@@ -1854,8 +1983,12 @@ document.addEventListener('click', async (e) => {
   if (!cube || !Array.isArray(cube.dates) || !Array.isArray(cube.rows)) return;
   // A fixed period keeps its own first day, even when that day has no records.
   const firstDay = cube.date_from && cube.date_from < cube.dates[0] ? cube.date_from : cube.dates[0];
-  const firstTokenRow = cube.rows.find((row) => rowTokens(row) > 0);
-  const firstTokenDate = firstTokenRow ? cube.dates[Number(firstTokenRow[0])] : null;
+  let firstTokenDate = null;
+  cube.rows.forEach((row) => {
+    if (rowTokens(row) <= 0) return;
+    const day = cube.dates[Number(row[0])];
+    if (day && (firstTokenDate === null || day < firstTokenDate)) firstTokenDate = day;
+  });
 
   function formatTokens(value) {
     if (value >= 999950000) return `${(value / 1000000000).toFixed(2)}B`;
@@ -2124,6 +2257,7 @@ document.addEventListener('click', async (e) => {
     const byAgent = aggregateRows(summary.rows, 1);
     const entries = Object.entries(byAgent)
       .map(([agentIndex, item]) => ({agentIndex: Number(agentIndex), ...item}))
+      .filter((item) => item.tokens > 0 || item.cost > 0)
       .sort((left, right) => Number(isUnattributed(cube.agents[left.agentIndex]?.id)) - Number(isUnattributed(cube.agents[right.agentIndex]?.id)) || right.tokens - left.tokens || left.agentIndex - right.agentIndex);
     const usedIds = new Set();
     entries.forEach((item, index) => {
@@ -2153,6 +2287,7 @@ document.addEventListener('click', async (e) => {
       bindModelGroup(groupRow, expanded.has(String(agent.id)));
     });
     toolMetadata.forEach((metadata, key) => {
+      if (!metadata.plan && !metadata.since) return;
       const matchedAgent = cube.agents.find((agent) => (
         String(agent.id) === key || `name:${agent.name}` === key
       ));
@@ -2169,7 +2304,8 @@ document.addEventListener('click', async (e) => {
     if (!list) return;
     list.replaceChildren();
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
-    const displayed = ranked.slice(0, 10);
+    const displayed = ranked.slice(0, 10)
+      .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
     displayed.forEach((project, index) => {
       const row = createRankRow(
         displayName(project.name),
@@ -2184,7 +2320,7 @@ document.addEventListener('click', async (e) => {
     const remaining = summary.tokens - [...displayed, ...unattributed].reduce((sum, project) => sum + project.tokens, 0);
     if (remaining > 0) {
       const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
-      const others = ranked.slice(10);
+      const others = ranked.slice(displayed.length);
       const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
       const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--chart-neutral)', {costKnown: otherCostKnown, showShare: true});
       other.dataset.projectOther = 'true';
@@ -2209,24 +2345,55 @@ document.addEventListener('click', async (e) => {
   function deltaText(current, previous, hasPrevious) {
     if (!hasPrevious || previous <= 0) return '';
     const pct = roundHalfAway((current - previous) / previous * 100);
-    return `${pct >= 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
+    if (pct === 0) return shareConfig.kpiSameAsPrev;
+    return `${pct > 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
   }
 
-  function updateCard(key, value, subtitle) {
-    const card = document.querySelector(`.card[data-card="${key}"]`);
-    if (!card) return;
+  const cardCache = new Map();
+  document.querySelectorAll('.cards .card[data-card], .card[data-card]').forEach((card) => {
+    if (card.dataset.card) cardCache.set(card.dataset.card, card);
+  });
+
+  function ensureCard(key) {
+    let card = cardCache.get(key) || document.querySelector(`.card[data-card="${key}"]`);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.card = key;
+      card.append(document.createElement('span'), document.createElement('b'));
+    }
+    cardCache.set(key, card);
+    return card;
+  }
+
+  function updateCard(key, value, subtitle, label = null, title = '') {
+    const card = ensureCard(key);
+    if (!card) return null;
+    if (label !== null) {
+      let heading = card.querySelector('span');
+      if (!heading) {
+        heading = document.createElement('span');
+        card.insertBefore(heading, card.firstChild);
+      }
+      heading.textContent = label;
+    }
     const main = card.querySelector('b');
-    if (main) main.textContent = value;
+    if (main) {
+      main.textContent = value;
+      if (title) main.setAttribute('title', title);
+      else main.removeAttribute('title');
+    }
     let sub = card.querySelector('i');
     if (!subtitle) {
       if (sub) sub.remove();
-      return;
+      return card;
     }
     if (!sub) {
       sub = document.createElement('i');
       card.append(sub);
     }
     sub.textContent = subtitle;
+    return card;
   }
 
   // Same precision as Python's _round_cost, so summing noise cannot flip a .5.
@@ -2235,18 +2402,50 @@ document.addEventListener('click', async (e) => {
   }
 
   function updateSummary(summary) {
-    const tokenDelta = deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
-    const tokenSub = [formatInteger(summary.tokens), tokenDelta].filter(Boolean).join('\n');
-    const costDelta = deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
+    const tokenDelta = summary.isSingleDay
+      ? (summary.hasUsualDay
+        ? String(shareConfig.kpiUsual || '').replace('{value}', formatTokens(roundHalfAway(summary.usualTokens)))
+        : '')
+      : deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
+    const rereadLine = summary.rereadPct
+      ? String(shareConfig.kpiReread || '').replace('{pct}', summary.rereadPct)
+      : '';
+    const tokenSub = [tokenDelta, rereadLine].filter(Boolean).join('\n');
+    const costCompare = summary.isSingleDay
+      ? (summary.hasUsualDay
+        ? String(shareConfig.kpiUsual || '').replace('{value}', formatCost(roundHalfAway(summary.usualCost * 10000) / 10000, true))
+        : '')
+      : deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
     const unpriced = summary.unpricedTokens
       ? shareConfig.costUnpriced.replace('{tokens}', formatTokens(summary.unpricedTokens))
       : '';
-    updateCard('tokens', `≈ ${formatTokens(summary.tokens)}`, tokenSub);
-    updateCard('cost', formatCost(summary.cost, true), [costDelta, unpriced].filter(Boolean).join('\n'));
-    updateCard('active', shareConfig.kpiActiveValue
-      .replace('{active}', summary.activeDays)
-      .replace('{total}', summary.totalDays), shareConfig.kpiActiveHint);
-    updateCard('peak', summary.peakDate, `${formatTokens(summary.peakTokens)} ${shareConfig.tokens}`);
+    const tokensCard = updateCard(
+      'tokens',
+      `≈ ${formatTokens(summary.tokens)}`,
+      tokenSub,
+      shareConfig.kpiTokens || null,
+      formatInteger(summary.tokens),
+    );
+    const costCard = updateCard(
+      'cost',
+      formatCost(summary.cost, true),
+      [costCompare, unpriced].filter(Boolean).join('\n'),
+      shareConfig.kpiCost || null,
+    );
+    const visibleCards = [tokensCard, costCard];
+    if (!summary.isSingleDay) {
+      visibleCards.push(updateCard(
+        'active',
+        shareConfig.kpiActiveValue
+          .replace('{active}', summary.activeDays)
+          .replace('{total}', summary.totalDays),
+        shareConfig.kpiActiveHint,
+        shareConfig.kpiActive || null,
+      ));
+    }
+    if (summary.bounds.to === cube.today) visibleCards.push(cardCache.get('quota'));
+    const cardsContainer = document.querySelector('.cards');
+    if (cardsContainer) cardsContainer.replaceChildren(...visibleCards.filter(Boolean));
   }
 
   function rebuildMissingUsage(summary) {
@@ -2283,14 +2482,46 @@ document.addEventListener('click', async (e) => {
   function updateNarrative(summary) {
     const node = document.querySelector('.narrative');
     if (!node || !shareConfig.narrative) return;
-    const text = shareConfig.narrative
-      .replace('{tokens}', formatTokens(summary.tokens))
-      .replace('{peak_date}', summary.peakDate)
-      .replace('{peak_tokens}', formatTokens(summary.peakTokens))
-      .replace('{top_model}', summary.topModel || shareConfig.unknown);
+    let text;
+    if (summary.tokens <= 0) {
+      text = String(shareConfig.narrativeNone || '');
+    } else if (!summary.isSingleDay) {
+      const avg = roundHalfAway(summary.tokens / Math.max(1, summary.totalDays));
+      text = shareConfig.narrative
+        .replace('{avg}', formatTokens(avg))
+        .replace('{top_model}', displayName(summary.topModel));
+    } else {
+      const mmdd = summary.bounds.from.slice(5).replace('-', '/');
+      const dayLabel = summary.isToday
+        ? String(shareConfig.dayToday || '')
+        : String(shareConfig.dayDate || '').replace('{date}', mmdd);
+      const modelLabel = displayName(summary.topModel);
+      if (!summary.hasUsualDay) {
+        text = String(shareConfig.narrativeDayPlain || '')
+          .replace('{day}', dayLabel)
+          .replace('{top_model}', modelLabel);
+      } else {
+        const ratio = summary.tokens / summary.usualTokens;
+        if (ratio >= 1.15) {
+          text = String(shareConfig.narrativeDayOver || '')
+            .replace('{day}', dayLabel)
+            .replace('{ratio}', formatPercent(ratio, 1).slice(0, -1))
+            .replace('{top_model}', modelLabel);
+        } else if (ratio >= 0.85) {
+          text = String(shareConfig.narrativeDayNear || '')
+            .replace('{day}', dayLabel)
+            .replace('{top_model}', modelLabel);
+        } else {
+          text = String(shareConfig.narrativeDayUnder || '')
+            .replace('{day}', dayLabel)
+            .replace('{pct}', formatPercent(ratio * 100, 0).slice(0, -1))
+            .replace('{top_model}', modelLabel);
+        }
+      }
+    }
     // 跟 html_report._nowrap_html 同一套規則：帶連字號的字不准折行。
     node.replaceChildren(...text.split(/([\w.]+(?:-[\w.]+)+)/).map((part, index) => {
-      if (index % 2 === 0) return part;
+      if (index % 2 === 0) return document.createTextNode(part);
       const span = document.createElement('span');
       span.className = 'nowrap';
       span.textContent = part;
@@ -2393,6 +2624,14 @@ document.addEventListener('click', async (e) => {
     const complete = weekly.map((week, index) => index).filter((index) => (
       !(index === 0 && firstPartial) && !weekIsInProgress(weekly[index], dateTo)
     ));
+    summary.hasWeeklyChart = complete.length >= 2;
+    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
+      ? window.usageReportDaily.buildDailyChart(summary)
+      : null;
+    if (complete.length < 2) {
+      replaceSectionBody(section, ...(dailyChart ? [dailyChart] : []));
+      return;
+    }
     let peak = complete.reduce((best, index) => best < 0 || weekly[index].tokens > weekly[best].tokens ? index : best, -1);
     let latest = complete.length ? complete[complete.length - 1] : -1;
     if (peak >= 0 && !weekly[peak].tokens) peak = latest = -1;
@@ -2421,9 +2660,6 @@ document.addEventListener('click', async (e) => {
     xlabels.setAttribute('style', `--weeks:${weekly.length}`);
     xlabels.setAttribute('aria-hidden', 'true');
     chart.append(grid, columns, xlabels);
-    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
-      ? window.usageReportDaily.buildDailyChart(summary)
-      : null;
     weekly.forEach((week, idx) => {
       const isoStart = isoWeekDate(week.year, week.week, 1);
       const isoEnd = isoWeekDate(week.year, week.week, 7);
@@ -2593,6 +2829,25 @@ document.addEventListener('click', async (e) => {
     return cell;
   }
 
+  function formatQuotaPct(value) {
+    if (value === null || value === undefined || !(Number(value) > 0)) return '—';
+    const numeric = Number(value);
+    if (numeric > 0 && numeric < 0.1) return '<0.1%';
+    const number = formatPercent(numeric, numeric < 0.95 ? 1 : 0).slice(0, -1);
+    return String(shareConfig.quotaApprox || '').replace('{value}', number);
+  }
+
+  function sessionHasQuota(session) {
+    return session.quota_pct !== null && session.quota_pct !== undefined && Number(session.quota_pct) > 0;
+  }
+
+  function sessionQuotaText(session) {
+    if (!sessionHasQuota(session)) return '—';
+    const pctText = formatQuotaPct(session.quota_pct);
+    const name = String(session.quota_name || '').trim();
+    return name ? `${pctText} · ${name}` : pctText;
+  }
+
   function rebuildSessions(summary) {
     const section = document.querySelector('.session-section');
     if (!section) return;
@@ -2603,6 +2858,7 @@ document.addEventListener('click', async (e) => {
       })
       .sort((left, right) => Number(right.tokens) - Number(left.tokens) || Number(right.cost) - Number(left.cost))
       .slice(0, 5);
+    const hasQuota = matched.some(sessionHasQuota);
     if (!matched.length) {
       const empty = document.createElement('div');
       empty.className = 'empty';
@@ -2616,10 +2872,10 @@ document.addEventListener('click', async (e) => {
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
-    [
-      shareConfig.rank, shareConfig.startTime, shareConfig.project, shareConfig.model,
-      shareConfig.duration, shareConfig.tokens, shareConfig.cost,
-    ].forEach((label) => {
+    const headers = [shareConfig.rank, shareConfig.conversation, shareConfig.tokens];
+    if (hasQuota) headers.push(shareConfig.quotaShare);
+    headers.push(shareConfig.cost);
+    headers.forEach((label) => {
       const cell = document.createElement('th');
       cell.textContent = label;
       headerRow.append(cell);
@@ -2628,18 +2884,47 @@ document.addEventListener('click', async (e) => {
     const tbody = document.createElement('tbody');
     matched.forEach((session, index) => {
       const row = document.createElement('tr');
-      const project = cube.projects[Number(session.project_idx)];
+      const project = displayName(cube.projects[Number(session.project_idx)]);
       const model = cube.models[Number(session.model_idx)];
       const modelName = displayName(model ? model.name : '');
       const tokens = Number(session.tokens) || 0;
+      const title = String(session.title || '').trim();
       appendCell(row, `#${index + 1}`);
-      appendCell(row, String(session.start_time || ''));
-      appendCell(row, displayName(project), 'name');
-      appendCell(row, modelName);
-      appendCell(row, formatDuration(session.duration_min));
+      const mainCell = document.createElement('td');
+      mainCell.className = 'session-main';
+      const titleEl = document.createElement('strong');
+      titleEl.className = 'session-title';
+      const metaEl = document.createElement('span');
+      metaEl.className = 'session-meta';
+      const metaTail = `${modelName} · ${String(session.start_time || '')} · ${formatDuration(session.duration_min)}`;
+      if (title) {
+        titleEl.setAttribute('data-mask', '');
+        titleEl.setAttribute('title', title);
+        titleEl.textContent = title;
+        const projSpan = document.createElement('span');
+        projSpan.className = 'name';
+        projSpan.textContent = project;
+        metaEl.append(projSpan, ` · ${metaTail}`);
+      } else {
+        const projSpan = document.createElement('span');
+        projSpan.className = 'name';
+        projSpan.textContent = project;
+        titleEl.append(projSpan);
+        metaEl.textContent = metaTail;
+      }
+      mainCell.append(titleEl);
+      if (session.dispatched) {
+        const tag = document.createElement('small');
+        tag.className = 'session-tag';
+        tag.textContent = shareConfig.sessionDispatched;
+        mainCell.append(tag);
+      }
+      mainCell.append(metaEl);
+      row.append(mainCell);
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
       appendShareBar(tokenCell, share, modelColor(modelName));
+      if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
     });
@@ -2709,6 +2994,195 @@ document.addEventListener('click', async (e) => {
     return `${lines.join('\r\n')}\r\n`;
   }
 
+  function insightElement(className, template, values = {}) {
+    const div = document.createElement('div');
+    div.className = className;
+    String(template || '').split(/(\{\w+\})/).forEach((part) => {
+      if (!part) return;
+      const match = /^\{(\w+)\}$/.exec(part);
+      if (match && Object.prototype.hasOwnProperty.call(values, match[1])) {
+        const value = values[match[1]];
+        if (value && typeof value === 'object') div.append(value);
+        else div.append(document.createTextNode(String(value)));
+      } else {
+        div.append(document.createTextNode(part));
+      }
+    });
+    return div;
+  }
+
+  function rebuildInsights(summary) {
+    const section = document.querySelector('.insights-section');
+    if (!section) return;
+    const components = [];
+    const {ranked} = projectSummaryRows(summary.rows);
+    const projectRank = new Map(ranked.slice(0, 10).map((project, index) => [project.name, index + 1]));
+    const makeProjectSpan = (name) => {
+      const span = document.createElement('span');
+      span.className = 'insight-project';
+      const rank = projectRank.get(name);
+      span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
+      span.textContent = name;
+      return span;
+    };
+    const baseTotal = summary.isSingleDay
+      ? summary.usualTokens
+      : summary.hasPrevious ? summary.previousTokens : 0;
+    const ratio = summary.tokens / baseTotal;
+    const more = ratio >= 1.15;
+    let changeProject = null;
+    if (summary.tokens > 0 && baseTotal > 0 && (more || (ratio < 0.85 && !summary.isToday))) {
+      const previous = summary.isSingleDay ? summary.usualProjectTokens : summary.previousProjectTokens;
+      const current = new Map(ranked.map((project) => [project.name, project.tokens]));
+      const names = new Set([...current.keys(), ...Object.keys(previous || {})]);
+      const delta = summary.tokens - baseTotal;
+      const values = {
+        than: summary.isSingleDay ? shareConfig.thanUsualDay : shareConfig.thanPrevious,
+        delta: formatTokens(roundHalfAway(Math.abs(delta))),
+      };
+      const direction = more ? 'More' : 'Less';
+      let leadingName = null;
+      let leadingShare = -Infinity;
+      names.forEach((name) => {
+        if (isUnattributed(name)) return;
+        const base = hasOwn(previous || {}, name) ? Number(previous[name]) : 0;
+        const cur = current.get(name) || 0;
+        const contribution = (cur - base) / delta;
+        if (contribution > leadingShare || (contribution === leadingShare && name < leadingName)) {
+          leadingName = name;
+          leadingShare = contribution;
+          values.base = formatTokens(roundHalfAway(base));
+          values.cur = formatTokens(roundHalfAway(cur));
+        }
+      });
+      if (leadingName !== null && leadingShare >= 0.5) {
+        changeProject = leadingName;
+        values.project = makeProjectSpan(leadingName);
+      }
+      const key = `insights${direction}${changeProject === null ? 'Spread' : 'Top'}`;
+      components.push(insightElement('insight-note', shareConfig[key], values));
+    }
+
+    const dailyPoints = [];
+    eachDate(summary.bounds.from, summary.bounds.to, (_date, key) => {
+      dailyPoints.push({date: key, tokens: summary.byDay[key] || 0});
+    });
+    if (dailyPoints.length >= 2) {
+      const mean = dailyPoints.reduce((sum, point) => sum + point.tokens, 0) / dailyPoints.length;
+      if (mean > 0) {
+        const variance = dailyPoints.reduce((sum, point) => sum + (point.tokens - mean) ** 2, 0) / dailyPoints.length;
+        const threshold = mean + Math.sqrt(variance);
+        const candidates = dailyPoints.filter((point) => point.tokens > threshold && point.tokens >= mean * 3.0);
+        if (candidates.length) {
+          candidates.sort((left, right) => (
+            right.tokens - left.tokens
+            || (left.date < right.date ? -1 : left.date > right.date ? 1 : 0)
+          ));
+          const spike = candidates[0];
+          const multiplier = spike.tokens / mean;
+          const share = summary.tokens > 0
+            ? Math.floor(spike.tokens / summary.tokens * 100 + 0.5)
+            : 0;
+          components.push(insightElement('insight-note', shareConfig.insightsSpikeV2, {
+            date: spike.date,
+            tokens: formatTokens(spike.tokens),
+            mean_multiplier: formatPercent(multiplier, 1).slice(0, -1),
+            share: formatPercent(share, 0).slice(0, -1),
+          }));
+        }
+      }
+    }
+
+    if (summary.hasPrevious) {
+      let shiftEmitted = false;
+      if (summary.previousProjects !== null) {
+        const prevProjects = new Set(summary.previousProjects);
+        for (const project of ranked.slice(0, 10)) {
+          const pctVal = summary.tokens > 0
+            ? Math.floor((project.tokens / summary.tokens * 100) * 10 + 0.5) / 10
+            : 0;
+          if (pctVal >= 15.0 && project.name && project.name !== 'unknown' && !prevProjects.has(project.name)) {
+            if (project.name === changeProject) break;
+            const key = summary.isSingleDay
+              ? 'insightsShiftNewProjectDay'
+              : 'insightsShiftNewProject';
+            components.push(insightElement('insight-note', shareConfig[key], {
+              project: makeProjectSpan(project.name),
+              pct: formatPercent(pctVal, 0).slice(0, -1),
+            }));
+            shiftEmitted = true;
+            break;
+          }
+        }
+      }
+      if (!shiftEmitted && summary.previousModelShare !== null) {
+        const models = Object.entries(aggregateRows(summary.rows, 2))
+          .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
+          .filter((item) => item.tokens > 0 || item.cost > 0)
+          .sort((left, right) => right.tokens - left.tokens || left.modelIndex - right.modelIndex);
+        if (models.length) {
+          const topModel = models[0];
+          const modelObj = cube.models[topModel.modelIndex];
+          const modelName = String((modelObj && modelObj.name) || 'unknown') || 'unknown';
+          const pctVal = summary.tokens > 0
+            ? Math.floor((topModel.tokens / summary.tokens * 100) * 10 + 0.5) / 10
+            : 0;
+          const prevPctVal = Number(summary.previousModelShare[modelName] || 0);
+          if (pctVal - prevPctVal >= 10.0) {
+            const pctStr = formatPercent(pctVal, 0).slice(0, -1);
+            if (!hasOwn(summary.previousModelShare, modelName)) {
+              const key = summary.isSingleDay ? 'insightsModelNewDay' : 'insightsModelNew';
+              components.push(insightElement('insight-note', shareConfig[key], {
+                model: modelName,
+                pct: pctStr,
+              }));
+            } else {
+              const byProj = Object.create(null);
+              summary.rows.forEach((row) => {
+                if (Number(row[2]) !== topModel.modelIndex) return;
+                const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
+                if (isUnattributed(projName)) return;
+                byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
+              });
+              let topProject = '';
+              let topProjectTokens = -1;
+              Object.entries(byProj).forEach(([projName, value]) => {
+                if (value > topProjectTokens) {
+                  topProjectTokens = value;
+                  topProject = projName;
+                }
+              });
+              const prevPctStr = formatPercent(prevPctVal, 0).slice(0, -1);
+              if (topProject && topProject !== 'unknown') {
+                const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
+                components.push(insightElement('insight-note', shareConfig[key], {
+                  model: modelName,
+                  prev_pct: prevPctStr,
+                  pct: pctStr,
+                  project: makeProjectSpan(topProject),
+                }));
+              } else {
+                const key = summary.isSingleDay
+                  ? 'insightsShiftModelUpDayPlain'
+                  : 'insightsShiftModelUpPlain';
+                components.push(insightElement('insight-note', shareConfig[key], {
+                  model: modelName,
+                  prev_pct: prevPctStr,
+                  pct: pctStr,
+                }));
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (!components.length) {
+      components.push(insightElement('insight-note', shareConfig.insightsQuiet));
+    }
+    replaceSectionBody(section, ...components);
+  }
+
   function updateSectionHeadings(summary) {
     const text = (key, values = {}) => String(shareConfig[key] || '').replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
     const pct = (value, total) => total ? Math.floor(value / total * 100 + 0.5) : 0;
@@ -2728,7 +3202,9 @@ document.addEventListener('click', async (e) => {
     if (projects.length >= 3) titles.projects = text('title_projects_top3', {
       pct: pct(projects.slice(0, 3).reduce((sum, p) => sum + p.tokens, 0), summary.tokens),
     });
-    if (summary.totalDays >= 2 && summary.peakTokens > 0) {
+    if (summary.isSingleDay && summary.hasContextBars) {
+      titles.trend = text('title_trend_context');
+    } else if (summary.totalDays >= 2 && summary.peakTokens > 0) {
       titles.trend = text('title_trend_peak_day', {date: summary.peakDate.slice(5).replace('-', '/')});
     }
     const parts = [0, 0, 0, 0];
@@ -2745,16 +3221,31 @@ document.addEventListener('click', async (e) => {
       return day && day >= summary.bounds.from && day <= summary.bounds.to;
     }).sort((a, b) => Number(b.tokens) - Number(a.tokens) || Number(b.cost) - Number(a.cost));
     if (matched.length) titles.sessions = text('title_sessions_top', {tokens: formatTokens(Number(matched[0].tokens))});
-    const source = text('source_note', {tools: agents.map((a) => displayName(cube.agents[a.index].name)).join(shareConfig.sourceSeparator), from: summary.bounds.from, to: summary.bounds.to});
+    const tools = agents.map((a) => displayName(cube.agents[a.index].name)).join(shareConfig.sourceSeparator);
+    const trendSubtitle = summary.hasContextAvg
+      ? text('sub_trend_context_avg')
+      : summary.hasContextBars
+        ? text('sub_trend_context')
+        : !summary.hasWeeklyChart
+          ? text('sub_trend_daily')
+          : text('sub_trend', {total: formatTokens(summary.tokens)});
     for (const [kind, selector] of Object.entries({tools: 'tools', projects: 'project', trend: 'trend', composition: 'composition', sessions: 'session'})) {
       const section = document.querySelector(`.${selector}-section`);
       if (!section) continue;
       const title = section.querySelector('.prompt-title');
       if (title) title.textContent = titles[kind];
       const subtitle = section.querySelector('.report-subtitle');
-      if (subtitle) subtitle.textContent = text(`sub_${kind}`, {total: formatTokens(summary.tokens)});
+      if (subtitle) {
+        subtitle.textContent = kind === 'trend'
+          ? trendSubtitle
+          : text(`sub_${kind}`, {total: formatTokens(summary.tokens)});
+      }
       const footer = section.querySelector('.report-source');
-      if (footer) footer.textContent = source;
+      if (footer) {
+        const start = kind === 'trend' && summary.hasContextBars ? summary.contextFrom : summary.bounds.from;
+        const end = summary.bounds.to;
+        footer.textContent = text('source_note', {tools, dates: start === end ? start : `${start} – ${end}`});
+      }
       const pricing = section.querySelector('.report-pricing');
       if (pricing) pricing.textContent = text('source_pricing');
     }
@@ -2767,6 +3258,7 @@ document.addEventListener('click', async (e) => {
     activeShortcut = shortcut;
     updateSummary(summary);
     updateNarrative(summary);
+    rebuildInsights(summary);
     rebuildTools(summary);
     rebuildProjects(summary);
     rebuildTrend(summary);

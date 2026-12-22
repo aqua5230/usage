@@ -101,20 +101,21 @@ def _payload() -> dict[str, Any]:
 def test_build_insights_golden_output_is_deterministic() -> None:
     assert build_insights(_payload()) == [
         {
-            "type": "change_headline",
-            "key": "insights_change_up",
-            "tokens": 1800,
-            "cost_usd": 9.25,
-            "pct": 80,
-            "direction": "up",
-            "delta_pct": 80,
+            "type": "change",
+            "key": "insights_more_top",
+            "than": "than_previous",
+            "delta": 800.0,
+            "project": "usage",
+            "base": 0,
+            "cur": 1350,
         },
         {
             "type": "spike",
             "key": "insights_spike_v2",
             "date": "2026-05-15",
             "tokens": 3000,
-            "mean_multiplier": 11.05,
+            "mean_multiplier": 210 / 19,
+            "share": 167,
         },
         {
             "type": "shift",
@@ -122,22 +123,21 @@ def test_build_insights_golden_output_is_deterministic() -> None:
             "project": "new-work",
             "pct": 25.0,
         },
-        {"type": "action", "key": "insights_action_watch_quota"},
     ]
 
 
-def test_change_headline_skips_without_previous_period() -> None:
+def test_change_skips_without_previous_period() -> None:
     payload = _payload()
     payload["comparison"] = {"period": "today", "has_prev": False}
 
-    assert not any(component["type"] == "change_headline" for component in build_insights(payload))
+    assert not any(component["type"] == "change" for component in build_insights(payload))
 
 
-def test_change_headline_skips_when_previous_tokens_are_zero() -> None:
+def test_change_skips_when_previous_tokens_are_zero() -> None:
     payload = _payload()
     payload["comparison"]["prev_tokens"] = 0
 
-    assert not any(component["type"] == "change_headline" for component in build_insights(payload))
+    assert not any(component["type"] == "change" for component in build_insights(payload))
 
 
 def test_spike_skips_without_clear_spike() -> None:
@@ -159,32 +159,31 @@ def test_shift_skips_without_signal() -> None:
     assert not any(component["type"] == "shift" for component in build_insights(payload))
 
 
-def test_action_skips_without_quota_or_spike_signal() -> None:
+def test_change_skips_inside_quiet_band() -> None:
     payload = _payload()
     payload["summary"]["total_tokens"] = 1040
     payload["comparison"]["prev_tokens"] = 1000
     payload["daily_trend"] = _daily([100, 110, 105, 100])
 
-    assert not any(component["type"] == "action" for component in build_insights(payload))
+    assert not any(component["type"] == "change" for component in build_insights(payload))
 
 
-def test_change_headline_only_emits_on_surge() -> None:
-    for tokens in (1100, 900, 1040, 1490):
+def test_change_only_emits_outside_quiet_band() -> None:
+    for tokens in (850, 900, 1040, 1149):
         payload = _payload()
         payload["summary"]["total_tokens"] = tokens
 
-        assert not any(
-            component["type"] == "change_headline" for component in build_insights(payload)
-        )
+        assert not any(component["type"] == "change" for component in build_insights(payload))
 
     payload = _payload()
-    payload["summary"]["total_tokens"] = 1500
+    payload["summary"]["total_tokens"] = 1150
 
     change = build_insights(payload)[0]
 
-    assert change["type"] == "change_headline"
-    assert change["key"] == "insights_change_up"
-    assert change["pct"] == 50
+    assert change["type"] == "change"
+    assert change["key"] == "insights_more_top"
+    assert change["than"] == "than_previous"
+    assert change["delta"] == 150.0
 
 
 def test_shift_new_project_takes_priority_over_model() -> None:
@@ -239,18 +238,45 @@ def test_calm_period_yields_no_insights() -> None:
     assert build_insights(payload) == []
 
 
-def test_action_spike_share_is_used_when_quota_watch_does_not_apply() -> None:
+def test_spike_includes_share_and_skips_action_without_quota_surge() -> None:
     payload = _payload()
     payload["summary"]["total_tokens"] = 3500
     payload["comparison"]["prev_tokens"] = 3200
 
-    action = next(
-        component for component in build_insights(payload) if component["type"] == "action"
-    )
+    components = build_insights(payload)
+    spike = next(component for component in components if component["type"] == "spike")
 
-    assert action == {
-        "type": "action",
-        "key": "insights_action_spike_share",
-        "date": "2026-05-15",
-        "share": 86,
-    }
+    assert spike["share"] == 86
+    assert not any(component["type"] == "action" for component in components)
+
+
+def test_single_day_insights_suppress_change_and_use_day_shift_keys() -> None:
+    payload = _payload()
+    payload["date_from"] = "2026-05-21"
+    payload["date_to"] = "2026-05-21"
+    payload["summary"]["total_days"] = 1
+    payload["daily_trend"] = [{"date": "2026-05-21", "tokens": 1800, "cost": 9.25}]
+
+    components = build_insights(payload)
+    assert components == [
+        {
+            "type": "shift",
+            "key": "insights_shift_new_project_day",
+            "project": "new-work",
+            "pct": 25.0,
+        }
+    ]
+
+    payload["by_project"] = [
+        {"project": "usage", "tokens": 1800, "cost": 9.25, "sessions": 39, "pct": 100.0}
+    ]
+    assert build_insights(payload) == [
+        {
+            "type": "shift",
+            "key": "insights_shift_model_up_day",
+            "model": "gpt-5-codex",
+            "prev_pct": 40.0,
+            "pct": 70.0,
+            "project": "usage",
+        }
+    ]

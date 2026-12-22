@@ -245,6 +245,23 @@ def _entries_day_stats(entries: Sequence[UsageEntry]) -> tuple[int, set[str], di
     return tokens, sessions, agents
 
 
+def _live_session_projects(entries: Sequence[UsageEntry]) -> dict[tuple[str, str], str]:
+    """Name the project of every live session that stays in one project.
+
+    Stored rows keep the name they were saved under, which goes out of date when
+    project attribution improves. Sessions that moved between projects are left out:
+    a stored row does not say which part of the session it came from.
+    """
+    projects: dict[tuple[str, str], set[str]] = defaultdict(set)
+    for entry in entries:
+        projects[(entry.agent_id, entry.session_id)].add(entry.project)
+    return {
+        key: name
+        for key, names in projects.items()
+        if len(names) == 1 and (name := next(iter(names))) and name != "unknown"
+    }
+
+
 def merge_live_with_snapshot(
     live_entries: Sequence[UsageEntry],
     live_dates: Mapping[int, date],
@@ -263,6 +280,7 @@ def merge_live_with_snapshot(
         if date_from <= day <= date_to:
             live_by_day[day].append(entry)
 
+    live_projects = _live_session_projects(live_entries)
     snapshot = _read_snapshot()
     snap_rows_by_day: dict[date, list[SnapshotRow]] = defaultdict(list)
     replay_by_day: dict[date, list[UsageEntry]] = defaultdict(list)
@@ -273,7 +291,12 @@ def merge_live_with_snapshot(
             continue
         if date_from <= day <= date_to:
             snap_rows_by_day[day].append(row)
-            replay_by_day[day].extend(_replay_row(row, snapshot["sessions"].get(row["session_id"])))
+            replayed = _replay_row(row, snapshot["sessions"].get(row["session_id"]))
+            project = live_projects.get((row["agent_id"], row["session_id"]))
+            if project is not None:
+                for entry in replayed:
+                    entry.project = project
+            replay_by_day[day].extend(replayed)
     for day, day_entries in replay_by_day.items():
         replay_by_day[day] = _lead_with_header_project(day_entries, snapshot["sessions"])
     snap_day_versions = snapshot.get("day_versions", {})

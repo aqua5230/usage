@@ -896,3 +896,31 @@ def test_disk_cache_seeding_preserves_entries_above_floor(
     assert len(entries) == 120
     assert refresh.call_count == 0
     assert len(history_loader._file_cache) == 120
+
+
+def test_load_entries_keeps_starting_project_across_subfolders_and_subagents(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    start_dir = tmp_path / "Developer" / "LINE"
+    sub_dir = start_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    encoded = project_resolver._encode(str(start_dir))
+    main_log = projects_dir / encoded / "sess-1.jsonl"
+    sub_log = projects_dir / encoded / "sess-1" / "subagents" / "agent-1.jsonl"
+    main_log.parent.mkdir(parents=True)
+    sub_log.parent.mkdir(parents=True)
+    main_log.write_text(
+        _line(message_id="m1", request_id="r1", cwd=str(sub_dir)),
+        encoding="utf-8",
+    )
+    sub_log.write_text(
+        _line(message_id="m2", request_id="r2", cwd=str(sub_dir)),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(history_loader, "_claude_projects_dirs", lambda: [projects_dir])
+
+    entries = history_loader.load_entries()
+
+    assert [(e.message_id, e.project) for e in entries] == [("m1", "LINE"), ("m2", "LINE")]
