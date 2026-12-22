@@ -18,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed
+- **The Felt panel's project card no longer flashes.** The project card and footer used to flash each time an AI started or stopped working and the quota bars began or stopped breathing.
 - **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.
 - **Temp folders and subfolders no longer show up as projects.** Work that Claude hands to Codex or Antigravity in a temp folder, conversations that move into a subfolder, and git worktrees you have since deleted all count toward the original project. This also covers past days that are restored from saved totals.
 - **The totals in the report agree.** The yearly recap could be a few hours behind and still included old Antigravity counts that the rest of the report leaves out.

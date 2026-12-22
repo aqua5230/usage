@@ -928,6 +928,9 @@ body {
 .attribution { color: var(--muted) !important; opacity: 0.8 !important; }
 /* Depth: slabs float above the backdrop, grooves sink, ropes and buttons puff up, text is pressed in. */
 .card, .footer { filter: drop-shadow(0 2px 3px rgba(70, 45, 25, 0.12)); }
+/* Keep every card on its own layer. Otherwise WebKit moves the cards below a breathing quota bar
+   between layers whenever the breathing starts or stops, and they flash. */
+.card, .footer { will-change: transform; }
 .brand h1, .percent, .row-title, .reset, .proj-name, .proj-tokens { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75); }
 .brand-icon { filter: drop-shadow(0 2px 2px rgba(60, 40, 25, 0.28)); }
 .track { box-shadow: inset 0 2px 3px rgba(60, 40, 25, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.5); border-radius: 99px; }
