@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Insights follow the dates you pick and say why.** They used to stay on your busiest day ever. Now they tell you how much more or less you used than usual and which project it came from.
 - **Your weekly quota is at the top.** The cards that repeated the chart are gone.
 - **Less repetition.** Token composition moves into "How the numbers are calculated". The "What you worked on" list is gone now that the table has names. The weekly chart appears once there are two full weeks, and projects under 1% are grouped as "Other projects".
+- **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed
 - **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.

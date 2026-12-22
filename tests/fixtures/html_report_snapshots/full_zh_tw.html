@@ -764,6 +764,31 @@ td:first-child{color:var(--muted)}
   .hchart .htail:has(small)>small{left:10px}
   .hchart .model-child .hlabel{padding-left:22px}
 }
+/* Rows that open and rows that do not share one height and one label edge. */
+.hchart .arrow{line-height:1}
+.hchart .rank-line:not([data-project-index]) .arrow{display:none}
+.hchart .hlabel,.hchart .tool-head{font-feature-settings:"halt"}
+.rank-list.hchart>.rank-line:first-child{margin-top:0}
+/* The share stays by its bar; amounts line up in columns outside the grid lines. */
+@media(min-width:701px){
+  .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{min-height:41px}
+  .hchart .htail:has(small){position:static;margin:0}
+  .hchart .htail:has(small)>.pct{position:absolute;left:var(--value);top:0;margin-left:4px;padding:0 4px;background:var(--card-bg)}
+  .hchart .htail:has(small)>small{position:absolute;left:100%;top:0;width:var(--reserve);margin:0;display:grid;grid-template-columns:minmax(0,1fr) 92px;text-align:right;font-size:.74rem;font-variant-numeric:tabular-nums}
+  .hchart .htail small>span:not(.tokens):not(.cost){display:none}
+  .hchart .htail small>.tokens,.hchart .htail small>.cost{display:block;text-align:right}
+  .session-section table{min-width:0}
+  .hchart .model-child .htail:has(small)>.pct,.hchart .model-child .htail:has(small)>small{top:-4px}
+  .session-section th:nth-child(n+3),.session-section td:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+  .session-section th:nth-child(3),.session-section td:nth-child(3){min-width:130px}
+}
+/* A thin bar under the number, so its edge never cuts through the digits. */
+.session-section td.tokens-cell .share-bar{top:auto;bottom:12px;left:16px;width:calc(100% - 32px);height:3px;border-radius:2px}
+.session-section td.tokens-cell .share-bar span{opacity:.7;border-radius:2px;margin-left:auto}
+@media(max-width:700px){
+  .session-section tbody tr td.tokens-cell{padding-right:0}
+  .session-section td.tokens-cell .share-bar{bottom:-3px;left:0;width:100%}
+}
 
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){--chart-main:rgba(22,128,106,.55);--chart-accent:#16806a;--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3);--chart-purple:#68609b;--chart-orange:#b05a2b}
