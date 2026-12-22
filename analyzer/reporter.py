@@ -32,7 +32,14 @@ from usage_common.file_lock import LockTimeout, exclusive_file_lock
 from usage_common.pricing import calculate_cost, is_model_priced
 
 from .aggregator import aggregate_sessions
-from . import diagnoser, dispatch_ledger, ledger_backfill, ledger_legacy_backfill, usage_snapshot
+from . import (
+    diagnoser,
+    dispatch_ledger,
+    ledger_backfill,
+    ledger_legacy_backfill,
+    quota_projects,
+    usage_snapshot,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -159,10 +166,9 @@ class CubeModelData(TypedDict):
 
 class CubePrevData(TypedDict):
     period: str
-    tokens: int
+    tokens: float
     cost: float
-    project_tokens: NotRequired[dict[str, int]]
-    model_share: NotRequired[dict[str, float]]
+    usual_week: NotRequired[bool]
 
 
 class CubeReportData(TypedDict):
@@ -196,11 +202,10 @@ class SessionRowData(TypedDict):
 class ComparisonReportData(TypedDict):
     period: str
     has_prev: bool
-    prev_tokens: int
+    prev_tokens: float
     prev_cost: float
-    prev_projects: list[str]
-    prev_project_tokens: dict[str, int]
-    prev_model_share: dict[str, float]
+    # Set when the baseline is an average week over the previous four, not the previous period.
+    usual_week: NotRequired[bool]
 
 
 class PersonaReportData(TypedDict):
@@ -279,6 +284,8 @@ class ReportData(_ReportDataRequired, total=False):
     cube: CubeReportData
     sessions: list[SessionRowData]
     dispatch_ledger: dispatch_ledger.LedgerData
+    quota_projects: list[quota_projects.QuotaProjects]
+    weekly_quotas: list[quota_projects.WeeklyQuota]
 
 
 @dataclass(frozen=True)
@@ -300,6 +307,7 @@ PERIOD_SPECS: dict[str, _PeriodSpec] = {
     "all": _PeriodSpec(persona_days=3650, has_comparison=False),
 }
 # 未知 period 的保底：與收斂前各名單對未列出 period 的行為一致。
+_USUAL_WEEKS = 4
 _DEFAULT_PERIOD_SPEC = _PeriodSpec(persona_days=30, has_comparison=False)
 
 
@@ -450,10 +458,12 @@ def _empty_comparison(period: str) -> ComparisonReportData:
         "has_prev": False,
         "prev_tokens": 0,
         "prev_cost": 0.0,
-        "prev_projects": [],
-        "prev_project_tokens": {},
-        "prev_model_share": {},
     }
+
+
+def _comparison_days(period: str, date_from: date, date_to: date) -> int:
+    """Return how many days before ``date_from`` the comparison may need."""
+    return 7 * _USUAL_WEEKS if period == "last7" else (date_to - date_from).days + 1
 
 
 def _build_comparison(
@@ -462,6 +472,7 @@ def _build_comparison(
     period: str,
     date_from: date,
     date_to: date,
+    first_recorded: date | None = None,
 ) -> ComparisonReportData:
     if not _period_spec(period).has_comparison:
         return _empty_comparison(period)
@@ -469,30 +480,28 @@ def _build_comparison(
     total_days = (date_to - date_from).days + 1
     prev_date_to = date_from - timedelta(days=1)
     prev_date_from = prev_date_to - timedelta(days=total_days - 1)
+    # One week swings too much to be a baseline, so 7 days compare with the four before them.
+    usual_from = date_from - timedelta(days=_comparison_days(period, date_from, date_to))
+    usual_week = period == "last7" and first_recorded is not None and first_recorded <= usual_from
+    weeks = 1
+    if usual_week:
+        prev_date_from, weeks = usual_from, _USUAL_WEEKS
     prev_entries = [
         entry for entry in raw_entries if prev_date_from <= entry_dates[id(entry)] <= prev_date_to
     ]
 
     prev_tokens = sum(entry.total_tokens for entry in prev_entries)
     prev_cost = sum(calculate_cost(entry) for entry in prev_entries)
-    project_tokens: dict[str, int] = defaultdict(int)
-    model_tokens: dict[str, int] = defaultdict(int)
-    for entry in prev_entries:
-        project_tokens[entry.project or "unknown"] += entry.total_tokens
-        model_tokens[entry.model or "unknown"] += entry.total_tokens
-    prev_model_share = {
-        model: _pct(tokens, prev_tokens) for model, tokens in sorted(model_tokens.items())
-    }
 
-    return {
+    result: ComparisonReportData = {
         "period": period,
         "has_prev": bool(prev_entries),
-        "prev_tokens": prev_tokens,
-        "prev_cost": _round_cost(prev_cost),
-        "prev_projects": sorted(project_tokens),
-        "prev_project_tokens": dict(project_tokens),
-        "prev_model_share": prev_model_share,
+        "prev_tokens": prev_tokens / weeks if usual_week else prev_tokens,
+        "prev_cost": _round_cost(prev_cost / weeks),
     }
+    if usual_week:
+        result["usual_week"] = True
+    return result
 
 
 def _top_project(project_tokens: dict[str, int]) -> str | None:
@@ -1180,8 +1189,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     fixed_period = date_from is not None
     hours_back = 0 if date_from is None else ((date_to - date_from).days + 2) * 24
     if date_from is not None and _period_spec(period).has_comparison:
-        total_days_for_comparison = (date_to - date_from).days + 1
-        prev_date_from = date_from - timedelta(days=total_days_for_comparison)
+        prev_date_from = date_from - timedelta(days=_comparison_days(period, date_from, date_to))
         hours_back = ((date_to - prev_date_from).days + 2) * 24
 
     weekly_preloaded = (
@@ -1196,29 +1204,29 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
 
     ledger_days = _read_year_ledger()["days"]
     activity_dates = claude_activity.activity_dates()
+    earliest_live = min(entry_dates.values()) if entry_dates else None
+    earliest_snap = usage_snapshot.earliest_date()
+    earliest_ledger = min(
+        (
+            date.fromisoformat(day)
+            for day, value in ledger_days.items()
+            if any(tokens > 0 for tokens in value["agent_tokens"].values())
+        ),
+        default=None,
+    )
+    earliest_candidates = [
+        day for day in (earliest_live, earliest_snap, earliest_ledger) if day is not None
+    ]
+    first_recorded = min(earliest_candidates, default=None)
     if date_from is None:
-        earliest_live = min(entry_dates.values()) if entry_dates else None
-        earliest_snap = usage_snapshot.earliest_date()
-        earliest_ledger = min(
-            (
-                date.fromisoformat(day)
-                for day, value in ledger_days.items()
-                if any(tokens > 0 for tokens in value["agent_tokens"].values())
-            ),
-            default=None,
-        )
         earliest_activity = min((day for day in activity_dates if day <= date_to), default=None)
-        earliest_candidates = [
-            day
-            for day in (earliest_live, earliest_snap, earliest_ledger, earliest_activity)
-            if day is not None
-        ]
+        if earliest_activity is not None:
+            earliest_candidates.append(earliest_activity)
         date_from = min(earliest_candidates) if earliest_candidates else date_to
 
     span_from = date_from
     if _period_spec(period).has_comparison:
-        comparison_days = (date_to - date_from).days + 1
-        span_from = date_from - timedelta(days=comparison_days)
+        span_from = date_from - timedelta(days=_comparison_days(period, date_from, date_to))
     span_to = date_to
     if entry_dates:
         span_from = min(span_from, min(entry_dates.values()))
@@ -1258,7 +1266,9 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     )
     claude_missing_days = len(claude_missing_dates)
     total_days = (date_to - date_from).days + 1
-    comparison = _build_comparison(raw_entries, entry_dates, period, date_from, date_to)
+    comparison = _build_comparison(
+        raw_entries, entry_dates, period, date_from, date_to, first_recorded
+    )
 
     by_agent_totals: dict[str, dict[str, Any]] = defaultdict(
         lambda: {
@@ -1521,9 +1531,9 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             "period": comparison["period"],
             "tokens": comparison["prev_tokens"],
             "cost": comparison["prev_cost"],
-            "project_tokens": comparison["prev_project_tokens"],
-            "model_share": comparison["prev_model_share"],
         }
+        if comparison.get("usual_week"):
+            cube["prev"]["usual_week"] = True
 
     daily_trend: list[DailyTrendPoint] = []
     cursor = date_from
@@ -1560,13 +1570,9 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         if current is None or value > current[0]:
             best_group_quota[key] = (value, label)
 
-    ledger_data = dispatch_ledger.build_ledger(
-        group_estimates,
-        now,
-        reset_sessions,
-        # A reading from before the last reset describes a week that is already over.
-        {key: window.used_pct for key, window in windows.items() if window.resets_at > now},
-    )
+    # A reading from before the last reset describes a week that is already over.
+    used_pct = {key: window.used_pct for key, window in windows.items() if window.resets_at > now}
+    ledger_data = dispatch_ledger.build_ledger(group_estimates, now, reset_sessions, used_pct)
     ledger_owners = ledger_data.get("owners", {})
     ledger_titles = ledger_data.get("owner_titles", {})
     persona_data, titles_by_session = _load_persona_for_period(period)
@@ -1692,6 +1698,10 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "daily_trend": daily_trend,
         "top_sessions": top_sessions,
         "dispatch_ledger": ledger_data,
+        "weekly_quotas": quota_projects.build_weekly_quotas(windows, now),
+        "quota_projects": quota_projects.build_quota_projects(
+            group_estimates, used_pct, weekly_entries
+        ),
         "comparison": comparison,
         "subscriptions": subscription.load_subscriptions(),
         "persona": persona_data,

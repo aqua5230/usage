@@ -169,7 +169,7 @@ h1{
 .card+.card{border-left:1px solid var(--card-border)}
 .card span{display:block;color:var(--muted);font-size:.78rem;font-weight:600;line-height:1.4;text-transform:uppercase;letter-spacing:.04em;padding-bottom:12px}
 .card b{display:block;min-width:0;font-size:clamp(1.4rem,2.4vw,1.9rem);color:var(--text);overflow-wrap:anywhere;line-height:1.25;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.card i{display:block;font-style:normal;color:var(--muted);font-size:.78rem;line-height:1.5;padding-top:8px;overflow-wrap:anywhere;white-space:pre-line}
+.card i{display:block;font-style:normal;color:var(--text-soft);font-size:.86rem;line-height:1.5;padding-top:8px;overflow-wrap:anywhere;white-space:pre-line}
 .cards:not(:has(.card:nth-child(4))){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 /* Keep every numeric column on the same inset; vary surfaces and vertical rhythm. */
 /* 每個區塊一張同規格卡片：報表很長，統一外框比一路細線更好辨認段落邊界。 */
@@ -181,8 +181,7 @@ h1{
 .fixed-range-tag{padding:1px 6px;border:1px solid var(--card-border);border-radius:999px;color:var(--muted);font-size:.64rem;font-weight:500;letter-spacing:.03em;white-space:nowrap}
 .rule{display:none;font-size:0;height:1px;background:var(--card-border);margin-bottom:12px;border:none}
 .section .rule{background:transparent}
-.insights-section{margin-block:72px 0;padding-block:24px}
-.insights-section .rule,.wrapped-section .rule{height:0;margin-bottom:16px}
+.wrapped-section .rule{height:0;margin-bottom:16px}
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
@@ -310,8 +309,6 @@ h1{
   .scope-tag,.session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 """)
     + """
-/* Keep insight copy frameless and aligned with the surrounding section. */
-.insight-note{background:transparent;border:0;border-radius:0;margin-bottom:10px;padding:0;font-size:1rem;line-height:1.6;color:var(--text)}
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
@@ -532,6 +529,15 @@ td:first-child{color:var(--muted)}
 .ledger-list .rank-line>.name{position:relative;min-width:0;overflow-wrap:anywhere;color:var(--text)}
 .ledger-list .rank-line>.pct{white-space:nowrap;color:var(--text)}
 .ledger-meta{color:var(--muted)}
+.quota-split{margin-top:18px}
+.quota-split-head{display:flex;justify-content:space-between;gap:12px;font-size:.95rem}
+.quota-split-head>span{color:var(--text-soft);white-space:nowrap}
+.quota-split-bar{display:flex;gap:1px;height:14px;margin:8px 0;overflow:hidden;border-radius:3px;background:var(--faint);print-color-adjust:exact}
+.quota-split-bar i{display:block;flex:none}
+.quota-split-legend{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--text-soft);font-size:.82rem}
+.quota-split-legend>span{overflow-wrap:anywhere}
+.quota-split-legend i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;print-color-adjust:exact}
+.quota-split-legend b{color:var(--text);font-weight:600}
 @media (min-width:641px){
   header>div:first-child{grid-column:1/-1;grid-row:1}
   header>.header-actions{grid-column:2;grid-row:1;align-self:start}
@@ -706,11 +712,11 @@ REPORT_CSS += """
 .report-pricing{margin-top:4px}
 .trend-section .trend{margin-top:32px}
 .daily-heading,.weekly-heading{margin:0 0 6px}
-.weekly-chart{position:relative;height:280px;margin:38px 0 0;padding:0 0 30px 50px;min-width:0}
-.weekly-ygrid{position:absolute;left:50px;right:0;top:0;bottom:30px;pointer-events:none}
+.weekly-chart{position:relative;height:280px;margin:38px 0 0;padding:0 1.05% 30px 6.32%;min-width:0}
+.weekly-ygrid{position:absolute;left:6.32%;right:1.05%;top:0;bottom:30px;pointer-events:none}
 .weekly-grid{position:absolute;left:0;right:0;border-top:1px solid var(--chart-grid)}
 .weekly-grid.zero{border-color:var(--chart-zero)}
-.weekly-grid span{position:absolute;right:calc(100% + 8px);top:-8px;color:var(--muted);font-size:.62rem;white-space:nowrap}
+.weekly-grid span{position:absolute;right:calc(100% + 8px);top:-6px;color:var(--muted);font:12px/1 var(--font-mono);white-space:nowrap}
 .weekly-columns,.weekly-xlabels{display:grid;grid-template-columns:repeat(var(--weeks),minmax(0,1fr));gap:12px}
 .weekly-columns{position:relative;height:100%;align-items:end}
 .weekly-columns .weekly-column{position:relative;display:block;padding:0;margin:0;min-width:0;border:0;border-radius:3px 3px 0 0;background:var(--chart-main)}
@@ -719,7 +725,8 @@ REPORT_CSS += """
 .weekly-column .week,.weekly-column em,.weekly-column .delta{display:none}
 .weekly-column strong{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);font-size:.72rem;color:var(--text);white-space:nowrap}
 .weekly-column:focus-visible{outline:2px solid var(--chart-accent);outline-offset:3px}
-.weekly-xlabels{position:absolute;bottom:0;left:50px;right:0;color:var(--muted);font-size:.58rem;text-align:center}
+.weekly-xlabels{position:absolute;bottom:0;left:6.32%;right:1.05%;color:var(--muted);font:12px/1 var(--font-mono)}
+.weekly-xlabels span{display:flex;justify-content:center;min-width:0;white-space:nowrap}
 .weekly-note::first-letter{color:var(--chart-neutral)}
 .weekly-note{color:var(--muted);font-size:.65rem;text-align:right;margin-top:10px}
 @media(max-width:700px){
@@ -736,8 +743,9 @@ REPORT_CSS += """
   .hchart .model-child .hlabel{padding-left:12px}
   .hchart .model-child .htail:has(small)>.pct{top:-4px}
   .weekly-columns,.weekly-xlabels{gap:5px}
-  .weekly-chart{height:240px;padding-left:38px}
-  .weekly-ygrid,.weekly-xlabels{left:38px}
+  .weekly-chart{height:240px;padding-left:38px;padding-right:0}
+  .weekly-ygrid,.weekly-xlabels{left:38px;right:0}
+  .weekly-grid span{font-size:.62rem}
   .weekly-column strong{font-size:.58rem;writing-mode:vertical-rl;bottom:calc(100% + 5px)}
   .weekly-xlabels{font-size:.5rem}
 }

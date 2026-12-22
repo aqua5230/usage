@@ -414,7 +414,6 @@ def test_comparison_period_filled_from_snapshot(
     assert data["comparison"]["has_prev"] is True
     assert data["comparison"]["prev_tokens"] == 120
     assert data["comparison"]["prev_cost"] == 5.0
-    assert data["comparison"]["prev_projects"] == ["legacy"]
 
 
 def test_period_all_uses_snapshot_earliest_date(
