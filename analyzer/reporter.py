@@ -746,23 +746,26 @@ def _new_year_day() -> _YearDay:
     }
 
 
-def _aggregate_year_days(entries: list[UsageEntry]) -> dict[str, _YearDay]:
+def _aggregate_year_days(
+    entries: list[UsageEntry], entry_dates: Mapping[int, date] | None = None
+) -> dict[str, _YearDay]:
     days: dict[str, _YearDay] = {}
     session_ids: dict[str, set[str]] = defaultdict(set)
     for entry in entries:
-        day_key = _entry_date(entry).isoformat()
-        day = days.setdefault(day_key, _new_year_day())
+        day = _entry_date(entry) if entry_dates is None else entry_dates[id(entry)]
+        day_key = day.isoformat()
+        totals = days.setdefault(day_key, _new_year_day())
         entry_tokens = entry.total_tokens
-        day["total_tokens"] += entry_tokens
-        day["cost"] += calculate_cost(entry)
-        day["model_tokens"][entry.model or "unknown"] = (
-            day["model_tokens"].get(entry.model or "unknown", 0) + entry_tokens
+        totals["total_tokens"] += entry_tokens
+        totals["cost"] += calculate_cost(entry)
+        totals["model_tokens"][entry.model or "unknown"] = (
+            totals["model_tokens"].get(entry.model or "unknown", 0) + entry_tokens
         )
-        day["project_tokens"][entry.project or "unknown"] = (
-            day["project_tokens"].get(entry.project or "unknown", 0) + entry_tokens
+        totals["project_tokens"][entry.project or "unknown"] = (
+            totals["project_tokens"].get(entry.project or "unknown", 0) + entry_tokens
         )
-        day["agent_tokens"][entry.agent_id or "unknown"] = (
-            day["agent_tokens"].get(entry.agent_id or "unknown", 0) + entry_tokens
+        totals["agent_tokens"][entry.agent_id or "unknown"] = (
+            totals["agent_tokens"].get(entry.agent_id or "unknown", 0) + entry_tokens
         )
         session_ids[day_key].add(entry.session_id)
 
@@ -1557,7 +1560,8 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         group_estimates,
         now,
         reset_sessions,
-        {key: window.used_pct for key, window in windows.items()},
+        # A reading from before the last reset describes a week that is already over.
+        {key: window.used_pct for key, window in windows.items() if window.resets_at > now},
     )
     ledger_owners = ledger_data.get("owners", {})
     ledger_titles = ledger_data.get("owner_titles", {})
@@ -1640,6 +1644,19 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         agents,
         refresh=_has_verified_year_recount(snapshot, ledger_days, real_entries, entry_dates, today),
     )
+    if period == "all":
+        # This report already holds every day, so its yearly part must add up to the totals
+        # above instead of coming from a cache that lags behind and keeps retired counts.
+        grid_start, grid_end = _year_grid_bounds(today)
+        year_data = _build_year_output_from_ledger(
+            {
+                "schema_version": _YEAR_LEDGER_SCHEMA,
+                "days": _aggregate_year_days(entries, entry_dates),
+            },
+            grid_start=grid_start,
+            grid_end=grid_end,
+            today=today,
+        )
 
     return {
         "period": period,

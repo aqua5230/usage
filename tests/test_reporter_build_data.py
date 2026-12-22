@@ -1452,6 +1452,82 @@ def test_report_does_not_backfill_corrected_agy_tokens_from_stale_ledger(
     assert data["summary"]["total_tokens"] == 3000
 
 
+def test_all_report_yearly_part_adds_up_to_its_own_total(monkeypatch: pytest.MonkeyPatch) -> None:
+    when = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(when))
+    # An outdated Antigravity count, which the report leaves out of its totals.
+    _write_year_ledger_days(
+        {
+            "2026-10-30": _ledger_day_payload(
+                total_tokens=6000,
+                cost=0.0,
+                agent_tokens={"antigravity": 5000, "codex": 1000},
+                model_tokens={"gemini-3-pro": 5000, "gpt-5-codex": 1000},
+                project_tokens={"proj": 6000},
+                sessions=2,
+            )
+        }
+    )
+
+    def live(tokens: int) -> list[UsageEntry]:
+        return [
+            _entry(
+                when=when,
+                session_id="today",
+                model="gpt-5-codex",
+                project="usage",
+                agent_id="codex",
+                input_tokens=tokens,
+                cost_usd=2.0,
+            )
+        ]
+
+    agents = [AgentInfo("codex", "Codex", "", True)]
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: live(300))
+    reporter.build_report_data(agents, "all")
+    # The yearly cache is still fresh here, but the report must not show its older count.
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: live(4000))
+    data = reporter.build_report_data(agents, "all")
+
+    assert data["summary"]["total_tokens"] == 5000
+    assert data["contribution"]["total_tokens"] == 5000
+    assert data["wrapped"]["total_tokens"] == 5000
+    assert data["wrapped"]["total_cost"] == data["summary"]["cost_usd"]
+    assert data["wrapped"]["top_project"] == "usage"
+    grid = {day["date"]: day["tokens"] for week in data["contribution"]["weeks"] for day in week}
+    trend = {point["date"]: point["tokens"] for point in data["daily_trend"]}
+    assert {day: grid[day] for day in trend} == trend
+
+
+def test_report_omits_quota_readings_from_a_finished_week(monkeypatch: pytest.MonkeyPatch) -> None:
+    from analyzer import dispatch_ledger
+
+    when = datetime(2026, 11, 1, 12, tzinfo=UTC)
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(when))
+    entry = _entry(
+        when=when,
+        session_id="today",
+        model="gpt-5-codex",
+        project="usage",
+        agent_id="codex",
+        input_tokens=100,
+    )
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: [entry])
+    week = timedelta(days=7)
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "load_windows",
+        lambda: {
+            "claude-code": dispatch_ledger.QuotaWindow(96.0, when - timedelta(minutes=1), week),
+            "codex": dispatch_ledger.QuotaWindow(51.0, when + timedelta(days=2), week),
+        },
+    )
+
+    data = reporter.build_report_data([AgentInfo("codex", "Codex", "", True)], "today")
+
+    assert data["dispatch_ledger"]["used_pct"] == {"codex": 51.0}
+
+
 def test_merge_year_ledger_keeps_old_agy_day_when_other_agent_missing() -> None:
     day_key = "2026-11-01"
     _write_year_ledger_days(
