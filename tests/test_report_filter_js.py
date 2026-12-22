@@ -1722,3 +1722,46 @@ console.log(env.cards.cost.querySelector('i')?.textContent ?? 'none');
     expected = html_report._delta_sub(9.45, 10.0, config["vsPrevious"])
     assert expected.startswith("↓6%")
     assert result.stdout.strip() == expected
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_fixed_period_keeps_its_first_day_without_usage(tmp_path: Path) -> None:
+    from ui import html_report
+
+    cube = {
+        "today": "2026-12-22",
+        "date_from": "2026-12-16",
+        "dates": ["2026-12-18", "2026-12-22"],
+        "agents": [{"id": "codex", "name": "Codex"}],
+        "models": [{"name": "gpt", "cost_known": True}],
+        "projects": ["studio"],
+        "rows": [
+            [0, 0, 0, 0, 100, 0, 0, 0, 1.0, 1],
+            [1, 0, 0, 0, 100, 0, 0, 0, 1.0, 1],
+        ],
+    }
+    assert 'min="2026-12-16"' in html_report._date_filter({"cube": cube}, "en")
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const cubeData = {json.dumps(cube)};
+const env = makeEnvironment(cubeData, {{}}, false, [], true);
+Object.assign(shareConfig, {html_report._share_config_json("en", interactive=True)});
+run(env);
+assert.equal(env.fromInput.value, '2026-12-16');
+const filter = window.usageReportFilter;
+assert.equal(filter.summarizeRange(env.fromInput.value, env.toInput.value).totalDays, 7);
+assert.deepEqual(filter.rangeBounds('last30'), {{from: '2026-12-16', to: '2026-12-22'}});
+
+// Reports over all history still start at the first record.
+delete cubeData.date_from;
+const all = makeEnvironment(cubeData, {{}}, false, [], true);
+Object.assign(shareConfig, {html_report._share_config_json("en", interactive=True)});
+run(all);
+assert.equal(all.fromInput.value, '2026-12-18');
+"""
+    path = tmp_path / "first-day.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)

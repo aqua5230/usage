@@ -117,7 +117,7 @@ REPORT_FILTER_JS = r"""(() => {
   }
 
   function normalizeBounds(from, to) {
-    const minimum = cube.dates[0];
+    const minimum = firstDay;
     const lastData = cube.dates[cube.dates.length - 1];
     const maximum = cube.today && cube.today > lastData ? cube.today : lastData;
     if (!minimum || !maximum) return null;
@@ -130,7 +130,7 @@ REPORT_FILTER_JS = r"""(() => {
   }
 
   function rangeBounds(key) {
-    const minimum = cube.dates[0];
+    const minimum = firstDay;
     const lastData = cube.dates[cube.dates.length - 1];
     const today = cube.today || lastData;
     const last = parseDate(today);
@@ -348,6 +348,8 @@ REPORT_FILTER_JS = r"""(() => {
     toInput.value = exportTo;
   }
   if (!cube || !Array.isArray(cube.dates) || !Array.isArray(cube.rows)) return;
+  // A fixed period keeps its own first day, even when that day has no records.
+  const firstDay = cube.date_from && cube.date_from < cube.dates[0] ? cube.date_from : cube.dates[0];
   const firstTokenRow = cube.rows.find((row) => rowTokens(row) > 0);
   const firstTokenDate = firstTokenRow ? cube.dates[Number(firstTokenRow[0])] : null;
 
@@ -1155,7 +1157,7 @@ REPORT_FILTER_JS = r"""(() => {
 
   function buildCsv(maskProjects) {
     const bounds = activeBounds || normalizeBounds(
-      cube.dates[0], cube.dates[cube.dates.length - 1]
+      firstDay, cube.dates[cube.dates.length - 1]
     );
     const summary = bounds ? summarizeRange(bounds.from, bounds.to) : null;
     const lines = ['type,name,share_pct,tokens,cost_usd'];
@@ -1294,7 +1296,7 @@ REPORT_FILTER_JS = r"""(() => {
   window.usageReportFilter.applyBounds = applyBounds;
   window.usageReportFilter.buildCsv = buildCsv;
   window.usageReportFilter.currentBounds = () => activeBounds || normalizeBounds(
-    cube.dates[0], cube.dates[cube.dates.length - 1]
+    firstDay, cube.dates[cube.dates.length - 1]
   );
   window.usageReportFilter.currentShortcut = () => activeShortcut;
 
