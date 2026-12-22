@@ -72,6 +72,7 @@ class PersonaProfile:
 class ReportProfile:
     hour_histogram: list[int]
     recent_titles: list[str]
+    titles_by_session: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(slots=True)
@@ -146,6 +147,7 @@ def _load_report_profile_uncached(days_back: int) -> ReportProfile:
     return ReportProfile(
         hour_histogram=histogram,
         recent_titles=_recent_unique_titles(titles_by_session, session_last_message_at),
+        titles_by_session=titles_by_session,
     )
 
 

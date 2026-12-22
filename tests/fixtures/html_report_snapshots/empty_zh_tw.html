@@ -203,18 +203,15 @@ h1{
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
-.composition-section .prompt,.recent-titles-section .prompt{font-size:.9rem}
-.composition-section .rule,.recent-titles-section .rule{background:var(--faint);margin-bottom:12px}
+.composition-section .prompt{font-size:.9rem}
+.composition-section .rule{background:var(--faint);margin-bottom:12px}
 .contribution-section{margin-top:16px;border-top-color:transparent;padding-top:24px}
 .session-section{border-top-color:transparent}
 .wrap>.contribution-section{margin-top:56px;padding-top:24px}
 .fixed-group-note{display:block;margin:0 0 12px;color:var(--muted);font-family:var(--font-mono);font-size:.74rem;letter-spacing:.04em}
-.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag,.recent-titles-section .fixed-range-tag{display:none}
+.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag{display:none}
 .contribution-section .rule{height:0;margin-bottom:24px}
 .trend-section .prompt,.tools-section .prompt,.project-section .prompt,.session-section .prompt,.contribution-section .prompt{font-size:1.25rem}
-.recent-titles-section{margin-top:16px;padding-block:24px}
-.recent-titles{columns:2;column-gap:48px}
-.recent-title{break-inside:avoid;margin-bottom:12px;line-height:1.65}
 .persona-section{border-block-color:var(--card-border)}
 .session-section{margin-top:56px}
 .rank-list{display:grid;gap:4px}
@@ -323,10 +320,10 @@ h1{
 .pricing-list{margin-top:10px}.pricing-line{grid-template-columns:20px minmax(0,1fr) 70px 100px}.pricing-line .tokens{font-size:.9rem}.pricing-models{display:inline;margin-left:8px;color:var(--muted);font-family:var(--font-mono);font-size:.68rem;font-weight:400}.pricing-hint{margin:12px 0 0;color:var(--muted);font-size:.78rem;line-height:1.55}.pricing-all{padding:8px 0;color:var(--text-soft);font-family:var(--font-mono);font-size:.82rem}
 @media (prefers-color-scheme: light){
 :where(html:not([data-theme])) .pricing-bar{background:rgba(0,0,0,.06)}
-:where(html:not([data-theme])) .scope-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
+:where(html:not([data-theme])) .scope-tag,:where(html:not([data-theme])) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 }
 :where(html[data-theme="light"]) .pricing-bar{background:rgba(0,0,0,.06)}
-:where(html[data-theme="light"]) .scope-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
+:where(html[data-theme="light"]) .scope-tag,:where(html[data-theme="light"]) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 /* Keep insight copy frameless and aligned with the surrounding section. */
 .insight-note,.insight-action{background:transparent;border:0;border-radius:0;margin-bottom:10px;padding:0;font-size:1rem;line-height:1.6;color:var(--text)}
 .insight-action{border-left-color:var(--warn);margin-bottom:0}
@@ -368,6 +365,15 @@ tbody tr:hover td{background:rgba(255,255,255,.05)}
 :where(html[data-theme="light"]) td{background:rgba(0,0,0,.02)}
 :where(html[data-theme="light"]) tbody tr:hover td{background:rgba(0,0,0,.04)}
 td:first-child{color:var(--muted)}
+.session-quota{margin:6px 0 14px;color:var(--muted);font-size:.84rem;line-height:1.5}
+.session-section th:not(:nth-child(2)),.session-section td:not(.session-main){white-space:nowrap}
+.session-main{width:100%;max-width:0}
+.session-title{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-weight:600;color:var(--text);font-size:.95rem}
+.session-title:has(+ .session-tag){max-width:calc(100% - 82px)}
+.session-title .name{font:inherit;color:inherit;font-weight:inherit}
+.session-tag{display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 6px;border:1px solid rgba(224,136,90,.28);border-radius:4px;background:rgba(224,136,90,.14);color:var(--warn);font-family:var(--font-mono);font-size:.66rem;font-weight:600;line-height:1.3;white-space:nowrap}
+.session-meta{display:block;margin-top:3px;color:var(--muted);font-size:.76rem;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.session-meta .name{font:inherit;color:inherit}
 .share-dialog{
   width:min(760px,calc(100vw - 28px));max-height:min(92vh,860px);border:1px solid var(--card-border);border-radius:12px;background:var(--panel);color:var(--text);padding:0;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:auto;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
 }
@@ -486,7 +492,7 @@ td:first-child{color:var(--muted)}
 :where(html:not([data-theme])) .wrapped-art img{filter:invert(1) opacity(.8)}
 }
 :where(html[data-theme="light"]) .wrapped-art img{filter:invert(1) opacity(.8)}
-.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
+.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
 .wrapped-metric{min-width:0}
 .wrapped-metric span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .wrapped-metric b{display:block;color:var(--text);font-size:1rem;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -510,7 +516,7 @@ td:first-child{color:var(--muted)}
 .contribution-section .prompt:hover{color:var(--cost)}
 .contribution-legend{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:.72rem}
 .contribution-legend .contribution-cell{width:12px;min-width:12px;height:12px;aspect-ratio:auto}
-.contribution-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.contribution-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
 .contribution-stat{padding:16px 0;border-top:1px solid var(--faint)}
 .contribution-stat span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .contribution-stat b{display:block;color:var(--text);font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
@@ -605,7 +611,7 @@ td:first-child{color:var(--muted)}
   .trend-row .week,.trend-row em,.delta{font-size:.74rem}
   .trend-summary{font-size:.8rem}
   .daily-chart-wrap{margin-bottom:18px}.daily-chart-canvas,.daily-chart-svg{height:200px}.daily-chart-canvas{margin-left:40px}.daily-tooltip{font-size:.67rem}
-  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr}
+  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr;grid-auto-flow:row}
   /* 52 欄塞進手機寬會縮成點、月份疊字：改固定格寬、框內橫捲。
      rtl 讓捲動起點落在最右邊（最近幾週），內層再轉回 ltr。 */
   .contribution-heatmap{overflow-x:auto;direction:rtl;padding-bottom:6px}
@@ -622,8 +628,6 @@ td:first-child{color:var(--muted)}
   .appendix-desc{order:4;flex-basis:100%;margin:6px 0 0}
   .appendix-caret{margin-left:auto}
   .report-appendix>.section{padding:20px 16px}
-  .recent-titles{columns:1}
-  .recent-title{margin-bottom:10px;line-height:1.55}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .card{min-height:124px;padding:15px;display:block;align-items:start}
   .card+.card{border-left:1px solid var(--card-border)}
@@ -637,16 +641,14 @@ td:first-child{color:var(--muted)}
   .project-section .rank-line .pct::before,.project-section .rank-line .tokens::before,.project-section .rank-line .cost::before{content:none}
   .session-section table,.session-section tbody{display:block;min-width:0}
   .session-section thead{display:none}
-  .session-section tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:4px 12px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--faint)}
-  .session-section td{padding:10px 16px;border:0;font-size:.85rem;white-space:nowrap;min-width:0}
+  .session-section tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--faint)}
+  .session-section tbody tr td{padding:0;border:0;background:transparent;font-size:.85rem;white-space:nowrap;min-width:0}
   .session-section td:nth-child(1){grid-column:1;grid-row:1}
-  .session-section td:nth-child(3){grid-column:2;grid-row:1;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--text)}
-  .session-section td:nth-child(6){grid-column:3;grid-row:1;text-align:right}
-  .session-section td:nth-child(7){grid-column:4;grid-row:1;text-align:right}
-  .session-section td:nth-child(2),.session-section td:nth-child(4),.session-section td:nth-child(5){color:var(--muted);font-size:.74rem}
-  .session-section td:nth-child(2){grid-column:2;grid-row:2}
-  .session-section td:nth-child(5){grid-column:3/5;grid-row:2;text-align:right}
-  .session-section td:nth-child(4){grid-column:2/5;grid-row:3;overflow:hidden;text-overflow:ellipsis}
+  .session-section td:nth-child(2){grid-column:2;grid-row:1/3;width:auto;max-width:none;white-space:normal}
+  .session-section td:nth-child(3){grid-column:3;grid-row:1;text-align:right;padding:2px 8px}
+  .session-section td:nth-child(4):not(:last-child){grid-column:2;grid-row:3;color:var(--muted);font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+  .session-section td:last-child{grid-column:3;grid-row:3;text-align:right}
+  .session-section .session-meta{white-space:normal;overflow-wrap:anywhere}
   .tools-section .tool-row{grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 14px;align-items:baseline;padding:12px 4px}
   .tools-section .tool-row>.tool-head{grid-column:1/-1}
   .tools-section .tool-row>.pct{grid-column:2}
@@ -2211,7 +2213,7 @@ document.addEventListener('click', async (e) => {
     const prompt = section.querySelector('.prompt');
     const rule = section.querySelector('.rule');
     Array.from(section.children).forEach((child) => {
-      if (child !== prompt && child !== rule && !child.classList.contains('report-subtitle') && !child.classList.contains('report-source') && !child.classList.contains('report-pricing')) child.remove();
+      if (child !== prompt && child !== rule && !child.classList.contains('report-subtitle') && !child.classList.contains('report-source') && !child.classList.contains('report-pricing') && !child.classList.contains('session-quota')) child.remove();
     });
     const footer = section.querySelector('.report-source');
     nodes.forEach((node) => section.insertBefore(node, footer));
@@ -2497,6 +2499,25 @@ document.addEventListener('click', async (e) => {
     return cell;
   }
 
+  function formatQuotaPct(value) {
+    if (value === null || value === undefined || !(Number(value) > 0)) return '—';
+    const numeric = Number(value);
+    if (numeric > 0 && numeric < 0.1) return '<0.1%';
+    const number = formatPercent(numeric, numeric < 0.95 ? 1 : 0).slice(0, -1);
+    return String(shareConfig.quotaApprox || '').replace('{value}', number);
+  }
+
+  function sessionHasQuota(session) {
+    return session.quota_pct !== null && session.quota_pct !== undefined && Number(session.quota_pct) > 0;
+  }
+
+  function sessionQuotaText(session) {
+    if (!sessionHasQuota(session)) return '—';
+    const pctText = formatQuotaPct(session.quota_pct);
+    const name = String(session.quota_name || '').trim();
+    return name ? `${pctText} · ${name}` : pctText;
+  }
+
   function rebuildSessions(summary) {
     const section = document.querySelector('.session-section');
     if (!section) return;
@@ -2515,15 +2536,16 @@ document.addEventListener('click', async (e) => {
       return;
     }
     const maxTokens = matched.reduce((max, session) => Math.max(max, Number(session.tokens) || 0), 0);
+    const hasQuota = matched.some(sessionHasQuota);
     const wrap = document.createElement('div');
     wrap.className = 'table-wrap';
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
-    [
-      shareConfig.rank, shareConfig.startTime, shareConfig.project, shareConfig.model,
-      shareConfig.duration, shareConfig.tokens, shareConfig.cost,
-    ].forEach((label) => {
+    const headers = [shareConfig.rank, shareConfig.conversation, shareConfig.tokens];
+    if (hasQuota) headers.push(shareConfig.quotaShare);
+    headers.push(shareConfig.cost);
+    headers.forEach((label) => {
       const cell = document.createElement('th');
       cell.textContent = label;
       headerRow.append(cell);
@@ -2532,18 +2554,47 @@ document.addEventListener('click', async (e) => {
     const tbody = document.createElement('tbody');
     matched.forEach((session, index) => {
       const row = document.createElement('tr');
-      const project = cube.projects[Number(session.project_idx)];
+      const project = displayName(cube.projects[Number(session.project_idx)]);
       const model = cube.models[Number(session.model_idx)];
       const modelName = displayName(model ? model.name : '');
       const tokens = Number(session.tokens) || 0;
+      const title = String(session.title || '').trim();
       appendCell(row, `#${index + 1}`);
-      appendCell(row, String(session.start_time || ''));
-      appendCell(row, displayName(project), 'name');
-      appendCell(row, modelName);
-      appendCell(row, formatDuration(session.duration_min));
+      const mainCell = document.createElement('td');
+      mainCell.className = 'session-main';
+      const titleEl = document.createElement('strong');
+      titleEl.className = 'session-title';
+      const metaEl = document.createElement('span');
+      metaEl.className = 'session-meta';
+      const metaTail = `${modelName} · ${String(session.start_time || '')} · ${formatDuration(session.duration_min)}`;
+      if (title) {
+        titleEl.setAttribute('data-mask', '');
+        titleEl.setAttribute('title', title);
+        titleEl.textContent = title;
+        const projSpan = document.createElement('span');
+        projSpan.className = 'name';
+        projSpan.textContent = project;
+        metaEl.append(projSpan, ` · ${metaTail}`);
+      } else {
+        const projSpan = document.createElement('span');
+        projSpan.className = 'name';
+        projSpan.textContent = project;
+        titleEl.append(projSpan);
+        metaEl.textContent = metaTail;
+      }
+      mainCell.append(titleEl);
+      if (session.dispatched) {
+        const tag = document.createElement('small');
+        tag.className = 'session-tag';
+        tag.textContent = shareConfig.sessionDispatched;
+        mainCell.append(tag);
+      }
+      mainCell.append(metaEl);
+      row.append(mainCell);
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
       appendShareBar(tokenCell, share, modelColor(modelName));
+      if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
     });

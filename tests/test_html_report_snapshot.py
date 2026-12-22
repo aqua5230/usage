@@ -233,7 +233,8 @@ def _full_report_data() -> dict[str, Any]:
                 "duration_min": 125.5,
                 "tokens": 98765,
                 "cost": 8.91,
-                "weekly_quota_pct": 3.2,
+                "quota_pct": 3.2,
+                "quota_name": "Claude",
             },
             {
                 "start_time": "2026-05-21 21:05",
@@ -242,7 +243,6 @@ def _full_report_data() -> dict[str, Any]:
                 "duration_min": 35.0,
                 "tokens": 45678,
                 "cost": 4.56,
-                "weekly_quota_pct": None,
             },
         ],
         "ai_updates": [
@@ -632,13 +632,13 @@ def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -
         "insights-section",
         "trend-section",
         "tools-section",
-        "composition-section",
         "project-section",
         "session-section",
         "report-appendix",
+        "composition-section",
+        "pricing-section",
         "contribution-section",
         "persona-section",
-        "recent-titles-section",
         "wrapped-section",
         "sponsor",
     )
@@ -652,6 +652,7 @@ def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -
     assert positions == sorted(positions)
     assert '<details class="report-appendix">' in html
     assert '<details class="report-appendix" open>' not in html
+    assert "recent-titles-section" not in html
     assert "report_model_section" not in html
     assert "model-section" not in html
     assert "donut-wrap" not in html
@@ -692,7 +693,6 @@ def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() ->
     for class_name in (
         "persona-section",
         "contribution-section",
-        "recent-titles-section",
     ):
         section = re.search(rf'<section class="section {class_name}">.*?</section>', html, re.S)
         assert section, class_name
@@ -703,8 +703,8 @@ def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() ->
         assert "fixed-range-tag" in section.group(0)
     assert (
         "<summary><span>[usage]&gt;</span> How the numbers are calculated"
-        '<span class="appendix-desc">Public API price conversion · '
-        "API pricing coverage (by token count)</span>" in html
+        '<span class="appendix-desc">Token composition · '
+        "API price conversion</span>" in html
     )
 
 
@@ -1166,3 +1166,105 @@ def test_build_csv_data_recovers_tenth_project_and_appends_unattributed() -> Non
         "No project recorded",
     ]
     assert project_rows[-1]["cost_usd"] == "—"
+
+
+def test_appendix_renders_when_only_composition_exists() -> None:
+    data = _empty_report_data()
+    data["summary"] = {
+        "total_tokens": 100,
+        "input_tokens": 80,
+        "output_tokens": 20,
+        "cache_creation_tokens": 0,
+        "cache_read_tokens": 0,
+        "cost_usd": 0.0,
+        "sessions": 1,
+        "messages": 1,
+        "active_days": 1,
+        "total_days": 7,
+    }
+    html = html_report.generate_html(data, language="en")
+
+    assert '<details class="report-appendix">' in html
+    assert 'class="section composition-section"' in html
+    assert 'class="section pricing-section"' not in html
+    assert 'class="section missing-usage-section"' not in html
+
+
+@pytest.mark.parametrize(
+    ("current_streak", "longest_streak", "expect_current", "expect_longest"),
+    [
+        (10, 10, False, False),
+        (10, 20, False, True),
+        (4, 5, True, True),
+        (4, 4, True, False),
+    ],
+)
+def test_contribution_streak_stats_deduplicate_with_heading_and_wrapped(
+    current_streak: int,
+    longest_streak: int,
+    expect_current: bool,
+    expect_longest: bool,
+) -> None:
+    data = _full_report_data()
+    data["contribution"]["current_streak"] = current_streak
+    data["contribution"]["longest_streak"] = longest_streak
+    data["contribution"]["active_days"] = 42
+
+    contrib = html_report._render_contribution_section(data, "zh-TW")
+    assert ("目前連續活躍" in contrib) is expect_current
+    assert ("最長連續活躍" in contrib) is expect_longest
+    assert "<span>活躍天數</span><b>42</b>" in contrib
+    assert "<span>最忙的一天</span>" in contrib
+
+    wrapped = html_report._render_wrapped_section(data, "zh-TW")
+    assert "活躍天數" not in wrapped
+    assert "最長連續" not in wrapped
+    assert wrapped.count('class="wrapped-metric"') == 3
+
+
+def test_session_quota_used_line_filters_models_and_zeros() -> None:
+    data = {
+        "top_sessions": [],
+        "dispatch_ledger": {
+            "used_pct": {
+                "claude-code": 50.4,
+                "codex": 49.0,
+                "antigravity:GEMINI MODELS": 24.0,
+                "antigravity-model:gemini flash": 99.0,
+                "muse": 0.4,
+                "unknown": 10.0,
+            }
+        },
+    }
+    zh = html_report._render_session_section(data, "zh-TW")
+    assert '<p class="session-quota">本週額度已用：Claude 50%、Codex 49%、Gemini 24%</p>' in zh
+    en = html_report._render_session_section(data, "en")
+    assert '<p class="session-quota">Weekly quota used: Claude 50%, Codex 49%, Gemini 24%</p>' in en
+
+    empty = html_report._render_session_section(
+        {"top_sessions": [], "dispatch_ledger": {"used_pct": {"claude-code": 0.0}}}, "zh-TW"
+    )
+    assert "session-quota" not in empty
+
+
+def test_session_title_escapes_html_special_characters() -> None:
+    rendered = html_report._render_session_section(
+        {
+            "top_sessions": [
+                {
+                    "start_time": "2026-12-22 10:00",
+                    "project": "a<b&c>",
+                    "model": "claude-sonnet-4",
+                    "duration_min": 5.0,
+                    "tokens": 100,
+                    "cost": 0.1,
+                    "title": 'Fix <script> & "quote"',
+                }
+            ]
+        },
+        "en",
+    )
+    assert "<script>" not in rendered
+    assert 'title="Fix &lt;script&gt; &amp; &quot;quote&quot;"' in rendered
+    assert ">Fix &lt;script&gt; &amp; &quot;quote&quot;</strong>" in rendered
+    assert '<span class="name">a&lt;b&amp;c&gt;</span>' in rendered

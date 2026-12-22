@@ -1424,8 +1424,7 @@ def test_build_report_data_by_model_includes_cost_known(monkeypatch: Any) -> Non
     # Mock _load_agent_entries directly to avoid loading real data
     monkeypatch.setattr("analyzer.reporter._load_agent_entries", lambda agent, hours_back: entries)
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
-    # Mock _load_persona_for_period to return None directly
-    monkeypatch.setattr("analyzer.reporter._load_persona_for_period", lambda period: None)
+    monkeypatch.setattr("analyzer.reporter._load_persona_for_period", lambda period: (None, {}))
     # cost_known must not depend on real LiteLLM pricing (offline CI has none)
     monkeypatch.setattr(
         "analyzer.reporter.is_model_priced",

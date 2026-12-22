@@ -141,7 +141,10 @@ class TopSessionReportRow(TypedDict):
     duration_min: float
     tokens: int
     cost: float
-    weekly_quota_pct: float | None
+    title: NotRequired[str]
+    dispatched: NotRequired[bool]
+    quota_pct: NotRequired[float]
+    quota_name: NotRequired[str]
 
 
 class CubeAgentData(TypedDict):
@@ -182,6 +185,10 @@ class SessionRowData(TypedDict):
     duration_min: float
     tokens: int
     cost: float
+    title: NotRequired[str]
+    dispatched: NotRequired[bool]
+    quota_pct: NotRequired[float]
+    quota_name: NotRequired[str]
 
 
 class ComparisonReportData(TypedDict):
@@ -421,16 +428,17 @@ def _round_cost(value: float) -> float:
     return round(value, 4)
 
 
-def _load_persona_for_period(period: str) -> PersonaReportData | None:
+def _load_persona_for_period(period: str) -> tuple[PersonaReportData | None, dict[str, str]]:
+    """Return the persona and every conversation title found in the same pass."""
     days_back = _period_spec(period).persona_days
     try:
         profile = persona_loader.load_report_profile(days_back)
     except Exception:
-        return None
+        return None, {}
     return {
         "hour_histogram": list(profile.hour_histogram),
         "recent_titles": list(profile.recent_titles),
-    }
+    }, profile.titles_by_session
 
 
 def _empty_comparison(period: str) -> ComparisonReportData:
@@ -1529,42 +1537,99 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     group_estimates, reset_sessions = dispatch_ledger.estimate_sessions(
         weekly_entries, windows, now
     )
-    estimates: dict[tuple[str, str], float] = {}
-    for (agent_id, session_id, _), value in group_estimates.items():
+    best_group_quota: dict[tuple[str, str], tuple[float, str]] = {}
+    for (agent_id, session_id, group), value in group_estimates.items():
+        if value <= 0:
+            continue
+        label = dispatch_ledger.quota_label(group)
+        if label is None:
+            continue
         key = (agent_id, session_id)
-        estimates[key] = estimates.get(key, 0.0) + value
+        current = best_group_quota.get(key)
+        if current is None or value > current[0]:
+            best_group_quota[key] = (value, label)
+
+    ledger_data = dispatch_ledger.build_ledger(
+        group_estimates,
+        now,
+        reset_sessions,
+        {key: window.used_pct for key, window in windows.items()},
+    )
+    ledger_owners = ledger_data.get("owners", {})
+    ledger_titles = ledger_data.get("owner_titles", {})
+    persona_data, titles_by_session = _load_persona_for_period(period)
+
     sessions_by_cost = sorted(
         aggregate_sessions(real_entries), key=lambda session: session.cost_usd, reverse=True
     )
     sessions_by_tokens = sorted(
         sessions_by_cost, key=lambda session: session.total_tokens, reverse=True
     )
+    # Only the top 5 sessions per day can ever appear in any filtered top-5 table;
+    # keep titles out of the rest so shareable HTML doesn't leak thousands of unseen titles.
+    day_counts: dict[int, int] = defaultdict(int)
+    top5_per_day: set[int] = set()
+    session_date_indices: dict[int, tuple[str, int]] = {}
+    for session in sessions_by_tokens:
+        start_time = _session_start_text(session.start_time)
+        date_idx = max(0, bisect_right(cube_dates, start_time[:10]) - 1)
+        session_date_indices[id(session)] = (start_time, date_idx)
+        day_counts[date_idx] += 1
+        if day_counts[date_idx] <= 5:
+            top5_per_day.add(id(session))
+
+    def _session_title_and_dispatch(session: Any, include_title: bool) -> tuple[str, bool]:
+        owner = ledger_owners.get((session.agent_id, session.session_id))
+        if owner:
+            if not include_title:
+                return "", True
+            raw = titles_by_session.get(owner) or ledger_titles.get(owner, "")
+            return raw.strip(), True
+        if include_title and session.agent_id == "claude-code":
+            return titles_by_session.get(session.session_id, "").strip(), False
+        return "", False
+
+    def _attach_session_extras(
+        row: TopSessionReportRow | SessionRowData, session: Any, *, include_title: bool
+    ) -> None:
+        title, dispatched = _session_title_and_dispatch(session, include_title)
+        if title:
+            row["title"] = title
+        if dispatched:
+            row["dispatched"] = True
+        quota = best_group_quota.get((session.agent_id, session.session_id))
+        if quota is not None:
+            rounded_pct = round(quota[0], 2)
+            if rounded_pct > 0:
+                row["quota_pct"] = rounded_pct
+                row["quota_name"] = quota[1]
+
     for session in sessions_by_tokens[:5]:
         session_row: TopSessionReportRow = {
-            "start_time": _session_start_text(session.start_time),
+            "start_time": session_date_indices[id(session)][0],
             "project": session.project or "unknown",
             "model": session.model or "unknown",
             "duration_min": session.duration_minutes,
             "tokens": session.total_tokens,
             "cost": _round_cost(session.cost_usd),
-            "weekly_quota_pct": estimates.get((session.agent_id, session.session_id)),
         }
+        _attach_session_extras(session_row, session, include_title=True)
         top_sessions.append(session_row)
 
     session_rows: list[SessionRowData] = []
     for session in sessions_by_cost:
-        start_time = _session_start_text(session.start_time)
-        session_rows.append(
-            {
-                "date_idx": max(0, bisect_right(cube_dates, start_time[:10]) - 1),
-                "project_idx": project_indices[session.project or "unknown"],
-                "model_idx": model_indices[session.model or "unknown"],
-                "start_time": start_time,
-                "duration_min": session.duration_minutes,
-                "tokens": session.total_tokens,
-                "cost": _round_cost(session.cost_usd),
-            }
-        )
+        start_time, date_idx = session_date_indices[id(session)]
+        row_data: SessionRowData = {
+            "date_idx": date_idx,
+            "project_idx": project_indices[session.project or "unknown"],
+            "model_idx": model_indices[session.model or "unknown"],
+            "start_time": start_time,
+            "duration_min": session.duration_minutes,
+            "tokens": session.total_tokens,
+            "cost": _round_cost(session.cost_usd),
+        }
+        _attach_session_extras(row_data, session, include_title=id(session) in top5_per_day)
+        session_rows.append(row_data)
 
     snapshot = usage_snapshot.record_entries(real_entries, entry_dates=entry_dates)
     year_data = _load_year_data_cached(
@@ -1601,15 +1666,10 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "sessions": session_rows,
         "daily_trend": daily_trend,
         "top_sessions": top_sessions,
-        "dispatch_ledger": dispatch_ledger.build_ledger(
-            group_estimates,
-            now,
-            reset_sessions,
-            {key: window.used_pct for key, window in windows.items()},
-        ),
+        "dispatch_ledger": ledger_data,
         "comparison": comparison,
         "subscriptions": subscription.load_subscriptions(),
-        "persona": _load_persona_for_period(period),
+        "persona": persona_data,
         "contribution": year_data["contribution"],
         "wrapped": year_data["wrapped"],
     }

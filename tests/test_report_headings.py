@@ -210,7 +210,7 @@ def test_heatmap_weekday_labels_are_localized(lang: str, labels: str) -> None:
 @pytest.mark.parametrize("sessions", [[], [{"tokens": 4_000_000_000}]])
 def test_session_title_branches(sessions: list[dict[str, int]]) -> None:
     assert heading("sessions", top_sessions=sessions) == (
-        "最大的一段會話用了 4.00B tokens"
+        "最大的一段對話用了 4.00B tokens"
         if sessions
         else html_report._t("zh-TW", "session_section")
     )

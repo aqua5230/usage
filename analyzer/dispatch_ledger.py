@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import re
 import sqlite3
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from adapters import rate_limits
 from adapters.types import UsageEntry
@@ -89,6 +89,30 @@ class LedgerData(TypedDict):
     unowned_codex: int
     unowned_agy: int
     used_pct: dict[str, float]
+    owners: NotRequired[dict[tuple[str, str], str]]
+    owner_titles: NotRequired[dict[str, str]]
+
+
+# Antigravity's quota groups arrive as shouty names that wrap the cell onto four lines.
+AGY_GROUP_SHORT = {
+    "GEMINI MODELS": "Gemini",
+    "CLAUDE AND GPT MODELS": "Claude/GPT",
+    "GEMINI 4 ARGON": "Argon",
+}
+
+
+def quota_label(group: str) -> str | None:
+    """Return the short display name for a weekly quota key, or None if skipped."""
+    if group == "claude-code":
+        return "Claude"
+    if group == "codex":
+        return "Codex"
+    if group == "muse":
+        return "Muse"
+    if group.startswith("antigravity:"):
+        name = group.removeprefix("antigravity:")
+        return AGY_GROUP_SHORT.get(name, name)
+    return None
 
 
 class LedgerBlock(TypedDict):
@@ -497,6 +521,8 @@ def build_ledger(
         "unowned_codex": 0,
         "unowned_agy": 0,
         "used_pct": used_pct or {},
+        "owners": {},
+        "owner_titles": {},
     }
     if not dispatches:
         return empty
@@ -516,6 +542,12 @@ def build_ledger(
             owned[owner][candidate.agent_id].add(candidate.session_id)
     if not owned:
         return empty
+    owners: dict[tuple[str, str], str] = {}
+    for owner, children in owned.items():
+        for agent_id, child_ids in children.items():
+            for child in child_ids:
+                owners[(agent_id, child)] = owner
+    empty["owners"] = owners
     path_by_session = {path.stem: path for path in paths}
     by_owner: dict[str, list[Dispatch]] = defaultdict(list)
     for dispatch in dispatches:
@@ -572,7 +604,11 @@ def build_ledger(
         for block in ledger_blocks(empty["rows"], empty["used_pct"])
         for row, _ in block["conversations"]
     }
+    owner_titles: dict[str, str] = {}
     for owner, row in rows:
         if id(row) in displayed:
             row["title"] = _session_title(path_by_session[owner])
+            if row["title"]:
+                owner_titles[owner] = row["title"]
+    empty["owner_titles"] = owner_titles
     return empty

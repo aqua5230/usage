@@ -186,18 +186,15 @@ h1{
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
-.composition-section .prompt,.recent-titles-section .prompt{font-size:.9rem}
-.composition-section .rule,.recent-titles-section .rule{background:var(--faint);margin-bottom:12px}
+.composition-section .prompt{font-size:.9rem}
+.composition-section .rule{background:var(--faint);margin-bottom:12px}
 .contribution-section{margin-top:16px;border-top-color:transparent;padding-top:24px}
 .session-section{border-top-color:transparent}
 .wrap>.contribution-section{margin-top:56px;padding-top:24px}
 .fixed-group-note{display:block;margin:0 0 12px;color:var(--muted);font-family:var(--font-mono);font-size:.74rem;letter-spacing:.04em}
-.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag,.recent-titles-section .fixed-range-tag{display:none}
+.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag{display:none}
 .contribution-section .rule{height:0;margin-bottom:24px}
 .trend-section .prompt,.tools-section .prompt,.project-section .prompt,.session-section .prompt,.contribution-section .prompt{font-size:1.25rem}
-.recent-titles-section{margin-top:16px;padding-block:24px}
-.recent-titles{columns:2;column-gap:48px}
-.recent-title{break-inside:avoid;margin-bottom:12px;line-height:1.65}
 .persona-section{border-block-color:var(--card-border)}
 .session-section{margin-top:56px}
 .rank-list{display:grid;gap:4px}
@@ -307,7 +304,7 @@ h1{
 """
     + _light_rules("""
   .pricing-bar{background:rgba(0,0,0,.06)}
-  .scope-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
+  .scope-tag,.session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 """)
     + """
 /* Keep insight copy frameless and aligned with the surrounding section. */
@@ -351,6 +348,15 @@ tbody tr:hover td{background:rgba(255,255,255,.05)}
 """)
     + """
 td:first-child{color:var(--muted)}
+.session-quota{margin:6px 0 14px;color:var(--muted);font-size:.84rem;line-height:1.5}
+.session-section th:not(:nth-child(2)),.session-section td:not(.session-main){white-space:nowrap}
+.session-main{width:100%;max-width:0}
+.session-title{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-weight:600;color:var(--text);font-size:.95rem}
+.session-title:has(+ .session-tag){max-width:calc(100% - 82px)}
+.session-title .name{font:inherit;color:inherit;font-weight:inherit}
+.session-tag{display:inline-block;vertical-align:middle;margin-left:6px;padding:1px 6px;border:1px solid rgba(224,136,90,.28);border-radius:4px;background:rgba(224,136,90,.14);color:var(--warn);font-family:var(--font-mono);font-size:.66rem;font-weight:600;line-height:1.3;white-space:nowrap}
+.session-meta{display:block;margin-top:3px;color:var(--muted);font-size:.76rem;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.session-meta .name{font:inherit;color:inherit}
 .share-dialog{
   width:min(760px,calc(100vw - 28px));max-height:min(92vh,860px);border:1px solid var(--card-border);border-radius:12px;background:var(--panel);color:var(--text);padding:0;box-shadow:0 24px 70px rgba(0,0,0,.6);overflow:auto;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)
 }
@@ -473,7 +479,7 @@ td:first-child{color:var(--muted)}
   .wrapped-art img{filter:invert(1) opacity(.8)}
 """)
     + """
-.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
+.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
 .wrapped-metric{min-width:0}
 .wrapped-metric span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .wrapped-metric b{display:block;color:var(--text);font-size:1rem;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -497,7 +503,7 @@ td:first-child{color:var(--muted)}
 .contribution-section .prompt:hover{color:var(--cost)}
 .contribution-legend{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:.72rem}
 .contribution-legend .contribution-cell{width:12px;min-width:12px;height:12px;aspect-ratio:auto}
-.contribution-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.contribution-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
 .contribution-stat{padding:16px 0;border-top:1px solid var(--faint)}
 .contribution-stat span{display:block;color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
 .contribution-stat b{display:block;color:var(--text);font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
@@ -592,7 +598,7 @@ td:first-child{color:var(--muted)}
   .trend-row .week,.trend-row em,.delta{font-size:.74rem}
   .trend-summary{font-size:.8rem}
   .daily-chart-wrap{margin-bottom:18px}.daily-chart-canvas,.daily-chart-svg{height:200px}.daily-chart-canvas{margin-left:40px}.daily-tooltip{font-size:.67rem}
-  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr}
+  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr;grid-auto-flow:row}
   /* 52 欄塞進手機寬會縮成點、月份疊字：改固定格寬、框內橫捲。
      rtl 讓捲動起點落在最右邊（最近幾週），內層再轉回 ltr。 */
   .contribution-heatmap{overflow-x:auto;direction:rtl;padding-bottom:6px}
@@ -609,8 +615,6 @@ td:first-child{color:var(--muted)}
   .appendix-desc{order:4;flex-basis:100%;margin:6px 0 0}
   .appendix-caret{margin-left:auto}
   .report-appendix>.section{padding:20px 16px}
-  .recent-titles{columns:1}
-  .recent-title{margin-bottom:10px;line-height:1.55}
   .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .card{min-height:124px;padding:15px;display:block;align-items:start}
   .card+.card{border-left:1px solid var(--card-border)}
@@ -624,16 +628,14 @@ td:first-child{color:var(--muted)}
   .project-section .rank-line .pct::before,.project-section .rank-line .tokens::before,.project-section .rank-line .cost::before{content:none}
   .session-section table,.session-section tbody{display:block;min-width:0}
   .session-section thead{display:none}
-  .session-section tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:4px 12px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--faint)}
-  .session-section td{padding:10px 16px;border:0;font-size:.85rem;white-space:nowrap;min-width:0}
+  .session-section tr{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:12px 4px;border-bottom:1px solid var(--faint)}
+  .session-section tbody tr td{padding:0;border:0;background:transparent;font-size:.85rem;white-space:nowrap;min-width:0}
   .session-section td:nth-child(1){grid-column:1;grid-row:1}
-  .session-section td:nth-child(3){grid-column:2;grid-row:1;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--text)}
-  .session-section td:nth-child(6){grid-column:3;grid-row:1;text-align:right}
-  .session-section td:nth-child(7){grid-column:4;grid-row:1;text-align:right}
-  .session-section td:nth-child(2),.session-section td:nth-child(4),.session-section td:nth-child(5){color:var(--muted);font-size:.74rem}
-  .session-section td:nth-child(2){grid-column:2;grid-row:2}
-  .session-section td:nth-child(5){grid-column:3/5;grid-row:2;text-align:right}
-  .session-section td:nth-child(4){grid-column:2/5;grid-row:3;overflow:hidden;text-overflow:ellipsis}
+  .session-section td:nth-child(2){grid-column:2;grid-row:1/3;width:auto;max-width:none;white-space:normal}
+  .session-section td:nth-child(3){grid-column:3;grid-row:1;text-align:right;padding:2px 8px}
+  .session-section td:nth-child(4):not(:last-child){grid-column:2;grid-row:3;color:var(--muted);font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+  .session-section td:last-child{grid-column:3;grid-row:3;text-align:right}
+  .session-section .session-meta{white-space:normal;overflow-wrap:anywhere}
   .tools-section .tool-row{grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px 14px;align-items:baseline;padding:12px 4px}
   .tools-section .tool-row>.tool-head{grid-column:1/-1}
   .tools-section .tool-row>.pct{grid-column:2}

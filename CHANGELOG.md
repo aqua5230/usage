@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 - **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage, and dispatch quota bars share one scale across tools.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
+- **Top conversations show conversation names and weekly quota shares.** Dispatched Codex and Antigravity runs carry their parent Claude conversation's name with a dispatched tag, weekly quota usage appears above the table, and the quota column stays visible when changing dates.
+- **Duplicate report blocks are consolidated.** Token composition moves inside the collapsible calculation notes, "What you worked on" is removed, and streaks and active days are shown once.
 
 ### Fixed
 - **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.

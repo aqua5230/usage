@@ -24,6 +24,7 @@ from io import StringIO
 from pathlib import Path
 from typing import Any, Mapping, cast
 
+from analyzer.dispatch_ledger import quota_label
 from analyzer.reporter import (
     AgentReportRow,
     DailyTrendPoint,
@@ -938,7 +939,7 @@ def _cache_hit_rate(row: Mapping[str, Any]) -> float | None:
 
 
 def _render_composition_section(data: Mapping[str, Any], lang: str) -> str:
-    summary = data["summary"]
+    summary = data.get("summary", {})
     parts = [
         ("input", int(summary.get("input_tokens", 0))),
         ("output", int(summary.get("output_tokens", 0))),
@@ -1141,14 +1142,15 @@ def _render_missing_usage(data: Mapping[str, Any], lang: str) -> str:
 
 
 def _render_appendix(data: Mapping[str, Any], lang: str) -> str:
+    composition = _render_composition_section(data, lang).strip()
     pricing = _render_pricing_section(data, lang)
     missing = _render_missing_usage(data, lang)
-    if not pricing and not missing:
+    if not composition and not pricing and not missing:
         return ""
     return (
         '<details class="report-appendix">'
         f'<summary><span>[usage]&gt;</span> {_escape(_t(lang, "appendix_title"))}<span class="appendix-desc">{_escape(_t(lang, "appendix_desc"))}</span><i class="appendix-caret" aria-hidden="true">▸</i></summary>'
-        f"{pricing}{missing}"
+        f"{composition}{pricing}{missing}"
         "</details>"
     )
 
@@ -1196,13 +1198,30 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
         )
 
     days_unit = _escape(_t(lang, "contribution_days_unit"))
-    current_streak = f"{_escape(_fmt_int(int(contribution.get('current_streak', 0))))} {days_unit}"
-    longest_streak = f"{_escape(_fmt_int(int(contribution.get('longest_streak', 0))))} {days_unit}"
-    stats = [
-        (_t(lang, "contribution_current_streak"), current_streak),
-        (_t(lang, "contribution_longest_streak"), longest_streak),
-        (_t(lang, "contribution_busiest_day"), busiest_value),
-    ]
+    current_days = int(contribution.get("current_streak", 0))
+    longest_days = int(contribution.get("longest_streak", 0))
+    stats: list[tuple[str, str]] = []
+    if current_days < 7:
+        stats.append(
+            (
+                _t(lang, "contribution_current_streak"),
+                f"{_escape(_fmt_int(current_days))} {days_unit}",
+            )
+        )
+    if longest_days > current_days:
+        stats.append(
+            (
+                _t(lang, "contribution_longest_streak"),
+                f"{_escape(_fmt_int(longest_days))} {days_unit}",
+            )
+        )
+    stats.append(
+        (
+            _t(lang, "wrapped_active_days"),
+            _escape(_fmt_int(int(contribution.get("active_days", 0)))),
+        )
+    )
+    stats.append((_t(lang, "contribution_busiest_day"), busiest_value))
     stats_html = "".join(
         f'<div class="contribution-stat"><span>{_escape(label)}</span><b>{value}</b></div>'
         for label, value in stats
@@ -1253,26 +1272,6 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
-def _render_recent_titles_section(data: Mapping[str, Any], lang: str) -> str:
-    persona = data.get("persona")
-    if not isinstance(persona, Mapping):
-        return ""
-    raw_titles = persona.get("recent_titles", [])
-    if not isinstance(raw_titles, list):
-        return ""
-    titles = [title for title in raw_titles if isinstance(title, str) and title.strip()]
-    if not titles:
-        return ""
-    rows = "".join(
-        f'<div class="recent-title" data-mask>→ {_escape(title)}</div>' for title in titles
-    )
-    return _section(
-        _t(lang, "recent_titles_heading"),
-        f'<div class="recent-titles">{rows}</div>',
-        "recent-titles-section",
-    )
-
-
 def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
     wrapped = data.get("wrapped")
     if not isinstance(wrapped, dict):
@@ -1314,8 +1313,6 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
         "</div>"
         '<div class="wrapped-metrics">'
         f'<div class="wrapped-metric"><span>{_escape(_t(lang, "wrapped_total_cost", weeks=weeks))}</span><b>{_escape(_fmt_cost(float(wrapped.get("total_cost", 0.0))))}</b><small>{_escape(cost_note)}</small></div>'
-        f'<div class="wrapped-metric"><span>{_escape(_t(lang, "wrapped_active_days"))}</span><b>{_escape(_fmt_int(int(wrapped.get("active_days", 0))))}</b></div>'
-        f'<div class="wrapped-metric"><span>{_escape(_t(lang, "wrapped_longest_streak"))}</span><b>{_escape(_fmt_int(int(wrapped.get("longest_streak", 0))))} {_escape(_t(lang, "contribution_days_unit"))}</b></div>'
         f'<div class="wrapped-metric"><span>{_escape(_t(lang, "wrapped_top_model"))}</span><b>{_escape(top_model)}</b></div>'
         f'<div class="wrapped-metric"><span>{_escape(_t(lang, "wrapped_top_project"))}</span><b data-mask>{_escape(top_project)}</b></div>'
         "</div>"
@@ -1329,36 +1326,101 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
+def _session_has_quota(session: Mapping[str, Any]) -> bool:
+    pct = session.get("quota_pct")
+    return pct is not None and float(pct) > 0
+
+
+def _session_quota_text(session: Mapping[str, Any], lang: str) -> str:
+    if not _session_has_quota(session):
+        return "—"
+    pct_text = format_pct(float(session["quota_pct"]), lang)
+    name = str(session.get("quota_name") or "").strip()
+    return f"{pct_text} · {name}" if name else pct_text
+
+
+def _session_quota_used_line(data: Mapping[str, Any], lang: str) -> str:
+    ledger = data.get("dispatch_ledger")
+    if not isinstance(ledger, Mapping):
+        return ""
+    used_pct = ledger.get("used_pct")
+    if not isinstance(used_pct, Mapping):
+        return ""
+    items: list[str] = []
+    for key, raw_value in used_pct.items():
+        label = quota_label(str(key))
+        if label is None or raw_value is None or float(raw_value) <= 0:
+            continue
+        pct = format_percent(float(raw_value), 0)
+        if pct == "0%":
+            continue
+        items.append(f"{label} {pct}")
+    if not items:
+        return ""
+    separator = "、" if lang in {"zh-TW", "zh-CN", "ja"} else ", "
+    text = _t(lang, "session_quota_used", items=separator.join(items))
+    return f'<p class="session-quota">{_escape(text)}</p>'
+
+
 def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
     sessions = list(data.get("top_sessions", []))
     max_tokens = max((int(session["tokens"]) for session in sessions), default=0)
+    has_quota = any(_session_has_quota(session) for session in sessions)
     session_rows = []
     for idx, session in enumerate(sessions, 1):
         tokens = int(session["tokens"])
         share = tokens / max_tokens * 100 if max_tokens else 0.0
-        session_rows.append(f"""
-        <tr>
-          <td>#{idx}</td>
-          <td>{_escape(session["start_time"])}</td>
-          <td class="name">{_escape(_display_name(session["project"], lang))}</td>
-          <td>{_escape(_display_name(session["model"], lang))}</td>
-          <td>{_fmt_duration(float(session["duration_min"]))}</td>
-          <td class="tokens-cell">{_fmt_tokens(tokens)}\
-{render_share_bar(share, _model_share_color(session["model"]))}</td><td>{_escape(format_pct(session.get("weekly_quota_pct"), lang))}</td>
-          <td>{_fmt_cost(float(session["cost"]))}</td>
-        </tr>""")
-    session_body = (
-        f"""
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>{_escape(_t(lang, "rank"))}</th><th>{_escape(_t(lang, "start_time"))}</th><th>{_escape(_t(lang, "project"))}</th><th>{_escape(_t(lang, "model"))}</th><th>{_escape(_t(lang, "duration"))}</th><th>{_escape(_t(lang, "tokens"))}</th><th>{_escape(_t(lang, "quota_share"))}</th><th>{_escape(_t(lang, "cost"))}</th></tr></thead>
-            <tbody>{"".join(session_rows)}</tbody>
-          </table>
-        </div>
-        """
+        title = str(session.get("title") or "").strip()
+        project_name = _display_name(session.get("project"), lang)
+        model_name = _display_name(session.get("model"), lang)
+        meta_tail = (
+            f"{_escape(model_name)} · {_escape(session['start_time'])} · "
+            f"{_fmt_duration(float(session['duration_min']))}"
+        )
+        if title:
+            title_html = (
+                f'<strong class="session-title" data-mask '
+                f'title="{html.escape(title, quote=True)}">{_escape(title)}</strong>'
+            )
+            meta_html = (
+                f'<span class="session-meta">'
+                f'<span class="name">{_escape(project_name)}</span> · {meta_tail}</span>'
+            )
+        else:
+            title_html = (
+                f'<strong class="session-title">'
+                f'<span class="name">{_escape(project_name)}</span></strong>'
+            )
+            meta_html = f'<span class="session-meta">{meta_tail}</span>'
+        tag_html = (
+            f'<small class="session-tag">{_escape(_t(lang, "session_dispatched"))}</small>'
+            if session.get("dispatched")
+            else ""
+        )
+        quota_cell = f"<td>{_escape(_session_quota_text(session, lang))}</td>" if has_quota else ""
+        session_rows.append(
+            "<tr>"
+            f"<td>#{idx}</td>"
+            f'<td class="session-main">{title_html}{tag_html}{meta_html}</td>'
+            f'<td class="tokens-cell">{_fmt_tokens(tokens)}'
+            f"{render_share_bar(share, _model_share_color(session['model']))}</td>"
+            f"{quota_cell}"
+            f"<td>{_fmt_cost(float(session['cost']))}</td>"
+            "</tr>"
+        )
+    quota_th = f"<th>{_escape(_t(lang, 'quota_share'))}</th>" if has_quota else ""
+    table_html = (
+        f'<div class="table-wrap"><table>'
+        f"<thead><tr><th>{_escape(_t(lang, 'rank'))}</th>"
+        f"<th>{_escape(_t(lang, 'conversation'))}</th>"
+        f"<th>{_escape(_t(lang, 'tokens'))}</th>"
+        f"{quota_th}"
+        f"<th>{_escape(_t(lang, 'cost'))}</th></tr></thead>"
+        f"<tbody>{''.join(session_rows)}</tbody></table></div>"
         if session_rows
         else _empty_line(_t(lang, "empty_sessions"))
     )
+    session_body = _session_quota_used_line(data, lang) + table_html
     return _data_section(
         data,
         lang,
@@ -1456,22 +1518,22 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                 "trendPartialWeek": _t(lang, "trend_partial_week", days="{days}"),
                 "trendIncompleteWeek": _t(lang, "trend_incomplete_week"),
                 "compositionOutput": _t(lang, "composition_output"),
-                "duration": _t(lang, "duration"),
+                "conversation": _t(lang, "conversation"),
                 "dailyChartTitle": _t(lang, "daily_chart_title"),
                 "dailyChartModeTokens": _t(lang, "daily_chart_mode_tokens"),
                 "dailyChartModeCost": _t(lang, "daily_chart_mode_cost"),
                 "dailyChartTotal": _t(lang, "daily_chart_total"),
                 "emptyDaily": _t(lang, "empty_daily"),
                 "emptySessions": _t(lang, "empty_sessions"),
-                "model": _t(lang, "model"),
-                "project": _t(lang, "project"),
                 "pricingAllPriced": _t(lang, "pricing_all_priced"),
                 "pricingHint": _t(lang, "pricing_hint"),
                 "pricingModelSeparator": "、" if lang.startswith("zh") else ", ",
                 "pricingPriced": _t(lang, "pricing_priced"),
                 "pricingUnpriced": _t(lang, "pricing_unpriced"),
+                "quotaApprox": _t(lang, "quota_approx", value="{value}"),
+                "quotaShare": _t(lang, "quota_share"),
                 "rank": _t(lang, "rank"),
-                "startTime": _t(lang, "start_time"),
+                "sessionDispatched": _t(lang, "session_dispatched"),
                 "trendCompareDown": _t(lang, "trend_compare_down", week="{week}", pct="{pct}"),
                 "trendCompareFirst": _t(lang, "trend_compare_first"),
                 "trendCompareFlat": _t(lang, "trend_compare_flat", week="{week}"),
@@ -1602,7 +1664,6 @@ def generate_html(
             f"{insight_surface.rstrip()}\n"
             f"  {_render_trend_section(report_data, lang, date_to)}\n"
             f"  {_render_tools_section(report_data, lang)}\n"
-            f"  {_render_composition_section(report_data, lang).strip()}\n"
             f"  {_render_project_section(report_data, lang)}\n"
             f"  {_render_session_section(report_data, lang)}\n"
             f"  {_render_appendix(report_data, lang)}\n"
@@ -1610,7 +1671,7 @@ def generate_html(
         fixed_sections = (
             f"  {_render_contribution_section(report_data, lang)}\n"
             f"{('  ' + ledger_section + chr(10)) if ledger_section else ''}"
-            f"  {_render_persona_section(report_data, lang)}{_render_recent_titles_section(report_data, lang)}\n"
+            f"  {_render_persona_section(report_data, lang)}\n"
             f"  {_render_wrapped_section(report_data, lang)}\n"
         )
     elif report_data.get("claude_missing_dates"):

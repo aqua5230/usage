@@ -5,6 +5,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -52,8 +53,14 @@ class Element {
   }
   append(...nodes) {
     nodes.forEach((node) => {
-      node.parentNode = this;
-      this.children.push(node);
+      if (typeof node === 'string') {
+        const textNode = new Element('#text', '', node);
+        textNode.parentNode = this;
+        this.children.push(textNode);
+      } else {
+        node.parentNode = this;
+        this.children.push(node);
+      }
     });
   }
   replaceChildren(...nodes) {
@@ -285,10 +292,13 @@ function makeEnvironment(
     duration: 'Duration',
     emptyDaily: 'No daily usage in this period',
     emptySessions: 'No sessions to list in this period',
+    conversation: 'Conversation',
+    sessionDispatched: 'dispatched',
+    quotaShare: 'Approx. weekly quota',
+    quotaApprox: 'about {value}%',
     model: 'Model',
     project: 'Project',
     rank: 'Rank',
-    startTime: 'Start time',
     trendCompareDown: 'Usage in the week of {week} was down {pct}% from the previous week.',
     trendPartialWeek: 'only {days} days',
     trendIncompleteWeek: 'Incomplete week',
@@ -686,14 +696,17 @@ assert.deepEqual(
 const crossSessionRows = filterEnv.sessionSection.querySelectorAll('tr').slice(1);
 assert.equal(crossSessionRows.length, 1);
 assert.equal(crossSessionRows[0].children[0].textContent, '#1');
-assert.equal(crossSessionRows[0].children[1].textContent, '2025-12-29 11:00');
-assert.equal(crossSessionRows[0].children[2].className, 'name');
-assert.equal(crossSessionRows[0].children[2].textContent, 'secret-client');
-assert.equal(crossSessionRows[0].children[3].className, '');
-assert.equal(crossSessionRows[0].children[3].textContent, 'claude-test');
-assert.equal(crossSessionRows[0].children[4].textContent, '30m');
-assert.equal(crossSessionRows[0].children[5].textContent, '100');
-assert.equal(crossSessionRows[0].children[6].textContent, '$1.25');
+assert.equal(crossSessionRows[0].children[1].className, 'session-main');
+assert.equal(
+  crossSessionRows[0].children[1].querySelector('.session-title').querySelector('.name').textContent,
+  'secret-client'
+);
+assert.equal(
+  crossSessionRows[0].children[1].querySelector('.session-meta').textContent,
+  'claude-test · 2025-12-29 11:00 · 30m'
+);
+assert.equal(crossSessionRows[0].children[2].textContent, '100');
+assert.equal(crossSessionRows[0].children[3].textContent, '$1.25');
 const maskedCsv = window.usageReportFilter.buildCsv(true);
 assert.equal(maskedCsv.includes('secret-client'), false);
 assert.equal(maskedCsv.includes('Project 1'), true);
@@ -728,9 +741,14 @@ assert.equal(trendRows()[0].querySelector('.delta').textContent, 'in progress');
 assert.equal(filterEnv.compositionSection.hidden, false);
 const oneDaySessions = filterEnv.sessionSection.querySelectorAll('tr').slice(1);
 assert.equal(oneDaySessions.length, 1);
-assert.equal(oneDaySessions[0].children[2].textContent, 'beta');
-assert.equal(oneDaySessions[0].children[3].className, '');
-assert.equal(oneDaySessions[0].children[4].textContent, '5m');
+assert.equal(oneDaySessions[0].children[1].className, 'session-main');
+assert.equal(oneDaySessions[0].children[1].querySelector('.session-title').textContent, 'beta');
+assert.equal(
+  oneDaySessions[0].children[1].querySelector('.session-meta').textContent,
+  'gpt-test · 2026-01-05 09:00 · 5m'
+);
+assert.equal(oneDaySessions[0].children[2].textContent, '400');
+assert.equal(oneDaySessions[0].children[3].textContent, '$9.00');
 
 // Full range: cost ranking (not tokens), in-progress last week, masked CSV still clean.
 applyFilter('2025-12-28', '2026-01-05');
@@ -750,10 +768,13 @@ assert.equal(
   '→ Fewer than two complete weeks to compare.'
 );
 const ranked = filterEnv.sessionSection.querySelectorAll('tr').slice(1);
-assert.deepEqual(ranked.map((row) => row.children[5].textContent), ['400', '100', '50']);
-assert.deepEqual(ranked.map((row) => row.children[6].textContent), ['$9.00', '$1.25', '$8.00']);
-assert.equal(ranked[0].children[2].className, 'name');
-assert.equal(ranked[0].children[3].className, '');
+assert.deepEqual(ranked.map((row) => row.children[2].textContent), ['400', '100', '50']);
+assert.deepEqual(ranked.map((row) => row.children[3].textContent), ['$9.00', '$1.25', '$8.00']);
+assert.equal(ranked[0].children[1].className, 'session-main');
+assert.equal(
+  ranked[0].children[1].querySelector('.session-title').querySelector('.name').textContent,
+  'beta'
+);
 assert.equal(window.usageReportFilter.buildCsv(true).includes('secret-client'), false);
 assert.equal(window.usageReportFilter.buildCsv(true).includes('Project 1'), true);
 const fullDump = JSON.stringify({
@@ -1459,7 +1480,7 @@ def test_bounded_period_preserves_python_comparison_across_languages_and_resets_
         "_load_year_data_cached",
         lambda *_args, **_kwargs: {"contribution": {}, "wrapped": {}},
     )
-    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda *_args: None)
+    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda *_args: (None, {}))
     monkeypatch.setattr(reporter, "is_model_priced", lambda *_args: True)
     monkeypatch.setattr(usage_snapshot, "record_entries", lambda *_args, **_kwargs: {})
     monkeypatch.setattr(
@@ -1808,5 +1829,154 @@ run(all);
 assert.equal(all.fromInput.value, '2026-12-18');
 """
     path = tmp_path / "first-day.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+@pytest.mark.parametrize("lang", ["zh-TW", "en", "zh-CN", "ja", "ko"])
+def test_session_table_matches_python_verbatim_across_languages(tmp_path: Path, lang: str) -> None:
+    import re
+
+    from ui import html_report
+
+    cube: dict[str, Any] = {
+        "dates": ["2026-12-20", "2026-12-22"],
+        "agents": [
+            {"id": "claude-code", "name": "Claude Code"},
+            {"id": "codex", "name": "Codex"},
+        ],
+        "models": [
+            {"name": "gpt-5-codex", "cost_known": True},
+            {"name": "claude-sonnet-4", "cost_known": True},
+        ],
+        "projects": ["proj-a", "proj-b"],
+        "rows": [
+            [0, 0, 1, 0, 100, 50, 0, 0, 1.0, 1],
+            [1, 1, 0, 1, 300, 100, 0, 0, 2.0, 1],
+        ],
+    }
+    session_rows: list[dict[str, Any]] = [
+        {
+            "date_idx": 1,
+            "project_idx": 0,
+            "model_idx": 0,
+            "start_time": "2026-12-22 10:29",
+            "duration_min": 266.0,
+            "tokens": 5000,
+            "cost": 3.25,
+            "title": 'Fix <table> & "quotes"',
+            "dispatched": True,
+            "quota_pct": 0.95,
+            "quota_name": "Codex",
+        },
+        {
+            "date_idx": 1,
+            "project_idx": 1,
+            "model_idx": 1,
+            "start_time": "2026-12-22 08:00",
+            "duration_min": 45.0,
+            "tokens": 2000,
+            "cost": 1.1,
+            "quota_pct": 0.05,
+            "quota_name": "Claude",
+        },
+        {
+            "date_idx": 0,
+            "project_idx": 0,
+            "model_idx": 1,
+            "start_time": "2026-12-20 09:00",
+            "duration_min": 15.0,
+            "tokens": 1000,
+            "cost": 0.5,
+            "title": "No quota row",
+        },
+    ]
+    top_sessions = [
+        {
+            "start_time": row["start_time"],
+            "project": cube["projects"][row["project_idx"]],
+            "model": cube["models"][row["model_idx"]]["name"],
+            "duration_min": row["duration_min"],
+            "tokens": row["tokens"],
+            "cost": row["cost"],
+            **{k: row[k] for k in ("title", "dispatched", "quota_pct", "quota_name") if k in row},
+        }
+        for row in session_rows
+    ]
+    py_html = html_report._render_session_section(
+        {
+            "top_sessions": top_sessions,
+            "dispatch_ledger": {"used_pct": {"claude-code": 50.0, "codex": 49.4}},
+        },
+        lang,
+    )
+    py_table = re.search(r'<div class="table-wrap">.*?</div>', py_html, re.S)
+    assert py_table
+    py_no_quota_html = html_report._render_session_section(
+        {"top_sessions": [top_sessions[2]]}, lang
+    )
+    py_no_quota_table = re.search(r'<div class="table-wrap">.*?</div>', py_no_quota_html, re.S)
+    assert py_no_quota_table
+    assert html_report._t(lang, "quota_share") not in py_no_quota_table.group(0)
+
+    config = json.loads(html_report._share_config_json(lang, interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+function escHtml(s) {{
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}}
+function serialize(node) {{
+  if (node.tagName === '#text') return escHtml(node._text);
+  const attrs = [];
+  if (node.className) attrs.push(`class="${{escHtml(node.className)}}"`);
+  for (const [k, v] of Object.entries(node.attributes)) {{
+    if (k === 'class') continue;
+    const isFlag = v === '' && (k === 'data-mask' || k === 'aria-hidden');
+    attrs.push(isFlag ? k : `${{k}}="${{escHtml(v)}}"`);
+  }}
+  const styleEntries = Object.entries(node.style || {{}}).map(([k, v]) => `${{k}}:${{v}}`);
+  if (styleEntries.length) attrs.push(`style="${{escHtml(styleEntries.join(';'))}}"`);
+  const attrStr = attrs.length ? ' ' + attrs.join(' ') : '';
+  const inner = escHtml(node._text || '') + node.children.map(serialize).join('');
+  return `<${{node.tagName}}${{attrStr}}>${{inner}}</${{node.tagName}}>`;
+}}
+const env = makeEnvironment({json.dumps(cube)}, {{}}, false, {json.dumps(session_rows)}, true);
+const quotaLine = new Element('p', 'session-quota', 'kept');
+const tableWrap = env.sessionSection.querySelector('.table-wrap');
+env.sessionSection.insertBefore(quotaLine, tableWrap);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+assert.equal(
+  serialize(env.sessionSection.querySelector('.table-wrap')),
+  {json.dumps(py_table.group(0))}
+);
+assert.ok(env.sessionSection.querySelector('.session-quota'));
+// Filter to 2026-12-20 where only the no-quota row exists: quota column must disappear.
+window.usageReportFilter.applyBounds({{from: '2026-12-20', to: '2026-12-20'}});
+assert.equal(
+  serialize(env.sessionSection.querySelector('.table-wrap')),
+  {json.dumps(py_no_quota_table.group(0))}
+);
+assert.ok(env.sessionSection.querySelector('.session-quota'));
+// Empty date range still keeps .session-quota.
+window.usageReportFilter.applyBounds({{from: '2026-12-21', to: '2026-12-21'}});
+assert.ok(env.sessionSection.querySelector('.empty'));
+assert.ok(env.sessionSection.querySelector('.session-quota'));
+// Composition inside .report-appendix updates on date filter change.
+const comp = env.appendix.querySelector('.composition-section');
+assert.equal(comp.hidden, true);
+window.usageReportFilter.applyBounds({{from: '2026-12-20', to: '2026-12-22'}});
+assert.equal(comp.hidden, false);
+assert.equal(comp.querySelectorAll('.composition-item').length, 2);
+"""
+    path = tmp_path / f"session-parity-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
     subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)

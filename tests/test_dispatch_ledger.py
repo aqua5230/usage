@@ -336,12 +336,13 @@ def test_top_session_renders_weekly_quota_after_tokens() -> None:
         "model": "gpt-test",
         "duration_min": 1,
         "tokens": 100,
-        "weekly_quota_pct": 0.4,
+        "quota_pct": 0.4,
+        "quota_name": "Codex",
         "cost": 0.01,
     }
     rendered = html_report._render_session_section({"top_sessions": [row]}, "zh-TW")
     assert rendered.index("約佔週額度") < rendered.index("API 等值")
-    assert rendered.index("100") < rendered.index("約 0.4%") < rendered.index("$0.0100")
+    assert rendered.index("100") < rendered.index("約 0.4% · Codex") < rendered.index("$0.0100")
 
 
 def test_no_dispatch_omits_entire_html_section(paths: tuple[Path, Path, Path]) -> None:

@@ -803,7 +803,7 @@ REPORT_FILTER_JS = r"""(() => {
     const prompt = section.querySelector('.prompt');
     const rule = section.querySelector('.rule');
     Array.from(section.children).forEach((child) => {
-      if (child !== prompt && child !== rule && !child.classList.contains('report-subtitle') && !child.classList.contains('report-source') && !child.classList.contains('report-pricing')) child.remove();
+      if (child !== prompt && child !== rule && !child.classList.contains('report-subtitle') && !child.classList.contains('report-source') && !child.classList.contains('report-pricing') && !child.classList.contains('session-quota')) child.remove();
     });
     const footer = section.querySelector('.report-source');
     nodes.forEach((node) => section.insertBefore(node, footer));
@@ -1089,6 +1089,25 @@ REPORT_FILTER_JS = r"""(() => {
     return cell;
   }
 
+  function formatQuotaPct(value) {
+    if (value === null || value === undefined || !(Number(value) > 0)) return '—';
+    const numeric = Number(value);
+    if (numeric > 0 && numeric < 0.1) return '<0.1%';
+    const number = formatPercent(numeric, numeric < 0.95 ? 1 : 0).slice(0, -1);
+    return String(shareConfig.quotaApprox || '').replace('{value}', number);
+  }
+
+  function sessionHasQuota(session) {
+    return session.quota_pct !== null && session.quota_pct !== undefined && Number(session.quota_pct) > 0;
+  }
+
+  function sessionQuotaText(session) {
+    if (!sessionHasQuota(session)) return '—';
+    const pctText = formatQuotaPct(session.quota_pct);
+    const name = String(session.quota_name || '').trim();
+    return name ? `${pctText} · ${name}` : pctText;
+  }
+
   function rebuildSessions(summary) {
     const section = document.querySelector('.session-section');
     if (!section) return;
@@ -1107,15 +1126,16 @@ REPORT_FILTER_JS = r"""(() => {
       return;
     }
     const maxTokens = matched.reduce((max, session) => Math.max(max, Number(session.tokens) || 0), 0);
+    const hasQuota = matched.some(sessionHasQuota);
     const wrap = document.createElement('div');
     wrap.className = 'table-wrap';
     const table = document.createElement('table');
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
-    [
-      shareConfig.rank, shareConfig.startTime, shareConfig.project, shareConfig.model,
-      shareConfig.duration, shareConfig.tokens, shareConfig.cost,
-    ].forEach((label) => {
+    const headers = [shareConfig.rank, shareConfig.conversation, shareConfig.tokens];
+    if (hasQuota) headers.push(shareConfig.quotaShare);
+    headers.push(shareConfig.cost);
+    headers.forEach((label) => {
       const cell = document.createElement('th');
       cell.textContent = label;
       headerRow.append(cell);
@@ -1124,18 +1144,47 @@ REPORT_FILTER_JS = r"""(() => {
     const tbody = document.createElement('tbody');
     matched.forEach((session, index) => {
       const row = document.createElement('tr');
-      const project = cube.projects[Number(session.project_idx)];
+      const project = displayName(cube.projects[Number(session.project_idx)]);
       const model = cube.models[Number(session.model_idx)];
       const modelName = displayName(model ? model.name : '');
       const tokens = Number(session.tokens) || 0;
+      const title = String(session.title || '').trim();
       appendCell(row, `#${index + 1}`);
-      appendCell(row, String(session.start_time || ''));
-      appendCell(row, displayName(project), 'name');
-      appendCell(row, modelName);
-      appendCell(row, formatDuration(session.duration_min));
+      const mainCell = document.createElement('td');
+      mainCell.className = 'session-main';
+      const titleEl = document.createElement('strong');
+      titleEl.className = 'session-title';
+      const metaEl = document.createElement('span');
+      metaEl.className = 'session-meta';
+      const metaTail = `${modelName} · ${String(session.start_time || '')} · ${formatDuration(session.duration_min)}`;
+      if (title) {
+        titleEl.setAttribute('data-mask', '');
+        titleEl.setAttribute('title', title);
+        titleEl.textContent = title;
+        const projSpan = document.createElement('span');
+        projSpan.className = 'name';
+        projSpan.textContent = project;
+        metaEl.append(projSpan, ` · ${metaTail}`);
+      } else {
+        const projSpan = document.createElement('span');
+        projSpan.className = 'name';
+        projSpan.textContent = project;
+        titleEl.append(projSpan);
+        metaEl.textContent = metaTail;
+      }
+      mainCell.append(titleEl);
+      if (session.dispatched) {
+        const tag = document.createElement('small');
+        tag.className = 'session-tag';
+        tag.textContent = shareConfig.sessionDispatched;
+        mainCell.append(tag);
+      }
+      mainCell.append(metaEl);
+      row.append(mainCell);
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
       appendShareBar(tokenCell, share, modelColor(modelName));
+      if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
     });

@@ -21,7 +21,7 @@ from adapters.types import AgentInfo, RateLimits, SessionStats, UsageEntry
 from analyzer import reporter
 from loaders import agy_quota_probe, codex_loader, grok_quota_probe
 from quota import status_payload
-from ui import html_report, tables
+from ui import tables
 from usage_common import i18n
 
 usage_cli: Any = import_module("usage_app.cli")
@@ -108,33 +108,10 @@ def test_load_session_titles_returns_none_on_error(
     assert usage_cli._load_session_titles() is None
 
 
-def test_recent_titles_section_tolerates_missing_key() -> None:
-    assert (
-        html_report._render_recent_titles_section(
-            {"persona": {"hour_histogram": []}},
-            "en",
-        )
-        == ""
-    )
-
-
 def test_dashboard_and_reporter_agree_on_agent_loaders() -> None:
     """鎖住 dashboard 與 report 的 loader map 必須同步；兩份 map 曾只同步一半，
     導致 dashboard 的 Antigravity 分頁顯示 No data，但 report 指令仍有資料。"""
     assert set(usage_cli.AGENT_LOADERS) == set(reporter.AGENT_LOADERS)
-
-
-def test_recent_titles_section_masks_and_escapes_each_title() -> None:
-    rendered = html_report._render_recent_titles_section(
-        {"persona": {"recent_titles": ["Fix <table>", "Review & ship"]}},
-        "en",
-    )
-
-    assert "What you worked on" in rendered
-    assert rendered.count('class="recent-title" data-mask') == 2
-    assert "Fix &lt;table&gt;" in rendered
-    assert "Review &amp; ship" in rendered
-    assert "Fix <table>" not in rendered
 
 
 def test_recent_sessions_shows_topic_and_blank_fallback(
@@ -177,21 +154,19 @@ def test_recent_sessions_hides_topic_in_compact_mode(
 
 
 @pytest.mark.parametrize(
-    ("lang", "heading", "column"),
+    ("lang", "column"),
     [
-        ("zh-TW", "最近在做什麼", "在做什麼"),
-        ("zh-CN", "最近在做什么", "在做什么"),
-        ("en", "What you worked on", "Topic"),
-        ("ja", "最近の作業", "作業内容"),
-        ("ko", "최근 작업", "작업 내용"),
+        ("zh-TW", "在做什麼"),
+        ("zh-CN", "在做什么"),
+        ("en", "Topic"),
+        ("ja", "作業内容"),
+        ("ko", "작업 내용"),
     ],
 )
 def test_session_title_translations(
     lang: str,
-    heading: str,
     column: str,
 ) -> None:
-    assert i18n._t(lang, "report_recent_titles_heading") == heading
     assert i18n._t(lang, "col_session_title") == column
 
 

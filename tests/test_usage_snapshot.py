@@ -348,7 +348,7 @@ def _sandbox_report_write(
             },
         },
     )
-    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: None)
+    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda _period: (None, {}))
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
     yield
 
