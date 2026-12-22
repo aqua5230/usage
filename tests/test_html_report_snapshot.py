@@ -943,7 +943,7 @@ def test_trend_ascii_shows_delta_when_final_week_ends_on_sunday() -> None:
 
     html = html_report._trend_ascii(daily, "en", date(2026, 9, 6))
 
-    assert '<span class="delta down">↘ -98%</span>' in html
+    assert '<span class="delta down">↘ -99%</span>' in html
 
 
 def test_trend_summary_excludes_an_unfinished_final_week() -> None:
@@ -1013,7 +1013,7 @@ def test_rank_line_gauge_boundaries() -> None:
 
 def test_projects_include_remainder_share_and_cost_without_mutating_input() -> None:
     data: dict[str, Any] = {
-        "summary": {"total_tokens": 100, "total_cost": 4.0},
+        "summary": {"total_tokens": 100, "cost_usd": 4.0},
         "by_project": [{"project": "alpha", "tokens": 75, "cost": 3.0, "pct": 75}],
     }
     rendered = html_report._render_project_section(data, "en")
@@ -1128,7 +1128,7 @@ def test_build_csv_data_recovers_tenth_project_and_appends_unattributed() -> Non
     data: dict[str, Any] = {
         "date_from": "2026-08-01",
         "date_to": "2026-08-02",
-        "summary": {"total_tokens": 1750, "total_cost": 10.0},
+        "summary": {"total_tokens": 1750, "cost_usd": 10.0},
         "by_project": [
             {
                 "project": "unknown",

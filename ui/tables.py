@@ -12,6 +12,7 @@ from typing import Any, Protocol
 
 from rich import box
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
@@ -467,10 +468,10 @@ def _render_recent_sessions(
         ]
         if multi_agent:
             row.append(AGENT_SHORT.get(s.agent_id, s.agent_id))
-        row.append(_project_short(s.project))
+        row.append(Text(_project_short(s.project)))
         if mode != "compact":
-            row.append((session_titles or {}).get(s.session_id, ""))
-            row.append(_model_short(s.model))
+            row.append(escape((session_titles or {}).get(s.session_id, "")))
+            row.append(Text(_model_short(s.model)))
         row += [
             _fmt_tokens(s.input_tokens),
             _fmt_tokens(s.output_tokens),
@@ -755,7 +756,7 @@ def _render_model_breakdown(stats: list[MonthlyStats]) -> None:
             bar_style = _S.dim
 
         table.add_row(
-            _model_short(model),
+            Text(_model_short(model)),
             _fmt_tokens(tokens),
             f"{pct:.1f}%",
             Text(bar_text, style=bar_style),
@@ -811,9 +812,9 @@ def render_sessions(stats: list[SessionStats], limit: int = 20) -> None:
         ]
         if multi_agent:
             row.append(AGENT_SHORT.get(s.agent_id, s.agent_id))
-        row.append(_project_short(s.project))
+        row.append(Text(_project_short(s.project)))
         if mode != "compact":
-            row += [_model_short(s.model), _fmt_duration(s.duration_minutes)]
+            row += [Text(_model_short(s.model)), _fmt_duration(s.duration_minutes)]
         if mode == "wide":
             row += [_fmt_tokens(s.input_tokens), _fmt_tokens(s.output_tokens)]
         row += [

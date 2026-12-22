@@ -83,7 +83,7 @@ def test_unattributed_rankings_match_python_after_date_changes(
             "cube": cube,
             "summary": {
                 "total_tokens": sum(sum(r[4:8]) for r in matching),
-                "total_cost": sum(r[8] for r in matching),
+                "cost_usd": sum(r[8] for r in matching),
             },
             "by_project": [
                 {"project": p, "tokens": sum(sum(r[4:8]) for r in matching if r[3] == i)}
@@ -351,7 +351,7 @@ def test_js_rebuild_matches_python_chart_class_structure(tmp_path: Path) -> None
     projects = ChartTree(
         html_report._render_project_section(
             {
-                "summary": {"total_tokens": tokens, "total_cost": 19},
+                "summary": {"total_tokens": tokens, "cost_usd": 19},
                 "by_project": [{"project": "private-project", "tokens": tokens, "cost": 19}],
             },
             "en",
@@ -437,7 +437,7 @@ def test_live_unknown_project_uses_unknown_label_while_ledger_unknown_stays_lega
     data: dict[str, Any] = {
         "date_from": "2026-08-01",
         "date_to": "2026-11-16",
-        "summary": {"total_tokens": 800, "total_cost": 0.03},
+        "summary": {"total_tokens": 800, "cost_usd": 0.03},
         "by_project": [
             {
                 "project": "unknown",
@@ -504,7 +504,7 @@ def test_recovered_live_unknown_stays_out_of_ledger_totals() -> None:
     data: dict[str, Any] = {
         "date_from": "2026-08-01",
         "date_to": "2026-11-16",
-        "summary": {"total_tokens": 10050, "total_cost": 10.5},
+        "summary": {"total_tokens": 10050, "cost_usd": 10.5},
         "by_project": [
             {"project": f"p{i:02d}", "tokens": 1010 - i * 10, "cost": 1.0, "cost_known": True}
             for i in range(1, 11)
@@ -526,3 +526,86 @@ def test_recovered_live_unknown_stays_out_of_ledger_totals() -> None:
     }
     legacy = [row for row in project_chart_rows(data) if row.get("is_unattributed")]
     assert [row["tokens"] for row in legacy] == [300]
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+@pytest.mark.parametrize(
+    ("extra_rows", "expected_tokens", "expected_cost"),
+    [
+        # 11 priced projects ($1 each): Other projects is 100 tokens, $1.00.
+        ([(10, 0, 100, 1.0)], "100", "$1.00"),
+        # 10 priced + 1 unpriced project: Other projects has unknown cost ("—").
+        ([(10, 1, 100, 0.0)], "100", "—"),
+        # 10 priced + 1 unpriced + 1 priced ($1): aggregate cost is known ($1.00).
+        ([(10, 1, 40, 0.0), (11, 0, 60, 1.0)], "100", "$1.00"),
+    ],
+)
+def test_other_projects_cost_and_known_match_python_and_js(
+    tmp_path: Path,
+    extra_rows: list[tuple[int, int, int, float]],
+    expected_tokens: str,
+    expected_cost: str,
+) -> None:
+    project_count = 10 + len(extra_rows)
+    rows: list[list[Any]] = [[0, 0, 0, i, 200 - i, 0, 0, 0, 1.0, 1] for i in range(10)]
+    rows.extend(
+        [0, 0, model_idx, proj_idx, tokens, 0, 0, 0, cost, 1]
+        for proj_idx, model_idx, tokens, cost in extra_rows
+    )
+    cube: dict[str, Any] = {
+        "dates": ["2026-08-01"],
+        "agents": [{"id": "codex", "name": "Codex"}],
+        "models": [
+            {"name": "priced-model", "cost_known": True},
+            {"name": "unpriced-model", "cost_known": False},
+        ],
+        "projects": [f"project-{i:02d}" for i in range(project_count)],
+        "rows": rows,
+    }
+    by_project = [
+        {
+            "project": f"project-{i:02d}",
+            "tokens": 200 - i,
+            "cost": 1.0,
+            "cost_known": True,
+            "pct": 0.0,
+        }
+        for i in range(10)
+    ]
+    data: dict[str, Any] = {
+        "date_from": "2026-08-01",
+        "date_to": "2026-08-01",
+        "summary": {
+            "total_tokens": sum(sum(r[4:8]) for r in rows),
+            "cost_usd": sum(float(r[8]) for r in rows),
+        },
+        "by_project": by_project,
+        "cube": cube,
+    }
+    rendered = html_report._render_project_section(data, "en")
+    py_names = Texts(rendered, "name").values
+    py_tokens = Texts(rendered, "tokens").values
+    py_costs = Texts(rendered, "cost").values
+    assert py_names[-1] == "Other projects"
+    assert py_tokens[-1] == expected_tokens
+    assert py_costs[-1] == expected_cost
+
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"\nconst env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);\n"
+    script += f"Object.assign(shareConfig, {json.dumps(config)});\nrun(env);\n"
+    script += (
+        "const other = env.projectList.children.find("
+        "(row) => row.dataset.projectOther === 'true');\n"
+        "assert.ok(other);\n"
+        "assert.equal(other.querySelector('.tokens').textContent, "
+        f"{json.dumps(expected_tokens)});\n"
+        "assert.equal(other.querySelector('.cost').textContent, "
+        f"{json.dumps(expected_cost)});\n"
+    )
+    path = tmp_path / "other-projects.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)

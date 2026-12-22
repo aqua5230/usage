@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime, tzinfo
 from io import StringIO
 from types import SimpleNamespace
-from typing import Self
+from typing import Literal, Self
 
 import pytest
 from rich.console import Console
@@ -280,3 +280,48 @@ def test_helium_model_normalizes_and_has_short_name(raw: str) -> None:
     model = agy._normalize_model(raw)
     assert model == "gemini-4-helium"
     assert tables._model_short(model) == "Helium 4"
+
+
+@pytest.mark.parametrize("color_system", [None, "truecolor"])
+def test_user_data_brackets_render_literally_in_tables(
+    monkeypatch: pytest.MonkeyPatch, color_system: Literal["truecolor"] | None
+) -> None:
+    session = SessionStats(
+        session_id="bracket-session",
+        project="demo[lab]",
+        model="m[red]x",
+        start_time=datetime(2026, 12, 22, 12, tzinfo=UTC),
+        end_time=datetime(2026, 12, 22, 12, tzinfo=UTC),
+        duration_minutes=0,
+        total_tokens=100,
+        cost_usd=1.0,
+        message_count=1,
+    )
+    title = "fix[bold]bug"
+
+    out_sessions = StringIO()
+    monkeypatch.setattr(
+        tables, "console", Console(file=out_sessions, width=110, color_system=color_system)
+    )
+    tables.render_sessions([session])
+    text_sessions = out_sessions.getvalue()
+    assert "demo[lab]" in text_sessions
+    assert "m[red]x" in text_sessions
+
+    out_recent = StringIO()
+    monkeypatch.setattr(
+        tables, "console", Console(file=out_recent, width=110, color_system=color_system)
+    )
+    tables._render_recent_sessions([session], session_titles={"bracket-session": title})
+    text_recent = out_recent.getvalue()
+    assert "demo[lab]" in text_recent
+    assert title in text_recent
+    assert "m[red]x" in text_recent
+
+    out_models = StringIO()
+    monkeypatch.setattr(
+        tables, "console", Console(file=out_models, width=110, color_system=color_system)
+    )
+    tables._render_model_breakdown([MonthlyStats("2026-12", models={"m[red]x": 100})])
+    text_models = out_models.getvalue()
+    assert "m[red]x" in text_models

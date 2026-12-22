@@ -129,6 +129,40 @@ def project_chart_rows(data: Mapping[str, Any]) -> list[dict[str, Any]]:
     return ranked
 
 
+def other_projects_cost_known(
+    data: Mapping[str, Any], displayed: Sequence[Mapping[str, Any]]
+) -> bool:
+    """Return whether remainder projects include any priced model in range."""
+    cube = data.get("cube")
+    if not isinstance(cube, Mapping) or not cube.get("rows"):
+        return True
+    cube_projects = cube.get("projects", [])
+    cube_models = cube.get("models", [])
+    shown = {str(project["project"]) for project in displayed if not project.get("is_other")}
+    groups: dict[str, tuple[int, float, bool]] = {}
+    for row in cube.get("rows", []):
+        if not _row_in_range(cube, row, data) or _row_is_ledger_unattributed(cube, row):
+            continue
+        proj_idx = int(row[3])
+        if not 0 <= proj_idx < len(cube_projects):
+            continue
+        name = str(cube_projects[proj_idx])
+        if name in shown:
+            continue
+        model_idx = int(row[2])
+        row_known = 0 <= model_idx < len(cube_models) and bool(
+            cube_models[model_idx].get("cost_known")
+        )
+        tokens, cost, known = groups.get(name, (0, 0.0, False))
+        groups[name] = (
+            tokens + sum(int(value) for value in row[4:8]),
+            cost + float(row[8]),
+            known or row_known,
+        )
+    others = [item for item in groups.values() if item[0] > 0 or item[1] > 0]
+    return any(item[2] for item in others) if others else True
+
+
 def render_trend_bar(tokens: int, max_tokens: int) -> str:
     width = 0.0
     if tokens > 0 and max_tokens > 0:

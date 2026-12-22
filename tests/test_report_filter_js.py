@@ -1595,3 +1595,68 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
     path = tmp_path / f"bounded-comparison-{language}.cjs"
     path.write_text(script, encoding="utf-8")
     subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+@pytest.mark.parametrize(
+    ("previous", "current", "expected_delta", "expected_summary_part"),
+    [
+        (200, 189, ("down", "↘ -6%"), "dropped 6%"),
+        (200, 211, ("up", "↗ +6%"), "1.1×"),
+        (1000, 949, ("down", "↘ -5%"), "dropped 5%"),
+        (1000, 1051, ("up", "↗ +5%"), "1.1×"),
+        (200, 190, ("flat", "→ 0%"), "flat"),
+        (200, 210, ("flat", "→ 0%"), "flat"),
+    ],
+)
+def test_weekly_trend_threshold_and_half_away_rounding_match_python_and_js(
+    tmp_path: Path,
+    previous: int,
+    current: int,
+    expected_delta: tuple[str, str],
+    expected_summary_part: str,
+) -> None:
+    from datetime import date
+
+    from ui import html_report
+
+    weekly: list[dict[str, int | float]] = [
+        {"year": 2026, "week": 1, "tokens": previous, "cost": 1.0},
+        {"year": 2026, "week": 2, "tokens": current, "cost": 1.0},
+    ]
+    date_to = date(2026, 1, 11)
+    py_delta = html_report._trend_delta(current, previous, "en")
+    py_summary = html_report._trend_summary(weekly, "en", date_to)
+    assert py_delta == expected_delta
+    assert expected_summary_part in py_summary
+
+    cube = {
+        "today": "2026-01-11",
+        "dates": ["2025-12-29", "2026-01-05", "2026-01-11"],
+        "agents": [{"id": "codex", "name": "Codex"}],
+        "models": [{"name": "gpt", "cost_known": True}],
+        "projects": ["studio"],
+        "rows": [
+            [0, 0, 0, 0, previous, 0, 0, 0, 1.0, 1],
+            [1, 0, 0, 0, current, 0, 0, 0, 1.0, 1],
+        ],
+    }
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"\nconst env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);\n"
+    script += f"Object.assign(shareConfig, {json.dumps(config)});\nrun(env);\n"
+    script += "window.usageReportFilter.applyBounds({from: '2025-12-29', to: '2026-01-11'});\n"
+    script += f"""
+const cols = env.trendSection.querySelector('.trend').querySelectorAll('.weekly-column');
+const lastDelta = cols[cols.length - 1].querySelector('.delta');
+assert.equal(lastDelta.className, {json.dumps(f"delta {expected_delta[0]}")});
+assert.equal(lastDelta.textContent, {json.dumps(expected_delta[1])});
+const summary = env.trendSection.querySelector('.trend-summary').textContent;
+assert.equal(summary, {json.dumps(py_summary)});
+"""
+    path = tmp_path / "trend-rounding.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
