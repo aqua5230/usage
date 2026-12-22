@@ -69,7 +69,7 @@ test('四家額度、三個對話、一筆工作與收合按鈕', async ($, on) 
   const rows = await ui.findAll({type:'Text'})
   const buttons = await ui.findAll({type:'Button'})
   expect(buttons).toHaveLength(3)
-  expect(rows.some(row => row.text.includes('(here)Usage面板'))).toBe(true)
+  expect(rows.some(row => row.text.includes('(here) Usage面板'))).toBe(true)
   expect(rows.some(row => row.text === '2 busy / 3')).toBe(true)
   const tree = await ui.drawn()
   const lines: string[] = []
@@ -118,7 +118,7 @@ agy     5h    ■■□□□□□□□□  24%  ${resetTime({used_percent:24,
         Week  ■■■■■□□□□□  54%  ${resetTime({used_percent:54,resets_in_seconds:222300},1000000)}
 Grok    Period ■■■□□□□□□□  28%  ${resetTime({used_percent:28,resets_in_seconds:176000},1000000)}
 [ ▾ Quota ]
-⠋ usage (here)Usage面板
+⠋ usage (here) Usage面板
 41%
 ⠋ notes · Desktop 整理筆記
 70%

@@ -1,5 +1,5 @@
-// The host has no file locks or atomic replacement. Re-reading and verifying new terms
-// narrows the window for lost updates, but another host may write after verification.
+// The host has no file locks or atomic replacement, so new terms are verified right after
+// saving and once more a second later, when another host's older copy has surely landed.
 // A malformed file is left alone.
 import type { EngineInterface } from 'claude-code'
 import { clean, cleanCodeLine } from './clean'
@@ -11,6 +11,7 @@ const emptyGlossary = (): Glossary => ({ version: 1, terms: Object.create(null) 
 const invalid = new Map<string, { length: number; hash: number; error: unknown }>()
 const valid = new Map<string, { text: string; data: Glossary }>()
 const pending = new Map<string, Promise<unknown>>()
+const RECHECK_MS = 1000
 
 function cloneGlossary(data: Glossary): Glossary {
   const terms: Record<string, Entry> = Object.create(null)
@@ -131,6 +132,16 @@ export async function updateGlossary<T>($: EngineInterface, path: string, mutate
   }
 }
 
+function recheck($: EngineInterface, path: string, rows: Record<string, Entry>): void {
+  setTimeout(() => {
+    updateGlossary($, path, data => {
+      const missing = Object.keys(rows).filter(key => !(key in data.terms))
+      for (const key of missing) data.terms[key] = rows[key]!
+      return missing.length ? true : undefined
+    }).catch(() => {})
+  }, RECHECK_MS)
+}
+
 async function writeGlossary<T>($: EngineInterface, path: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
   let data = await readGlossary($, path)
   const originalKeys = new Set(Object.keys(data.terms))
@@ -155,6 +166,8 @@ async function writeGlossary<T>($: EngineInterface, path: string, mutate: (data:
       valid.set(path, { text: written, data: cloneGlossary(data) })
       return result
     }
+    const rows = Object.fromEntries(added.map(key => [key, data.terms[key]!]))
+    if (attempt === 0) recheck($, path, rows)
     const saved = await readGlossary($, path)
     if (added.every(key => key in saved.terms)) return result
     if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 20 + Math.random() * 40))

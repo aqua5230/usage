@@ -88,9 +88,10 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 ### On Screen
 
 - **Menu bar monitor:** A quota turns red as it nears its limit. Click for the full session, weekly, and per-project breakdown. On macOS, the menu bar keeps at most three tools with the highest Session usage, in Claude → Codex → Antigravity → Grok → Muse order; the panel still shows all tools. When a quota is used up, the menu bar and status line count down to its recovery instead.
-- **Antigravity card:** Shows the Gemini pool by default. Tap the `Gemini ⇄` tag to switch between Gemini and Claude / GPT. The card remembers your choice. Both pools have weekly and 5-hour limits. Gemini 4 Argon shares both limits with the other Gemini models.
+- **Quota bars you can read at a glance:** Each quota shows a countdown and the time it resets ("Resets in 2h 15m", 13:40). A thin line on the bar marks how much of the window has passed; if the bar is past the line, you are using quota faster than time is passing. The bars pulse while that AI is working.
+- **Antigravity card:** Shows the Gemini pool by default. Tap the `Gemini ⇄` tag to switch between Gemini and Claude / GPT. The card remembers your choice. Both pools have weekly and 5-hour limits.
 - **Grok CLI card:** The weekly credit percentage from Grok CLI's local debug log. Its tokens also count toward cost and project totals.
-- **Muse Code card:** Shows 5-hour (Session) and weekly quota with reset countdowns. Available in all 15 quota themes, with a menu bar item and optional low, exhausted, and recovered quota notifications. Hidden automatically when Muse is not installed. Tokens and cost still count toward today's cost, project totals, reports, and the CLI.
+- **Muse Code card:** Shows 5-hour (Session) and weekly quota with reset countdowns. Available in every theme except World Cup 2026, with a menu bar item and optional low, exhausted, and recovered quota notifications. Hidden automatically when Muse is not installed. Tokens and cost still count toward today's cost, project totals, reports, and the CLI.
 - **Outage alerts:** An orange-red banner when Claude Code, Claude API, or Codex API is down or degraded, read from their public status pages.
 - **Early resets and Codex usage resets:** When a weekly quota resets before its scheduled time, its reset line reads "Reset early · Next in …" for 24 hours. When Codex weekly usage reaches 80%, or an unused Codex usage reset is three days from expiring, the Codex weekly row shows how many usage resets you have ("Usage reset ×1").
 - **Context and cache warnings:** The status line nudges you to `/clear` or `/compact` before the context window bloats, and says why the prompt cache missed.
@@ -103,7 +104,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 | **Progress Concierge** (**Resume Last Session** in the menu) | A new session starts with your last request, uncommitted changes, and unfinished todos already handed to the AI. No `/resume`, no recap. | Off · no extra model calls |
 | **Clear Replies** | Claude and Codex answer the way they would after you said "I don't get it": conclusion first, a few plain sentences, details only when you ask, and a plain explanation for any term they can't avoid. Code, commands, and error messages stay as written. | Off · no extra model calls |
 | **Side pane** | Quotas, other conversations, and background jobs next to your work. [See the side pane](#claude-code-side-pane). | Off · no extra model calls |
-| **Beginner Mode** | For people learning to code who get stuck on terms in AI answers. After Claude Code answers, up to three technical terms appear above the prompt, each with one plain line; terms you mark as understood come back as a multiple-choice quiz 7 days later. Your history stays on your computer and opens with `/terms`; it pauses on its own once the 5-hour quota passes 90%. When Claude edits files, Haiku gets up to 4,000 characters of the changes and highlights one. | Off · a little Claude quota |
+| **Beginner Mode** | For people learning to code who get stuck on terms in AI answers. After Claude Code answers, up to three technical terms appear above the prompt, each with one plain line; terms you mark as understood come back as a multiple-choice quiz 7 days later. Your history stays on your computer and opens with `/terms`; it pauses on its own once the 5-hour quota passes 90%. When Claude edits files, Haiku gets up to 4,000 characters of the changes and highlights one. When a command fails, a card quotes the error and says what it means. | Off · a little Claude quota |
 | **Quota-Aware Mode** | When a quota runs low, Claude tells you before a big task that would use it, and lets you do a smaller part or wait for the reset. Claude also gets a short quota overview at the start of each conversation. | Off · no extra model calls |
 | **Auto-start 5-hour timer** | Right after a 5-hour quota resets, sends each tool one tiny message so the next window starts counting right away. | Off · negligible quota |
 | **Token-waste health check** | A daily scan of your logs for repeated file reads and noisy output. Say "show me" and the AI walks you through fixes. | Comes with Progress Concierge · no extra model calls |
@@ -112,7 +113,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 
 - **HTML reports:** Daily and weekly token trends, project rankings, cost, and a Year in Review with a contribution heatmap. Export .html, .csv, or .png fully offline, with optional project-name masking. If you hand work from Claude Code to Codex or Antigravity, the report shows which conversations used how much of each weekly quota.
 - **Terminal integration:** `usage status --json` hands your Claude Code, Codex, Antigravity, Grok, and Muse quota to Starship, tmux, or your own scripts. [Ready-made snippets](docs/DEVELOPMENT.md#quota-status-for-other-tools-usage-status).
-- **AI Update Daily:** A daily public [page](https://aqua5230.github.io/ai-updates/) of changes to Claude Code, Codex, Antigravity, Grok Build, Muse Code, GitHub CLI, and usage itself, with plain-language summaries in five languages.
+- **AI tool release notes:** A public [page](https://getusage.app/blog/updates/), updated daily, of changes to Claude Code, Codex, Antigravity, Grok Build, Muse Code, GitHub CLI, and usage itself, with plain-language summaries in English and Traditional Chinese.
 - **Your layout:** Drag the panel anywhere and drag quota cards to reorder them. **⚙ Settings → Switch Panel…** opens a list of names beside the panel. Click a name or use the Up and Down arrow keys to switch panels right away. Unseen new panels are marked **New** and appear at the top. The UI follows your system language (Traditional Chinese, Simplified Chinese, English, Japanese, or Korean), or pick one from the **Language** menu. With four or more quota cards visible, all cards switch to a compact layout; three or fewer keep the usual layout.
 - **Plush Pals collection:** The Plush Pals theme hides 12 extra pals. From December 1, one unlocks each week and hops into the line the next time you open the panel. Every pal you meet is filed into a collector's book.
 - **Share cards (macOS):** Turn today's usage, or a hidden pal you found, into a picture card for Threads, X, the clipboard, or Downloads. The usage card leaves out project names and costs, and works on every panel except World Cup 2026.
@@ -133,7 +134,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 - **Auto-start 5-hour timer:** Claude gets Haiku, Antigravity gets Gemini 4 Hydrogen Low, and Codex gets its cheapest model. The quota used is negligible. The Claude and Codex pings skip your own hooks and stay out of `claude --resume` and `codex resume`.
 - **Panel:** It stays put when another app takes focus; a second click on the menu bar icon, or Escape, closes it. Card order is shared across every theme with quota cards (all except World Cup 2026) and survives restarts.
 - **HTML reports:** A "What you worked on" section lists the names Claude Code gave your recent conversations, and masking covers those titles too.
-- **AI Update Daily:** Unreviewed items show the original source text. The full history is kept.
+- **AI tool release notes:** Unreviewed items show the original source text. The full history is kept.
 - **Release notes:** The first launch after an update shows what changed in that version, once, in your UI language. Fresh installs skip it.
 
 </details>
@@ -142,7 +143,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 
 See your quota, other conversations, and background jobs without leaving Claude Code. Available on macOS and Windows.
 
-<p align="center"><img src="docs/side-pane.en.png" alt="Claude Code side pane showing quotas, conversations, and background jobs" width="637"></p>
+<p align="center"><img src="docs/side-pane.en.png" alt="Claude Code side pane showing quotas, conversations, and background jobs" width="626"></p>
 
 **What you’ll see**
 
@@ -162,7 +163,7 @@ See your quota, other conversations, and background jobs without leaving Claude 
 <details>
 <summary>Compatibility and updates</summary>
 
-- Requires a recent Claude Code with mod support; tested with 2.1.289.
+- Requires a recent Claude Code with mod support; tested with 2.1.354.
 - The pane docks on the right only in Claude Code's fullscreen layout; otherwise it appears above the prompt. On Windows, enabling the pane turns the fullscreen layout on as well, and turning the pane off switches it back.
 - The built-in macOS Terminal supports only 256 colors and may show a gray background. Select an ANSI dark theme in `/config`.
 - When the usage app starts, it automatically updates an enabled pane to the bundled version.
@@ -208,17 +209,17 @@ Switch between **25 visual themes** directly from the UI:
 
 ## Comparison
 
-As of October 2026. ccusage and TokenTracker read many more AI tools; `usage` focuses on five and their quotas.
+As of December 2026. ccusage and TokenTracker read many more AI tools; `usage` focuses on five and their quotas.
 
 | Feature | usage | ccusage | TokenTracker |
 |---------|:-----:|:-------:|:------------:|
 | Menu bar or system tray app | macOS, Windows | — | macOS, Windows, Linux |
 | Token and cost reports | ✅ | ✅ | ✅ |
 | Live 5-hour and weekly quota | ✅ | Estimated Claude 5-hour blocks only | ✅ |
-| Muse Code quota | ✅ | — | — |
+| Muse Code quota | ✅ | — | ✅ |
 | Service status from official status pages | Claude, Codex | — | 8 providers |
 | Claude Code helpers (Clear Replies, Progress Concierge, Beginner and Quota-Aware modes, side pane, health check) | ✅ | — | — |
-| AI Update Daily | ✅ | — | — |
+| AI tool release notes | ✅ | — | — |
 | Open-source license | AGPL-3.0 | MIT | MIT |
 
 ## When usage Isn't the Right Fit
@@ -239,6 +240,8 @@ The system-tray icon shows the remaining session quota percentage for Claude or 
 Enable **Show Taskbar Quota** in either menu for a transparent `Codex: 92% left` label inside the taskbar, immediately left of the notification area. It follows taskbar position, scaling, and light/dark theme, and hides during fullscreen use or taskbar auto-hide. Click the label to open the panel. If buttons leave insufficient space, it moves just outside the taskbar. The normal app icon remains as a menu entry point; the label follows the selected source and quota window. Right-click the label to open the same menu as the tray icon. **Taskbar Services** shows up to four services at once, and **Tray Number** switches between quota left and quota used. When the quota is used up, the label counts down to its recovery.
 
 The panel opens at the bottom-right of the working area rather than next to the tray icon, and update prompts use a system Yes/No dialog.
+
+Windows PowerShell 5.1 garbles non-ASCII text when you save command output with `>`. Run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` in that window first.
 
 </details>
 
@@ -262,17 +265,17 @@ If the menu bar shows `--`, it's usually not broken — there's just no local da
 - **Claude Desktop:** Without the Claude Code CLI or a status line, keep Claude Desktop open and `usage` reads its local plan-usage history. No cookies, login tokens, or API calls are needed. Reset times appear only when its local cache confirms them; they are never estimated.
 - **Antigravity**, only if you use it, needs network access. For its quota, usage first runs `agy -p /usage` without calling a model. If the CLI is unavailable or the query fails, usage asks the running Antigravity desktop app over `127.0.0.1`, an address that stays on your computer. If that fails too, usage connects to Google's official quota endpoint with the OAuth credential the CLI saved at sign-in. Depending on the CLI version, usage reads the credential from macOS Keychain, Windows Credential Manager, or a local token file. `usage` never writes that credential back and keeps any refreshed access token in memory only; the call itself reads quota metadata.
 - **Muse quota:** Muse stores no quota file locally. `usage` first runs `muse usage --json` (supported from Muse 1.4.13, no model call) and saves the returned quota to `~/.usage/muse_quota.json`. If no reading is available, it falls back to `muse exec` in an empty folder with `--no-session-log` through Muse's own sign-in, which connects to Muse and makes a small model call using a little Muse quota. With Muse installed and a conversation available, it fetches the first snapshot. Once the snapshot is over 5 minutes old, it reruns `muse usage --json`, at most every 5 minutes; only a snapshot over 30 minutes old with a newer Muse conversation can lead to the `muse exec` fallback. After a failed `muse exec` check, it waits at least 30 minutes and requires new Muse usage before retrying. When `muse usage --json` reports that the account has no subscription allowance, `usage` deletes the snapshot and the card disappears. Hide its card under **Hide Sections**.
-- **Codex usage resets:** If the Codex CLI is installed, `usage` starts `codex app-server` at most every 30 minutes and asks it for your usage resets (`account/rateLimits/read`), which it reads from your Codex account. No model call and no quota are used. The result is saved to `~/.usage/codex_reset_credits.json`.
+- **Codex quota and usage resets:** If the Codex CLI is installed, `usage` starts `codex app-server` at most every 30 minutes, or when you click Refresh Now, and asks it for your current quota and usage resets (`account/rateLimits/read`), which it reads from your Codex account. The quota includes usage from your other computers and the web. No model call and no quota are used. The result is saved to `~/.usage/codex_reset_credits.json`.
 - **Other background network activity:** Public Claude and Codex status pages to flag outages, a public model-pricing table to estimate cost (built-in prices are used offline), and an occasional GitHub check for a new version.
-- **Beginner Mode**, only if you turn it on, sends Claude Code's latest answer to Claude Haiku through your own Claude Code sign-in to pick terms. To pick a highlight, Haiku also receives that turn’s code changes (up to 4,000 characters) and the non-read-only commands Claude ran (up to 1,500 characters), when available. If Claude edited files or ran any of those commands, Haiku also receives up to 6,000 characters of your request. Your term list, highlight history, and Haiku token counts stay in `~/.usage/glossary.json`.
+- **Beginner Mode**, only if you turn it on, sends Claude Code's latest answer to Claude Haiku through your own Claude Code sign-in to pick terms. To pick a highlight, Haiku also receives that turn’s code changes (up to 4,000 characters) and the non-read-only commands Claude ran (up to 1,500 characters), when available. If Claude edited files or ran any of those commands, Haiku also receives up to 6,000 characters of your request. When a command fails, Haiku receives one line of the error (up to 200 characters), at most two per turn. Your term list, highlight history, and Haiku token counts stay in `~/.usage/glossary.json`.
 - **Long-term history:** Claude Code deletes transcripts older than 30 days by default. While the app runs, `usage` saves daily totals to `~/.usage/usage_snapshot.json` and `~/.usage/year_ledger.json` every 6 hours, so reports keep older days. Nothing leaves your machine. When you move to a new computer, copy the whole `~/.usage/` folder too.
 
 <details>
 <summary>How Claude Desktop quota is read</summary>
 
-When Claude Code quota files are unavailable, `usage` reads Claude Desktop's local `plan-usage-history.json`, including Microsoft Store installations on Windows. When a recent response in its local Chromium HTTP cache matches the organization, `usage` also reads the exact session and weekly reset times. Both of Chromium's cache formats are read: the block-file cache and the simple cache used by current macOS versions of Desktop. If the history file is missing, `usage` reads the quota from that cache alone, but only for the organization Claude Code is signed in to and only from a response less than two hours old. Newer cached observations take precedence over throttled history samples; older cache must match the percentages. Missing, unsupported, expired, or inconsistent cache data leaves the countdown unknown.
+When Claude Code quota files are unavailable, `usage` reads Claude Desktop's local `plan-usage-history.json`, including Microsoft Store installations on Windows. When a recent response in its local Chromium HTTP cache matches the organization, `usage` also reads the exact session and weekly reset times. Three Chromium cache formats are read: the block-file cache, the simple cache used by current macOS versions of Desktop, and the SQL cache used by current Windows versions, which Desktop may lock while it is open. If the history file is missing, `usage` reads the quota from that cache alone, but only for the organization Claude Code is signed in to and only from a response less than 24 hours old. Newer cached observations take precedence over throttled history samples; older cache must match the percentages. Missing, unsupported, expired, or inconsistent cache data leaves the countdown unknown.
 
-Desktop samples normally update every 5–15 minutes. The panel shows the observation age, marks it stale after 30 minutes, and stops displaying it after two hours. When Claude Code is signed in, only its organization's samples are used; otherwise the most recent sample is used. Custom desktop profiles are not discovered. These quota caches contain no per-project token counts. Desktop sessions that also write compatible Claude Code logs under `~/.claude/projects/` are counted by the existing project/token reports.
+Desktop samples normally update every 5–15 minutes. The panel shows the observation age, marks it stale after 30 minutes, and stops displaying it after 24 hours. A 5-hour reading older than 5 hours with no known reset time is hidden. When Claude Code is signed in, only its organization's samples are used; otherwise the most recent sample is used. Custom desktop profiles are not discovered. These quota caches contain no per-project token counts. Desktop sessions that also write compatible Claude Code logs under `~/.claude/projects/` are counted by the existing project/token reports.
 
 </details>
 

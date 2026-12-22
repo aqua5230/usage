@@ -366,6 +366,7 @@ REPORT_FILTER_JS = r"""(() => {
 
   function formatCost(value, known) {
     if (!known) return '—';
+    value = roundCost(value);
     const digits = value > 0 && value < 1 ? 4 : 2;
     return `$${value.toLocaleString('en-US', {
       minimumFractionDigits: digits,
@@ -1152,6 +1153,7 @@ REPORT_FILTER_JS = r"""(() => {
 
   function csvCost(value, known) {
     if (!known) return '—';
+    value = roundCost(value);
     return (value > 0 && value < 1) ? value.toFixed(4) : value.toFixed(2);
   }
 
