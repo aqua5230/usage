@@ -6,8 +6,6 @@
 
 ## [Unreleased]
 
-## [0.35.11] - 2026-12-22
-
 ### 提醒
 - **Claude 送符合資格的方案一次額度重置，12/24 前要用掉。** 到 Claude 網頁版、桌面版或手機版的「設定 > 用量」（`clau.de/reset`）使用重置，5 小時和每週用量都會清掉，原本的重置時間不變。截止時間是太平洋時間 12/24 晚上 11:59，也就是台灣時間 12/25 下午 3:59。太平洋時間 12/21 上午 10 點前開始的 Pro、Max、Ultra、Team 和按席次計費的 Enterprise 方案才有，[少數例外看官方說明](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion)。這些方案到太平洋時間 1/3 下午 4 點前，用量也只算一半。在 Claude Code 輸入 `/letter` 可以看到官方的節日賀卡。
 
