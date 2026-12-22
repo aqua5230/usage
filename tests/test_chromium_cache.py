@@ -598,3 +598,21 @@ def test_simple_cache_fresh_response_outlives_stale_history(tmp_path: Path) -> N
     assert desktop._read_history(history, NOW) == desktop.DesktopQuota(
         14, 1, NOW, NOW + 100, NOW + 200
     )
+
+
+@pytest.mark.parametrize("backend", ["block", "simple", "sql"])
+def test_desktop_uses_newest_usable_cached_quota(tmp_path: Path, backend: str) -> None:
+    path = tmp_path / "Cache/Cache_Data"
+    responses = (
+        Response(fetched=NOW - 5),
+        Response(url=URL + b"?via=plan", payload={}),
+    )
+    if backend == "block":
+        _cache(path, *responses)
+    elif backend == "simple":
+        _simple_cache(path, *responses)
+    else:
+        _sql_cache(path, responses)
+
+    result = desktop._with_cached_usage(tmp_path / desktop.HISTORY_NAME, NOW, "org-a")
+    assert result == desktop.DesktopQuota(14, 1, NOW - 5, NOW + 100, NOW + 200, org="org-a")

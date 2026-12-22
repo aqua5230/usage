@@ -308,12 +308,13 @@ def _decode_cache(data: dict[str, object]) -> _CreditCache:
 
 def _read_cache(*, quarantine_invalid: bool = True) -> _CreditCache | None:
     try:
-        data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        raw = CACHE_PATH.read_bytes()
+        data = json.loads(raw.decode("utf-8"))
     except OSError:
         return None
     except (ValueError, RecursionError):
         if quarantine_invalid:
-            quarantine(CACHE_PATH, "invalid-json")
+            quarantine(CACHE_PATH, "invalid-json", expected_bytes=raw)
         return None
 
     if isinstance(data, dict):
@@ -325,7 +326,7 @@ def _read_cache(*, quarantine_invalid: bool = True) -> _CreditCache | None:
         except ValueError:
             pass
     if quarantine_invalid:
-        quarantine(CACHE_PATH, "invalid-payload")
+        quarantine(CACHE_PATH, "invalid-payload", expected_bytes=raw)
     return None
 
 

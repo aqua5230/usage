@@ -619,9 +619,10 @@ def _lead_with_header_project(
 
 
 def _read_snapshot() -> UsageSnapshot:
+    raw = None
     try:
-        with SNAPSHOT_PATH.open(encoding="utf-8") as file:
-            payload = json.load(file)
+        raw = SNAPSHOT_PATH.read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
     except FileNotFoundError:
         return _empty_snapshot()
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
@@ -631,11 +632,16 @@ def _read_snapshot() -> UsageSnapshot:
                 SNAPSHOT_PATH,
                 exc_info=True,
             )
-        cache_quarantine.quarantine(SNAPSHOT_PATH, "usage snapshot unreadable")
+        if raw is not None:
+            cache_quarantine.quarantine(
+                SNAPSHOT_PATH, "usage snapshot unreadable", expected_bytes=raw
+            )
         return _empty_snapshot()
 
     if not isinstance(payload, dict):
-        cache_quarantine.quarantine(SNAPSHOT_PATH, "usage snapshot schema unreadable")
+        cache_quarantine.quarantine(
+            SNAPSHOT_PATH, "usage snapshot schema unreadable", expected_bytes=raw
+        )
         return _empty_snapshot()
     if payload.get("schema_version") != SNAPSHOT_SCHEMA:
         logger.warning(

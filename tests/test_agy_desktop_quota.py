@@ -210,7 +210,9 @@ def test_newest_hub_first_and_older_fallback(new_reachable: bool) -> None:
 def test_cli_success_skips_desktop_and_oauth(monkeypatch: pytest.MonkeyPatch) -> None:
     result = probe.AgyQuotaResult([], datetime.now(UTC).isoformat())
     monkeypatch.setattr(probe, "_probe_via_cli", lambda _: result)
-    monkeypatch.setattr(desktop, "fetch_quota", lambda _: pytest.fail("CLI succeeds first"))
+    monkeypatch.setattr(
+        desktop, "iter_quota_responses", lambda _: pytest.fail("CLI succeeds first")
+    )
     monkeypatch.setattr(probe, "_resolve_access_token", lambda _: pytest.fail("CLI succeeds first"))
     assert probe.probe_quota() is result
 
@@ -224,19 +226,45 @@ def test_oauth_follows_unsuccessful_desktop(
     def cli(timeout: float) -> None:
         calls.append("cli")
 
-    def desktop_fetch(timeout: float) -> object:
+    def desktop_fetch(timeout: float) -> Iterator[object]:
         calls.append("desktop")
-        return desktop_response
+        if desktop_response is not None:
+            yield desktop_response
 
     def oauth(timeout: float) -> tuple[str, str]:
         calls.append("oauth")
         return "fake-access-token", "fake-account"
 
     monkeypatch.setattr(probe, "_probe_via_cli", cli)
-    monkeypatch.setattr(desktop, "fetch_quota", desktop_fetch)
+    monkeypatch.setattr(desktop, "iter_quota_responses", desktop_fetch)
     monkeypatch.setattr(probe, "_resolve_access_token", oauth)
     monkeypatch.setattr(probe, "_post_json", lambda *_: _PAYLOAD)
     result = probe.probe_quota()
     assert result is not None
     assert result.account == "fake-account"
     assert calls == ["cli", "desktop", "oauth"]
+
+
+@pytest.mark.parametrize("empty_groups", [[], [{"displayName": "Gemini Models", "buckets": []}]])
+def test_probe_tries_older_hub_after_empty_quota(
+    monkeypatch: pytest.MonkeyPatch, empty_groups: list[dict[str, object]]
+) -> None:
+    older = _write_hub(9871)
+    newer = _write_hub(9872)
+    os.utime(older, (1000, 1000))
+    os.utime(newer, (2000, 2000))
+    ports: list[int] = []
+
+    def fetch(port: int, token: str, timeout: float) -> object:
+        ports.append(port)
+        return _PAYLOAD if port == 9871 else {"response": {"groups": empty_groups}}
+
+    monkeypatch.setattr(desktop, "_fetch_hub_quota", fetch)
+    monkeypatch.setattr(
+        probe, "_resolve_access_token", lambda _: pytest.fail("Older hub has quota")
+    )
+
+    result = probe.probe_quota()
+    assert ports == [9872, 9871]
+    assert result is not None and result.groups[0].weekly is not None
+    assert result.groups[0].weekly.remaining_percent == 75

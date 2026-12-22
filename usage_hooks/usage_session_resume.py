@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.18"
+__version__ = "1.19"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -982,8 +982,14 @@ def _pending_todos(items: list[Any]) -> list[str]:
 
 
 def _closeout_actions(command: str) -> list[str]:
-    """Read simple shell command lists without evaluating or running them."""
+    """Read simple shell command lists without evaluating or running them.
+
+    One exit status covers the whole command, so only the final && chain is known to
+    have succeeded; anything before ";", a newline, "||" or "&" may have been skipped.
+    """
     chunks: list[str] = []
+    chain_start = 0
+    next_chain: int | None = None
     start = 0
     nested: list[str] = []
     complex_chunk = False
@@ -1004,24 +1010,36 @@ def _closeout_actions(command: str) -> list[str]:
         elif token in ("&&", ";", "\n"):
             if token == "\n" and not command[continuation_from : match.start()].strip():
                 continue
+            if next_chain is not None and command[start : match.start()].strip():
+                chain_start, next_chain = next_chain, None
             if not complex_chunk:
                 chunks.append(command[start : match.start()])
+            if token != "&&":
+                next_chain = len(chunks)
             start = match.end()
             continuation_from = start
             complex_chunk = False
         elif token in ("|", "||", "|&", "&", "<", ">"):
             complex_chunk = True
+            if token == "||" or (
+                token == "&"
+                and command[match.start() - 1 : match.start()] not in ("<", ">")
+                and command[match.end() : match.end() + 1] != ">"
+            ):
+                chain_start = len(chunks)
             if token in ("|", "||", "|&"):
                 continuation_from = match.end()
         elif token.startswith('"') and ("$(" in token or "`" in token):
             complex_chunk = True
     if nested:
         return []
+    if next_chain is not None and command[start:].strip():
+        chain_start = next_chain
     if not complex_chunk:
         chunks.append(command[start:])
 
     actions = []
-    for chunk in chunks:
+    for index, chunk in enumerate(chunks):
         try:
             args = shlex.split(chunk)
         except ValueError:
@@ -1029,7 +1047,7 @@ def _closeout_actions(command: str) -> list[str]:
         if args and args[0] in _SHELL_CONTROL_WORDS:
             return []
         action = _closeout_action(args)
-        if action:
+        if action and index >= chain_start:
             actions.append(action)
     return actions
 

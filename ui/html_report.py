@@ -36,6 +36,7 @@ from ui.report_charts import (
     format_axis_tokens,
     is_unattributed,
     is_unattributed_project,
+    other_projects_cost_known,
     project_chart_rows,
     render_axis,
     render_lane,
@@ -339,6 +340,10 @@ def _week_is_in_progress(week: Mapping[str, int | float], date_to: date) -> bool
     return date.fromisocalendar(int(week["year"]), int(week["week"]), 7) > date_to
 
 
+def _round_half_away(value: float) -> int:
+    return math.floor(value + 0.5) if value >= 0 else math.ceil(value - 0.5)
+
+
 def _trend_summary(weekly: list[dict[str, int | float]], lang: str, date_to: date) -> str:
     completed = weekly[:-1] if weekly and _week_is_in_progress(weekly[-1], date_to) else weekly
     if len(completed) < 2:
@@ -352,10 +357,11 @@ def _trend_summary(weekly: list[dict[str, int | float]], lang: str, date_to: dat
             return f"→ {_t(lang, 'trend_compare_flat', week=week)}"
         return f"→ {_t(lang, 'trend_compare_new', week=week)}"
 
-    pct = round((current - previous) / previous * 100)
-    if abs(pct) <= 5:
+    raw_pct = (current - previous) / previous * 100
+    if abs(raw_pct) <= 5:
         return f"→ {_t(lang, 'trend_compare_flat', week=week)}"
-    if pct > 0:
+    pct = _round_half_away(raw_pct)
+    if raw_pct > 0:
         return f"→ {_t(lang, 'trend_compare_up', week=week, ratio=f'{current / previous:.1f}')}"
     return f"→ {_t(lang, 'trend_compare_down', week=week, pct=abs(pct))}"
 
@@ -408,10 +414,11 @@ def _trend_delta(current: int, previous: int, lang: str) -> tuple[str, str]:
             return "flat", "→ 0%"
         return "up", f"↗ {_t(lang, 'trend_marker_new')}"
 
-    pct = round((current - previous) / previous * 100)
-    if abs(pct) <= 5:
+    raw_pct = (current - previous) / previous * 100
+    if abs(raw_pct) <= 5:
         return "flat", "→ 0%"
-    if pct > 0:
+    pct = _round_half_away(raw_pct)
+    if raw_pct > 0:
         return "surge" if current >= previous * 2 else "up", f"↗ +{pct}%"
     return "down", f"↘ {pct}%"
 
@@ -879,7 +886,7 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
     if remainder > 0:
         cost = max(
             0.0,
-            float(data.get("summary", {}).get("total_cost", 0))
+            float(data.get("summary", {}).get("cost_usd", 0))
             - sum(float(project["cost"]) for project in projects + unattributed),
         )
         projects.append(
@@ -887,6 +894,7 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
                 "project": _t(lang, "project_others"),
                 "tokens": remainder,
                 "cost": cost,
+                "cost_known": other_projects_cost_known(data, projects),
                 "is_other": True,
             }
         )

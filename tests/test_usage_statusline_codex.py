@@ -18,7 +18,7 @@ from typing import Any
 
 import pytest
 
-from installer import codex_statusline, setup_hook, statusline_settings
+from installer import codex_statusline, session_hooks, setup_hook, statusline_settings
 from usage_hooks import usage_statusline_codex as hook
 
 # Only clock-dependent assertions need tzset to pin TZ=UTC.
@@ -496,6 +496,25 @@ def test_a_same_named_server_of_the_users_is_never_touched(codex_config: Path) -
     assert codex_config.read_text(encoding="utf-8") == config
 
 
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_a_users_server_with_the_same_script_name_is_preserved(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(setup_hook, "_find_system_python", lambda: r"C:\Python313\python.exe")
+    custom = codex_config.parent / "custom" / codex_statusline.PROVIDER_TARGET.name
+    original = (
+        BASE_CONFIG
+        + '\n[mcp_servers.usage-statusline]\ncommand = "/usr/bin/python3"\n'
+        + f"args = {json.dumps(['-u', str(custom)])}\n"
+    )
+    codex_config.write_text(original, encoding="utf-8")
+
+    assert codex_statusline.setup() is False
+    assert codex_statusline.unsetup() is False
+    assert codex_config.read_text(encoding="utf-8") == original
+
+
 def test_an_older_install_of_ours_is_upgraded(codex_config: Path) -> None:
     old = (
         BASE_CONFIG
@@ -576,6 +595,46 @@ def test_a_failed_config_write_records_nothing(
     assert not codex_statusline.PROVIDER_STATE.exists()
 
 
+def test_failed_ownership_write_leaves_config_untouched(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_write = setup_hook._atomic_write_text
+
+    def fail_ownership(path: Path, content: str, encoding: str = "utf-8") -> None:
+        if path == codex_statusline.PROVIDER_STATE:
+            raise OSError("disk full")
+        real_write(path, content, encoding)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(setup_hook, "_atomic_write_text", fail_ownership)
+        assert codex_statusline.setup() is False
+    assert codex_config.read_text(encoding="utf-8") == BASE_CONFIG
+    assert codex_statusline.setup() is True
+    assert codex_statusline.unsetup() is True
+    assert codex_config.read_text(encoding="utf-8") == BASE_CONFIG
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_interruption_after_config_write_retains_ownership(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch, retry: bool
+) -> None:
+    real_write = setup_hook._atomic_write_text
+
+    def interrupt_after_config(path: Path, content: str, encoding: str = "utf-8") -> None:
+        real_write(path, content, encoding)
+        if path == codex_config:
+            raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(setup_hook, "_atomic_write_text", interrupt_after_config)
+        with pytest.raises(KeyboardInterrupt):
+            codex_statusline.setup()
+    if retry:
+        assert codex_statusline.setup() is True
+    assert codex_statusline.unsetup() is True
+    assert codex_config.read_text(encoding="utf-8") == BASE_CONFIG
+
+
 def test_a_stale_record_never_claims_the_users_own_flag(codex_config: Path) -> None:
     codex_config.write_text(
         BASE_CONFIG.replace("hooks = true", "hooks = true\ntui_extensions_statusline = true"),
@@ -595,6 +654,44 @@ def test_the_switch_turns_off_a_codex_only_install(codex_config: Path) -> None:
 
     assert statusline_settings._toggle_statusline_settings() == ("uninstall", 0)
     assert not codex_statusline.is_setup()
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+def test_codex_only_missing_script_is_enabled_and_repaired(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch, platform: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(setup_hook, "_find_system_python", lambda: r"C:\Python313\python.exe")
+    monkeypatch.setattr(session_hooks, "CODEX_CONFIG", codex_config)
+    assert codex_statusline.setup() is True
+    target = codex_statusline.PROVIDER_TARGET
+    original = target.read_bytes()
+    target.rename(target.with_suffix(".missing"))
+    assert not codex_statusline.is_setup()
+    assert statusline_settings._statusline_enabled()
+
+    session_hooks.self_heal()
+
+    assert target.read_bytes() == original
+    assert codex_statusline.is_setup()
+
+
+def test_startup_repair_still_adds_codex_for_claude_status_line_users(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(session_hooks, "_load_settings", lambda: {"statusLine": {}})
+    monkeypatch.setattr(session_hooks, "_detect_current_state", lambda *_: "us-direct")
+    monkeypatch.setattr(session_hooks, "is_setup", lambda: True)
+    monkeypatch.setattr(session_hooks, "needs_update", lambda: False)
+    monkeypatch.setattr(session_hooks, "forwarder_needs_update", lambda: False)
+    monkeypatch.setattr(session_hooks, "_statusline_command_target_exists", lambda: True)
+    monkeypatch.setattr(statusline_settings, "_statusline_enabled", lambda: True)
+    assert not codex_statusline.is_selected()
+
+    session_hooks._self_heal_statuslines()
+
+    assert codex_statusline.is_setup()
 
 
 @pytest.mark.parametrize(

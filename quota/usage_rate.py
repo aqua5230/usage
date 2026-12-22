@@ -113,16 +113,18 @@ class UsageRateTracker:
         if history is None and self._cached_group is not None and now < self._cache_expires_at:
             return self._cached_group
 
-        window_start = _utc_now() - timedelta(minutes=WINDOW_MINUTES)
+        utc_now = _utc_now()
+        window_start = utc_now - timedelta(minutes=WINDOW_MINUTES)
+        latest = utc_now + timedelta(seconds=60)
         tokens = sum(
             entry.active_tokens
             for entry in self._entries(1, history)
-            if entry.timestamp >= window_start
+            if window_start <= entry.timestamp <= latest
         )
         if tokens <= 0:
             result = 0
         else:
-            active, heavy = self._baseline(history)
+            active, heavy = self._baseline(history, utc_now, latest)
             rate = tokens / WINDOW_MINUTES
             result = 1 + (rate >= active) + (rate >= heavy)
 
@@ -135,14 +137,16 @@ class UsageRateTracker:
             return self._load(hours_back)
         return [*history, *_load_agy(hours_back)]
 
-    def _baseline(self, history: Iterable[RateEntry] | None) -> tuple[float, float]:
+    def _baseline(
+        self, history: Iterable[RateEntry] | None, utc_now: datetime, latest: datetime
+    ) -> tuple[float, float]:
         now = time.monotonic()
         if self._thresholds is None or now >= self._thresholds_expire_at:
-            cutoff = _utc_now() - timedelta(hours=BASELINE_HOURS)
+            cutoff = utc_now - timedelta(hours=BASELINE_HOURS)
             self._thresholds = baseline_thresholds(
                 entry
                 for entry in self._entries(BASELINE_HOURS, history)
-                if entry.timestamp >= cutoff
+                if cutoff <= entry.timestamp <= latest
             )
             self._thresholds_expire_at = now + BASELINE_TTL_SECONDS
         return self._thresholds

@@ -2022,7 +2022,9 @@ document.addEventListener('click', async (e) => {
     const remaining = summary.tokens - [...displayed, ...unattributed].reduce((sum, project) => sum + project.tokens, 0);
     if (remaining > 0) {
       const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
-      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--chart-neutral)', {costKnown: true, showShare: true});
+      const others = ranked.slice(10);
+      const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
+      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--chart-neutral)', {costKnown: otherCostKnown, showShare: true});
       other.dataset.projectOther = 'true';
       list.append(other);
     }
@@ -2148,14 +2150,19 @@ document.addEventListener('click', async (e) => {
     return isoWeekDate(week.year, week.week, 7) > dateTo;
   }
 
+  function roundHalfAway(value) {
+    return value >= 0 ? Math.floor(value + 0.5) : Math.ceil(value - 0.5);
+  }
+
   function trendDelta(current, previous) {
     if (previous === 0) {
       if (current === 0) return {className: 'flat', label: '→ 0%'};
       return {className: 'up', label: `↗ ${shareConfig.trendMarkerNew}`};
     }
-    const pct = Math.round((current - previous) / previous * 100);
-    if (Math.abs(pct) <= 5) return {className: 'flat', label: '→ 0%'};
-    if (pct > 0) return {className: current >= previous * 2 ? 'surge' : 'up', label: `↗ +${pct}%`};
+    const rawPct = (current - previous) / previous * 100;
+    if (Math.abs(rawPct) <= 5) return {className: 'flat', label: '→ 0%'};
+    const pct = roundHalfAway(rawPct);
+    if (rawPct > 0) return {className: current >= previous * 2 ? 'surge' : 'up', label: `↗ +${pct}%`};
     return {className: 'down', label: `↘ ${pct}%`};
   }
 
@@ -2172,9 +2179,10 @@ document.addEventListener('click', async (e) => {
       if (current === 0) return `→ ${label(shareConfig.trendCompareFlat)}`;
       return `→ ${label(shareConfig.trendCompareNew)}`;
     }
-    const pct = Math.round((current - previous) / previous * 100);
-    if (Math.abs(pct) <= 5) return `→ ${label(shareConfig.trendCompareFlat)}`;
-    if (pct > 0) {
+    const rawPct = (current - previous) / previous * 100;
+    if (Math.abs(rawPct) <= 5) return `→ ${label(shareConfig.trendCompareFlat)}`;
+    const pct = roundHalfAway(rawPct);
+    if (rawPct > 0) {
       const ratio = (current / previous).toFixed(1);
       return `→ ${label(shareConfig.trendCompareUp).replace('{ratio}', ratio)}`;
     }

@@ -41,7 +41,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from loaders import agy_desktop_quota
-from loaders.cache_quarantine import quarantine
+from loaders.cache_quarantine import quarantine, remove_if_unchanged
 from usage_common.cli_lookup import resolve_cli
 from usage_common.network import google_auth_reachable
 from usage_common.no_browser import no_browser_cli_env
@@ -289,10 +289,14 @@ def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
     if result is not None:
         _clear_auth_markers()
         return result
-    desktop_groups = _extract_groups(agy_desktop_quota.fetch_quota(timeout_seconds))
-    if desktop_groups and (result := _build_result(desktop_groups)) is not None:
-        _clear_auth_markers()
-        return result
+    for response in agy_desktop_quota.iter_quota_responses(timeout_seconds):
+        desktop_groups = _extract_groups(response)
+        if (
+            desktop_groups
+            and (result := _build_result(desktop_groups, require_reported_quota=True)) is not None
+        ):
+            _clear_auth_markers()
+            return result
     access_token, account = _resolve_access_token(timeout_seconds)
     if access_token is None:
         _record_login_status(timeout_seconds)
@@ -941,7 +945,10 @@ def _extract_groups(raw: object) -> list[dict[str, object]] | None:
 
 
 def _build_result(
-    groups_raw: list[dict[str, object]], models_raw: object = None
+    groups_raw: list[dict[str, object]],
+    models_raw: object = None,
+    *,
+    require_reported_quota: bool = False,
 ) -> AgyQuotaResult | None:
     """Classify buckets into the Gemini / Claude-GPT groups UI expects."""
     windows: dict[str, dict[str, AgyQuotaWindow | None]] = {}
@@ -975,6 +982,12 @@ def _build_result(
             ):
                 window = replace(window, reported_period=period)
             slot[period] = window
+    if require_reported_quota and not any(
+        window is not None and (group_id != "argon" or period == "weekly")
+        for group_id, slot in windows.items()
+        for period, window in slot.items()
+    ):
+        return None
     result_groups = _assemble_groups(windows, group_models)
     if not any(_group_id(group) == "gemini" for group in groups_raw):
         gemini = _gemini_group_from_models(models_raw)
@@ -1211,14 +1224,15 @@ def _parse_timestamp(value: str) -> datetime | None:
 
 def _read_cache() -> AgyQuotaResult | None:
     try:
-        with CACHE_PATH.open(encoding="utf-8") as cache_file:
-            payload: object = json.load(cache_file)
+        raw = CACHE_PATH.read_bytes()
+        payload: object = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         quarantine(
-            CACHE_PATH, "decode-error" if isinstance(exc, UnicodeDecodeError) else "json-error"
+            CACHE_PATH,
+            "decode-error" if isinstance(exc, UnicodeDecodeError) else "json-error",
+            expected_bytes=raw,
         )
-        with suppress(OSError):
-            CACHE_PATH.unlink()
+        remove_if_unchanged(CACHE_PATH, raw)
         return None
     except OSError:
         return None

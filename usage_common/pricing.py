@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import math
 import os
 import re
 import tempfile
@@ -356,6 +357,7 @@ def _normalize_pricing(payload: Any) -> PricingTable | None:
         return None
 
     pricing: PricingTable = {}
+    rejected: list[str] = []
     for model, raw_info in payload.items():
         if not isinstance(model, str) or not isinstance(raw_info, dict):
             continue
@@ -368,12 +370,26 @@ def _normalize_pricing(payload: Any) -> PricingTable | None:
             "cache_read_input_token_cost",
         ):
             value = raw_info.get(key)
-            if isinstance(value, int | float):
-                info[key] = float(value)
+            if not isinstance(value, int | float):
+                continue
+            try:
+                number = float(value)
+            except OverflowError:
+                rejected.append(model)
+                break
+            if isinstance(value, bool) or not math.isfinite(number) or number < 0:
+                rejected.append(model)
+                break
+            info[key] = number
+        else:
+            if info:
+                pricing[model] = info
 
-        if info:
-            pricing[model] = info
-
+    if pricing and rejected:
+        fallback = _fallback_pricing()
+        for model in rejected:
+            if (fallback_key := _resolve_model_key(model, fallback)) is not None:
+                pricing[model] = fallback[fallback_key]
     return pricing or None
 
 

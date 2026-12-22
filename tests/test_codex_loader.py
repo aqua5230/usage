@@ -131,6 +131,65 @@ def test_compressed_codex_archive_loads_usage_and_rate_limits(
     assert codex_loader.load_entries() == entries
 
 
+@pytest.mark.parametrize("compressed", [False, True])
+def test_model_fallback_preserves_explicit_record_on_cache_hits(
+    compressed: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions)
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    _create_state_db(codex_loader.STATE_DB, [("mixed", "gpt-sol", "/work")])
+    path = sessions / "mixed.jsonl"
+    timestamp = datetime.now(UTC).isoformat()
+    _write_session(path, session_id="mixed", timestamp=timestamp, usage={"input_tokens": 100})
+    meta, tokens = path.read_text(encoding="utf-8").splitlines()
+    record = json.dumps({"type": "token_usage_record", "payload": {"model": "gpt-astra"}})
+    second = json.loads(tokens)
+    second["payload"]["info"]["total_token_usage"]["input_tokens"] = 120
+    path.write_text("\n".join((meta, record, tokens, json.dumps(second))) + "\n", encoding="utf-8")
+    if compressed:
+        _compress_session(path)
+        path.unlink()
+
+    def usage() -> list[tuple[str, int]]:
+        return [(entry.model, entry.input_tokens) for entry in codex_loader.load_entries()]
+
+    expected = [("gpt-astra", 100), ("gpt-sol", 20)]
+    assert usage() == expected
+    assert usage() == expected
+    codex_loader._jsonl_cache.clear()
+    codex_loader._file_info_cache.clear()
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    monkeypatch.setattr(
+        codex_loader, "open_session_log", lambda _: pytest.fail("expected a disk cache hit")
+    )
+    assert usage() == expected
+
+
+@pytest.mark.parametrize("in_archive", [False, True])
+def test_rate_limits_retry_disappearing_plain_log(
+    in_archive: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", tmp_path / "sessions")
+    plain = codex_loader.SESSIONS_DIR / "transition.jsonl"
+    _write_session(
+        plain,
+        session_id="transition",
+        timestamp=datetime.now(UTC).isoformat(),
+        rate_limits=_rate_limits(),
+    )
+    compressed = _compress_session(plain)
+    candidates = [(plain, plain.stat().st_mtime)]
+    if in_archive:
+        codex_loader.ARCHIVED_SESSIONS_DIR.mkdir()
+        compressed = compressed.rename(codex_loader.ARCHIVED_SESSIONS_DIR / compressed.name)
+        candidates.append((compressed, compressed.stat().st_mtime))
+    plain.unlink()
+
+    limits = codex_loader.load_rate_limits(jsonl_candidates=candidates)
+    assert limits is not None and limits.five_hour_pct == 30
+
+
 @pytest.mark.parametrize("in_archive", [False, True])
 def test_codex_prefers_plain_session_over_newer_compressed_copy(in_archive: bool) -> None:
     plain = codex_loader.SESSIONS_DIR / "same.jsonl"
@@ -3571,7 +3630,7 @@ def test_disk_cache_seed_loads_on_cold_start(
                     },
                     "token_count_index": 1,
                     "turn_model": "",
-                    "fallback_entry_count": 1,
+                    "fallback_entry_indexes": [0],
                 },
                 "entries": [
                     {
@@ -3651,6 +3710,40 @@ def test_disk_cache_round_trips_sqlite_log_watermark_and_candidates(
 
     assert codex_loader._sqlite_log_cache.watermark == (100, 10, 1)
     assert codex_loader._sqlite_log_cache.entries == [candidate]
+
+
+def test_corrupt_sqlite_cache_discards_watermark_and_rebuilds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", tmp_path / "sessions")
+    monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", tmp_path / "quarantine")
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    now = datetime.now(UTC)
+    body = _sqlite_token_body(
+        session_id="old",
+        timestamp=now.isoformat(),
+        input_tokens=120,
+        output_tokens=30,
+        cached_tokens=0,
+    )
+    _create_logs_db(codex_loader.LOGS_DB, [(1, int(now.timestamp()), body)])
+    assert sum(entry.total_tokens for entry in codex_loader.load_entries()) == 150
+
+    shard = codex_disk_cache._sqlite_log_path(codex_loader.JSONL_CACHE_PATH)
+    payload = json.loads(shard.read_text(encoding="utf-8"))
+    payload["entries"].append({**payload["entries"][0], "timestamp": "bad timestamp"})
+    shard.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(codex_loader, "_disk_cache_seeded", False)
+    monkeypatch.setattr(codex_loader, "_last_disk_cache_flush_at", None)
+    codex_loader._sqlite_log_cache.watermark = None
+    codex_loader._sqlite_log_cache.entries.clear()
+
+    codex_loader._seed_caches_from_disk()
+    assert codex_loader._sqlite_log_cache.watermark is None
+    assert codex_loader._sqlite_log_cache.entries == []
+    (backup,) = cache_quarantine.QUARANTINE_DIR.glob("sqlite-log.json.*.bak")
+    assert json.loads(backup.read_text(encoding="utf-8")) == payload
+    assert sum(entry.total_tokens for entry in codex_loader.load_entries()) == 150
 
 
 def test_disk_cache_invalid_schema_fails_safely(

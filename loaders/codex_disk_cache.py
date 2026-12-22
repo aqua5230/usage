@@ -11,9 +11,11 @@ from __future__ import annotations
 import logging
 import os
 from collections import OrderedDict
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from loaders.cache_quarantine import quarantine
 from loaders.codex_events import _SessionFileInfo, _TokenUsage
 from loaders.disk_cache_common import (
     _SHARD_COUNT,
@@ -31,6 +33,9 @@ from loaders.disk_cache_common import (
 logger = logging.getLogger(__name__)
 
 __all__ = ["_shard_index", "_shard_path", "flush_caches", "seed_caches"]
+
+# The SQLite log cache has its own format, independent of the session shards.
+_SQLITE_LOG_CACHE_SCHEMA = 8
 
 _JsonlCache = OrderedDict[Path, Any]
 _FileInfoCache = OrderedDict[Path, tuple[float, int, _SessionFileInfo]]
@@ -77,22 +82,47 @@ def seed_caches(
     dirty_shards: set[int] = set()
     values: dict[Any, Any] = {}
     _remove_legacy_cache(cache_path)
-    sqlite_payload = _load_payload(_sqlite_log_path(cache_path), schema_version)
+    sqlite_path = _sqlite_log_path(cache_path)
+    sqlite_payload = _load_payload(sqlite_path, _SQLITE_LOG_CACHE_SCHEMA)
     if sqlite_payload is not None:
         try:
-            watermark = sqlite_payload["watermark"]
+            watermark_data = sqlite_payload["watermark"]
             entries_data = sqlite_payload["entries"]
-            if (
-                isinstance(watermark, list)
-                and len(watermark) == 3
-                and isinstance(entries_data, list)
+            if not isinstance(entries_data, list):
+                raise ValueError("invalid SQLite cache entries")
+            if watermark_data is None and not entries_data:
+                watermark = None
+            elif (
+                isinstance(watermark_data, list)
+                and len(watermark_data) == 3
+                and all(type(item) is int for item in watermark_data)
             ):
-                sqlite_log_cache.watermark = tuple(int(item) for item in watermark)
-                sqlite_log_cache.entries = [
-                    _deserialize_usage_entry(entry, values) for entry in entries_data
-                ]
-        except (KeyError, TypeError, ValueError):
-            pass
+                watermark = tuple(watermark_data)
+            else:
+                raise ValueError("invalid SQLite cache watermark")
+            entries = [_deserialize_usage_entry(entry, values) for entry in entries_data]
+            if any(
+                entry.timestamp.utcoffset() is None
+                or any(
+                    type(count) is not int
+                    for count in (
+                        entry.input_tokens,
+                        entry.output_tokens,
+                        entry.cache_creation_tokens,
+                        entry.cache_read_tokens,
+                        entry.cache_creation_1h_tokens,
+                    )
+                )
+                for entry in entries
+            ):
+                raise ValueError("invalid SQLite cache entry fields")
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+            sqlite_log_cache.watermark, sqlite_log_cache.entries = None, []
+            quarantine(sqlite_path, "parse-error")
+            with suppress(OSError):
+                sqlite_path.unlink(missing_ok=True)
+        else:
+            sqlite_log_cache.watermark, sqlite_log_cache.entries = watermark, entries
 
     for index in range(_SHARD_COUNT):
         payload = _load_payload(_shard_path(cache_path, index), schema_version)
@@ -148,8 +178,11 @@ def seed_caches(
                     or "parse_state" not in file_data
                 ):
                     continue
-                fallback_entry_count = parse_state_data.get("fallback_entry_count")
-                if not isinstance(fallback_entry_count, int):
+                fallback_entry_indexes = parse_state_data.get("fallback_entry_indexes")
+                if not isinstance(fallback_entry_indexes, list) or any(
+                    type(index) is not int or not 0 <= index < len(entries_data)
+                    for index in fallback_entry_indexes
+                ):
                     continue
                 state = _JsonlParseState(
                     session_timestamp=str(parse_state_data.get("session_timestamp", "")),
@@ -159,7 +192,7 @@ def seed_caches(
                     token_count_index=int(parse_state_data.get("token_count_index", 0)),
                     turn_model=str(parse_state_data.get("turn_model", "")),
                     record_model=str(parse_state_data.get("record_model", "")),
-                    fallback_entry_count=fallback_entry_count,
+                    fallback_entry_indexes=fallback_entry_indexes,
                 )
                 if len(jsonl_cache) >= maxsize:
                     jsonl_cache.popitem(last=False)
@@ -173,7 +206,7 @@ def seed_caches(
                     if isinstance(digest_hex, str)
                     else b"",
                     state=state,
-                    fallback_entry_count=fallback_entry_count,
+                    fallback_entry_indexes=fallback_entry_indexes,
                 )
             except (KeyError, TypeError, ValueError):
                 continue
@@ -237,7 +270,7 @@ def flush_caches(
                     "token_count_index": entry.state.token_count_index,
                     "turn_model": entry.state.turn_model,
                     "record_model": entry.state.record_model,
-                    "fallback_entry_count": entry.state.fallback_entry_count,
+                    "fallback_entry_indexes": entry.state.fallback_entry_indexes,
                 },
             }
 
@@ -252,7 +285,7 @@ def flush_caches(
                 path.unlink(missing_ok=True)
 
         sqlite_payload = {
-            "schema_version": schema_version,
+            "schema_version": _SQLITE_LOG_CACHE_SCHEMA,
             "watermark": list(sqlite_log_cache.watermark)
             if sqlite_log_cache.watermark is not None
             else None,

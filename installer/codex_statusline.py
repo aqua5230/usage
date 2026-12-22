@@ -123,8 +123,22 @@ def _is_our_server(value: object) -> bool:
     if not isinstance(value, dict):
         return False
     args = value.get("args")
-    return isinstance(args, list) and any(
-        isinstance(arg, str) and Path(arg).name == PROVIDER_TARGET.name for arg in args
+    command = value.get("command")
+    if (
+        not isinstance(command, str)
+        or not command
+        or (sys.platform == "darwin" and command != PYTHON)
+        or not isinstance(args, list)
+        or len(args) != 2
+        or args[0] != "-u"
+        or not isinstance(args[1], str)
+    ):
+        return False
+    # Since fad3f180 the provider has lived under CODEX_HOME, defaulting to ~/.codex.
+    # Recognize the previous default deployment if CODEX_HOME was changed.
+    return Path(args[1]) in (
+        PROVIDER_TARGET,
+        Path.home() / ".codex" / "usage-statusline-codex.py",
     )
 
 
@@ -183,8 +197,17 @@ def _read_state() -> dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
+def is_selected() -> bool:
+    """Whether the config selects usage's deployed provider."""
+    result = setup_hook._read_codex_config()
+    if result is None:
+        return False
+    parsed = result[1]
+    return _is_our_selection(_selection(parsed)) and _is_our_server(_server(parsed))
+
+
 def is_setup() -> bool:
-    """Whether Codex is configured to draw usage's provider."""
+    """Whether Codex's complete provider configuration and script are in place."""
     python = _resolve_python()
     return python is not None and _is_setup(python)
 
@@ -244,14 +267,18 @@ def setup() -> bool:
             PROVIDER_TARGET.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(source, PROVIDER_TARGET)
             PROVIDER_TARGET.chmod(PROVIDER_TARGET.stat().st_mode | stat.S_IXUSR)
-        if updated != content:
-            setup_hook._atomic_write_text(setup_hook.CODEX_CONFIG, updated)
-        # Recorded only once the flag is really in the config, so uninstall never
-        # removes a flag the user turned on.
+        # Persist ownership before enabling the flag so an interruption cannot lose it.
         if feature is None:
             setup_hook._atomic_write_text(PROVIDER_STATE, json.dumps({"added_feature": True}))
         elif server is None:
             PROVIDER_STATE.unlink(missing_ok=True)
+        if updated != content:
+            try:
+                setup_hook._atomic_write_text(setup_hook.CODEX_CONFIG, updated)
+            except OSError:
+                if feature is None:
+                    PROVIDER_STATE.unlink(missing_ok=True)
+                raise
     except OSError:
         return False
     return _is_setup(python)
@@ -271,6 +298,13 @@ def unsetup() -> bool:
     ours_server = _is_our_server(server)
     ours_selected = _is_our_selection(_selection(parsed)) and (server is None or ours_server)
     if not ours_selected and not ours_server:
+        if _feature(parsed) is None and _read_state().get("added_feature") is True:
+            # Installation stopped after recording ownership, before writing the config.
+            try:
+                PROVIDER_STATE.unlink(missing_ok=True)
+            except OSError:
+                return False
+            return True
         return False
 
     updated = content

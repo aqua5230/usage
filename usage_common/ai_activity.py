@@ -114,24 +114,28 @@ _codex_seen: dict[Path, tuple[int, int, bool]] = {}
 
 
 def _codex_busy(now: float) -> bool:
-    busy = False
+    failed: Exception | None = None
     seen: dict[Path, tuple[int, int, bool]] = {}
     today = date.fromtimestamp(now)
     for day in (today, today - timedelta(days=1)):
         directory = codex_loader.SESSIONS_DIR / f"{day:%Y}" / f"{day:%m}" / f"{day:%d}"
         for path in _session_files(directory, ".jsonl"):
-            stat = path.stat()
-            if stat.st_mtime < now - _RECENT_SECONDS:
-                continue
-            cached = _codex_seen.get(path)
-            if cached is not None and cached[:2] == (stat.st_mtime_ns, stat.st_size):
-                seen[path] = cached
-            else:
-                seen[path] = (stat.st_mtime_ns, stat.st_size, _codex_session_busy(path))
-            busy |= seen[path][2]
+            try:
+                stat = path.stat()
+                if stat.st_mtime < now - _RECENT_SECONDS:
+                    continue
+                cached = _codex_seen.get(path)
+                if cached is not None and cached[:2] == (stat.st_mtime_ns, stat.st_size):
+                    seen[path] = cached
+                else:
+                    seen[path] = (stat.st_mtime_ns, stat.st_size, _codex_session_busy(path))
+            except (OSError, ValueError, OverflowError, RecursionError) as exc:
+                failed = exc
     _codex_seen.clear()
     _codex_seen.update(seen)
-    return busy
+    if not seen and failed is not None:
+        raise failed
+    return any(result[2] for result in seen.values())
 
 
 def _agy_busy(now: float) -> bool:

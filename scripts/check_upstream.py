@@ -13,6 +13,7 @@ import struct
 import sys
 import time
 import urllib.error
+from collections import deque
 from collections.abc import Callable, Iterable
 from contextlib import closing
 from datetime import datetime
@@ -38,6 +39,11 @@ from loaders import (  # noqa: E402
     muse_quota_probe,
 )
 from loaders._shared_cache_file import read_range  # noqa: E402
+from loaders.codex_session_logs import (  # noqa: E402
+    is_compressed_session_log,
+    open_session_log,
+    session_log_paths,
+)
 from usage_common import service_status  # noqa: E402
 from usage_hooks import usage_statusline  # noqa: E402
 
@@ -220,16 +226,28 @@ def _json(path: Path) -> Any:
 
 
 def _rows(path: Path, limit: int = 500) -> list[dict[str, Any]]:
-    # Bound memory and disk reads for long sessions. Ignore a partial trailing line
-    # while the CLI is appending, as the loaders do.
-    with path.open("rb") as stream:
-        stream.seek(0, 2)
-        size = stream.tell()
-        start = max(0, size - 8 * 1024 * 1024)
-        stream.seek(start)
-        if start:
-            stream.readline()
-        lines = stream.read().splitlines()[-limit:]
+    # Retain a bounded tail. Compressed sessions must be streamed to reach it.
+    # Ignore a partial trailing line while the CLI is appending.
+    tail_bytes = 8 * 1024 * 1024
+    if is_compressed_session_log(path):
+        chunk_size = 1024 * 1024
+        with open_session_log(path) as stream:
+            chunks = deque(
+                iter(partial(stream.read, chunk_size), b""), maxlen=tail_bytes // chunk_size + 1
+            )
+        tail = b"".join(chunks)
+        if len(tail) > tail_bytes:
+            _, _, tail = tail[-tail_bytes:].partition(b"\n")
+        lines = tail.splitlines()[-limit:]
+    else:
+        with path.open("rb") as stream:
+            stream.seek(0, 2)
+            size = stream.tell()
+            start = max(0, size - tail_bytes)
+            stream.seek(start)
+            if start:
+                stream.readline()
+            lines = stream.read().splitlines()[-limit:]
     rows = []
     for index, line in enumerate(lines):
         try:
@@ -355,7 +373,7 @@ def check_claude_desktop() -> Result:
 
 def check_codex_sessions() -> Result:
     paths = sorted(
-        codex_loader.SESSIONS_DIR.glob("**/*.jsonl"),
+        session_log_paths(codex_loader.SESSIONS_DIR),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )

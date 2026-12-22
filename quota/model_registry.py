@@ -41,16 +41,18 @@ def _normalize_group_key(name: str) -> str:
 def _load_registry() -> tuple[dict[str, Any] | None, bool]:
     """Load the existing registry, returning ``(payload, is_baseline_run)``."""
     try:
-        with REGISTRY_PATH.open(encoding="utf-8") as handle:
-            payload: object = json.load(handle)
-    except FileNotFoundError:
+        raw = REGISTRY_PATH.read_bytes()
+        payload: object = json.loads(raw.decode("utf-8"))
+    except OSError:
         return (None, True)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        cache_quarantine.quarantine(REGISTRY_PATH, "model registry unreadable")
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        cache_quarantine.quarantine(REGISTRY_PATH, "model registry unreadable", expected_bytes=raw)
         return (None, True)
 
     if not isinstance(payload, dict):
-        cache_quarantine.quarantine(REGISTRY_PATH, "model registry schema unreadable")
+        cache_quarantine.quarantine(
+            REGISTRY_PATH, "model registry schema unreadable", expected_bytes=raw
+        )
         return (None, True)
 
     schema_version = payload.get("schema_version")
@@ -65,7 +67,9 @@ def _load_registry() -> tuple[dict[str, Any] | None, bool]:
 
     raw_items = payload.get("items")
     if not isinstance(raw_items, dict):
-        cache_quarantine.quarantine(REGISTRY_PATH, "model registry items unreadable")
+        cache_quarantine.quarantine(
+            REGISTRY_PATH, "model registry items unreadable", expected_bytes=raw
+        )
         return (None, True)
 
     return (payload, False)
