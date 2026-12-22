@@ -89,10 +89,10 @@ def test_resolve_project_name_removes_bare_repo_suffix(
     monkeypatch: pytest.MonkeyPatch,
     feature_dir: Path,
 ) -> None:
-    run = Mock(return_value=_completed(0, stdout="worktree /Users/me/git/obsidian00.git\n"))
+    run = Mock(return_value=_completed(0, stdout="worktree /Users/me/git/my-project.git\n"))
     monkeypatch.setattr("usage_common.project_resolver.subprocess.run", run)
 
-    assert project_resolver.resolve_project_name(feature_dir) == "obsidian00"
+    assert project_resolver.resolve_project_name(feature_dir) == "my-project"
 
 
 def test_resolve_project_name_falls_back_for_bare_repo_named_git(

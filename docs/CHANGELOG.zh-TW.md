@@ -986,7 +986,7 @@
 
 ### Fixed
 - **年度帳本不會再被無聲清空。** `_read_year_ledger()` 原本有四條路徑會直接回傳空 ledger，最嚴重的是 `schema_version` 不符那條：日後任何人動了 ledger 欄位、升一次版號，全世界使用者累積的歷史就會靜靜歸零，而他們沒有備份可救。這份 ledger 存在的目的正是「原始 log 輪替掉之後還記得歷史」，清空它等於做掉它要防的事。開發期間實測過後果：一次升版讓本機熱力圖從 119 天掉到 36 天。現在版號不符時只記一筆 warning，照樣逐日解析——`_year_day_from_json` 本來就容忍缺欄位；只有真的讀不到或結構不對時，才先搬進 `~/.usage/quarantine/` 留證據再回傳空的，比照磁碟快取既有的做法。
-- **主 repo 是 bare repo 的 git worktree 不會再讓同一個專案被拆成兩筆。** `resolve_project_name()` 把 worktree 解回主路徑後直接取 basename，於是專案名多帶了 `.git`。`adapters/claude.py` 走純路徑解析、不呼叫 git，回報 `obsidian00`；另外三隻 loader 都經過 `project_resolver`，回報 `obsidian00.git`。本機實測是 5997 筆對 3732 筆，報表上同一個專案被拆成 21.70% 與 10.80% 兩列。同一個 bug 藏在三層：解析器現在會去掉結尾的 `.git`；Codex 的分片快取 schema 從 4 升到 5，讓 28 個帶著舊名字的分片重新解析；年度帳本則不能用升版號讓它失效——那是唯一一份歷史，清掉就沒了——改成讀取時把 `X.git` 併回 `X`。
+- **主 repo 是 bare repo 的 git worktree 不會再讓同一個專案被拆成兩筆。** `resolve_project_name()` 把 worktree 解回主路徑後直接取 basename，於是專案名多帶了 `.git`。`adapters/claude.py` 走純路徑解析、不呼叫 git，回報 `my-project`；另外三隻 loader 都經過 `project_resolver`，回報 `my-project.git`。本機實測是 5997 筆對 3732 筆，報表上同一個專案被拆成 21.70% 與 10.80% 兩列。同一個 bug 藏在三層：解析器現在會去掉結尾的 `.git`；Codex 的分片快取 schema 從 4 升到 5，讓 28 個帶著舊名字的分片重新解析；年度帳本則不能用升版號讓它失效——那是唯一一份歷史，清掉就沒了——改成讀取時把 `X.git` 併回 `X`。
 - **Token 單位進位時不會再跳級。** `_fmt_tokens` 先用原始值選級距、再對縮放後的數字四捨五入，進位後沒有重新檢查級距，所以 999,950 顯示成 `1000.0K`、999,950,000 顯示成 `1000.0M`。
 - **修掉 token 組成測試的型別錯誤。** `data["summary"]` 與 `data["by_agent"]` 的元素都是 TypedDict，mypy 不接受用迴圈變數當 key；兩處斷言改為透過一個 `Any` 中介變數取值。這兩行出自 token 組成那批改動，當時尚未推送所以 CI 沒有抓到。
 
