@@ -752,3 +752,33 @@ def test_stale_state_not_signed_in_overrides_auth_expired(expired: bool) -> None
     assert state is not None
     assert state["ageText"] == "未登入"
     assert "agy login" in state["tooltip"]
+
+
+def test_refresh_apply_reselects_agy_group_from_the_same_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from menubar.state import _empty_state
+
+    preference = "gemini"
+    monkeypatch.setattr(menubar_agy, "_agy_quota_group", lambda: preference)
+    monkeypatch.setattr(menubar_agy, "quota_source_available", lambda: True)
+    quota = AgyQuotaResult(
+        [
+            _group("GEMINI MODELS", session_remaining=25, weekly_remaining=50),
+            _group("CLAUDE AND GPT MODELS", session_remaining=85, weekly_remaining=70),
+        ],
+        datetime.now(UTC).isoformat(),
+    )
+    monkeypatch.setattr(menubar_agy, "load_quota", lambda: quota)
+    trackers = _burn_rate_trackers()
+    result = menubar_agy.load_refresh_result("en", trackers)
+    assert result.projection is not None
+    panel = _empty_state("en")
+    panel.agy_group_name = result.projection.group_name
+    panel.agy_quota = result.quota
+    preference = "claude_gpt"
+    monkeypatch.setattr(menubar_agy, "load_quota", lambda: pytest.fail("unexpected quota probe"))
+    menubar_agy.reselect_refresh_group(panel, trackers)
+    assert panel.agy_group_name == "CLAUDE AND GPT MODELS"
+    assert panel.agy_session.percent == 15
+    assert panel.agy_weekly.percent == 30

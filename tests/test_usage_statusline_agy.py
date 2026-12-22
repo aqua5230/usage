@@ -757,3 +757,39 @@ def test_render_context_bar_matches_full_window_label(
 
     assert expected in output
     assert absent not in output
+
+
+@pytest.mark.parametrize("current_usage", [{}, {"input_tokens": "unknown"}, {"input_tokens": 0}])
+def test_render_uses_upstream_context_when_current_usage_has_no_tokens(
+    monkeypatch: pytest.MonkeyPatch, current_usage: dict[str, object]
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    data = _fixture_data()
+    data["context_window"] = {
+        "context_window_size": 200_000,
+        "used_percentage": 85,
+        "current_usage": None,
+    }
+    expected = usage_statusline_agy.render(data)
+    data["context_window"]["current_usage"] = current_usage
+
+    assert "85%" in expected
+    assert usage_statusline_agy.render(data) == expected
+
+
+def test_all_unknown_cached_buckets_do_not_fall_back_to_cli_full() -> None:
+    from loaders import agy_quota_probe
+
+    result = agy_quota_probe._build_result(
+        [{"displayName": "Gemini Models", "buckets": [{"window": "5h"}, {"window": "weekly"}]}]
+    )
+    assert result is not None
+    Path(usage_statusline_agy.USAGE_AGY_CACHE).write_text(
+        json.dumps(agy_quota_probe._result_to_payload(result))
+    )
+    data = _fixture_data()
+    data["model"] = {"id": "gemini-pro"}
+    data["quota"] = {"gemini-5h": {"remaining_fraction": 1}}
+    parts = usage_statusline_agy._quota_parts(data, 4)
+    assert len(parts) == 2
+    assert all("--" in part[0] for part in parts)

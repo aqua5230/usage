@@ -58,3 +58,16 @@ def test_close_without_cancel_reports_nothing() -> None:
     controller.panel.performClose_(None)
     assert choices == []
     assert controller not in notice_panel._open_notices
+
+
+def test_dismiss_closes_panel_without_reporting_choice() -> None:
+    from menubar import notice_panel
+
+    choices: list[int] = []
+    controller = notice_panel.build(
+        "Title", "Body", ["Download", "Later", "Skip"], choices.append, cancel=1001
+    )
+    notice_panel._open_notices.add(controller)
+    notice_panel.dismiss(controller)
+    assert choices == []
+    assert controller not in notice_panel._open_notices

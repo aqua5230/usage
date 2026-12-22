@@ -104,15 +104,15 @@ def _sync_grok_statusline(enable: bool) -> None:
             setup_hook._unsetup_grok()
 
 
-def _sync_codex_provider(enable: bool) -> None:
+def _sync_codex_provider(enable: bool) -> bool:
     """Mirror the switch onto Codex's MCP status line provider (Codex 0.172+, macOS and Windows)."""
     from installer import codex_statusline
 
     with contextlib.suppress(Exception):
         if enable:
-            codex_statusline.setup()
-        else:
-            codex_statusline.unsetup()
+            return codex_statusline.setup()
+        return codex_statusline.unsetup()
+    return False
 
 
 def _disable_statusline_settings() -> int:
@@ -120,10 +120,18 @@ def _disable_statusline_settings() -> int:
 
     _sync_agy_statusline(False)
     _sync_grok_statusline(False)
-    _sync_codex_provider(False)
+    provider_removed = _sync_codex_provider(False)
     settings = _load_claude_settings()
     # The switch can be on for agy alone; a user's own Claude status line is not ours to stash.
-    if "statusLine" not in settings or setup_hook._detect_current_state(settings) == "external":
+    claude_is_ours = (
+        "statusLine" in settings and setup_hook._detect_current_state(settings) != "external"
+    )
+    # Switching back on from the stash does not run setup, so with a Codex too old for the
+    # provider, a restored list would never become ours again.
+    if provider_removed or not claude_is_ours:
+        with contextlib.suppress(Exception):
+            setup_hook._unsetup_codex(restore_only=True)
+    if not claude_is_ours:
         return 0
     usage_settings = settings.setdefault("usage", {})
     if not isinstance(usage_settings, dict):
@@ -140,12 +148,18 @@ def _enable_statusline_settings() -> int:
 
     _sync_agy_statusline(True)
     _sync_grok_statusline(True)
-    _sync_codex_provider(True)
+    provider_installed = _sync_codex_provider(True)
+
+    def install() -> int:
+        if provider_installed:
+            return setup_hook.setup(install_codex=False)
+        return setup_hook.setup()
+
     settings = _load_claude_settings()
     if "statusLine" in settings:
         if setup_hook._detect_current_state(settings) in {"us-direct", "us-forwarder"}:
             return 0
-        return setup_hook.setup()
+        return install()
     raw_usage_settings = settings.get("usage")
     usage_settings = raw_usage_settings if isinstance(raw_usage_settings, dict) else None
     # Older versions parked the switch's statusLine under previousStatusLine.
@@ -160,7 +174,7 @@ def _enable_statusline_settings() -> int:
             if not usage_settings:
                 del settings["usage"]
             _save_claude_settings(settings)
-            return setup_hook.setup()
+            return install()
         settings["statusLine"] = previous
         del usage_settings[stash_key]
         if not usage_settings:
@@ -168,7 +182,7 @@ def _enable_statusline_settings() -> int:
         _save_claude_settings(settings)
         return 0
 
-    exit_code = setup_hook.setup()
+    exit_code = install()
     if exit_code != 0 and (setup_hook.is_agy_setup() or setup_hook.is_grok_setup()):
         return 0
     if exit_code != 0:
@@ -201,6 +215,13 @@ def _statusline_enabled() -> bool:
         from installer import codex_statusline, setup_hook
 
         return (
-            setup_hook.is_agy_setup() or setup_hook.is_grok_setup() or codex_statusline.is_setup()
+            setup_hook.is_agy_setup()
+            or setup_hook.is_grok_setup()
+            or codex_statusline.is_setup()
+            or (
+                (setup_hook.CODEX_BACKUP.exists() or setup_hook.LEGACY_CODEX_BACKUP.exists())
+                and (result := setup_hook._read_codex_config()) is not None
+                and setup_hook._codex_status_line(result[1]) == setup_hook.CODEX_STATUS_LINE
+            )
         )
     return False

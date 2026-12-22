@@ -261,7 +261,7 @@ def present(
     buttons: Sequence[str],
     on_choice: Callable[[int], None] | None = None,
     cancel: int | None = None,
-) -> None:
+) -> Any:
     """Show the panel on the main thread; ``on_choice`` gets the button's code.
 
     Escape and the close button report ``cancel`` (or nothing when it is None).
@@ -270,3 +270,10 @@ def present(
     _open_notices.add(controller)
     controller.panel.center()
     controller.panel.orderFrontRegardless()
+    return controller
+
+
+def dismiss(controller: Any) -> None:
+    """Close an open notice panel without reporting a choice or cancel."""
+    controller.on_choice = None
+    controller.panel.close()

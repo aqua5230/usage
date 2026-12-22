@@ -65,6 +65,7 @@ from loaders.history_loader import (
     flush_caches_on_terminate as flush_history_cache,
 )
 from menubar import actions as menubar_actions
+from menubar import agy as menubar_agy
 from menubar import language as menubar_language
 from menubar import manual_refresh, panel_picker, whats_new
 from menubar import menu as menubar_menu
@@ -766,6 +767,8 @@ class AppDelegate(NSObject):
             codex_model = result.get("codex_model", "unknown")
             self.codex_5h_pct = codex_5h_pct
             self.codex_model = codex_model
+            if state.agy_quota is not None:
+                menubar_agy.reselect_refresh_group(state, self.burn_rate_trackers)
             self.latest_state = manual_refresh.finish_mac(self, state)
             self._process_quota_notifications(state)
             menubar_notify.deliver_reset_notifications(
@@ -927,12 +930,7 @@ class AppDelegate(NSObject):
         return cast(PollOutcome, await self._usage_client.fetch_once())
 
     def _statusline_setup_available(self) -> bool:
-        try:
-            from installer import setup_hook
-
-            return setup_hook._claude_install_exists() or setup_hook.CODEX_CONFIG.exists()
-        except Exception:
-            return False
+        return menubar_refresh.statusline_setup_available()
 
     def _history_sources_fingerprint(self) -> tuple[tuple[str, int, float], ...]:
         return menubar_state.app_history_sources_fingerprint(self)

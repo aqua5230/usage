@@ -119,7 +119,17 @@ def show_update_alert(app: _UpdateApp, release: update_checker.ReleaseInfo) -> N
     from menubar import notice_panel
     from menubar.app import UPDATE_ALERT_BODY_LIMIT
 
+    # An unanswered window outlives the 24-hour check, so never stack a second one.
+    app_state: Any = app
+    open_version, open_panel = getattr(app_state, "_open_update_notice", None) or (None, None)
+    if open_version == release.version:
+        return
+    if open_panel is not None:
+        notice_panel.dismiss(open_panel)
+        app_state._open_update_notice = None
+
     def choose(result: int) -> None:
+        app_state._open_update_notice = None
         action, pref_updates = update_gate.resolve_alert_choice(result, release.version)
         if action == "open":
             webbrowser.open(release.html_url)
@@ -131,7 +141,7 @@ def show_update_alert(app: _UpdateApp, release: update_checker.ReleaseInfo) -> N
             prefs["update_dismissed_at"] = time.time()
         _save_preferences(prefs)
 
-    notice_panel.present(
+    panel = notice_panel.present(
         _t(app.language, "update_alert_title", version=release.version),
         alert_release_notes(release.body, app.language, UPDATE_ALERT_BODY_LIMIT),
         [
@@ -142,3 +152,4 @@ def show_update_alert(app: _UpdateApp, release: update_checker.ReleaseInfo) -> N
         on_choice=choose,
         cancel=notice_panel.FIRST_BUTTON + 1,
     )
+    app_state._open_update_notice = (release.version, panel)

@@ -1083,3 +1083,35 @@ def test_codex_redemption_can_explain_only_one_jump(
         row, notices = update(NOW + 4 * DAY + 2 * hour * HOUR)
         assert row.reset_note == "Reset early"
         assert notices == [reset_notifications.EarlyResetNotice("codex", clock["now"], 10)]
+
+
+@pytest.mark.parametrize("previous_account", [None, "account-a"])
+def test_agy_rebases_unknown_account_or_suppresses_duplicate_restored(
+    monkeypatch: pytest.MonkeyPatch, previous_account: str | None
+) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    base = state._empty_state("en")
+    base.agy_group_name = "GEMINI MODELS"
+    key = "agy:GEMINI MODELS"
+    assert early_reset.save_windows({key: replace(PREVIOUS, account=previous_account)})
+    resets_at = PREVIOUS.resets_at + DAY
+    window = AgyQuotaWindow(95, "72h", 4320, datetime.fromtimestamp(resets_at, UTC).isoformat())
+    quota = AgyQuotaResult(
+        [AgyQuotaGroup(base.agy_group_name, [], window, None)],
+        datetime.fromtimestamp(NOW, UTC).isoformat(),
+        account="account-a",
+    )
+    base.agy_weekly = replace(base.agy_weekly, available=True, percent=5, resets_at=resets_at)
+    notices = reset_notifications.ResetNoticeBatch()
+    reset_notes.apply_other_notes(base, None, agy.AgyRefreshResult(None, False, quota), notices)
+
+    if previous_account is None:
+        assert not notices.ready()
+        assert base.agy_weekly.reset_note == ""
+        assert early_reset.load_windows()[key] == early_reset.WeeklyWindow(
+            resets_at, account="account-a"
+        )
+    else:
+        assert len(notices.ready()) == 1
+        assert base.agy_weekly.reset_note == "Reset early"
+        assert base.agy_weekly.suppress_restored

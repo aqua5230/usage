@@ -38,6 +38,7 @@ from usage_common.service_status import ServiceStatus
 from usage_common.time_utils import parse_iso8601_utc_or_raise
 
 if TYPE_CHECKING:
+    from loaders.agy_quota_probe import AgyQuotaResult
     from panels.base import Panel as UsagePanel
 
 FILE_EVENT_REFRESH_MIN_INTERVAL_S = 30.0
@@ -216,6 +217,7 @@ class PopoverState:
     service_operational_cards: tuple[str, ...] = ()
     totals_ready: bool = True
     claude_account: str = ""
+    agy_quota: AgyQuotaResult | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -303,8 +303,16 @@ def apply_other_notes(
 
     quota = agy_result.quota
     agy_account = quota.account if quota is not None else None
+    selected_key = _agy_key(state.agy_group_name)
+    selected_reset = None
+    unknown_weekly = {
+        _agy_key(group.name)
+        for group in (quota.groups if quota is not None else ())
+        if "weekly" in group.unknown_periods
+    }
     if quota is not None and state.agy_stale is None:
         for group in quota.groups:
+            key = _agy_key(group.name)
             window = group.weekly
             if (
                 group.name in quota.carried_groups
@@ -315,8 +323,12 @@ def apply_other_notes(
             ):
                 continue
             resets_at = parse_iso8601_utc_or_raise(window.resets_at).timestamp()
-            key = _agy_key(group.name)
-            weekly = early_reset.observe(windows.get(key), resets_at, now, account=quota.account)
+            if key == selected_key:
+                selected_reset = resets_at
+            previous = windows.get(key)
+            if previous is not None and previous.account is None and agy_account is not None:
+                previous = None
+            weekly = early_reset.observe(previous, resets_at, now, account=agy_account)
             if weekly is not None:
                 windows[key] = weekly
 
@@ -333,13 +345,13 @@ def apply_other_notes(
             original.get("claude"), claude_window, claude.weekly_reset_at, now, claude_account
         )
         claude_row = replace(claude_row, suppress_restored=suppressed)
-    agy_row = note_row(
-        state.agy_weekly,
-        windows.get(_agy_key(state.agy_group_name)),
-        state.language,
-        now,
-        account=agy_account,
-    )
+    agy_window = windows.get(selected_key) if selected_key not in unknown_weekly else None
+    agy_row = note_row(state.agy_weekly, agy_window, state.language, now, account=agy_account)
+    if agy_window is not None:
+        suppressed = _suppress_restored(
+            original.get(selected_key), agy_window, selected_reset, now, agy_account
+        )
+        agy_row = replace(agy_row, suppress_restored=suppressed)
     _agy_windows = windows
     state.claude_weekly = claude_row
     state.agy_weekly = agy_row
@@ -360,7 +372,7 @@ def apply_other_notes(
         if group.weekly is not None
     }
     for key, weekly in windows.items():
-        if key.startswith("agy:"):
+        if key.startswith("agy:") and key not in unknown_weekly:
             with reset_notifications.ignore_errors("Antigravity early reset detection"):
                 reset_notifications.collect_early_reset(
                     notices, key, weekly, used.get(key), now, account=agy_account
@@ -374,4 +386,10 @@ def _agy_key(group_name: str) -> str:
 def agy_note(
     row: QuotaRowState, group_name: str, language: str, now: float, *, account: str | None
 ) -> QuotaRowState:
-    return note_row(row, _agy_windows.get(_agy_key(group_name)), language, now, account=account)
+    window = _agy_windows.get(_agy_key(group_name))
+    if not row.available:
+        return row
+    noted = note_row(row, window, language, now, account=account)
+    if window is not None and _suppress_restored(window, window, row.resets_at, now, account):
+        return replace(noted, suppress_restored=True)
+    return noted

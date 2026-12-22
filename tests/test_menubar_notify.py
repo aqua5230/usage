@@ -376,3 +376,44 @@ def test_mac_reset_notification_waits_for_os_and_retries_after_rejection(
     assert reset_notifications._load_sent() == ({"claude": [1000]}, [])
     notify.deliver_reset_notifications("en", [notice])
     assert len(complete) == 2
+
+
+@pytest.mark.parametrize("previous_account", [None, "account-a"])
+def test_agy_account_change_does_not_restore_another_accounts_quota(
+    previous_account: str | None,
+) -> None:
+    from dataclasses import replace
+
+    from loaders.agy_quota_probe import AgyQuotaResult
+    from menubar.state import _empty_state
+
+    panel = _empty_state("en")
+    panel.agy_group_name = "GEMINI MODELS"
+    notifier = QuotaNotifier()
+    for account, used, expected in [
+        (previous_account, 100, ["depleted"]),
+        # Learning who an unknown account is must not repeat its alert.
+        ("b", 100, ["depleted"] if previous_account else []),
+        (None, 100, []),
+        (None, 5, []),
+        ("b", 5, []),
+    ]:
+        panel.agy_session = replace(panel.agy_session, available=True, percent=used)
+        panel.agy_quota = AgyQuotaResult([], "2026-12-22T00:00:00+00:00", account=account)
+        events = notifier.update(
+            notify.notification_channels(panel), notify.notification_scopes(panel)
+        )
+        assert [event.kind for event in events] == expected
+
+
+def test_unreadable_agy_account_still_reports_a_real_restore() -> None:
+    notifier = QuotaNotifier()
+    kinds = [
+        event.kind
+        for used in (100, 100, 5)
+        for event in notifier.update(
+            {"agy_session": (used, True)}, {"agy_session": (None, "GEMINI MODELS")}
+        )
+    ]
+
+    assert kinds == ["depleted", "restored"]

@@ -86,7 +86,7 @@ PREV_SL_KEY = "previousStatusLine"
 # Where the status-line switch parks the live statusLine while it is off, so it
 # never overwrites the pre-install backup under PREV_SL_KEY.
 DISABLED_SL_KEY = "disabledStatusLine"
-HOOK_VERSION = "1.25"
+HOOK_VERSION = "1.26"
 FORWARDER_VERSION = "1.1"
 # Antigravity's Go runner hands its status-line command to cmd.exe unquoted, so
 # every character cmd.exe treats specially has to be kept out of the path.
@@ -1167,15 +1167,17 @@ def _setup_codex() -> None:
     print(_t("setup_codex_restart_required"))
 
 
-def _unsetup_codex() -> None:
+def _unsetup_codex(*, restore_only: bool = False) -> None:
     result = _read_codex_config()
     if not result:
         return
     content, parsed = result
     original_content = content
 
-    if not _is_our_codex_status_line(_codex_status_line(parsed)):
-        print(_t("setup_codex_unsetup_foreign"))
+    current = _codex_status_line(parsed)
+    if not _is_our_codex_status_line(current) or (restore_only and current != CODEX_STATUS_LINE):
+        if not restore_only:
+            print(_t("setup_codex_unsetup_foreign"))
         return
 
     backup_path = CODEX_BACKUP if CODEX_BACKUP.exists() else LEGACY_CODEX_BACKUP
@@ -1197,7 +1199,7 @@ def _unsetup_codex() -> None:
         _atomic_write_text(CODEX_CONFIG, content)
         backup_path.unlink(missing_ok=True)
         print(_t("setup_codex_restored"))
-    else:
+    elif not restore_only:
         content = _remove_tui_status_line(content)
         if content == original_content:
             print(_t("setup_codex_config_unmodifiable"))
@@ -1314,7 +1316,7 @@ def _install_forwarder(settings: dict[str, Any]) -> None:
     _save_settings(settings)
 
 
-def setup(force_forwarder: bool = False) -> int:
+def setup(force_forwarder: bool = False, *, install_codex: bool = True) -> int:
     configure_windows_utf8_output()
     _migrate_from_legacy_usage()
     has_claude = _claude_install_exists()
@@ -1348,7 +1350,7 @@ def setup(force_forwarder: bool = False) -> int:
             print(_t("setup_settings_updated", path=_claude_settings_path()))
             print(_t("setup_claude_restart_required"))
 
-    if has_codex:
+    if has_codex and install_codex:
         _setup_codex()
 
     return 0

@@ -1407,3 +1407,191 @@ def test_csv_excludes_unattributed_from_top_ten_and_appends_it_last(tmp_path: Pa
         row for row in csv_module.DictReader(masked_text.splitlines()) if row["type"] == "project"
     ]
     assert [row["name"] for row in masked_projects] == [f"Project {i}" for i in range(1, 12)]
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+@pytest.mark.parametrize("language", ["en", "zh-TW", "zh-CN", "ja", "ko"])
+def test_bounded_period_preserves_python_comparison_across_languages_and_resets_on_other_ranges(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    language: str,
+) -> None:
+    from datetime import UTC, datetime, tzinfo
+
+    from adapters.types import AgentInfo, UsageEntry
+    from analyzer import claude_activity, dispatch_ledger, reporter, subscription, usage_snapshot
+    from ui import html_report
+    from ui.report_scripts import REPORT_JS_TEMPLATE
+    from usage_common.i18n import _t as ui_t
+
+    fixed_now = datetime(2026, 12, 22, 12, tzinfo=UTC)
+    entries = [
+        UsageEntry(
+            datetime(2026, 12, day, 12, tzinfo=UTC),
+            f"s-{day}",
+            f"s-{day}",
+            f"s-{day}",
+            "gpt-5-codex",
+            tokens,
+            0,
+            0,
+            0,
+            cost,
+            "studio",
+            "codex",
+        )
+        for day, tokens, cost in ((9, 100, 1.0), (16, 50, 0.5), (22, 150, 1.5))
+    ]
+
+    def _fixed_now(tz: tzinfo | None = None) -> datetime:
+        return fixed_now.astimezone(tz) if tz else fixed_now.replace(tzinfo=None)
+
+    monkeypatch.setattr(
+        reporter,
+        "datetime",
+        type("FixedDateTime", (), {"now": staticmethod(_fixed_now)}),
+    )
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: entries)
+    monkeypatch.setattr(reporter, "_read_year_ledger", lambda: {"days": {}})
+    monkeypatch.setattr(
+        reporter,
+        "_load_year_data_cached",
+        lambda *_args, **_kwargs: {"contribution": {}, "wrapped": {}},
+    )
+    monkeypatch.setattr(reporter, "_load_persona_for_period", lambda *_args: None)
+    monkeypatch.setattr(reporter, "is_model_priced", lambda *_args: True)
+    monkeypatch.setattr(usage_snapshot, "record_entries", lambda *_args, **_kwargs: {})
+    monkeypatch.setattr(
+        usage_snapshot,
+        "merge_live_with_snapshot",
+        lambda e, d, *_args: (e, d),
+    )
+    monkeypatch.setattr(dispatch_ledger, "load_windows", lambda: {})
+    monkeypatch.setattr(claude_activity, "activity_dates", lambda: frozenset())
+    monkeypatch.setattr(subscription, "load_subscriptions", lambda: [])
+
+    data = reporter.build_report_data([AgentInfo("codex", "Codex", "", True)], "last7")
+    assert data["cube"]["dates"] == ["2026-12-16", "2026-12-22"]
+    assert len(data["cube"]["rows"]) == 2
+    expected_vs_prev = ui_t(language, "report_kpi_vs_prev_period")
+    config = html_report._share_config_json(language, interactive=True)
+    start = REPORT_JS_TEMPLATE.index("function buildShareFilename(")
+    end = REPORT_JS_TEMPLATE.index("\nlet snakeTimer", start)
+    share_js = REPORT_JS_TEMPLATE[start:end]
+    start = REPORT_JS_TEMPLATE.index("async function withShareableReport(")
+    end = REPORT_JS_TEMPLATE.index("\nasync function downloadCsv(", start)
+    share_js += REPORT_JS_TEMPLATE[start:end]
+
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    cube_json = json.dumps(data["cube"])
+    sessions_json = json.dumps(data["sessions"])
+    script += f"""
+const cubeData = {cube_json};
+const sessionData = {sessions_json};
+const env = makeEnvironment(cubeData, {{}}, false, sessionData, true);
+Object.assign(shareConfig, {config});
+run(env);
+const initial = window.usageReportFilter.summarizeRange(env.fromInput.value, env.toInput.value);
+assert.equal(initial.tokens, 200);
+assert.equal(initial.hasPrevious, true);
+assert.equal(initial.previousTokens, 100);
+assert.equal(initial.previousCost, 1.0);
+const expectedTokensSub = `200\\n↑100% ${{shareConfig.vsPrevious}}`;
+assert.equal(env.cards.tokens.querySelector('i').textContent, expectedTokensSub);
+assert.equal(env.cards.cost.querySelector('i').textContent, `↑100% ${{shareConfig.vsPrevious}}`);
+assert.equal(shareConfig.vsPrevious, {json.dumps(expected_vs_prev)});
+
+// Unmasked export & reopen preserves the comparison on initial range.
+function documentElement(body) {{
+  return {{
+    cloneNode: () => documentElement({{dataset: {{...body.dataset}}}}),
+    querySelector: (selector) => selector === 'body' ? body : null,
+    get outerHTML() {{
+      const attrs = Object.entries(body.dataset).map(([key, value]) =>
+        `data-${{key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())}}="${{value}}"`
+      );
+      return `<html><body ${{attrs.join(' ')}}></body></html>`;
+    }},
+  }};
+}}
+document.documentElement = documentElement(document.body);
+const reportRoot = new Element('div');
+function closeShareModal() {{}}
+function stopSnakeAndRestore() {{}}
+let download;
+function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
+(async () => {{
+  await eval({json.dumps(share_js)} + '\\ndownloadHtml(false);');
+  const html = await download.blob.text();
+  const reopened = makeEnvironment(cubeData, {{}}, false, sessionData, true);
+  Object.assign(shareConfig, {config});
+  for (const [, key, value] of html.matchAll(/data-([a-z-]+)="([^"]*)"/g)) {{
+    const property = key.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+    document.body.dataset[property] = value;
+  }}
+  run(reopened);
+  assert.equal(
+    reopened.cards.tokens.querySelector('i').textContent,
+    expectedTokensSub,
+  );
+  assert.equal(
+    reopened.cards.cost.querySelector('i').textContent,
+    `↑100% ${{shareConfig.vsPrevious}}`,
+  );
+
+  // Masked export removes #usage-cube-data; reopening restores dates and preserves cards.
+  const preTokensText = env.cards.tokens.querySelector('i').textContent;
+  const preCostText = env.cards.cost.querySelector('i').textContent;
+  document.documentElement = documentElement(document.body);
+  document.querySelector = () => null;
+  document.querySelectorAll = () => [];
+  await eval({json.dumps(share_js)} + '\\ndownloadHtml(true);');
+  const maskedHtml = await download.blob.text();
+  const maskedEnv = makeEnvironment(cubeData, {{}}, false, sessionData, true);
+  Object.assign(shareConfig, {config});
+  maskedEnv.cards.tokens.querySelector('i').textContent = preTokensText;
+  maskedEnv.cards.cost.querySelector('i').textContent = preCostText;
+  const reopenedQuery = document.querySelector;
+  document.querySelector = (selector) => (
+    selector === '#usage-cube-data' ? null : reopenedQuery(selector)
+  );
+  for (const [, key, value] of maskedHtml.matchAll(/data-([a-z-]+)="([^"]*)"/g)) {{
+    const property = key.replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+    document.body.dataset[property] = value;
+  }}
+  run(maskedEnv);
+  assert.equal(maskedEnv.fromInput.value, '2026-12-16');
+  assert.equal(maskedEnv.toInput.value, '2026-12-22');
+  assert.equal(maskedEnv.cards.tokens.querySelector('i').textContent, preTokensText);
+  assert.equal(maskedEnv.cards.cost.querySelector('i').textContent, preCostText);
+
+  // Switching to another date range uses the standard JS logic (no stored previous period).
+  const freshEnv = makeEnvironment(cubeData, {{}}, false, sessionData, true);
+  Object.assign(shareConfig, {config});
+  run(freshEnv);
+  freshEnv.shortcutButtons.find((button) => button.dataset.range === 'today').fire('click');
+  assert.equal(freshEnv.cards.tokens.querySelector('i').textContent, '150');
+  assert.equal(freshEnv.cards.cost.querySelector('i'), null);
+
+  // Single-day bounded cube must not leak the 7-day comparison onto 'today'.
+  const singleDayCube = JSON.parse(JSON.stringify(cubeData));
+  singleDayCube.dates = ['2026-12-22'];
+  singleDayCube.rows = [singleDayCube.rows[1]];
+  singleDayCube.rows[0][0] = 0;
+  const singleEnv = makeEnvironment(singleDayCube, {{}}, false, [], true);
+  Object.assign(shareConfig, {config});
+  run(singleEnv);
+  assert.equal(
+    singleEnv.cards.tokens.querySelector('i').textContent,
+    `150\\n↑50% ${{shareConfig.vsPrevious}}`,
+  );
+  singleEnv.shortcutButtons.find((button) => button.dataset.range === 'today').fire('click');
+  assert.equal(singleEnv.cards.tokens.querySelector('i').textContent, '150');
+}})().catch((err) => {{ console.error(err); process.exit(1); }});
+"""
+    path = tmp_path / f"bounded-comparison-{language}.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)

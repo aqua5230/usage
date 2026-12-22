@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
@@ -13,6 +14,14 @@ from quota.burn_rate import RESET_DROP_PERCENT
 
 if TYPE_CHECKING:
     from menubar.state import PopoverState, QuotaRowState
+
+
+type NotificationScope = str | tuple[str | None, str]
+
+
+def agy_notification_scope(state: PopoverState) -> tuple[str | None, str]:
+    account = state.agy_quota.account if state.agy_quota is not None else None
+    return account, state.agy_group_name
 
 
 def quota_reading(row: QuotaRowState, available: bool = True) -> tuple[float | None, bool]:
@@ -82,7 +91,9 @@ class QuotaNotifier:
         # Keyed by (channel, scope): one channel can show different quota pools,
         # e.g. Antigravity's Gemini and Argon groups. Switching the shown pool
         # must not read as a reset of the other one.
-        self._channels: dict[tuple[str, str], _ChannelState] = {}
+        self._channels: dict[tuple[str, NotificationScope], _ChannelState] = {}
+        # The last account seen per Antigravity channel.
+        self._agy_accounts: dict[str, str | None] = {}
 
     def set_thresholds(self, values: list[float]) -> None:
         """Replace thresholds without resetting channel observations or warning latches."""
@@ -91,20 +102,38 @@ class QuotaNotifier:
     def update(
         self,
         channels: dict[str, tuple[float | None, bool]],
-        scopes: dict[str, str] | None = None,
+        scopes: Mapping[str, NotificationScope] | None = None,
     ) -> list[NotificationEvent]:
         events: list[NotificationEvent] = []
         for channel, (percent, available) in channels.items():
             if channel not in VALID_CHANNELS:
                 continue
             scope = (scopes or {}).get(channel, "")
-            events.extend(self._update_channel(channel, scope, percent, available))
+            account_changed = False
+            if isinstance(scope, tuple) and available:
+                account, group = scope
+                known = self._agy_accounts.get(channel)
+                account_changed = account != known
+                # An unreadable account is not a new one: keep one history, so a brief gap
+                # does not repeat an alert that was already sent.
+                if account is None:
+                    account = known
+                elif known is None:
+                    unknown = self._channels.pop((channel, (None, group)), None)
+                    if unknown is not None:
+                        self._channels.setdefault((channel, (account, group)), unknown)
+                self._agy_accounts[channel] = account
+                scope = (account, group)
+            channel_events = self._update_channel(channel, scope, percent, available)
+            if account_changed:
+                channel_events = [event for event in channel_events if event.kind != "restored"]
+            events.extend(channel_events)
         return events
 
     def _update_channel(
         self,
         channel: str,
-        scope: str,
+        scope: NotificationScope,
         percent: float | None,
         available: bool,
     ) -> list[NotificationEvent]:

@@ -332,22 +332,35 @@ def _usage_cached_quota(now: Optional[datetime] = None) -> Dict[str, Dict[str, f
                     if not 0 <= weekly_age <= _CACHE_MAX_AGE_SECONDS:
                         continue
                 if window is None:
+                    period = "weekly" if key == weekly_key else "session"
+                    unknown = group.get("unknown_periods")
+                    if isinstance(unknown, list) and period in unknown:
+                        quota[key] = {}
                     continue
                 window = _as_dict(window)
                 remaining = _as_float(window.get("remaining_percent"))
                 if remaining is None:
                     continue
                 entry = {"remaining_fraction": remaining / 100.0}
-                minutes = _as_float(window.get("resets_in_minutes"))
-                if minutes is not None:
-                    entry["reset_in_seconds"] = minutes * 60 - age
+                absolute = (
+                    group.get("weekly_resets_at") if key == weekly_key else None
+                ) or window.get("resets_at")
+                if isinstance(absolute, str):
+                    with suppress(ValueError, TypeError):
+                        reset = datetime.fromisoformat(absolute.replace("Z", "+00:00"))
+                        entry["reset_in_seconds"] = (reset - now).total_seconds()
+                if "reset_in_seconds" not in entry:
+                    minutes = _as_float(window.get("resets_in_minutes"))
+                    if minutes is not None:
+                        entry["reset_in_seconds"] = minutes * 60 - age
                 quota[key] = entry
             break
     return quota
 
 
 def _quota_parts(data: Dict[str, Any], bar_width: int) -> List[Tuple[str, str, str]]:
-    quota = _usage_cached_quota() or _as_dict(data.get("quota"))
+    cached_quota = _usage_cached_quota()
+    quota = cached_quota or _as_dict(data.get("quota"))
     lang = _detect_lang()
     parts: List[Tuple[str, str, str]] = []
     five_hour_key, weekly_key = _quota_keys(data)
@@ -361,6 +374,9 @@ def _quota_parts(data: Dict[str, Any], bar_width: int) -> List[Tuple[str, str, s
         entry = _as_dict(quota.get(key))
         remaining = _as_float(entry.get("remaining_fraction"))
         if remaining is None:
+            if key in cached_quota:
+                unknown_text = f"{C['blue']}{label}:{C['reset']}--"
+                parts.append((unknown_text, unknown_text, unknown_text))
             continue
         pct = max(0.0, min(100.0, (1.0 - remaining) * 100.0))
         reset = _as_float(entry.get("reset_in_seconds"))
@@ -425,7 +441,8 @@ def _render_core(data: Dict[str, Any]) -> str:
             _as_float(current_usage.get(key)) or 0.0
             for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
         )
-        context_pct = tokens / window_size * 100
+        if tokens != 0 or context_pct is None or context_pct <= 0:
+            context_pct = tokens / window_size * 100
     context_parts: List[str] = []
     if context_pct is not None:
         context_pct = max(0.0, min(100.0, context_pct))

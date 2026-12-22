@@ -222,6 +222,7 @@ class AgyQuotaGroup:
     five_hour: AgyQuotaWindow | None
     weekly_fetched_at: str | None = None
     weekly_resets_at: str | None = None
+    unknown_periods: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -514,6 +515,7 @@ def _carry_missing_weekly(probed: AgyQuotaResult, cached: AgyQuotaResult | None)
         window = old.weekly if old is not None else None
         if (
             group.weekly is None
+            and "weekly" not in group.unknown_periods
             and old is not None
             and window is not None
             and window.resets_in_minutes is not None
@@ -942,7 +944,7 @@ def _build_result(
     groups_raw: list[dict[str, object]], models_raw: object = None
 ) -> AgyQuotaResult | None:
     """Classify buckets into the Gemini / Claude-GPT groups UI expects."""
-    windows: dict[str, dict[str, AgyQuotaWindow]] = {}
+    windows: dict[str, dict[str, AgyQuotaWindow | None]] = {}
     group_models: dict[str, list[str]] = {}
     for group in groups_raw:
         group_id = _group_id(group)
@@ -963,12 +965,14 @@ def _build_result(
                 continue
             label = _bucket_label(bucket)
             period = _bucket_period(label)
-            if period is None or period in slot:
+            if period is None or slot.get(period) is not None:
                 continue
             window = _bucket_to_window(bucket)
-            if window is None:
-                continue
-            if window.resets_at and re.search(_PERIOD_DURATION_LABELS[period], label):
+            if (
+                window is not None
+                and window.resets_at
+                and re.search(_PERIOD_DURATION_LABELS[period], label)
+            ):
                 window = replace(window, reported_period=period)
             slot[period] = window
     result_groups = _assemble_groups(windows, group_models)
@@ -1020,7 +1024,7 @@ def _gemini_group_from_models(raw: object) -> AgyQuotaGroup | None:
 
 
 def _assemble_groups(
-    windows: dict[str, dict[str, AgyQuotaWindow]],
+    windows: dict[str, dict[str, AgyQuotaWindow | None]],
     group_models: dict[str, list[str]] | None = None,
 ) -> list[AgyQuotaGroup]:
     """Lay out UI groups in fixed order; Argon has no five-hour window."""
@@ -1045,6 +1049,9 @@ def _assemble_groups(
                 models=list(dict.fromkeys([*group_models.get(group_id, []), *models])),
                 weekly=slot.get("weekly", full),
                 five_hour=None if group_id == "argon" else slot.get("session", full),
+                unknown_periods=frozenset(
+                    period for period, window in slot.items() if window is None
+                ),
             )
         )
     return groups
@@ -1096,7 +1103,7 @@ def _bucket_disabled(bucket: dict[str, object]) -> bool:
 
 def _bucket_to_window(bucket: dict[str, object]) -> AgyQuotaWindow | None:
     fraction = _remaining_fraction(bucket)
-    if fraction is None:
+    if fraction is None or not math.isfinite(fraction):
         return None
     remaining = max(0.0, min(1.0, fraction)) * 100.0
     reset_time = _bucket_reset_time(bucket)
@@ -1223,8 +1230,9 @@ def _read_cache() -> AgyQuotaResult | None:
     now = datetime.now(UTC)
 
     def weekly_expired(group: AgyQuotaGroup) -> bool:
-        if group.weekly_resets_at is not None:
-            resets_at = _parse_timestamp(group.weekly_resets_at)
+        absolute = group.weekly_resets_at or (group.weekly.resets_at if group.weekly else None)
+        if absolute is not None:
+            resets_at = _parse_timestamp(absolute)
             if resets_at is not None:
                 return resets_at <= now
         return (
@@ -1276,6 +1284,11 @@ def _result_to_payload(result: AgyQuotaResult) -> dict[str, object]:
                     else {}
                 ),
                 **({"weekly_resets_at": group.weekly_resets_at} if group.weekly_resets_at else {}),
+                **(
+                    {"unknown_periods": sorted(group.unknown_periods)}
+                    if group.unknown_periods
+                    else {}
+                ),
             }
             for group in result.groups
         ],
@@ -1334,11 +1347,14 @@ def _group_from_payload(payload: object) -> AgyQuotaGroup | None:
     five_hour = _window_from_payload(payload.get("five_hour"))
     weekly_fetched_at = payload.get("weekly_fetched_at")
     weekly_resets_at = payload.get("weekly_resets_at")
+    unknown_periods = payload.get("unknown_periods", [])
     if (
         not isinstance(name, str)
         or not name
         or not isinstance(models, list)
         or not all(isinstance(model, str) and model for model in models)
+        or not isinstance(unknown_periods, list)
+        or any(period not in ("weekly", "session") for period in unknown_periods)
         or "weekly" not in payload
         or "five_hour" not in payload
         or (payload["weekly"] is not None and weekly is None)
@@ -1365,6 +1381,7 @@ def _group_from_payload(payload: object) -> AgyQuotaGroup | None:
         five_hour=five_hour,
         weekly_fetched_at=weekly_fetched_at,
         weekly_resets_at=weekly_resets_at,
+        unknown_periods=frozenset(unknown_periods),
     )
 
 

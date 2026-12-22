@@ -30,12 +30,13 @@ from analyzer import diagnosis_snapshot, history_persist
 from installer.setup_hook import _atomic_write_text
 from installer.statusline_settings import _statusline_enabled, _toggle_statusline_settings
 from loaders import codex_loader, codex_reset_credits, grok_loader, muse_loader
-from loaders.claude_usage import ClaudeUsageClient, PollState
+from loaders.claude_usage import ClaudeUsageClient
 from loaders.history_loader import UsageEntry, load_entries
 from menubar import agy as menubar_agy
 from menubar import grok as menubar_grok
 from menubar import manual_refresh, reset_notes, reset_notifications
 from menubar import muse as menubar_muse
+from menubar import refresh as menubar_refresh
 from menubar import state as menubar_state
 from menubar.prefs import (
     QUOTA_THRESHOLD_PRESETS,
@@ -66,6 +67,7 @@ from quota.burn_rate import BurnRateTracker
 from quota.notifications import (
     NotificationEvent,
     QuotaNotifier,
+    agy_notification_scope,
     quota_reading,
     should_send_quota_event,
 )
@@ -1861,6 +1863,7 @@ class _WindowsTrayController:
                     force_codex=force_codex,
                 )
                 with self.refresh_lock:
+                    menubar_agy.reselect_refresh_group(state, self.burn_rate_trackers)
                     self.latest_state = manual_refresh.finish(
                         self.latest_state, state, queued=self._refresh_queued
                     )
@@ -2038,6 +2041,7 @@ class _WindowsTrayController:
         notify_failures(
             self.language, _quota_notifications_enabled(), self.mock, send_keeper_notification
         )
+        hide_claude = _hide_claude_enabled()
         state = menubar_state.build_popover_state(
             outcome=outcome,
             codex_rows=codex_rows,
@@ -2067,8 +2071,10 @@ class _WindowsTrayController:
                 if self.mock
                 else _yesterday_total(history.entries)
             ),
-            show_install_button=outcome.state == PollState.TOKEN_ERROR,
-            hide_claude=_hide_claude_enabled(),
+            show_install_button=menubar_refresh.should_show_install_button(
+                hide_claude, outcome.state
+            ),
+            hide_claude=hide_claude,
             hide_codex=_hide_codex_enabled(),
             hide_agy=agy_result.hide_agy or _hide_agy_enabled(),
             hide_grok=grok_result.hide_grok or _hide_grok_enabled(),
@@ -2082,6 +2088,7 @@ class _WindowsTrayController:
             ),
             service_statuses=service_statuses,
         )
+        state.agy_quota = agy_result.quota
         if not self.mock:
             try:
                 reset_notes.apply_other_notes(
@@ -2608,6 +2615,7 @@ class _WindowsTrayController:
 
     def _process_quota_notifications(self, state: menubar_state.PopoverState) -> None:
         try:
+            agy_scope = agy_notification_scope(state)
             events = self._quota_notifier.update(
                 {
                     "claude_session": quota_reading(state.claude_session),
@@ -2622,8 +2630,8 @@ class _WindowsTrayController:
                 {
                     "claude_session": state.claude_account,
                     "claude_weekly": state.claude_account,
-                    "agy_session": state.agy_group_name,
-                    "agy_weekly": state.agy_group_name,
+                    "agy_session": agy_scope,
+                    "agy_weekly": agy_scope,
                 },
             )
             if _quota_notifications_enabled() and not self.mock:
@@ -2901,7 +2909,9 @@ class _WindowsTrayController:
             elif action == "set_panel_flavor":
                 _save_panel_flavor(payload.get("flavor"))
             elif action == "set_agy_quota_group":
-                if _save_agy_quota_group(payload.get("group")):
+                with self.refresh_lock:
+                    if not _save_agy_quota_group(payload.get("group")):
+                        return None
                     projection = menubar_agy.reproject_cached_quota(
                         self.language, self.burn_rate_trackers
                     )
@@ -2912,8 +2922,9 @@ class _WindowsTrayController:
                         self.latest_state.agy_group_switchable = projection.group_switchable
                         self.latest_state.agy_weekly_only = projection.weekly_only
                         self.latest_state.agy_stale = projection.stale
-                        self._sync_quota_label()
-                    self.inject_state(force=True)
+                if projection is not None:
+                    self._sync_quota_label()
+                self.inject_state(force=True)
             elif action == "switch_panel":
                 panel_id = payload.get("panel_id")
                 # Reloading the same URL leaves pywebview waiting for a load event that never comes,

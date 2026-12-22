@@ -1962,3 +1962,50 @@ def test_probe_quota_success_clears_not_signed_in_without_checking_status(
 
     assert agy_quota_probe.probe_quota() == result
     assert not agy_quota_probe.not_signed_in()
+
+
+def test_enabled_buckets_without_ratios_stay_unknown_after_cache_round_trip() -> None:
+    from menubar import agy
+    from quota import agy_window_keeper
+    from quota.notifications import QuotaNotifier, quota_reading
+
+    result = agy_quota_probe._build_result(
+        [
+            {
+                "displayName": "Gemini Models",
+                "buckets": [{"window": "5h"}, {"window": "weekly", "remainingFraction": "?"}],
+            }
+        ]
+    )
+    assert result is not None
+    cached = agy_quota_probe._result_from_payload(agy_quota_probe._result_to_payload(result))
+    assert cached == result
+    assert cached is not None
+    assert cached.groups[0].five_hour is None
+    assert cached.groups[0].weekly is None
+    assert cached.groups[0].unknown_periods == {"session", "weekly"}
+    previous_window = agy_quota_probe.AgyQuotaWindow(100.0, "6d", 8640)
+    previous = agy_quota_probe.AgyQuotaResult(
+        [agy_quota_probe.AgyQuotaGroup(cached.groups[0].name, [], previous_window, None)],
+        cached.fetched_at,
+    )
+    assert agy_quota_probe._carry_missing_weekly(cached, previous) == cached
+    projection = agy.project_quota(cached, "en")
+    assert projection is not None and projection.stale is None
+    assert projection.session.percent_text == projection.weekly.percent_text == "--"
+    assert not QuotaNotifier().update(
+        {
+            "agy_session": quota_reading(projection.session),
+            "agy_weekly": quota_reading(projection.weekly),
+        }
+    )
+    session = projection.gemini_five_hour
+    assert not agy_window_keeper.should_ping(
+        0,
+        True,
+        None,
+        session.remaining_percent if session else None,
+        projection.stale,
+        False,
+        False,
+    )

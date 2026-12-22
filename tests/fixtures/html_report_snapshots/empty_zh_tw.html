@@ -1498,7 +1498,7 @@ document.addEventListener('click', async (e) => {
     };
   }
 
-  function summarizeRange(from, to) {
+  function summarizeRange(from, to, shortcut) {
     const bounds = normalizeBounds(from, to);
     if (!bounds) return null;
     const selected = rowMatches(bounds);
@@ -1555,6 +1555,17 @@ document.addEventListener('click', async (e) => {
       !claudeTokenDates.has(day) && !unknownLedgerDates.has(day)
     ).sort();
     const claudeMissingDays = claudeMissingDates.length;
+    const hasCubePrevious = previousRows.length > 0 && Boolean(firstTokenDate) && previousBounds.from >= firstTokenDate;
+    const storedPrev = Boolean(
+      !hasCubePrevious
+      && cube.prev
+      && typeof cube.prev === 'object'
+      && (shortcut === undefined || shortcut === 'all' || shortcut === cube.prev.period)
+      && (() => {
+        const allBounds = rangeBounds('all');
+        return Boolean(allBounds && bounds.from === allBounds.from && bounds.to === allBounds.to);
+      })()
+    );
     return {
       topModel,
       bounds,
@@ -1574,9 +1585,13 @@ document.addEventListener('click', async (e) => {
       peakTokens: Math.max(0, peakTokens),
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
-      hasPrevious: previousRows.length > 0 && Boolean(firstTokenDate) && previousBounds.from >= firstTokenDate,
-      previousTokens: previousRows.reduce((total, row) => total + rowTokens(row), 0),
-      previousCost: previousRows.reduce((total, row) => total + Number(row[8]), 0),
+      hasPrevious: hasCubePrevious || storedPrev,
+      previousTokens: storedPrev
+        ? (Number(cube.prev.tokens) || 0)
+        : previousRows.reduce((total, row) => total + rowTokens(row), 0),
+      previousCost: storedPrev
+        ? (Number(cube.prev.cost) || 0)
+        : previousRows.reduce((total, row) => total + Number(row[8]), 0),
     };
   }
 
@@ -2588,7 +2603,7 @@ document.addEventListener('click', async (e) => {
   }
 
   function applyBounds(bounds, shortcut = null) {
-    const summary = summarizeRange(bounds.from, bounds.to);
+    const summary = summarizeRange(bounds.from, bounds.to, shortcut);
     if (!summary) return null;
     activeBounds = summary.bounds;
     activeShortcut = shortcut;

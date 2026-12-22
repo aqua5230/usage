@@ -30,6 +30,7 @@ from menubar.state import (
     AGY_COLOR,
     SESSION_WINDOW_SECONDS,
     AgyStaleState,
+    PopoverState,
     QuotaRowState,
     _bar_color,
     _format_percent,
@@ -42,7 +43,7 @@ from quota.burn_rate import (
     assess_weekly_quota,
 )
 from usage_common.i18n import _t
-from usage_common.time_utils import parse_iso8601_utc_or_raise
+from usage_common.time_utils import parse_iso8601_utc_or_raise, parse_optional_iso8601_utc
 
 AGY_STALE_SECONDS = 20 * 60
 AGY_SESSION_FORECAST_MIN_SPAN_SECONDS = 15 * 60
@@ -90,14 +91,7 @@ def project_quota(
     """Select and convert the preferred quota group without I/O."""
     if quota is None or not quota.groups:
         return None
-    preferred = next(
-        (group for group in quota.groups if _matches_group(group.name, group_preference)), None
-    )
-    fallback_groups = [group for group in quota.groups if not _matches_group(group.name, "argon")]
-    selected = preferred or next(
-        (group for group in quota.groups if _matches_group(group.name, "gemini")),
-        min(fallback_groups or quota.groups, key=_group_remaining_percent),
-    )
+    selected = _select_group(quota, group_preference)
     current_time = time.time() if now is None else now
     age_minutes = _cache_age_minutes(quota.fetched_at, current_time)
     stale = _stale_state(quota.fetched_at, current_time, language)
@@ -161,6 +155,7 @@ def project_quota(
         selected.weekly,
         language,
         age_minutes,
+        absolute_reset=selected.weekly_resets_at,
         forecast_seconds=weekly_forecast,
         warning_max_seconds=AGY_WEEKLY_WARNING_MAX_SECONDS,
         window_seconds=WEEKLY_WINDOW_SECONDS,
@@ -175,7 +170,8 @@ def project_quota(
     # Google pauses the 5-hour bucket once the weekly one is spent; showing it
     # as "full" reads as usable, so say it is paused instead.
     if (
-        selected.weekly is not None
+        "session" not in selected.unknown_periods
+        and selected.weekly is not None
         and _remaining_percent(selected.weekly) == 0.0
         and not weekly.reset_done
     ):
@@ -204,6 +200,40 @@ def project_quota(
             None,
         ),
     )
+
+
+def _select_group(quota: AgyQuotaResult, preference: str) -> AgyQuotaGroup:
+    for key in (preference, "gemini"):
+        group = next((group for group in quota.groups if _matches_group(group.name, key)), None)
+        if group is not None:
+            return group
+    fallback_groups = [group for group in quota.groups if not _matches_group(group.name, "argon")]
+    return min(fallback_groups or quota.groups, key=_group_remaining_percent)
+
+
+def reselect_refresh_group(
+    state: PopoverState, burn_rate_trackers: dict[str, BurnRateTracker]
+) -> None:
+    """Apply the current group preference to the snapshot returned by the worker."""
+    quota = state.agy_quota
+    if quota is None or not quota.groups:
+        return
+    preference = _agy_quota_group()
+    if _select_group(quota, preference).name == state.agy_group_name:
+        return
+    now = time.time()
+    projection = project_quota(quota, state.language, now, burn_rate_trackers, preference)
+    assert projection is not None
+    from menubar.reset_notes import agy_note
+
+    state.agy_session = projection.session
+    state.agy_weekly = agy_note(
+        projection.weekly, projection.group_name, state.language, now, account=quota.account
+    )
+    state.agy_group_name = projection.group_name
+    state.agy_group_switchable = projection.group_switchable
+    state.agy_weekly_only = projection.weekly_only
+    state.agy_stale = projection.stale
 
 
 def quota_source_available() -> bool:
@@ -315,7 +345,7 @@ def _group_remaining_percent(group: AgyQuotaGroup) -> float:
             for window in (group.five_hour, group.weekly)
             if window is not None
         ),
-        default=100.0,
+        default=float("inf"),
     )
 
 
@@ -341,6 +371,7 @@ def _window_row(
     warning_max_seconds: float | None = None,
     *,
     window_seconds: float | None = None,
+    absolute_reset: str | None = None,
     now: float | None = None,
 ) -> _AgyQuotaRow:
     if window is None:
@@ -356,21 +387,27 @@ def _window_row(
     used = 100.0 - remaining
     empty_text: str | None = None
     warning_seconds: float | None = None
-    reset_done = window.resets_in_minutes is not None and window.resets_in_minutes <= max(
-        0, age_minutes
-    )
+    current_time = time.time() if now is None else now
+    reset = parse_optional_iso8601_utc(absolute_reset or window.resets_at)
+    time_to_reset = None
+    if reset is not None:
+        time_to_reset = reset.timestamp() - current_time
+    elif window.resets_in_minutes is not None:
+        time_to_reset = (window.resets_in_minutes - max(0, age_minutes)) * 60
+    reset_done = time_to_reset is not None and time_to_reset <= 0
     if reset_done:
         used = 0.0
         reset_text = _t(language, "reset_done")
     elif remaining == 100.0:
         reset_text = _t(language, "agy_quota_full")
-    elif window.resets_in_minutes is None:
+    elif time_to_reset is None:
         reset_text = _t(language, "reset_placeholder")
-    elif window.resets_in_minutes - max(0, age_minutes) < 1:
+    elif time_to_reset < 60:
         reset_text = _t(language, "reset_imminent")
     else:
-        minutes_left = window.resets_in_minutes - int(max(0, age_minutes))
-        time_to_reset = minutes_left * 60
+        if reset is None:
+            assert window.resets_in_minutes is not None
+            time_to_reset = (window.resets_in_minutes - int(max(0, age_minutes))) * 60
         if window_seconds is None:
             if (
                 forecast_seconds is not None
@@ -414,17 +451,16 @@ def _window_row(
         available=True,
         reset_done=reset_done,
         resets_at=(
-            (time.time() if now is None else now)
-            + (window.resets_in_minutes - max(0, age_minutes)) * 60
+            reset.timestamp()
+            if reset is not None
+            else current_time + (window.resets_in_minutes - max(0, age_minutes)) * 60
             if window.resets_in_minutes is not None
             else None
         ),
         empty_text=empty_text,
         empty_seconds=warning_seconds,
         time_window=(
-            (parse_iso8601_utc_or_raise(window.resets_at).timestamp(), duration)
-            if duration is not None and window.resets_at is not None
-            else None
+            (reset.timestamp(), duration) if duration is not None and reset is not None else None
         ),
     )
 

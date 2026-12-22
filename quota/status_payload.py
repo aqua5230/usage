@@ -131,10 +131,13 @@ def _status_antigravity(now: int) -> dict[str, Any]:
     def window_status(window: agy_quota_probe.AgyQuotaWindow | None) -> dict[str, Any]:
         if window is None:
             return _status_window(None, None, now)
+        resets_at = parse_optional_iso8601_utc(window.resets_at)
         return {
             "used_percent": round(100 - window.remaining_percent, 1),
             "resets_in_seconds": (
-                None
+                int(max(0, resets_at.timestamp() - now))
+                if resets_at is not None
+                else None
                 if window.resets_in_minutes is None
                 else int(max(0, fetched_timestamp + window.resets_in_minutes * 60 - now))
             ),

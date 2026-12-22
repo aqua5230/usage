@@ -62,3 +62,29 @@ def test_weekly_snapshot_age_never_negative(monkeypatch: pytest.MonkeyPatch) -> 
     )
     agent = status_payload._status_antigravity(int(now.timestamp()) - 10)
     assert agent["groups"][0]["seven_day"]["age_seconds"] == 0
+
+
+def test_agy_exact_reset_keeps_last_35_seconds_active(monkeypatch: pytest.MonkeyPatch) -> None:
+    from menubar import agy
+
+    now = datetime.now(UTC).replace(microsecond=0)
+    reset = now + timedelta(seconds=35)
+    window = probe.AgyQuotaWindow(35, "0m", 0, reset.isoformat())
+    quota = probe.AgyQuotaResult(
+        [probe.AgyQuotaGroup("GEMINI MODELS", [], window, window)], now.isoformat()
+    )
+    monkeypatch.setattr(probe, "_read_cache", lambda: quota)
+    projection = agy.project_quota(quota, "en", now=now.timestamp())
+    assert projection is not None
+    assert not projection.session.reset_done
+    assert projection.session.percent_text == "65% used"
+    assert projection.session.resets_at == reset.timestamp()
+    status = status_payload._status_antigravity(int(now.timestamp()))["groups"][0]
+    assert (
+        status["five_hour"]
+        == status["seven_day"]
+        == {
+            "used_percent": 65.0,
+            "resets_in_seconds": 35,
+        }
+    )
