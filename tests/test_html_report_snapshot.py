@@ -14,7 +14,7 @@ import re
 import sys
 import time
 from collections.abc import Iterator
-from datetime import UTC, date, datetime, tzinfo
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +22,7 @@ import pytest
 
 from analyzer.reporter import DailyTrendPoint
 from ui import html_report
+from ui.report_charts import format_percent
 from ui.report_filter import REPORT_FILTER_JS
 
 SNAPSHOT_DIR = Path(__file__).resolve().parent / "fixtures" / "html_report_snapshots"
@@ -40,6 +41,10 @@ class _FixedLocalDateTime(datetime):
 
 
 class _FixedDateTime:
+    @staticmethod
+    def fromisoformat(value: str) -> datetime:
+        return datetime.fromisoformat(value)
+
     @staticmethod
     def now(tz: tzinfo | None = None) -> datetime:
         fixed = datetime(2026, 5, 24, 10, 30, 45, tzinfo=UTC)
@@ -515,7 +520,8 @@ def test_generate_html_shows_formatted_unpriced_cost_note() -> None:
 
     html = html_report.generate_html(data, language="zh-TW")
 
-    assert "其中 1.2M tokens 沒有價格資料，未計入" in html
+    share = format_percent(1234567 / data["summary"]["total_tokens"] * 100, 0)
+    assert f"另有 {share} 的用量查不到價格" in html
     assert "另有 1234567 tokens 無公開價格" not in html
 
 
@@ -768,8 +774,9 @@ def test_insight_naming_a_project_masks_only_the_name() -> None:
     assert all(label == "Project 1" for label, _ in spans)
 
     notes = re.findall(r'<div class="insight-note">(.*?)</div>', html, re.S)
-    assert any("insight-project" not in note for note in notes), (
-        "masking must be selective, not applied to every insight"
+    outside = [re.sub(r"<span.*?</span>", "", note) for note in notes]
+    assert all(text.strip() and sentinel not in text for text in outside), (
+        "masking must keep the sentence and swap only the name"
     )
 
 
@@ -1235,7 +1242,7 @@ def test_contribution_streak_stats_deduplicate_with_heading_and_wrapped(
     assert wrapped.count('class="wrapped-metric"') == 3
 
 
-def test_quota_card_filters_models_and_zeros_and_removes_session_quota_line() -> None:
+def test_quota_card_shows_the_most_used_quota_and_hides_a_zero() -> None:
     session = {
         "start_time": "2026-12-22 10:00",
         "project": "usage",
@@ -1253,31 +1260,25 @@ def test_quota_card_filters_models_and_zeros_and_removes_session_quota_line() ->
         "comparison": {"has_prev": False},
         "cube": {"today": "2026-12-22", "dates": ["2026-12-22"], "models": []},
         "top_sessions": [session],
-        "dispatch_ledger": {
-            "used_pct": {
-                "codex": 49.0,
-                "claude-code": 50.4,
-                "antigravity:GEMINI MODELS": 24.0,
-                "antigravity-model:gemini flash": 99.0,
-                "muse": 0.4,
-                "unknown": 10.0,
-            }
-        },
+        "quota_outlook": [
+            {"quota": "Claude", "used_pct": 50.4, "resets_at": "2026-12-26T18:00:00+00:00"},
+            {"quota": "Codex", "used_pct": 49.0, "resets_at": "2026-12-27T08:49:00+00:00"},
+        ],
     }
     assert "session-quota" not in html_report._render_session_section(data, "zh-TW")
 
     zh_cards = html_report._summary_cards(data, "zh-TW")
     assert [c[0] for c in zh_cards] == ["tokens", "cost", "active", "quota"]
-    assert zh_cards[-1] == ("quota", "本週額度已用", "Claude 50%", "Codex 49%、Gemini 24%", "")
+    assert zh_cards[-1] == ("quota", "本週額度已用", "Claude 50%", "12/26 18:00 重置", "")
 
     en_cards = html_report._summary_cards(data, "en")
-    assert en_cards[-1] == ("quota", "Weekly quota used", "Claude 50%", "Codex 49%, Gemini 24%", "")
+    assert en_cards[-1] == ("quota", "Weekly quota used", "Claude 50%", "Resets 12/26 18:00", "")
 
     data["date_to"] = "2026-12-21"
     assert "quota" not in [c[0] for c in html_report._summary_cards(data, "en")]
 
     data["date_to"] = "2026-12-22"
-    data["dispatch_ledger"] = {"used_pct": {"claude-code": 0.0}}
+    data["quota_outlook"][0]["used_pct"] = 0.4
     assert "quota" not in [c[0] for c in html_report._summary_cards(data, "en")]
 
 
@@ -1363,6 +1364,21 @@ def test_python_single_day_narrative_and_cards_match_usual_day_rules() -> None:
     )
     cards = html_report._summary_cards(make_data(115, cache_read=23), "en")
     assert [c[0] for c in cards] == ["tokens", "cost"]
-    assert cards[0][3] == "usual day: about 100\n20% is AI rereading earlier content"
+    assert cards[0][3] == "usual day: about 100"
     assert cards[0][4] == "115"
     assert cards[1][3] == "usual day: about $1.00"
+
+
+@pytest.mark.parametrize(("previous", "labels"), [(500, 1), (90, 2)])
+def test_trend_drops_the_latest_label_when_a_taller_week_would_be_covered(
+    previous: int, labels: int
+) -> None:
+    start = date(2026, 1, 5)
+    weeks = [100, 900, *[100] * 17, previous, 200]
+    daily: Any = [
+        {"date": (start + timedelta(days=i)).isoformat(), "tokens": weeks[i // 7], "cost": 0.0}
+        for i in range(len(weeks) * 7)
+    ]
+    html = html_report._trend_ascii(daily, "en", start + timedelta(days=len(daily) - 1))
+
+    assert html.count("<strong>") == labels

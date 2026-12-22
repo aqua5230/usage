@@ -25,6 +25,8 @@ _FALLBACK_COLOR = "#8b8577"
 # Half of a label like "11-27 · $199.37": keeps it off the axis numbers and inside the page
 # when the peak is one of the first or last bars.
 _PEAK_LABEL_HALF = "4.7em"
+# Rounded corners turn narrow bars into floating pills.
+_MIN_ROUNDED_BAR = 6
 
 
 def _row_tokens(row: list[Any]) -> int:
@@ -46,6 +48,19 @@ def first_token_date(cube: Mapping[str, Any]) -> str | None:
     return earliest
 
 
+def recorded_days(cube: Mapping[str, Any], date_from: str, date_to: str) -> int | None:
+    """Count days in range since the first recorded usage, or None before any was recorded.
+
+    Claude Code's activity dates can start weeks before the first token record, and an
+    average over those days would come out too low.
+    """
+    earliest = first_token_date(cube)
+    if earliest is None or earliest > date_to:
+        return None
+    start = date.fromisoformat(max(date_from, earliest))
+    return (date.fromisoformat(date_to) - start).days + 1
+
+
 def daily_chart_days(
     cube: Mapping[str, Any], date_from: str, date_to: str
 ) -> tuple[list[str], str]:
@@ -53,13 +68,13 @@ def daily_chart_days(
     start = date.fromisoformat(date_from)
     end = date.fromisoformat(date_to)
     total_days = (end - start).days + 1
-    if total_days >= 7:
-        days = [str(value) for value in cube.get("dates", []) if date_from <= str(value) <= date_to]
-        return days, date_from
-
     earliest = first_token_date(cube)
     context_from = date_from
-    if earliest and earliest < date_from:
+    if total_days >= 7:
+        # Skip the empty stretch before usage was recorded.
+        if earliest and date_from < earliest <= date_to:
+            context_from = earliest
+    elif earliest and earliest < date_from:
         fourteen_back = (start - timedelta(days=14)).isoformat()
         context_from = max(fourteen_back, earliest)
     days = []
@@ -193,7 +208,7 @@ def render_daily_chart(
         bar_width = max(1, step * 0.55)
         bar_offset = (step - bar_width) / 2
     else:
-        gap = 0 if len(dates) > 120 else 1 if len(dates) > 45 else min(4, step * 0.25)
+        gap = step * 0.25 if len(dates) > 120 else 1 if len(dates) > 45 else min(4, step * 0.25)
         bar_width = max(1, step - gap)
         bar_offset = gap / 2
     svg: list[str] = [
@@ -231,7 +246,8 @@ def render_daily_chart(
             cursor -= bar_height
             rounded = (
                 ' rx="2" ry="2"'
-                if not any(other["tokens"][index] > 0 for other in agents[agent_index + 1 :])
+                if bar_width >= _MIN_ROUNDED_BAR
+                and not any(other["tokens"][index] > 0 for other in agents[agent_index + 1 :])
                 else ""
             )
             svg.append(
@@ -313,7 +329,8 @@ def _empty(label: str) -> str:
     return f'<div class="empty">→ {escape(label)}</div>'
 
 
-REPORT_DAILY_CHART_JS = r"""(() => {
+REPORT_DAILY_CHART_JS = (
+    r"""(() => {
   const node = document.querySelector('#usage-cube-data');
   if (!node) return;
   let cube;
@@ -378,13 +395,11 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     return (!text || text === 'unknown') ? (shareConfig.unknown || 'unknown') : text;
   }
   function rangeDays(summary) {
-    if (summary.totalDays >= 7) {
-      return cube.dates.filter((day) => day >= summary.bounds.from && day <= summary.bounds.to);
-    }
-    // Short ranges keep days without usage, so the faded background days stay evenly spaced.
+    // Keep days without usage, so bars stay evenly spaced.
     const days = [];
     const end = new Date(`${summary.bounds.to}T00:00:00Z`);
-    const cursor = new Date(`${summary.contextFrom}T00:00:00Z`);
+    const from = summary.totalDays >= 7 ? summary.recordedFrom : summary.contextFrom;
+    const cursor = new Date(`${from}T00:00:00Z`);
     while (cursor <= end) {
       days.push(cursor.toISOString().slice(0, 10));
       cursor.setUTCDate(cursor.getUTCDate() + 1);
@@ -453,7 +468,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     const maximum = Math.max(...totals); const step = plotWidth / data.days.length;
     const ticks = niceTicks(maximum, mode === 'tokens' ? 1 : 0); const scaleMax = ticks[ticks.length - 1];
     const compactBars = data.days.length <= 31;
-    const gap = compactBars ? 0 : data.days.length > 120 ? 0 : data.days.length > 45 ? 1 : Math.min(4, step * .25);
+    const gap = compactBars ? 0 : data.days.length > 120 ? step * .25 : data.days.length > 45 ? 1 : Math.min(4, step * .25);
     const barWidth = compactBars ? Math.max(1, step * .55) : Math.max(1, step - gap);
     const barOffset = compactBars ? (step - barWidth) / 2 : gap / 2;
     const svg = svgNode('svg', 'daily-chart-svg', {viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none', role: 'img', 'aria-label': shareConfig.dailyChartTitle});
@@ -482,7 +497,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
         if (!value) return;
         const barHeight = value / scaleMax * plotHeight;
         cursor -= barHeight;
-        const topSegment = !data.agents.slice(agentIndex + 1).some((other) => modeValue(other, dayIndex) > 0);
+        const topSegment = barWidth >= MIN_ROUNDED_BAR && !data.agents.slice(agentIndex + 1).some((other) => modeValue(other, dayIndex) > 0);
         group.append(svgNode('rect', 'daily-segment', {x, y: cursor, width: barWidth, height: barHeight, fill: agent.color, rx: topSegment ? 2 : 0, ry: topSegment ? 2 : 0}));
       });
       group.addEventListener('mouseenter', () => setHover(svg, tooltip, data, dayIndex));
@@ -576,4 +591,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
   window.usageReportDaily = {buildDailyChart, bindDailyToggle, rebuildPricing};
   bindDailyToggle();
 })();
-""".replace("/* CHART_SCALE */", CHART_SCALE_JS).replace("PEAK_LABEL_HALF", _PEAK_LABEL_HALF)
+""".replace("/* CHART_SCALE */", CHART_SCALE_JS)
+    .replace("PEAK_LABEL_HALF", _PEAK_LABEL_HALF)
+    .replace("MIN_ROUNDED_BAR", str(_MIN_ROUNDED_BAR))
+)

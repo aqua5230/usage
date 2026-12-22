@@ -197,12 +197,11 @@ def test_cold_read_labels_and_active_day_definition(lang: str) -> None:
         "wrapped_books_hint",
     ):
         assert html_report._t(lang, key) in result
-    hint = html_report._t(lang, "kpi_active_hint")
-    assert f"<i>{hint}</i>" in result
-    assert f'"kpiActiveHint": "{hint}"' in result
-    assert "shareConfig.kpiActiveHint" in result
-    data.pop("cube")
-    assert html_report._summary_cards(data, lang)[2][3] == hint
+    idle = data["summary"]["total_days"] - data["summary"]["active_days"]
+    hint = html_report._t(lang, "kpi_idle_days", days=idle)
+    assert idle > 0 and f"<i>{hint}</i>" in result
+    data["summary"]["active_days"] = data["summary"]["total_days"]
+    assert html_report._summary_cards(data, lang)[2][3] == html_report._t(lang, "kpi_every_day")
 
 
 @pytest.mark.parametrize("codex,agy", [(0, 0), (3, 0), (0, 4), (3, 4)])

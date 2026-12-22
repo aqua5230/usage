@@ -4,12 +4,14 @@ import json
 import re
 import shutil
 import subprocess
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
+from html import unescape
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from adapters.types import UsageEntry
 from analyzer.reporter import ReportData
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
@@ -91,6 +93,9 @@ class Element {
     const index = this.parentNode.children.indexOf(this);
     this.parentNode.children.splice(index, 1);
     this.parentNode = null;
+  }
+  hasAttribute(name) {
+    return Object.prototype.hasOwnProperty.call(this.attributes, name);
   }
   setAttribute(name, value) {
     this.attributes[name] = String(value);
@@ -288,20 +293,21 @@ function makeEnvironment(
     expand: 'Expand',
     chartOther: 'Other',
     cost: 'Cost',
-    costUnpriced: '{tokens} tokens have no public pricing',
+    costUnpriced: '{pct}% of usage has no price',
     missingUsageTitle: 'Missing usage',
     missingUsageBody: '{days} days missing: {ranges}',
     sourceSeparator: ', ',
     kpiActiveValue: '{active} / {total} days',
-    kpiActiveHint: 'A day counts if any tool records usage',
+    kpiEveryDay: 'Used every day',
+    kpiIdleDays: 'Days without use: {days}',
+    kpiAverage: '{value} a day on average',
     kpiUsual: 'usual day: about {value}',
     kpiSameAsPrev: 'about the same as the previous period',
-    kpiReread: '{pct}% is AI rereading earlier content',
     kpiTokens: 'Burned Tokens',
     kpiCost: 'API equivalent',
     kpiActive: 'Active Days',
     kpiQuota: 'Weekly quota used',
-    narrative: 'You averaged {avg} tokens a day. Your most-used model was {top_model}.',
+    narrative: 'Your most-used model was {top_model}, at {pct}% of usage.',
     narrativeNone: 'No usage in this period.',
     narrativeDayOver: '{day} is {ratio}× a usual day. Most-used model: {top_model}.',
     narrativeDayNear: '{day} is about a usual day. Most-used model: {top_model}.',
@@ -309,7 +315,6 @@ function makeEnvironment(
     narrativeDayPlain: '{day}, your most-used model is {top_model}.',
     dayToday: 'Today so far',
     dayDate: '{date}',
-    insightsQuiet: 'Nothing unusual this period.',
     insightsMoreTop: '{delta} tokens more than {than}, mostly {project} ({base} → {cur}).',
     insightsMoreSpread: '{delta} tokens more than {than}, spread across several projects.',
     insightsLessTop: '{delta} tokens less than {than}, mostly {project} ({base} → {cur}).',
@@ -639,7 +644,7 @@ assert.equal(rangeEnv.cards.tokens.querySelector('b').getAttribute('title'), '50
 assert.equal(rangeEnv.cards.cost.querySelector('b').textContent, '$5.00');
 assert.equal(
   rangeEnv.cards.active.querySelector('i').textContent,
-  'A day counts if any tool records usage'
+  'Used every day'
 );
 const sumVisible = (rows, className) => rows
   .map((row) => row.querySelector(className).textContent)
@@ -1583,7 +1588,8 @@ assert.equal(initial.tokens, 200);
 assert.equal(initial.hasPrevious, true);
 assert.equal(initial.previousTokens, 100);
 assert.equal(initial.previousCost, 1.0);
-const expectedTokensSub = `↑100% ${{shareConfig.vsPrevious}}`;
+const expectedTokensSub = `↑100% ${{shareConfig.vsPrevious}}\\n`
+  + shareConfig.kpiAverage.replace('{{value}}', '29');
 assert.equal(env.cards.tokens.querySelector('b').getAttribute('title'), '200');
 assert.equal(env.cards.tokens.querySelector('i').textContent, expectedTokensSub);
 assert.equal(env.cards.cost.querySelector('i').textContent, `↑100% ${{shareConfig.vsPrevious}}`);
@@ -1672,7 +1678,7 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
   run(singleEnv);
   assert.equal(
     singleEnv.cards.tokens.querySelector('i').textContent,
-    `↑50% ${{shareConfig.vsPrevious}}`,
+    `↑50% ${{shareConfig.vsPrevious}}\\n${{shareConfig.kpiAverage.replace('{{value}}', '150')}}`,
   );
   singleEnv.shortcutButtons.find((button) => button.dataset.range === 'today').fire('click');
   assert.equal(singleEnv.cards.tokens.querySelector('i'), null);
@@ -2106,7 +2112,7 @@ assert.deepEqual(env.cardsSection.children.map((c) => c.dataset.card), ['tokens'
 assert.equal(env.cardsSection.children[0].querySelector('b').getAttribute('title'), '115');
 assert.equal(
   env.cardsSection.children[0].querySelector('i').textContent,
-  'usual day: about 100\\n20% is AI rereading earlier content'
+  'usual day: about 100'
 );
 assert.equal(env.cardsSection.children[1].querySelector('i').textContent, 'usual day: about $1.00');
 assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 1);
@@ -2171,7 +2177,7 @@ const shortSummary = window.usageReportFilter.applyBounds({{from: '2026-05-16', 
 assert.equal(shortSummary.hasPrevious, false);
 assert.equal(
   env.insightsSection.querySelector('.insight-note').textContent,
-  '100 tokens more than a usual day, mostly brand-new (0 → 200).'
+  '2.0× vs. a usual day, mostly brand-new (0 → 200).'
 );
 assert.equal(env.trendSection.querySelectorAll('.daily-bar.is-context').length, 3);
 assert.equal(env.trendSection.querySelectorAll('.daily-bar').length, 4);
@@ -2216,6 +2222,7 @@ def test_insights_four_rules_and_day_copy_match_python_and_js(tmp_path: Path, la
 
     py_multi = html_report._render_insight_surface(
         {
+            "cube": cube,
             "date_from": dates[14],
             "date_to": dates[27],
             "summary": {"total_tokens": 3500, "cost_usd": 35.0, "total_days": 14},
@@ -2582,58 +2589,58 @@ def test_insights_four_rules_and_day_copy_match_python_and_js(tmp_path: Path, la
         assert exp_day_new == [
             (
                 "insight-note",
-                "比平常一天多了 1.9K tokens，主要是 client<alpha>&1：從 0 變成 2.0K。",
+                "20.0× 跟平常一天比，主要是 client<alpha>&1：從 0 變成 2.0K。",
                 [("Project 1", "client<alpha>&1")],
             ),
             (
                 "insight-note",
-                "claude-opus 的佔比從前 14 天的 43% 升到 100%，主要燒在 client<alpha>&1。",
+                "100% 的用量來自 claude-opus，前 14 天是 43%，主要用在 client<alpha>&1。",
                 [("Project 1", "client<alpha>&1")],
             ),
         ]
         assert exp_day_top_nonzero == [
             (
                 "insight-note",
-                "比平常一天多了 200 tokens，主要是 legacy：從 100 變成 300。",
+                "3.0× 跟平常一天比，主要是 legacy：從 100 變成 300。",
                 [("Project 1", "legacy")],
             )
         ]
         assert exp_more_spread == [
-            ("insight-note", "比平常一天多了 260 tokens，分散在好幾個專案。", [])
+            ("insight-note", "3.6× 跟平常一天比，好幾個專案都用得比較多。", [])
         ]
         assert exp_less_past == [
             (
                 "insight-note",
-                "比平常一天少了 800 tokens，主要是 alpha：從 900 變成 100。",
+                "↓80% 跟平常一天比，主要是 alpha：從 900 變成 100。",
                 [("Project 1", "alpha")],
             )
         ]
-        assert exp_less_today == [("insight-note", "沒有特別突出的變化。", [])]
+        assert exp_less_today == []
         assert exp_less_multi == [
             (
                 "insight-note",
-                "比前期少了 5.3K tokens，主要是 alpha：從 11.2K 變成 5.9K。",
+                "↓38% 跟前期比，主要是 alpha：從 11.2K 變成 5.9K。",
                 [("Project 1", "alpha")],
             )
         ]
-        assert exp_quiet == [("insight-note", "沒有特別突出的變化。", [])]
+        assert exp_quiet == []
         assert exp_day_model == [
-            ("insight-note", "claude-opus 是前 14 天沒用過的模型，佔這天 100% 的用量。", [])
+            ("insight-note", "100% 的用量來自 claude-opus，前 14 天沒用過的模型。", [])
         ]
         assert exp_multi_new_model == [
-            ("insight-note", "claude-opus 是這期新用上的模型，已佔 100% 的用量。", [])
+            ("insight-note", "100% 的用量來自 claude-opus，這期新用上的模型。", [])
         ]
     elif lang == "en":
         assert exp_day_new == [
             (
                 "insight-note",
-                "1.9K tokens more than a usual day, mostly client<alpha>&1 (0 → 2.0K).",
+                "20.0× vs. a usual day, mostly client<alpha>&1 (0 → 2.0K).",
                 [("Project 1", "client<alpha>&1")],
             ),
             (
                 "insight-note",
                 (
-                    "claude-opus climbed from 43% over the previous 14 days to 100% of usage, "
+                    "100% of usage came from claude-opus, up from 43% over the previous 14 days, "
                     "mostly on client<alpha>&1."
                 ),
                 [("Project 1", "client<alpha>&1")],
@@ -2642,42 +2649,42 @@ def test_insights_four_rules_and_day_copy_match_python_and_js(tmp_path: Path, la
         assert exp_day_top_nonzero == [
             (
                 "insight-note",
-                "200 tokens more than a usual day, mostly legacy (100 → 300).",
+                "3.0× vs. a usual day, mostly legacy (100 → 300).",
                 [("Project 1", "legacy")],
             )
         ]
         assert exp_more_spread == [
             (
                 "insight-note",
-                "260 tokens more than a usual day, spread across several projects.",
+                "3.6× vs. a usual day, up across several projects.",
                 [],
             )
         ]
         assert exp_less_past == [
             (
                 "insight-note",
-                "800 tokens less than a usual day, mostly alpha (900 → 100).",
+                "↓80% vs. a usual day, mostly alpha (900 → 100).",
                 [("Project 1", "alpha")],
             )
         ]
-        assert exp_less_today == [("insight-note", "No notable changes.", [])]
+        assert exp_less_today == []
         assert exp_less_multi == [
             (
                 "insight-note",
-                "5.3K tokens less than the previous period, mostly alpha (11.2K → 5.9K).",
+                "↓38% vs. the previous period, mostly alpha (11.2K → 5.9K).",
                 [("Project 1", "alpha")],
             )
         ]
-        assert exp_quiet == [("insight-note", "No notable changes.", [])]
+        assert exp_quiet == []
         assert exp_day_model == [
             (
                 "insight-note",
-                "claude-opus was not used in the previous 14 days and is 100% of this day’s usage.",
+                "100% of usage came from claude-opus, a model not used in the previous 14 days.",
                 [],
             )
         ]
         assert exp_multi_new_model == [
-            ("insight-note", "claude-opus is new this period and already 100% of usage.", [])
+            ("insight-note", "100% of usage came from claude-opus, a new model this period.", [])
         ]
 
     prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
@@ -2966,13 +2973,10 @@ def test_quota_card_order_and_today_visibility_match_python_and_js(
         "summary": {"total_tokens": 300, "cost_usd": 3.0, "active_days": 2, "total_days": 3},
         "comparison": {"has_prev": False},
         "cube": cube,
-        "dispatch_ledger": {
-            "used_pct": {
-                "codex": 25.0,
-                "claude-code": 72.0,
-                "antigravity:GEMINI MODELS": 51.0,
-            }
-        },
+        "quota_outlook": [
+            {"quota": "Claude", "used_pct": 72.0, "resets_at": "2026-12-26T18:00:00"},
+            {"quota": "Gemini", "used_pct": 51.0, "resets_at": "2026-12-28T19:16:00"},
+        ],
     }
     cards = html_report._summary_cards(cast(ReportData, data), lang)
     assert [c[0] for c in cards] == ["tokens", "cost", "active", "quota"]
@@ -2981,13 +2985,13 @@ def test_quota_card_order_and_today_visibility_match_python_and_js(
         assert (quota_label_text, quota_main, quota_sub) == (
             "本週額度已用",
             "Claude 72%",
-            "Gemini 51%、Codex 25%",
+            "12/26 18:00 重置",
         )
     elif lang == "en":
         assert (quota_label_text, quota_main, quota_sub) == (
             "Weekly quota used",
             "Claude 72%",
-            "Gemini 51%, Codex 25%",
+            "Resets 12/26 18:00",
         )
 
     other_day = dict(data, date_to="2026-12-20")
@@ -3273,7 +3277,8 @@ def test_kpi_same_as_prev_within_half_percent_matches_python_and_js(
         assert expected_same == "about the same as the previous period"
 
     py_cards = {c[0]: c for c in html_report._summary_cards(cast(ReportData, data), lang)}
-    assert py_cards["tokens"][3] == expected_same
+    expected_tokens = f"{expected_same}\n{html_report._t(lang, 'kpi_average', value='143')}"
+    assert py_cards["tokens"][3] == expected_tokens
     assert py_cards["cost"][3] == expected_same
 
     config = json.loads(html_report._share_config_json(lang, interactive=True))
@@ -3286,7 +3291,7 @@ const env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);
 Object.assign(shareConfig, {json.dumps(config)});
 run(env);
 window.usageReportFilter.applyBounds({{from: {json.dumps(dates[7])}, to: {json.dumps(dates[13])}}});
-assert.equal(env.cards.tokens.querySelector('i').textContent, {json.dumps(expected_same)});
+assert.equal(env.cards.tokens.querySelector('i').textContent, {json.dumps(expected_tokens)});
 assert.equal(env.cards.cost.querySelector('i').textContent, {json.dumps(expected_same)});
 """
     path = tmp_path / f"kpi-same-{lang}.cjs"
@@ -3471,3 +3476,280 @@ assert.deepEqual(
     path = tmp_path / f"daily-cost-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
     subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_averages_start_at_the_first_recorded_day_in_python_and_js(tmp_path: Path) -> None:
+    """Activity-only days before the first token record must not drag the averages down."""
+    from ui import html_report
+
+    dates = [(date(2026, 5, 1) + timedelta(days=i)).isoformat() for i in range(20)]
+    rows = [[i, 0, 0, 1, 100, 0, 0, 0, 1.0, 1] for i in range(10, 19)]
+    rows += [[19, 0, 0, 1, 250, 0, 0, 0, 1.0, 1], [19, 0, 0, 0, 750, 0, 0, 0, 1.0, 1]]
+    cube = {
+        "today": dates[-1],
+        "claude_activity_dates": dates[:10],
+        "dates": dates,
+        "agents": [{"id": "claude-code", "name": "Claude Code"}],
+        "models": [{"name": "claude-opus", "cost_known": True}],
+        "projects": ["burst", "steady"],
+        "rows": rows,
+    }
+    data: Any = {
+        "cube": cube,
+        "date_from": dates[0],
+        "date_to": dates[-1],
+        "summary": {"total_tokens": 1900, "total_days": 20, "messages": 11},
+        "by_project": [
+            {"project": "steady", "tokens": 1150, "pct": 60.5},
+            {"project": "burst", "tokens": 750, "pct": 39.5},
+        ],
+        "by_model": [{"model": "claude-opus", "tokens": 1900, "pct": 100.0}],
+        "daily_trend": [
+            {"date": day, "tokens": 0 if i < 10 else 1000 if i == 19 else 100, "cost": 0.0}
+            for i, day in enumerate(dates)
+        ],
+        "comparison": {"period": "all", "has_prev": False},
+    }
+    narrative = "Your most-used model was claude-opus, at 100% of usage."
+    average = "190 a day on average"
+    insight = "5.3× the daily average on 2026-05-20, at 1.0K tokens, with 75% from burst."
+    assert html_report._narrative(data, "en", False) == narrative
+    data["summary"] |= {"cost_usd": 11.0, "active_days": 20}
+    assert html_report._summary_cards(data, "en")[0][3] == average
+    surface = html_report._render_insight_surface(data, "en")
+    assert insight in re.sub(r"<[^>]+>", "", surface)
+    trend = html_report._render_trend_section(data, "en", date.fromisoformat(dates[-1]))
+    assert 'top:96.11%">05-11</span>' in trend
+    assert '">05-01</span>' not in trend
+
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+window.usageReportFilter.applyBounds({{from: {json.dumps(dates[0])}, to: {json.dumps(dates[-1])}}});
+assert.equal(env.narrativeNode.textContent, {json.dumps(narrative)});
+assert.equal(env.cardsSection.children[0].querySelector('i').textContent, {json.dumps(average)});
+const notes = env.insightsSection.children.filter((n) => n.className === 'insight-note');
+assert.deepEqual(notes.map((n) => n.textContent), [{json.dumps(insight)}]);
+const days = env.trendSection.querySelectorAll('.daily-x-label').map((n) => n.textContent);
+assert.deepEqual(days, ['05-11', '05-20']);
+"""
+    path = tmp_path / "recorded-days.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_worth_noting_rules_match_in_python_and_js(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Usual-week baseline, two leading projects, recent trend, quota note, and hiding."""
+    from analyzer import reporter
+    from ui import html_report
+
+    start = date(2026, 3, 1)
+    dates = [(start + timedelta(days=i)).isoformat() for i in range(70)]
+
+    def make(weekly: dict[str, list[int]]) -> dict[str, Any]:
+        names = list(weekly)
+        return {
+            "today": dates[-1],
+            "dates": dates,
+            "agents": [{"id": "codex", "name": "Codex"}],
+            "models": [{"name": "gpt-test", "cost_known": True}],
+            "projects": names,
+            "rows": [
+                [day, 0, 0, index, weekly[name][day // 7], 0, 0, 0, 1.0, 1]
+                for day in range(70)
+                for index, name in enumerate(names)
+                if weekly[name][day // 7]
+            ],
+        }
+
+    # The week right before is a spike; against the four-week average this week is lower.
+    dip = make(
+        {
+            "alpha": [100] * 9 + [40],
+            "beta": [100] * 9 + [45],
+            "gamma": [100] * 9 + [70],
+            "delta": [100] * 9 + [75],
+        }
+    )
+    steady = make({"alpha": [100] * 10})
+    rising = make({"alpha": [100] * 6 + [300] * 4})
+    outlook = [
+        {
+            "quota": "Codex",
+            "used_pct": 56.0,
+            "resets_at": "2026-05-14T08:49:00",
+            "runs_out_at": "2026-05-11T22:00:00",
+        },
+        {"quota": "Claude", "used_pct": 45.0, "resets_at": "2026-05-13", "runs_out_at": None},
+    ]
+    run_out = "05/11 is about when Codex runs out at this week's pace. It resets 05/14 08:49."
+    ledger = {
+        "rows": [
+            {
+                "title": "Big talk",
+                "claude_pct": 6.0,
+                "codex_pct": 19.4,
+                "agy_groups": {"GEMINI MODELS": 7.0},
+            }
+        ]
+    }
+
+    def python_notes(
+        cube: dict[str, Any], first: int, *, with_ledger: bool = True
+    ) -> tuple[bool, list[str]]:
+        by_day: dict[str, int] = {day: 0 for day in dates[first:]}
+        by_project: dict[str, int] = {}
+        for row in cube["rows"]:
+            if row[0] >= first:
+                by_day[dates[row[0]]] += row[4]
+                name = cube["projects"][row[3]]
+                by_project[name] = by_project.get(name, 0) + row[4]
+        total = sum(by_project.values())
+        entries = [
+            UsageEntry(
+                datetime.fromisoformat(dates[row[0]]).replace(tzinfo=UTC),
+                "s",
+                "",
+                "",
+                "gpt-test",
+                row[4],
+                0,
+                0,
+                0,
+                1.0,
+                cube["projects"][row[3]],
+                "codex",
+            )
+            for row in cube["rows"]
+        ]
+        entry_dates = {id(entry): entry.timestamp.date() for entry in entries}
+        comparison = reporter._build_comparison(
+            entries,
+            entry_dates,
+            "last7" if first == 63 else "all",
+            date.fromisoformat(dates[first]),
+            date.fromisoformat(dates[-1]),
+            start,
+        )
+        data: dict[str, Any] = {
+            "cube": cube,
+            "date_from": dates[first],
+            "date_to": dates[-1],
+            "summary": {"total_tokens": total, "total_days": 70 - first},
+            "by_project": [
+                {"project": name, "tokens": tokens, "pct": tokens / total * 100}
+                for name, tokens in by_project.items()
+            ],
+            "by_model": [{"model": "gpt-test", "tokens": total, "pct": 100.0}],
+            "daily_trend": [{"date": day, "tokens": n, "cost": 0.0} for day, n in by_day.items()],
+            "comparison": comparison,
+            "dispatch_ledger": ledger if with_ledger else {},
+            "quota_outlook": outlook if with_ledger else [],
+        }
+        surface = html_report._render_insight_surface(data, "en")
+        notes = re.findall(r'<div class="insight-note[^>]*>(.*?)</div>', surface)
+        return "<section hidden " in surface, [
+            unescape(re.sub(r"<[^>]+>", "", note)) for note in notes
+        ]
+
+    quota = (
+        "19% of the weekly Codex quota went to the conversation “Big talk”, "
+        "including work it dispatched."
+    )
+    assert python_notes(dip, 63) == (
+        False,
+        [
+            run_out,
+            quota,
+            "↓43% vs. the average of the previous 4 weeks, mostly less use in alpha and beta.",
+        ],
+    )
+    # Four steady weeks are not worth a line, and neither is the single highest day.
+    assert python_notes(steady, 0) == (False, [run_out, quota])
+    assert python_notes(rising, 0) == (
+        False,
+        [
+            run_out,
+            quota,
+            "3.0× for the last 4 weeks vs. the 4 before, now averaging 2.1K tokens a week.",
+        ],
+    )
+    assert python_notes(steady, 63, with_ledger=False) == (True, [])
+
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const dates = {json.dumps(dates)};
+function read(cube, first, last, withQuota) {{
+  const env = makeEnvironment(cube, {{}}, false, [], true);
+  Object.assign(shareConfig, {json.dumps(config)});
+  if (withQuota) {{
+    [{json.dumps(run_out)}, {json.dumps(quota)}].forEach((text, index) => {{
+      const note = new Element('div', 'insight-note insight-quota');
+      note.textContent = text;
+      if (index === 0) note.setAttribute('data-any-range', '');
+      env.insightsSection.append(note);
+    }});
+  }}
+  run(env);
+  const seen = (range) => {{
+    window.usageReportFilter.applyBounds({{from: dates[range[0]], to: dates[range[1]]}});
+    return [Boolean(env.insightsSection.hidden), env.insightsSection.children
+      .filter((n) => n.className.includes('insight-note') && !n.hidden).map((n) => n.textContent)];
+  }};
+  const today = seen([69, 69])[1];
+  assert.equal(today.includes({json.dumps(run_out)}), withQuota);
+  assert.equal(today.includes({json.dumps(quota)}), false);
+  return seen([first, last]);
+}}
+assert.deepEqual(read({json.dumps(dip)}, 63, 69, true), {json.dumps(python_notes(dip, 63))});
+assert.deepEqual(read({json.dumps(steady)}, 0, 69, true), {json.dumps(python_notes(steady, 0))});
+assert.deepEqual(read({json.dumps(rising)}, 0, 69, true), {json.dumps(python_notes(rising, 0))});
+assert.deepEqual(read({json.dumps(steady)}, 63, 69, false), [true, []]);
+// The quota notes are about this week, so a range in the past leaves them out.
+assert.deepEqual(read({json.dumps(steady)}, 50, 56, true), [true, []]);
+"""
+    path = tmp_path / "worth-noting.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+def test_quota_note_needs_a_titled_conversation_with_a_real_share() -> None:
+    from ui.report_ledger import render_quota_notes
+
+    def note(title: str, pct: float, date_from: str = "2026-12-16") -> tuple[str, int]:
+        row: dict[str, Any] = {
+            "title": title,
+            "claude_pct": None,
+            "codex_pct": pct,
+            "agy_groups": {},
+        }
+        return render_quota_notes(
+            {
+                "cube": {"today": "2026-12-22"},
+                "date_from": date_from,
+                "date_to": "2026-12-22",
+                "dispatch_ledger": {"rows": [row]},
+            },
+            "en",
+        )
+
+    assert note("<b>Talk</b>", 9.9) == ("", 0)
+    assert note("", 40.0) == ("", 0)
+    html, visible = note("<b>Talk</b>", 40.0)
+    assert visible and "<span data-mask>&lt;b&gt;Talk&lt;/b&gt;</span>" in html
+    html, visible = note("Talk", 40.0, "2026-12-22")
+    assert not visible and " hidden>" in html

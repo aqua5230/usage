@@ -72,7 +72,9 @@ def test_daily_chart_compacts_over_120_days_and_single_tool() -> None:
     cube = _cube([[index, 0, 0, 0, 1, 0, 0, 0, 0, 1] for index in range(len(dates))], dates)
     html = render_daily_chart(cube, _t, _tokens, str)
     assert html.count('class="daily-segment"') == len(dates)
-    assert 'width="5.72"' in html
+    assert 'width="4.29"' in html
+    # Rounding a bar this narrow would turn it into a pill.
+    assert " rx=" not in html
     assert html.count("daily-legend-item") == 1
 
 

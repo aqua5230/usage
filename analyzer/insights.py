@@ -13,6 +13,7 @@ from analyzer.usual_day import usual_day
 
 INSIGHT_CHANGE = "change"
 INSIGHT_SPIKE = "spike"
+INSIGHT_RECENT = "recent"
 INSIGHT_SHIFT = "shift"
 
 # Insights are anomaly-only: every component below stays silent unless its
@@ -28,27 +29,35 @@ def build_insights(data: dict[str, Any]) -> list[dict[str, Any]]:
     change = _build_change(data, single_day=single_day)
     if change is not None:
         components.append(change)
-
-    spike = _find_spike(data.get("daily_trend"))
-    if spike is not None:
-        summary = _mapping_value(data.get("summary"))
-        total_tokens = _int_value(summary.get("total_tokens")) if summary else 0
-        share = floor(spike["tokens"] / total_tokens * 100 + 0.5) if total_tokens > 0 else 0
-        components.append(
-            {
-                "type": INSIGHT_SPIKE,
-                "key": "insights_spike_v2",
-                "date": spike["date"],
-                "tokens": spike["tokens"],
-                "mean_multiplier": spike["mean_multiplier"],
-                "share": share,
-            }
-        )
+    recent = None if change is not None or single_day else _build_recent(data)
+    if recent is not None and not 0.85 <= recent["ratio"] < 1.15:
+        components.append(recent)
 
     change_project = change.get("project") if change else None
     shift = _build_shift(data, single_day=single_day, change_project=change_project)
     if shift is not None:
         components.append(shift)
+
+    # The recent trend says more about a long range than its single highest day.
+    spike = _find_spike(_recorded_daily(data)) if recent is None else None
+    if spike is not None:
+        summary = _mapping_value(data.get("summary"))
+        total_tokens = _int_value(summary.get("total_tokens")) if summary else 0
+        share = floor(spike["tokens"] / total_tokens * 100 + 0.5) if total_tokens > 0 else 0
+        component: dict[str, Any] = {
+            "type": INSIGHT_SPIKE,
+            "key": "insights_spike_v2",
+            "date": spike["date"],
+            "tokens": spike["tokens"],
+            "mean_multiplier": spike["mean_multiplier"],
+            "share": share,
+        }
+        lead = _lead_project(data, spike["date"])
+        if lead is not None:
+            component["key"] = "insights_spike_top"
+            component["project"] = lead[0]
+            component["pct"] = floor(lead[1] / spike["tokens"] * 100 + 0.5)
+        components.append(component)
 
     return components
 
@@ -81,6 +90,7 @@ def _current_project_tokens(data: dict[str, Any]) -> dict[str, int]:
 
 
 def _build_change(data: dict[str, Any], *, single_day: bool) -> dict[str, Any] | None:
+    usual_week = False
     if single_day:
         usual = usual_day(data)
         if usual is None:
@@ -90,6 +100,7 @@ def _build_change(data: dict[str, Any], *, single_day: bool) -> dict[str, Any] |
         comparison = _mapping_value(data.get("comparison")) or {}
         if not comparison.get("has_prev"):
             return None
+        usual_week = bool(comparison.get("usual_week"))
         baseline = float(comparison.get("prev_tokens", 0))
         previous = comparison.get("prev_project_tokens", {})
     summary = _mapping_value(data.get("summary")) or {}
@@ -108,20 +119,33 @@ def _build_change(data: dict[str, Any], *, single_day: bool) -> dict[str, Any] |
     result: dict[str, Any] = {
         "type": INSIGHT_CHANGE,
         "key": "insights_more_spread" if more else "insights_less_spread",
-        "than": "than_usual_day" if single_day else "than_previous",
-        "delta": abs(delta),
+        "than": "than_usual_day"
+        if single_day
+        else "than_usual_week"
+        if usual_week
+        else "than_previous",
+        "ratio": ratio,
     }
     if names:
         contributions = {
             name: current_projects.get(name, 0) - previous.get(name, 0) for name in names
         }
-        project = min(names, key=lambda name: (contributions[name] * (-1 if more else 1), name))
-        if contributions[project] / delta >= 0.5:
+        ranked = sorted(names, key=lambda name: (contributions[name] * (-1 if more else 1), name))
+        project = ranked[0]
+        shares = [contributions[name] / delta for name in ranked[:3]] + [0.0, 0.0]
+        if shares[0] >= 0.5:
             result.update(
                 key="insights_more_top" if more else "insights_less_top",
                 project=project,
                 base=previous.get(project, 0),
                 cur=current_projects.get(project, 0),
+            )
+        # Name two only when they stand out from the third; otherwise it really is spread out.
+        elif shares[0] + shares[1] >= 0.5 and shares[1] > 0 and shares[1] >= shares[2] * 1.5:
+            result.update(
+                key="insights_more_two" if more else "insights_less_two",
+                project=project,
+                project2=ranked[1],
             )
     return result
 
@@ -206,6 +230,60 @@ def _build_model_shift(data: dict[str, Any], *, single_day: bool = False) -> dic
         "prev_pct": _round_pct(prev_pct),
         "pct": _round_pct(pct),
     }
+
+
+def _build_recent(data: dict[str, Any]) -> dict[str, Any] | None:
+    """Compare the last four weeks with the four before, when nothing precedes the range."""
+    comparison = _mapping_value(data.get("comparison")) or {}
+    cube = _mapping_value(data.get("cube")) or {}
+    if comparison.get("has_prev") or data.get("date_to") != cube.get("today"):
+        return None
+    tokens = [point["tokens"] for point in _daily_points(_recorded_daily(data))]
+    recent, before = sum(tokens[-28:]), sum(tokens[-56:-28])
+    if len(tokens) < 56 or recent <= 0 or before <= 0:
+        return None
+    return {
+        "type": INSIGHT_RECENT,
+        "key": "insights_recent",
+        "recent": recent / 4,
+        "ratio": recent / before,
+    }
+
+
+def _recorded_daily(data: dict[str, Any]) -> object:
+    """Drop the days before the first recorded usage; they would pull the average down."""
+    daily = data.get("daily_trend")
+    cube = _mapping_value(data.get("cube")) or {}
+    first = min(
+        (
+            str(cube["dates"][int(row[0])])
+            for row in _list_value(cube.get("rows"))
+            if isinstance(row, list) and sum(int(value) for value in row[4:8]) > 0
+        ),
+        default=None,
+    )
+    if first is None:
+        return daily
+    return [point for point in _daily_points(daily) if point["date"] >= first]
+
+
+def _lead_project(data: dict[str, Any], day: str) -> tuple[str, int] | None:
+    """Return the named project that used the most tokens on ``day``."""
+    cube = _mapping_value(data.get("cube")) or {}
+    totals: dict[int, int] = {}
+    for row in _list_value(cube.get("rows")):
+        if isinstance(row, list) and cube["dates"][int(row[0])] == day:
+            index = int(row[3])
+            totals[index] = totals.get(index, 0) + sum(int(value) for value in row[4:8])
+    named = [
+        (-tokens, index)
+        for index, tokens in totals.items()
+        if tokens > 0 and cube["projects"][index] not in (None, "", "unknown")
+    ]
+    if not named:
+        return None
+    tokens, index = min(named)
+    return str(cube["projects"][index]), -tokens
 
 
 def _find_spike(raw_daily: object) -> dict[str, Any] | None:

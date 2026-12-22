@@ -673,7 +673,8 @@ def test_report_last7_includes_previous_period_comparison(monkeypatch: Any) -> N
 
     data = reporter.build_report_data([agent], "last7")
 
-    assert calls == {"hours_back": 360}
+    # Loads four earlier weeks, but falls back to the previous week when they have no records.
+    assert calls == {"hours_back": 864}
     assert data["summary"]["total_tokens"] == 600
     assert data["comparison"] == {
         "period": "last7",

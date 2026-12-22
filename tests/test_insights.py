@@ -104,10 +104,16 @@ def test_build_insights_golden_output_is_deterministic() -> None:
             "type": "change",
             "key": "insights_more_top",
             "than": "than_previous",
-            "delta": 800.0,
+            "ratio": 1.8,
             "project": "usage",
             "base": 0,
             "cur": 1350,
+        },
+        {
+            "type": "shift",
+            "key": "insights_shift_new_project",
+            "project": "new-work",
+            "pct": 25.0,
         },
         {
             "type": "spike",
@@ -116,12 +122,6 @@ def test_build_insights_golden_output_is_deterministic() -> None:
             "tokens": 3000,
             "mean_multiplier": 210 / 19,
             "share": 167,
-        },
-        {
-            "type": "shift",
-            "key": "insights_shift_new_project",
-            "project": "new-work",
-            "pct": 25.0,
         },
     ]
 
@@ -183,7 +183,7 @@ def test_change_only_emits_outside_quiet_band() -> None:
     assert change["type"] == "change"
     assert change["key"] == "insights_more_top"
     assert change["than"] == "than_previous"
-    assert change["delta"] == 150.0
+    assert change["ratio"] == 1.15
 
 
 def test_shift_new_project_takes_priority_over_model() -> None:
