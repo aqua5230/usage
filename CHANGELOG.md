@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.35.11] - 2026-12-22
+
+### Heads-up
+- **Claude is giving eligible plans one free usage reset. Use it by December 24.** Open Settings > Usage in Claude on web, desktop or mobile (`clau.de/reset`) and use the reset. It clears your 5-hour and weekly usage; your usual reset times stay the same. It expires at 11:59pm PT. It is for Pro, Max, Ultra, Team and seat-based Enterprise plans that started before December 21, 10am PT, with [some exceptions](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion). Until January 3, 4pm PT, usage on these plans also counts half. Type `/letter` in Claude Code to read the team's holiday letter.
+
+### Added
+- **Quota bars pulse while that AI is working.** With the panel open, the bars on the Claude Code, Codex or Antigravity card gently fade in and out until the task ends.
+
 ### Changed
 - **The long-chat reminder comes at a sensible time.** On 1M models Claude Code compacts near 400K tokens by default, and the status line showed a red warning at about 280K while the figure said 28%. It now shows a yellow "Auto-compact soon (320k / 400k)" at about 320K. If you set compaction to 1M, the reminder comes at 500K instead of 700K.
 - **The Rate label follows what you are doing now.** It compares your last 15 minutes with your own past 30 days: Normal is your lighter half, Active is above that, and Heavy is your busiest 10%. After 15 minutes without usage it says Idle. It now counts every tool instead of only Claude Code, and no longer jumps to Heavy when you start working.
@@ -16,7 +24,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - **Claude Opus 5.6 and Sonnet 5.6 have an offline price and a short name.** Without a current downloaded price table, their usage was counted as $0. Tables now show "Opus 5.6" and "Sonnet 5.6" instead of a cut-off model ID.
 - **The status line translates every thinking level.** Claude Code's `medium` and `max`, and Codex's `max`, `ultra` and `persistent`, showed up as raw English words. In Japanese, `high` and `xhigh` no longer share one label.
-
+- **Codex quota includes usage from your other computers and the web.** The card only read this computer's session logs, so it could stay hours behind, even after Refresh Now. It now also asks the Codex CLI for the current numbers (#558).
+- **The Beginner Mode quiz no longer asks broken questions.** Some questions had cut-off explanations, duplicate options, or a word that meant nothing outside the original reply. Those are skipped now, and a flag such as `-p` is kept together with its command.
+- **Clear Replies stays out of automated runs.** `codex exec` and `claude -p` no longer get the extra instruction, since no person reads those replies directly.
 ## [0.35.10] - 2026-12-20
 
 ### Added
