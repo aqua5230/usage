@@ -49,6 +49,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Reports keep the full period.** A 7-day report whose first day had no usage switched to 6 days once the page loaded, and a 30-day report could lose its weekly change.
 - **`usage report` works when its output goes to a file or another program on Windows.** On a Traditional Chinese system it could stop at the "✓" and never write the report.
 - **The status line switch turns off for people who only use an older Codex.** It stayed off in the menu while the items remained in Codex.
+- **The side pane leaves a space after "(here)".** The label for the current conversation ran into its title in English and Korean.
 - **Terminal tables show `[ ]` in names.** A project called `demo[lab]` appeared as `demo`.
 
 ## [0.35.10] - 2026-12-20
