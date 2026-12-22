@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.19"
+__version__ = "1.20"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -86,6 +86,9 @@ DIAGNOSIS_STATE = Path(os.path.expanduser("~/.claude/usage-diagnosis-state.json"
 # `<<PYEOF` script whose first line is `import ...`) from being mistaken for a title.
 _COMMIT_HEREDOC = re.compile(
     r"""(?:-F\s*-?|--file[=\s]\s*-?|\$\(\s*cat)\s*<<-?\s*['"]?\w+['"]?\s*\n(.+?)\n""", re.S
+)
+_HEREDOC_BODY = re.compile(
+    r"""<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:.*?\n)?[ \t]*\2(?=[\s)]|$)""", re.S
 )
 _COMMIT_INLINE = re.compile(r"""-m\s+["']([^"'\n]{4,90})""")
 _MAX_AGE_DAYS = 30
@@ -399,6 +402,8 @@ class _SessionEvidence(NamedTuple):
     closeouts: list[str]
     summary: str
     last_reply: str
+    # Titles from commands whose own result is unknown, such as "git commit ...; git log".
+    unsure_commits: frozenset[str] = frozenset()
 
 
 def main() -> int:
@@ -503,6 +508,7 @@ def _build_prompt(payload: dict[str, Any]) -> str:
         project,
         templates,
         uncommitted,
+        cwd if isinstance(cwd, str) else "",
     )
     # The resume hook always checks in: when there's no fresh progress to hand over, it
     # greets instead of going silent.
@@ -524,6 +530,7 @@ def _build_report(
     project: str,
     templates: _ResumeTemplates,
     uncommitted: tuple[str, int, list[str]] | None,
+    cwd: str,
 ) -> str:
     """The "I loaded your last progress" prompt, or "" when there's nothing fresh to report."""
     parsed = None
@@ -535,7 +542,16 @@ def _build_report(
         return ""
     if parsed.last_active < _cutoff():
         return ""
-    done_items = parsed.closeouts + parsed.commits[-_MAX_COMMITS:][::-1]
+    commits = parsed.commits
+    if parsed.unsure_commits:
+        subjects = _git_subjects(cwd) if cwd else []
+        commits = [
+            title
+            for title in commits
+            if title not in parsed.unsure_commits
+            or any(subject.startswith(title) for subject in subjects)
+        ]
+    done_items = parsed.closeouts + commits[-_MAX_COMMITS:][::-1]
     done_items = done_items[:_MAX_DONE_ITEMS] or parsed.edited_files[:_MAX_FILES]
     prompt = templates.prompt
     if not parsed.todos:
@@ -563,6 +579,25 @@ def _build_report(
             files=", ".join(files),
         )
     return report
+
+
+def _git_subjects(cwd: str) -> list[str]:
+    """Recent commit titles on any branch, to confirm commits the transcript can't."""
+    try:
+        proc = subprocess.run(
+            ["git", "-C", cwd, "log", "--all", "-n", "500", "--format=%s"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            stdin=subprocess.DEVNULL,
+            **hidden_console_kwargs(),
+        )
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return proc.stdout.splitlines() if proc.returncode == 0 else []
 
 
 def _git_dirty(cwd: str) -> tuple[str, int, list[str]] | None:
@@ -849,7 +884,9 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
     except (OSError, UnicodeDecodeError):
         return None
 
-    commits, todos, edited_files, actions = _collect_tools(tool_uses, successful_tool_ids)
+    commits, unsure_commits, todos, edited_files, actions = _collect_tools(
+        tool_uses, successful_tool_ids
+    )
     for uuid, (line_number, shell_actions) in shell_inputs.items():
         if shell_results.get(uuid):
             actions.extend((line_number, action) for action in shell_actions)
@@ -868,7 +905,15 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
     ):
         return None
     return _SessionEvidence(
-        last_ts, recent_requests, commits, todos, edited_files, closeouts, summary, last_reply
+        last_ts,
+        recent_requests,
+        commits,
+        todos,
+        edited_files,
+        closeouts,
+        summary,
+        last_reply,
+        unsure_commits,
     )
 
 
@@ -982,6 +1027,19 @@ def _pending_todos(items: list[Any]) -> list[str]:
 
 
 def _closeout_actions(command: str) -> list[str]:
+    actions = (_closeout_action(args) for args in _finished_commands(command))
+    return [action for action in actions if action]
+
+
+def _commit_finished(command: str) -> bool:
+    if command.count("git commit") != 1:
+        return False
+    # Commit messages are often heredocs, which the reader below refuses to parse.
+    command = re.sub(r"\$\(\s*cat\s*\)", "message", _HEREDOC_BODY.sub(r"\3", command))
+    return any(args[:2] == ["git", "commit"] for args in _finished_commands(command))
+
+
+def _finished_commands(command: str) -> list[list[str]]:
     """Read simple shell command lists without evaluating or running them.
 
     One exit status covers the whole command, so only the final && chain is known to
@@ -1038,7 +1096,7 @@ def _closeout_actions(command: str) -> list[str]:
     if not complex_chunk:
         chunks.append(command[start:])
 
-    actions = []
+    finished = []
     for index, chunk in enumerate(chunks):
         try:
             args = shlex.split(chunk)
@@ -1046,10 +1104,9 @@ def _closeout_actions(command: str) -> list[str]:
             return []
         if args and args[0] in _SHELL_CONTROL_WORDS:
             return []
-        action = _closeout_action(args)
-        if action and index >= chain_start:
-            actions.append(action)
-    return actions
+        if index >= chain_start:
+            finished.append(args)
+    return finished
 
 
 def _closeout_action(args: list[str]) -> str:
@@ -1089,8 +1146,8 @@ def _closeout_action(args: list[str]) -> str:
 def _collect_tools(
     tool_uses: list[tuple[int, dict[str, Any]]],
     successful_tool_ids: set[str],
-) -> tuple[list[str], list[str], list[str], list[tuple[int, str]]]:
-    commits: dict[str, None] = {}
+) -> tuple[list[str], frozenset[str], list[str], list[str], list[tuple[int, str]]]:
+    commits: dict[str, bool] = {}
     todos: list[str] = []
     edited_files: list[str] = []
     actions: list[tuple[int, str]] = []
@@ -1113,15 +1170,16 @@ def _collect_tools(
                 if "git commit" in command:
                     title = _extract_commit_title(command)
                     if title:
-                        commits.pop(title, None)
-                        commits[title] = None
+                        known = commits.pop(title, False)
+                        commits[title] = known or _commit_finished(command)
         elif name in ("Edit", "Write", "NotebookEdit"):
             fp = raw_input.get("file_path")
             if isinstance(fp, str):
                 base = os.path.basename(fp)
                 if base and base not in edited_files:
                     edited_files.append(base)
-    return list(commits), todos, edited_files, actions
+    unsure = frozenset(title for title, finished in commits.items() if not finished)
+    return list(commits), unsure, todos, edited_files, actions
 
 
 def _extract_commit_title(command: str) -> str:

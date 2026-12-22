@@ -703,7 +703,7 @@ def _render_cards_section(cards: list[tuple[str, str, str]], *, interactive: boo
 def _delta_sub(current: float, prev: float, vs_prev_label: str) -> str:
     if prev <= 0:
         return ""
-    pct = round((current - prev) / prev * 100)
+    pct = _round_half_away((current - prev) / prev * 100)
     arrow = "↑" if pct >= 0 else "↓"
     return f"{arrow}{abs(pct)}% {vs_prev_label}"
 

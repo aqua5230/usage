@@ -701,7 +701,7 @@ REPORT_FILTER_JS = r"""(() => {
 
   function deltaText(current, previous, hasPrevious) {
     if (!hasPrevious || previous <= 0) return '';
-    const pct = Math.round((current - previous) / previous * 100);
+    const pct = roundHalfAway((current - previous) / previous * 100);
     return `${pct >= 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
   }
 
@@ -722,10 +722,15 @@ REPORT_FILTER_JS = r"""(() => {
     sub.textContent = subtitle;
   }
 
+  // Same precision as Python's _round_cost, so summing noise cannot flip a .5.
+  function roundCost(value) {
+    return Math.round(value * 10000) / 10000;
+  }
+
   function updateSummary(summary) {
     const tokenDelta = deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
     const tokenSub = [formatInteger(summary.tokens), tokenDelta].filter(Boolean).join('\n');
-    const costDelta = deltaText(summary.cost, summary.previousCost, summary.hasPrevious);
+    const costDelta = deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
     const unpriced = summary.unpricedTokens
       ? shareConfig.costUnpriced.replace('{tokens}', formatTokens(summary.unpricedTokens))
       : '';
