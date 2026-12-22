@@ -25,12 +25,30 @@ def is_ledger_entry(entry: UsageEntry) -> bool:
     return entry.session_id.startswith("usage-ledger:")
 
 
-def has_stale_agent_version(day: _YearDay) -> bool:
+def _stale_agents(day: _YearDay) -> set[str]:
     versions = day.get("agent_versions", {})
-    return any(
-        day["agent_tokens"].get(agent, 0) > 0 and versions.get(agent, 0) < version
+    return {
+        agent
         for agent, version in usage_snapshot.AGENT_VERSIONS.items()
-    )
+        if day["agent_tokens"].get(agent, 0) > 0 and versions.get(agent, 0) < version
+    }
+
+
+def has_stale_agent_version(day: _YearDay) -> bool:
+    return bool(_stale_agents(day))
+
+
+def _non_stale_dimension(
+    ledger_tokens: Mapping[str, int], stale_tokens: int, fresh_total: int
+) -> dict[str, int]:
+    """Bound bucket weights by subtracting stale tokens and routing ambiguity to unknown."""
+    guaranteed = {
+        key: tokens - stale_tokens for key, tokens in ledger_tokens.items() if tokens > stale_tokens
+    }
+    assigned = sum(guaranteed.values())
+    if assigned < fresh_total:
+        guaranteed["unknown"] = guaranteed.get("unknown", 0) + (fresh_total - assigned)
+    return guaranteed
 
 
 def _allocate(
@@ -68,23 +86,49 @@ def merge_with_ledger(
             tokens > 0 for tokens in ledger["agent_tokens"].values()
         ):
             continue
-        if has_stale_agent_version(ledger):
-            continue
+        stale_agents = _stale_agents(ledger)
         current = by_day.get(day, [])
-        gap = ledger["total_tokens"] - sum(entry.total_tokens for entry in current)
-        if gap <= 0:
-            continue
+        if stale_agents:
+            fresh_agents = {
+                agent: tokens
+                for agent, tokens in ledger["agent_tokens"].items()
+                if agent not in stale_agents and tokens > 0
+            }
+            if not fresh_agents:
+                continue
+            stale_tokens = sum(ledger["agent_tokens"].get(agent, 0) for agent in stale_agents)
+            fresh_total = min(
+                max(ledger["total_tokens"] - stale_tokens, 0), sum(fresh_agents.values())
+            )
+            current = [entry for entry in current if entry.agent_id not in stale_agents]
+            gap = fresh_total - sum(entry.total_tokens for entry in current)
+            if gap <= 0:
+                continue
+            dimension_specs: tuple[tuple[str, Mapping[str, int]], ...] = (
+                ("agent_id", fresh_agents),
+                (
+                    "project",
+                    _non_stale_dimension(ledger["project_tokens"], stale_tokens, fresh_total),
+                ),
+                ("model", _non_stale_dimension(ledger["model_tokens"], stale_tokens, fresh_total)),
+            )
+            cost_gap = 0.0
+        else:
+            gap = ledger["total_tokens"] - sum(entry.total_tokens for entry in current)
+            if gap <= 0:
+                continue
+            dimension_specs = (
+                ("agent_id", ledger["agent_tokens"]),
+                ("project", ledger["project_tokens"]),
+                ("model", ledger["model_tokens"]),
+            )
+            cost_gap = max(ledger["cost"] - sum(calculate_cost(entry) for entry in current), 0.0)
         dimensions: list[list[tuple[str, int]]] = []
-        for attribute, ledger_tokens in (
-            ("agent_id", ledger["agent_tokens"]),
-            ("project", ledger["project_tokens"]),
-            ("model", ledger["model_tokens"]),
-        ):
+        for attribute, ledger_tokens in dimension_specs:
             totals: dict[str, int] = defaultdict(int)
             for entry in current:
                 totals[getattr(entry, attribute) or "unknown"] += entry.total_tokens
             dimensions.append(_allocate(ledger_tokens, totals, gap))
-        cost_gap = max(ledger["cost"] - sum(calculate_cost(entry) for entry in current), 0.0)
         # Intersect the three allocations without claiming historical correlations.
         indices = [0, 0, 0]
         remaining = [dimension[0][1] for dimension in dimensions]

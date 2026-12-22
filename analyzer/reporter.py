@@ -153,10 +153,17 @@ class CubeModelData(TypedDict):
     cost_known: bool
 
 
+class CubePrevData(TypedDict):
+    period: str
+    tokens: int
+    cost: float
+
+
 class CubeReportData(TypedDict):
     today: NotRequired[str]
     claude_activity_dates: NotRequired[list[str]]
     unknown_ledger_dates: NotRequired[list[str]]
+    prev: NotRequired[CubePrevData]
     dates: list[str]
     agents: list[CubeAgentData]
     models: list[CubeModelData]
@@ -1472,6 +1479,12 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "projects": cube_projects,
         "rows": cube_rows,
     }
+    if comparison["has_prev"]:
+        cube["prev"] = {
+            "period": comparison["period"],
+            "tokens": comparison["prev_tokens"],
+            "cost": comparison["prev_cost"],
+        }
 
     daily_trend: list[DailyTrendPoint] = []
     cursor = date_from
