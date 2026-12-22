@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.24"
+__version__ = "1.25"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -97,6 +97,14 @@ UPDATE_HINT_STALE_SECONDS = 30 * 86400
 # arXiv:2307.03172), NVIDIA RULER (2024, arXiv:2404.06654), BABILong (2024,
 # arXiv:2406.10149).
 HEAVY_CONTEXT_PERCENT = 70.0
+# A 1M window holds far more than a model uses well, so percentages come too late
+# there: remind at a fixed size instead.
+LARGE_CONTEXT_WINDOW = 1_000_000
+LARGE_CONTEXT_HEAVY_TOKENS = 500_000
+# By default Claude Code compacts a 1M window near 400K, and used_percentage counts
+# toward that point. Compaction there is routine, so the reminder waits until it is
+# close (about 320K; it runs near 367K) and never uses the alarm colour.
+COMPACT_SOON_PERCENT = 80.0
 CONTEXT_BURN_RESET_DROP_PERCENT = 5.0
 CONTEXT_BURN_STALE_SECONDS = 4 * 60 * 60
 CONTEXT_BURN_FAST_PERCENT_PER_MIN = 2.0
@@ -148,6 +156,9 @@ STATUSLINE_TRANSLATIONS = {
         "fast_mode": "⚡快速",
         "update_available_suffix": "可更新",
         "warn_clear": "越長 AI 越容易漏記中段 · 切任務 /clear,續做 /compact 留重點",
+        "warn_compact_soon": (
+            "快自動壓縮了（{used} / {limit}）· 換任務用 /clear，續做用 /compact 留重點"
+        ),
     },
     "zh-CN": {
         "five_hour": "5小时",
@@ -190,6 +201,9 @@ STATUSLINE_TRANSLATIONS = {
         "fast_mode": "⚡快速",
         "update_available_suffix": "可更新",
         "warn_clear": "越长 AI 越容易漏记中段 · 切任务 /clear,续做 /compact 留重点",
+        "warn_compact_soon": (
+            "快自动压缩了（{used} / {limit}）· 换任务用 /clear，续做用 /compact 留重点"
+        ),
     },
     "en": {
         "five_hour": "5h",
@@ -232,6 +246,10 @@ STATUSLINE_TRANSLATIONS = {
         "fast_mode": "⚡Fast",
         "update_available_suffix": "available",
         "warn_clear": "longer chats lose the middle · /clear to switch, /compact to keep focus",
+        "warn_compact_soon": (
+            "Auto-compact soon ({used} / {limit}) · "
+            "/clear to switch, /compact to choose what to keep"
+        ),
     },
     "ja": {
         "five_hour": "5時間",
@@ -274,6 +292,9 @@ STATUSLINE_TRANSLATIONS = {
         "fast_mode": "⚡高速",
         "update_available_suffix": "更新あり",
         "warn_clear": "長いほど中盤を忘れがち · 切替は /clear、継続は /compact で要点保持",
+        "warn_compact_soon": (
+            "まもなく自動圧縮（{used} / {limit}）· 切替は /clear、継続は /compact で要点保持"
+        ),
     },
     "ko": {
         "five_hour": "5시간",
@@ -316,6 +337,9 @@ STATUSLINE_TRANSLATIONS = {
         "fast_mode": "⚡빠름",
         "update_available_suffix": "업데이트",
         "warn_clear": "길수록 중간 내용을 놓침 · 전환은 /clear, 계속은 /compact로 핵심 유지",
+        "warn_compact_soon": (
+            "곧 자동 압축 ({used} / {limit}) · 전환은 /clear, 계속은 /compact로 핵심 유지"
+        ),
     },
 }
 C = {
@@ -904,11 +928,28 @@ def _context_burn_threshold(percent: float, now_ts: float) -> float:
     return max(CONTEXT_BURN_THRESHOLD_FLOOR_PERCENT, threshold)
 
 
-def _heavy_warning(pct: float, window_pct: float, now_ts: float) -> Optional[str]:
+def _heavy_warning(
+    pct: float,
+    window_pct: float,
+    now_ts: float,
+    *,
+    tokens: Optional[float] = None,
+    window_size: Optional[float] = None,
+    compacts_early: bool = False,
+) -> Optional[str]:
     """A /clear or /compact nudge once the context window gets heavy enough
-    that quality starts to slip (see HEAVY_CONTEXT_PERCENT)."""
-    threshold = _context_burn_threshold(pct, now_ts)
-    if pct < threshold:
+    that quality starts to slip (see HEAVY_CONTEXT_PERCENT), or just before
+    Claude Code compacts it well short of the full window."""
+    if compacts_early and tokens is not None and COMPACT_SOON_PERCENT <= pct < 100:
+        # used_percentage is a whole number, so the limit is only good to about 1%;
+        # capped at 100 it says nothing about the limit.
+        limit = round(tokens * 100 / pct, -4)
+        message = _t("warn_compact_soon").format(used=fmt_tokens(tokens), limit=fmt_tokens(limit))
+        return f"\033[38;5;214m⚠ {message}{C['reset']}"
+    if tokens is not None and window_size is not None and window_size >= LARGE_CONTEXT_WINDOW:
+        if tokens < LARGE_CONTEXT_HEAVY_TOKENS:
+            return None
+    elif compacts_early or pct < _context_burn_threshold(pct, now_ts):
         return None
     detail = f"{_t('context')} {window_pct:.0f}%"
     return f"\033[38;5;160m⚠ {detail} · {_t('warn_clear')}{C['reset']}"
@@ -1130,6 +1171,7 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
     window_pct = ctx_pct
     tokens = None
     marker = None
+    compacts_early = False
     if isinstance(current_usage, dict):
         tokens = sum(
             _as_float(current_usage.get(key)) or 0.0
@@ -1137,6 +1179,7 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
         )
         if window_size is not None and window_size > 0:
             window_pct = max(0.0, min(100.0, tokens / window_size * 100))
+            compacts_early = ctx_pct is not None and ctx_pct >= 5 and window_pct < ctx_pct * 0.95
             if ctx_pct is not None and 5 <= ctx_pct < 100:
                 compact_at = tokens * 100 / ctx_pct
                 if 0 < compact_at < window_size * 0.95:
@@ -1147,7 +1190,9 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
 
     trigger_pct = ctx_pct if ctx_pct is not None else window_pct
     if window_pct is not None and trigger_pct is not None:
-        color = context_color(trigger_pct, tokens)
+        color = context_color(
+            min(trigger_pct, COMPACT_SOON_PERCENT - 1) if compacts_early else trigger_pct, tokens
+        )
         ctx_parts = [
             f"{C['blue']}{_t('context')}:{C['reset']}"
             f"{progress_bar(window_pct, bar_w, color_func=lambda _: color, marker=marker)} "
@@ -1256,7 +1301,14 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
 
     output = [SEP.join(line) for line in (line1, line3) if line]
     if trigger_pct is not None and window_pct is not None:
-        warning = _heavy_warning(trigger_pct, window_pct, now.timestamp())
+        warning = _heavy_warning(
+            trigger_pct,
+            window_pct,
+            now.timestamp(),
+            tokens=tokens,
+            window_size=window_size,
+            compacts_early=compacts_early,
+        )
         if warning:
             output.append(warning)
     return "\n".join(output) if output else "usage"
