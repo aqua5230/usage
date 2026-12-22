@@ -83,7 +83,7 @@ def test_state_payload_includes_agy_card_data(
             "percentTextCompact": "25%",
             "resetText": "Resets in 1h 0m",
             "resetTextCompact": "Resets in 1h 0m",
-            "resetsAt": 1_767_229_200.0,
+            "resetsAt": 1_767_229_230.0,
             "warning": False,
             "emptyText": None,
             "emptyAt": None,

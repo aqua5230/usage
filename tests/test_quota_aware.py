@@ -1074,7 +1074,7 @@ def test_f1_real_loader_cli_rounding_then_fallback_source(
                 "gemini-flash": {
                     "quotaInfo": {
                         "remainingFraction": 0.05,
-                        "resetTime": datetime.fromtimestamp(NOW + 18600, UTC).isoformat(),
+                        "resetTime": datetime.fromtimestamp(NOW + 18659, UTC).isoformat(),
                     }
                 }
             }
@@ -1101,13 +1101,13 @@ def test_f1_real_loader_cli_rounding_then_fallback_source(
         )
         outputs.append(hook.reminder("one", at[0]))
     assert launches == [NOW, NOW + 330, NOW + 660]
-    assert reset_offsets == [18000, 18030, 18600]
+    assert reset_offsets == [18059, 18059, 18659]
     assert "5-hour quota: 95% used" in outputs[0]
     assert outputs[1:] == ["", ""]
     key = json.dumps(["one", "Antigravity (GEMINI MODELS)", "five_hour"])
     assert hook._read(hook.STATE_PATH)[key] == {
-        "resets_at": NOW + 18600,
-        "anchor_resets_at": NOW + 18000,
+        "resets_at": NOW + 18659,
+        "anchor_resets_at": NOW + 18059,
         "level": 95,
     }
 

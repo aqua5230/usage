@@ -16,7 +16,12 @@ import objc
 
 from menubar import reset_notifications
 from menubar.state import PopoverState, QuotaRowState, _format_percent
-from quota.notifications import NotificationEvent, quota_reading
+from quota.notifications import (
+    NotificationEvent,
+    NotificationScope,
+    agy_notification_scope,
+    quota_reading,
+)
 from usage_common.i18n import _t
 
 
@@ -159,13 +164,14 @@ def notification_channels(state: PopoverState) -> dict[str, tuple[float | None, 
     }
 
 
-def notification_scopes(state: PopoverState) -> dict[str, str]:
-    """Track each Claude account and each Antigravity model group apart."""
+def notification_scopes(state: PopoverState) -> dict[str, NotificationScope]:
+    """Track quota separately for each account and Antigravity model group."""
+    agy_scope = agy_notification_scope(state)
     return {
         "claude_session": state.claude_account,
         "claude_weekly": state.claude_account,
-        "agy_session": state.agy_group_name,
-        "agy_weekly": state.agy_group_name,
+        "agy_session": agy_scope,
+        "agy_weekly": agy_scope,
     }
 
 

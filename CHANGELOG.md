@@ -26,6 +26,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Codex quota includes usage from your other computers and the web.** The card only read this computer's session logs, so it could stay hours behind, even after Refresh Now. It now also asks the Codex CLI for the current numbers (#558).
 - **The Beginner Mode quiz no longer asks broken questions.** Some questions had cut-off explanations, duplicate options, or a word that meant nothing outside the original reply. Those are skipped now, and a flag such as `-p` is kept together with its command.
 - **Clear Replies stays out of automated runs.** `codex exec` and `claude -p` no longer get the extra instruction, since no person reads those replies directly.
+- **Antigravity no longer shows a full quota when it doesn't know.** If Google lists a quota without saying how much is left, the card shows `--` instead of 100% left.
+- **Antigravity quota resets on time, not a minute early.** In the last minute before a reset the card already showed 0% used.
+- **Fewer wrong Antigravity notifications.** Switching accounts no longer sends "Quota is back" or an early-reset notice, and a real early reset sends one notification instead of two.
+- **Switching the Antigravity quota group sticks.** A background refresh finishing at the same moment could switch it back.
+- **The status line no longer shows 0% context when Claude Code sends no details.** It also warned about compacting at "0 / 0".
+- **Turning the status line on and off keeps your own Codex items.** People who only use Codex could lose the items they had chosen.
+- **Reports keep older days that were skipped.** If one tool's saved total for a day was outdated, that day's saved usage from every other tool was left out too. Those recovered tokens have no cost estimate.
+- **The last-7-days report keeps its comparison.** The change from the previous period disappeared as soon as the page loaded.
+- **Only one update window at a time.** Leaving it open for a day opened a second one.
+- **On Windows, hiding Claude also hides its Install button.**
+
 ## [0.35.10] - 2026-12-20
 
 ### Added

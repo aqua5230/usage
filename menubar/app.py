@@ -65,6 +65,7 @@ from loaders.history_loader import (
     flush_caches_on_terminate as flush_history_cache,
 )
 from menubar import actions as menubar_actions
+from menubar import agy as menubar_agy
 from menubar import language as menubar_language
 from menubar import manual_refresh, panel_picker, whats_new
 from menubar import menu as menubar_menu
@@ -766,6 +767,8 @@ class AppDelegate(NSObject):
             codex_model = result.get("codex_model", "unknown")
             self.codex_5h_pct = codex_5h_pct
             self.codex_model = codex_model
+            if state.agy_quota is not None:
+                menubar_agy.reselect_refresh_group(state, self.burn_rate_trackers)
             self.latest_state = manual_refresh.finish_mac(self, state)
             self._process_quota_notifications(state)
             menubar_notify.deliver_reset_notifications(

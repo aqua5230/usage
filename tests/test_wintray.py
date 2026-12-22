@@ -5746,3 +5746,39 @@ def test_windows_picker_creation_failure_leaves_main_panel_usable(
     test.controller.window.load_url.assert_not_called()
     test.controller.switch_panel("matrix")
     test.controller.window.load_url.assert_called_once()
+
+
+def test_refresh_worker_keeps_agy_group_selected_during_build(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    quota = AgyQuotaResult(
+        [
+            AgyQuotaGroup("GEMINI MODELS", [], None, AgyQuotaWindow(25, None, None)),
+            AgyQuotaGroup("CLAUDE AND GPT MODELS", [], None, AgyQuotaWindow(85, None, None)),
+        ],
+        "2026-12-22T00:00:00+00:00",
+    )
+    monkeypatch.setattr(menubar_agy, "_last_quota", quota)
+    monkeypatch.setattr(menubar_agy, "load_quota", lambda: pytest.fail("unexpected quota probe"))
+    monkeypatch.setattr(controller, "_ensure_windows_watcher", lambda: None)
+    monkeypatch.setattr(controller, "_update_tray", lambda: None)
+    monkeypatch.setattr(controller, "inject_state", lambda **_: None)
+    seen: list[str] = []
+    monkeypatch.setattr(
+        controller, "_process_quota_notifications", lambda panel: seen.append(panel.agy_group_name)
+    )
+
+    def build_state(**_: object) -> menubar_state.PopoverState:
+        result = _state()
+        result.agy_quota = quota
+        result.agy_group_name = "GEMINI MODELS"
+        controller.handle_panel_message('{"action":"set_agy_quota_group","group":"claude_gpt"}')
+        return result
+
+    monkeypatch.setattr(controller, "_build_state", build_state)
+    controller._refresh_worker()
+
+    assert seen == ["CLAUDE AND GPT MODELS"]
+    assert controller.latest_state.agy_session.percent == 15
+    assert not controller._refresh_queued

@@ -775,3 +775,21 @@ def test_render_uses_upstream_context_when_current_usage_has_no_tokens(
 
     assert "85%" in expected
     assert usage_statusline_agy.render(data) == expected
+
+
+def test_all_unknown_cached_buckets_do_not_fall_back_to_cli_full() -> None:
+    from loaders import agy_quota_probe
+
+    result = agy_quota_probe._build_result(
+        [{"displayName": "Gemini Models", "buckets": [{"window": "5h"}, {"window": "weekly"}]}]
+    )
+    assert result is not None
+    Path(usage_statusline_agy.USAGE_AGY_CACHE).write_text(
+        json.dumps(agy_quota_probe._result_to_payload(result))
+    )
+    data = _fixture_data()
+    data["model"] = {"id": "gemini-pro"}
+    data["quota"] = {"gemini-5h": {"remaining_fraction": 1}}
+    parts = usage_statusline_agy._quota_parts(data, 4)
+    assert len(parts) == 2
+    assert all("--" in part[0] for part in parts)

@@ -233,7 +233,7 @@ def build_result(app: _RefreshApp, sources: RefreshSources) -> dict[str, Any]:
         codex_stale = codex_result.get("codex_stale")
         codex_credits = codex_result.get("codex_credits")
         show_install_button = should_show_install_button(
-            hide_claude, outcome.state, app._statusline_setup_available
+            hide_claude, outcome.state, lambda: app._statusline_setup_available()
         )
         service_statuses = (
             get_service_status(CLAUDE_STATUS),
@@ -335,6 +335,7 @@ def build_result(app: _RefreshApp, sources: RefreshSources) -> dict[str, Any]:
         state.card_order = card_order
 
     state.today_share_agy_tokens = today_share_agy_tokens
+    state.agy_quota = agy_result.quota
     if not app.mock:
         try:
             reset_notes.apply_other_notes(
