@@ -581,6 +581,7 @@ def test_build_report_data_month_comparison_uses_previous_full_window(
         "prev_tokens": 200,
         "prev_cost": 2.0,
         "prev_projects": ["legacy", "usage"],
+        "prev_project_tokens": {"legacy": 80, "usage": 120},
         "prev_model_share": {"gpt-5-codex": 60.0, "gpt-5-mini": 40.0},
     }
 

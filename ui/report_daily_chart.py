@@ -22,6 +22,9 @@ AGENT_COLORS = {
     "muse": "#d7ba62",
 }
 _FALLBACK_COLOR = "#8b8577"
+# Half of a label like "11-27 · $199.37": keeps it off the axis numbers and inside the page
+# when the peak is one of the first or last bars.
+_PEAK_LABEL_HALF = "4.7em"
 
 
 def _row_tokens(row: list[Any]) -> int:
@@ -236,12 +239,9 @@ def render_daily_chart(
                 f'height="{bar_height:.2f}" fill="{escape(agent["color"], quote=True)}"{rounded}/>'
             )
         if index == peak:
-            center = x + bar_width / 2
-            # Centered on the last bars, the label runs off a phone screen.
-            at_end = center / width > 0.9
-            anchor = x + bar_width if at_end else center
+            center = (x + bar_width / 2) / width * 100
             labels.append(
-                f'<span class="daily-chart-label daily-peak-label{" is-end" if at_end else ""}" style="left:{anchor / width * 100:.2f}%;'
+                f'<span class="daily-chart-label daily-peak-label" style="left:clamp(calc({left / width * 100:.2f}% + {_PEAK_LABEL_HALF}),{center:.2f}%,calc(100% - {_PEAK_LABEL_HALF}));'
                 f'top:{max(12, cursor - 5) / height * 100:.2f}%">{escape(dates[index][5:] + " · " + fmt_tokens(total))}</span>'
             )
     if usual_tokens is not None and scale_max > 0:
@@ -350,14 +350,16 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     return String(Math.round(number));
   }
   function formatCost(value) {
-    const number = Math.max(0, Number(value) || 0);
-    return number > 0 && number < 1 ? `$${number.toFixed(4)}` : `$${number.toFixed(2)}`;
+    const number = Math.round(Math.max(0, Number(value) || 0) * 10000) / 10000;
+    const digits = number > 0 && number < 1 ? 4 : 2;
+    return `$${number.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
 /* CHART_SCALE */
   function formatAxisCost(value, step) {
     const [fraction = '', exponent = 0] = String(step).split('e');
     const precision = Math.max(0, (fraction.split('.')[1] || '').length - Number(exponent));
-    return `$${value.toFixed(Math.max(precision, value > 0 && value < 1 ? 4 : 2))}`;
+    const digits = precision ? Math.max(precision, 2) : 0;
+    return `$${value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function dateLabelIndices(days, plotWidth) {
     if (!days.length) return [];
@@ -491,8 +493,9 @@ REPORT_DAILY_CHART_JS = r"""(() => {
       svg.append(group);
       if (dayIndex === peak) {
         const center = x + barWidth / 2;
-        const atEnd = center / width > .9;
-        canvas.append(label(`daily-peak-label${atEnd ? ' is-end' : ''}`, `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, atEnd ? x + barWidth : center, Math.max(12, cursor - 5)));
+        const peakLabel = label('daily-peak-label', `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, center, Math.max(12, cursor - 5));
+        peakLabel.style.left = `clamp(calc(${(left / width * 100).toFixed(2)}% + PEAK_LABEL_HALF),${(center / width * 100).toFixed(2)}%,calc(100% - PEAK_LABEL_HALF))`;
+        canvas.append(peakLabel);
       }
     });
     if (summary.isSingleDay && summary.hasUsualDay && scaleMax > 0) {
@@ -510,7 +513,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
       const dot = textNode('i', '', ''); dot.style.background = agent.color;
       const total = selectedIndices.reduce((sum, index) => sum + modeValue(agent, index), 0);
       const name = !agent.id || agent.id === 'unknown' ? shareConfig.unattributedTools : agent.name;
-      item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? formatCost(total) : formatTokens(total)));
+      item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? (total > 0 ? formatCost(total) : '—') : formatTokens(total)));
       legend.append(item);
     });
     wrap.append(legend);
@@ -573,4 +576,4 @@ REPORT_DAILY_CHART_JS = r"""(() => {
   window.usageReportDaily = {buildDailyChart, bindDailyToggle, rebuildPricing};
   bindDailyToggle();
 })();
-""".replace("/* CHART_SCALE */", CHART_SCALE_JS)
+""".replace("/* CHART_SCALE */", CHART_SCALE_JS).replace("PEAK_LABEL_HALF", _PEAK_LABEL_HALF)

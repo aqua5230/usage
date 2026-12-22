@@ -161,7 +161,7 @@ class CubePrevData(TypedDict):
     period: str
     tokens: int
     cost: float
-    projects: NotRequired[list[str]]
+    project_tokens: NotRequired[dict[str, int]]
     model_share: NotRequired[dict[str, float]]
 
 
@@ -199,6 +199,7 @@ class ComparisonReportData(TypedDict):
     prev_tokens: int
     prev_cost: float
     prev_projects: list[str]
+    prev_project_tokens: dict[str, int]
     prev_model_share: dict[str, float]
 
 
@@ -450,6 +451,7 @@ def _empty_comparison(period: str) -> ComparisonReportData:
         "prev_tokens": 0,
         "prev_cost": 0.0,
         "prev_projects": [],
+        "prev_project_tokens": {},
         "prev_model_share": {},
     }
 
@@ -473,9 +475,10 @@ def _build_comparison(
 
     prev_tokens = sum(entry.total_tokens for entry in prev_entries)
     prev_cost = sum(calculate_cost(entry) for entry in prev_entries)
-    prev_projects = sorted({entry.project or "unknown" for entry in prev_entries})
+    project_tokens: dict[str, int] = defaultdict(int)
     model_tokens: dict[str, int] = defaultdict(int)
     for entry in prev_entries:
+        project_tokens[entry.project or "unknown"] += entry.total_tokens
         model_tokens[entry.model or "unknown"] += entry.total_tokens
     prev_model_share = {
         model: _pct(tokens, prev_tokens) for model, tokens in sorted(model_tokens.items())
@@ -486,7 +489,8 @@ def _build_comparison(
         "has_prev": bool(prev_entries),
         "prev_tokens": prev_tokens,
         "prev_cost": _round_cost(prev_cost),
-        "prev_projects": prev_projects,
+        "prev_projects": sorted(project_tokens),
+        "prev_project_tokens": dict(project_tokens),
         "prev_model_share": prev_model_share,
     }
 
@@ -1517,7 +1521,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             "period": comparison["period"],
             "tokens": comparison["prev_tokens"],
             "cost": comparison["prev_cost"],
-            "projects": comparison["prev_projects"],
+            "project_tokens": comparison["prev_project_tokens"],
             "model_share": comparison["prev_model_share"],
         }
 

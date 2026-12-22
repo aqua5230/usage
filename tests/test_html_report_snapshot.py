@@ -676,7 +676,7 @@ def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() ->
     assert html.count('data-range="') == 5
     assert [
         match.group(1) for match in re.finditer(r'<div class="card" data-card="([^"]+)"', html)
-    ] == ["tokens", "cost", "active", "peak"]
+    ] == ["tokens", "cost", "active"]
     assert html.count('class="fixed-group-note"') == 1
     contribution = re.search(
         r'<section class="section contribution-section">\s*'
@@ -755,6 +755,10 @@ def test_insight_naming_a_project_masks_only_the_name() -> None:
     sentinel = "Zzz-Sentinel-Project"
     data = _full_report_data()
     data["by_project"][0]["project"] = sentinel
+    data["cube"]["projects"][0] = sentinel
+    data["daily_trend"] = [
+        {"date": f"2026-05-0{day}", "tokens": 1000, "cost": 0.1} for day in range(1, 5)
+    ] + [{"date": "2026-05-13", "tokens": 300000, "cost": 6.01}]
     html = html_report.generate_html(data, language="en")
 
     spans = re.findall(r'<span class="insight-project" data-mask-as="([^"]*)">([^<]*)</span>', html)
@@ -1223,7 +1227,7 @@ def test_contribution_streak_stats_deduplicate_with_heading_and_wrapped(
     assert ("目前連續活躍" in contrib) is expect_current
     assert ("最長連續活躍" in contrib) is expect_longest
     assert "<span>活躍天數</span><b>42</b>" in contrib
-    assert "<span>最忙的一天</span>" in contrib
+    assert "<span>用量最高的一天</span>" in contrib
 
     wrapped = html_report._render_wrapped_section(data, "zh-TW")
     assert "活躍天數" not in wrapped
@@ -1231,7 +1235,7 @@ def test_contribution_streak_stats_deduplicate_with_heading_and_wrapped(
     assert wrapped.count('class="wrapped-metric"') == 3
 
 
-def test_session_quota_used_line_filters_models_and_zeros() -> None:
+def test_quota_card_filters_models_and_zeros_and_removes_session_quota_line() -> None:
     session = {
         "start_time": "2026-12-22 10:00",
         "project": "usage",
@@ -1242,12 +1246,17 @@ def test_session_quota_used_line_filters_models_and_zeros() -> None:
         "quota_pct": 7.0,
         "quota_name": "Claude",
     }
-    data = {
+    data: Any = {
+        "date_from": "2026-12-20",
+        "date_to": "2026-12-22",
+        "summary": {"total_tokens": 100, "cost_usd": 0.1, "active_days": 1, "total_days": 3},
+        "comparison": {"has_prev": False},
+        "cube": {"today": "2026-12-22", "dates": ["2026-12-22"], "models": []},
         "top_sessions": [session],
         "dispatch_ledger": {
             "used_pct": {
-                "claude-code": 50.4,
                 "codex": 49.0,
+                "claude-code": 50.4,
                 "antigravity:GEMINI MODELS": 24.0,
                 "antigravity-model:gemini flash": 99.0,
                 "muse": 0.4,
@@ -1255,18 +1264,21 @@ def test_session_quota_used_line_filters_models_and_zeros() -> None:
             }
         },
     }
-    zh = html_report._render_session_section(data, "zh-TW")
-    assert '<p class="session-quota">本週額度已用：Claude 50%、Codex 49%、Gemini 24%</p>' in zh
-    en = html_report._render_session_section(data, "en")
-    assert '<p class="session-quota">Weekly quota used: Claude 50%, Codex 49%, Gemini 24%</p>' in en
+    assert "session-quota" not in html_report._render_session_section(data, "zh-TW")
 
-    del session["quota_pct"]
-    assert '<p class="session-quota" hidden>' in html_report._render_session_section(data, "en")
+    zh_cards = html_report._summary_cards(data, "zh-TW")
+    assert [c[0] for c in zh_cards] == ["tokens", "cost", "active", "quota"]
+    assert zh_cards[-1] == ("quota", "本週額度已用", "Claude 50%", "Codex 49%、Gemini 24%", "")
 
-    empty = html_report._render_session_section(
-        {"top_sessions": [], "dispatch_ledger": {"used_pct": {"claude-code": 0.0}}}, "zh-TW"
-    )
-    assert "session-quota" not in empty
+    en_cards = html_report._summary_cards(data, "en")
+    assert en_cards[-1] == ("quota", "Weekly quota used", "Claude 50%", "Codex 49%, Gemini 24%", "")
+
+    data["date_to"] = "2026-12-21"
+    assert "quota" not in [c[0] for c in html_report._summary_cards(data, "en")]
+
+    data["date_to"] = "2026-12-22"
+    data["dispatch_ledger"] = {"used_pct": {"claude-code": 0.0}}
+    assert "quota" not in [c[0] for c in html_report._summary_cards(data, "en")]
 
 
 def test_session_title_escapes_html_special_characters() -> None:
@@ -1350,8 +1362,7 @@ def test_python_single_day_narrative_and_cards_match_usual_day_rules() -> None:
         == "05/16 is 84% of a usual day. Most-used model: claude-sonnet."
     )
     cards = html_report._summary_cards(make_data(115, cache_read=23), "en")
-    assert [c[0] for c in cards] == ["tokens", "cost", "usual"]
-    assert cards[0][3] == "so far\n20% is AI rereading earlier content"
+    assert [c[0] for c in cards] == ["tokens", "cost"]
+    assert cards[0][3] == "usual day: about 100\n20% is AI rereading earlier content"
     assert cards[0][4] == "115"
     assert cards[1][3] == "usual day: about $1.00"
-    assert cards[2][2] == "≈ 100"

@@ -186,8 +186,11 @@ def test_daily_chart_context_days_fade_background_and_limit_peak_and_legend() ->
     # Peak label must mark the selected day (05-16: 300), not the higher background day.
     assert "05-16 · 300" in html
     assert "05-02 · 900" not in html
-    # On the last bar the label ends at the bar instead of running off the page.
-    assert 'daily-peak-label is-end"' in html
+    # The last bar sits at 96% of the chart; the label stays inside the page instead.
+    assert (
+        'daily-peak-label" style="left:clamp(calc(6.32% + 4.7em),95.86%,calc(100% - 4.7em));'
+        in html
+    )
     # Legend sums only the selected range, so Codex (active only in background) is omitted.
     assert "Claude Code <b>300</b>" in html
     assert "Codex" not in html

@@ -285,7 +285,7 @@ h1{
 .daily-chart-toggle button{border:1px solid var(--card-border);border-radius:7px;background:var(--panel);color:var(--text);padding:5px 9px;font:inherit;font-size:.72rem;line-height:1.3;cursor:pointer}
 .daily-chart-toggle button[aria-pressed="true"]{border-color:var(--cost);color:var(--cost);background:var(--control-hover)}
 .daily-chart-toggle button:focus-visible,.daily-bar:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.daily-chart-canvas{position:relative;min-width:0;height:260px;margin-left:56px}
+.daily-chart-canvas{position:relative;min-width:0;height:260px}
 .daily-chart-svg{display:block;width:100%;height:260px;overflow:visible}
 .daily-grid{stroke:var(--faint);stroke-width:1;stroke-dasharray:3 4}
 .daily-avg-line{stroke:var(--text-soft);stroke-width:1.5;stroke-dasharray:5 4;opacity:.85;pointer-events:none}
@@ -293,7 +293,6 @@ h1{
 .daily-chart-label{position:absolute;z-index:1;font-family:var(--font-mono);font-size:12px;line-height:1;pointer-events:none;white-space:nowrap}
 .daily-y-label{color:var(--muted);transform:translate(-100%,-50%)}.daily-x-label{color:var(--muted);transform:translate(-50%,-50%)}
 .daily-peak-label{color:var(--text);font-size:12.5px;font-weight:700;transform:translate(-50%,-50%)}
-.daily-peak-label.is-end{transform:translate(-100%,-50%)}
 .trend-section:not(:has(.weekly-chart)) .daily-heading{display:none}
 .daily-bar{cursor:crosshair;outline:none;transition:opacity 120ms ease}
 .daily-bar.is-context,.daily-segment.is-context{opacity:.28}
@@ -329,8 +328,7 @@ h1{
 :where(html[data-theme="light"]) .pricing-bar{background:rgba(0,0,0,.06)}
 :where(html[data-theme="light"]) .scope-tag,:where(html[data-theme="light"]) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 /* Keep insight copy frameless and aligned with the surrounding section. */
-.insight-note,.insight-action{background:transparent;border:0;border-radius:0;margin-bottom:10px;padding:0;font-size:1rem;line-height:1.6;color:var(--text)}
-.insight-action{border-left-color:var(--warn);margin-bottom:0}
+.insight-note{background:transparent;border:0;border-radius:0;margin-bottom:10px;padding:0;font-size:1rem;line-height:1.6;color:var(--text)}
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
@@ -369,7 +367,6 @@ tbody tr:hover td{background:rgba(255,255,255,.05)}
 :where(html[data-theme="light"]) td{background:rgba(0,0,0,.02)}
 :where(html[data-theme="light"]) tbody tr:hover td{background:rgba(0,0,0,.04)}
 td:first-child{color:var(--muted)}
-.session-quota{margin:6px 0 14px;color:var(--muted);font-size:.84rem;line-height:1.5}
 .session-section th:not(:nth-child(2)),.session-section td:not(.session-main){white-space:nowrap}
 .session-main{width:100%;max-width:0}
 .session-title{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-weight:600;color:var(--text);font-size:.95rem}
@@ -809,7 +806,7 @@ td:first-child{color:var(--muted)}
   </dialog>
   <div class="filter-scope">
   
-  <section class="cards"><div class="card"><span>燒掉 Tokens</span><b title="0">≈ 0</b></div><div class="card"><span>API 等值</span><b>$0.00</b></div><div class="card"><span>活躍日</span><b>0 / 7 天</b><i>任一工具當天有用量就算一天</i></div><div class="card"><span>燒最兇的一天</span><b>2026-05-18</b><i>0 Tokens</i></div></section>
+  <section class="cards"><div class="card"><span>燒掉 Tokens</span><b title="0">≈ 0</b></div><div class="card"><span>API 等值</span><b>$0.00</b></div><div class="card"><span>活躍日</span><b>0 / 7 天</b><i>任一工具當天有用量就算一天</i></div></section>
   </div>
   <p class="sponsor">
     <span class="tagline">No cloud. No tracking. Just yours.</span>
@@ -1169,8 +1166,9 @@ document.addEventListener('click', async (e) => {
     return String(Math.round(number));
   }
   function formatCost(value) {
-    const number = Math.max(0, Number(value) || 0);
-    return number > 0 && number < 1 ? `$${number.toFixed(4)}` : `$${number.toFixed(2)}`;
+    const number = Math.round(Math.max(0, Number(value) || 0) * 10000) / 10000;
+    const digits = number > 0 && number < 1 ? 4 : 2;
+    return `$${number.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function niceTicks(maximum, minimumStep = 0, integerStep = false) {
     if (maximum <= 0) return [0];
@@ -1205,7 +1203,8 @@ document.addEventListener('click', async (e) => {
   function formatAxisCost(value, step) {
     const [fraction = '', exponent = 0] = String(step).split('e');
     const precision = Math.max(0, (fraction.split('.')[1] || '').length - Number(exponent));
-    return `$${value.toFixed(Math.max(precision, value > 0 && value < 1 ? 4 : 2))}`;
+    const digits = precision ? Math.max(precision, 2) : 0;
+    return `$${value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function dateLabelIndices(days, plotWidth) {
     if (!days.length) return [];
@@ -1339,8 +1338,9 @@ document.addEventListener('click', async (e) => {
       svg.append(group);
       if (dayIndex === peak) {
         const center = x + barWidth / 2;
-        const atEnd = center / width > .9;
-        canvas.append(label(`daily-peak-label${atEnd ? ' is-end' : ''}`, `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, atEnd ? x + barWidth : center, Math.max(12, cursor - 5)));
+        const peakLabel = label('daily-peak-label', `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, center, Math.max(12, cursor - 5));
+        peakLabel.style.left = `clamp(calc(${(left / width * 100).toFixed(2)}% + 4.7em),${(center / width * 100).toFixed(2)}%,calc(100% - 4.7em))`;
+        canvas.append(peakLabel);
       }
     });
     if (summary.isSingleDay && summary.hasUsualDay && scaleMax > 0) {
@@ -1358,7 +1358,7 @@ document.addEventListener('click', async (e) => {
       const dot = textNode('i', '', ''); dot.style.background = agent.color;
       const total = selectedIndices.reduce((sum, index) => sum + modeValue(agent, index), 0);
       const name = !agent.id || agent.id === 'unknown' ? shareConfig.unattributedTools : agent.name;
-      item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? formatCost(total) : formatTokens(total)));
+      item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? (total > 0 ? formatCost(total) : '—') : formatTokens(total)));
       legend.append(item);
     });
     wrap.append(legend);
@@ -1483,6 +1483,10 @@ document.addEventListener('click', async (e) => {
   };
   let activeBounds = null;
   let activeShortcut = null;
+
+  function hasOwn(object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  }
 
   function rowTokens(row) {
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
@@ -1639,17 +1643,18 @@ document.addEventListener('click', async (e) => {
     let hasUsualDay = false;
     let usualTokens = 0;
     let usualCost = 0;
+    const usualProjectTokens = Object.create(null);
     if (isSingleDay) {
-      const usualFrom = formatDate(shiftDate(startDate, -14));
-      const usualTo = formatDate(shiftDate(startDate, -1));
       const usualByDay = {};
-      cube.rows.forEach((row) => {
+      previousRows.forEach((row) => {
         const day = cube.dates[Number(row[0])];
-        if (!day || day < usualFrom || day > usualTo) return;
+        const project = String(cube.projects[Number(row[3])] || 'unknown');
+        const tokens = rowTokens(row);
+        usualProjectTokens[project] = (usualProjectTokens[project] || 0) + tokens;
         if (!Object.prototype.hasOwnProperty.call(usualByDay, day)) {
           usualByDay[day] = {tokens: 0, cost: 0};
         }
-        usualByDay[day].tokens += rowTokens(row);
+        usualByDay[day].tokens += tokens;
         usualByDay[day].cost += Number(row[8]) || 0;
       });
       const activeUsual = Object.values(usualByDay).filter((item) => item.tokens > 0);
@@ -1657,6 +1662,9 @@ document.addEventListener('click', async (e) => {
         hasUsualDay = true;
         usualTokens = activeUsual.reduce((sum, item) => sum + item.tokens, 0) / activeUsual.length;
         usualCost = activeUsual.reduce((sum, item) => sum + item.cost, 0) / activeUsual.length;
+        Object.keys(usualProjectTokens).forEach((project) => {
+          usualProjectTokens[project] /= activeUsual.length;
+        });
       }
     }
     let hasContextBars = false;
@@ -1715,30 +1723,27 @@ document.addEventListener('click', async (e) => {
         return Boolean(allBounds && bounds.from === allBounds.from && bounds.to === allBounds.to);
       })()
     );
-    let previousProjects = null;
+    let previousProjectTokens = null;
     let previousModelShare = null;
     if (storedPrev) {
-      previousProjects = Array.isArray(cube.prev.projects)
-        ? cube.prev.projects.map(String)
-        : null;
+      previousProjectTokens = cube.prev.project_tokens || null;
       previousModelShare = (cube.prev.model_share && typeof cube.prev.model_share === 'object')
         ? cube.prev.model_share
         : null;
     } else if (hasCubePrevious) {
-      const prevProjSet = new Set();
-      const prevModelTok = {};
+      previousProjectTokens = Object.create(null);
+      const prevModelTok = Object.create(null);
       let prevTok = 0;
       previousRows.forEach((row) => {
         const value = rowTokens(row);
         prevTok += value;
         const proj = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-        prevProjSet.add(proj);
+        previousProjectTokens[proj] = (previousProjectTokens[proj] || 0) + value;
         const mod = cube.models[Number(row[2])];
         const modName = String((mod && mod.name) || 'unknown') || 'unknown';
         prevModelTok[modName] = (prevModelTok[modName] || 0) + value;
       });
-      previousProjects = Array.from(prevProjSet);
-      previousModelShare = {};
+      previousModelShare = Object.create(null);
       Object.entries(prevModelTok).forEach(([modelName, value]) => {
         previousModelShare[modelName] = prevTok > 0
           ? Math.floor((value / prevTok * 100) * 10 + 0.5) / 10
@@ -1756,6 +1761,7 @@ document.addEventListener('click', async (e) => {
       hasUsualDay,
       usualTokens,
       usualCost,
+      usualProjectTokens,
       hasContextBars,
       hasContextAvg,
       rereadPct,
@@ -1776,7 +1782,8 @@ document.addEventListener('click', async (e) => {
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
       hasPrevious: hasCubePrevious || storedPrev,
-      previousProjects,
+      previousProjectTokens,
+      previousProjects: previousProjectTokens === null ? null : Object.keys(previousProjectTokens),
       previousModelShare,
       previousTokens: storedPrev
         ? (Number(cube.prev.tokens) || 0)
@@ -2208,7 +2215,8 @@ document.addEventListener('click', async (e) => {
     if (!list) return;
     list.replaceChildren();
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
-    const displayed = ranked.slice(0, 10);
+    const displayed = ranked.slice(0, 10)
+      .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
     displayed.forEach((project, index) => {
       const row = createRankRow(
         displayName(project.name),
@@ -2223,7 +2231,7 @@ document.addEventListener('click', async (e) => {
     const remaining = summary.tokens - [...displayed, ...unattributed].reduce((sum, project) => sum + project.tokens, 0);
     if (remaining > 0) {
       const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
-      const others = ranked.slice(10);
+      const others = ranked.slice(displayed.length);
       const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
       const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--chart-neutral)', {costKnown: otherCostKnown, showShare: true});
       other.dataset.projectOther = 'true';
@@ -2248,7 +2256,8 @@ document.addEventListener('click', async (e) => {
   function deltaText(current, previous, hasPrevious) {
     if (!hasPrevious || previous <= 0) return '';
     const pct = roundHalfAway((current - previous) / previous * 100);
-    return `${pct >= 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
+    if (pct === 0) return shareConfig.kpiSameAsPrev;
+    return `${pct > 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
   }
 
   const cardCache = new Map();
@@ -2305,19 +2314,17 @@ document.addEventListener('click', async (e) => {
 
   function updateSummary(summary) {
     const tokenDelta = summary.isSingleDay
-      ? ''
+      ? (summary.hasUsualDay
+        ? String(shareConfig.kpiUsual || '').replace('{value}', formatTokens(roundHalfAway(summary.usualTokens)))
+        : '')
       : deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
     const rereadLine = summary.rereadPct
       ? String(shareConfig.kpiReread || '').replace('{pct}', summary.rereadPct)
       : '';
-    const tokenSub = [
-      summary.isToday ? String(shareConfig.kpiSoFar || '') : '',
-      rereadLine,
-      tokenDelta,
-    ].filter(Boolean).join('\n');
+    const tokenSub = [tokenDelta, rereadLine].filter(Boolean).join('\n');
     const costCompare = summary.isSingleDay
       ? (summary.hasUsualDay
-        ? String(shareConfig.kpiUsualCost || '').replace('{cost}', formatCost(summary.usualCost, true))
+        ? String(shareConfig.kpiUsual || '').replace('{value}', formatCost(roundHalfAway(summary.usualCost * 10000) / 10000, true))
         : '')
       : deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
     const unpriced = summary.unpricedTokens
@@ -2337,16 +2344,7 @@ document.addEventListener('click', async (e) => {
       shareConfig.kpiCost || null,
     );
     const visibleCards = [tokensCard, costCard];
-    if (summary.isSingleDay) {
-      if (summary.hasUsualDay) {
-        visibleCards.push(updateCard(
-          'usual',
-          `≈ ${formatTokens(roundHalfAway(summary.usualTokens))}`,
-          shareConfig.kpiUsualHint || '',
-          shareConfig.kpiUsualDay || null,
-        ));
-      }
-    } else {
+    if (!summary.isSingleDay) {
       visibleCards.push(updateCard(
         'active',
         shareConfig.kpiActiveValue
@@ -2355,13 +2353,8 @@ document.addEventListener('click', async (e) => {
         shareConfig.kpiActiveHint,
         shareConfig.kpiActive || null,
       ));
-      visibleCards.push(updateCard(
-        'peak',
-        summary.peakDate,
-        `${formatTokens(summary.peakTokens)} ${shareConfig.tokens}`,
-        shareConfig.kpiPeakDay || null,
-      ));
     }
+    if (summary.bounds.to === cube.today) visibleCards.push(cardCache.get('quota'));
     const cardsContainer = document.querySelector('.cards');
     if (cardsContainer) cardsContainer.replaceChildren(...visibleCards.filter(Boolean));
   }
@@ -2456,7 +2449,7 @@ document.addEventListener('click', async (e) => {
     const prompt = section.querySelector('.prompt');
     const rule = section.querySelector('.rule');
     Array.from(section.children).forEach((child) => {
-      if (child !== prompt && child !== rule && !child.classList.contains('report-subtitle') && !child.classList.contains('report-source') && !child.classList.contains('report-pricing') && !child.classList.contains('session-quota')) child.remove();
+      if (child !== prompt && child !== rule && !child.classList.contains('report-subtitle') && !child.classList.contains('report-source') && !child.classList.contains('report-pricing')) child.remove();
     });
     const footer = section.querySelector('.report-source');
     nodes.forEach((node) => section.insertBefore(node, footer));
@@ -2777,9 +2770,6 @@ document.addEventListener('click', async (e) => {
       .sort((left, right) => Number(right.tokens) - Number(left.tokens) || Number(right.cost) - Number(left.cost))
       .slice(0, 5);
     const hasQuota = matched.some(sessionHasQuota);
-    // Without the quota column, this week's totals have nothing to explain.
-    const quotaLine = section.querySelector('.session-quota');
-    if (quotaLine) quotaLine.hidden = !hasQuota;
     if (!matched.length) {
       const empty = document.createElement('div');
       empty.className = 'empty';
@@ -2936,18 +2926,52 @@ document.addEventListener('click', async (e) => {
     const section = document.querySelector('.insights-section');
     if (!section) return;
     const components = [];
-    let changeTriggered = false;
-
-    if (!summary.isSingleDay && summary.hasPrevious && summary.previousTokens > 0) {
-      const deltaPct = roundHalfAway((summary.tokens - summary.previousTokens) / summary.previousTokens * 100);
-      if (deltaPct >= 50) {
-        changeTriggered = true;
-        components.push(insightElement('insight-note', shareConfig.insightsChangeUp, {
-          tokens: formatTokens(summary.tokens),
-          cost_usd: formatCost(summary.cost, true),
-          pct: String(Math.abs(deltaPct)),
-        }));
+    const {ranked} = projectSummaryRows(summary.rows);
+    const projectRank = new Map(ranked.slice(0, 10).map((project, index) => [project.name, index + 1]));
+    const makeProjectSpan = (name) => {
+      const span = document.createElement('span');
+      span.className = 'insight-project';
+      const rank = projectRank.get(name);
+      span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
+      span.textContent = name;
+      return span;
+    };
+    const baseTotal = summary.isSingleDay
+      ? summary.usualTokens
+      : summary.hasPrevious ? summary.previousTokens : 0;
+    const ratio = summary.tokens / baseTotal;
+    const more = ratio >= 1.15;
+    let changeProject = null;
+    if (summary.tokens > 0 && baseTotal > 0 && (more || (ratio < 0.85 && !summary.isToday))) {
+      const previous = summary.isSingleDay ? summary.usualProjectTokens : summary.previousProjectTokens;
+      const current = new Map(ranked.map((project) => [project.name, project.tokens]));
+      const names = new Set([...current.keys(), ...Object.keys(previous || {})]);
+      const delta = summary.tokens - baseTotal;
+      const values = {
+        than: summary.isSingleDay ? shareConfig.thanUsualDay : shareConfig.thanPrevious,
+        delta: formatTokens(roundHalfAway(Math.abs(delta))),
+      };
+      const direction = more ? 'More' : 'Less';
+      let leadingName = null;
+      let leadingShare = -Infinity;
+      names.forEach((name) => {
+        if (isUnattributed(name)) return;
+        const base = hasOwn(previous || {}, name) ? Number(previous[name]) : 0;
+        const cur = current.get(name) || 0;
+        const contribution = (cur - base) / delta;
+        if (contribution > leadingShare || (contribution === leadingShare && name < leadingName)) {
+          leadingName = name;
+          leadingShare = contribution;
+          values.base = formatTokens(roundHalfAway(base));
+          values.cur = formatTokens(roundHalfAway(cur));
+        }
+      });
+      if (leadingName !== null && leadingShare >= 0.5) {
+        changeProject = leadingName;
+        values.project = makeProjectSpan(leadingName);
       }
+      const key = `insights${direction}${changeProject === null ? 'Spread' : 'Top'}`;
+      components.push(insightElement('insight-note', shareConfig[key], values));
     }
 
     const dailyPoints = [];
@@ -2966,14 +2990,14 @@ document.addEventListener('click', async (e) => {
             || (left.date < right.date ? -1 : left.date > right.date ? 1 : 0)
           ));
           const spike = candidates[0];
-          const multiplier = Math.floor((spike.tokens / mean) * 100 + 0.5) / 100;
+          const multiplier = spike.tokens / mean;
           const share = summary.tokens > 0
             ? Math.floor(spike.tokens / summary.tokens * 100 + 0.5)
             : 0;
           components.push(insightElement('insight-note', shareConfig.insightsSpikeV2, {
             date: spike.date,
             tokens: formatTokens(spike.tokens),
-            mean_multiplier: formatPercent(multiplier, 2).slice(0, -1),
+            mean_multiplier: formatPercent(multiplier, 1).slice(0, -1),
             share: formatPercent(share, 0).slice(0, -1),
           }));
         }
@@ -2981,16 +3005,6 @@ document.addEventListener('click', async (e) => {
     }
 
     if (summary.hasPrevious) {
-      const {ranked} = projectSummaryRows(summary.rows);
-      const projectRank = new Map(ranked.map((project, index) => [project.name, index + 1]));
-      const makeProjectSpan = (name) => {
-        const span = document.createElement('span');
-        span.className = 'insight-project';
-        const rank = projectRank.get(name);
-        span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
-        span.textContent = name;
-        return span;
-      };
       let shiftEmitted = false;
       if (summary.previousProjects !== null) {
         const prevProjects = new Set(summary.previousProjects);
@@ -2999,12 +3013,13 @@ document.addEventListener('click', async (e) => {
             ? Math.floor((project.tokens / summary.tokens * 100) * 10 + 0.5) / 10
             : 0;
           if (pctVal >= 15.0 && project.name && project.name !== 'unknown' && !prevProjects.has(project.name)) {
+            if (project.name === changeProject) break;
             const key = summary.isSingleDay
               ? 'insightsShiftNewProjectDay'
               : 'insightsShiftNewProject';
             components.push(insightElement('insight-note', shareConfig[key], {
               project: makeProjectSpan(project.name),
-              pct: formatPercent(pctVal, 1).slice(0, -1),
+              pct: formatPercent(pctVal, 0).slice(0, -1),
             }));
             shiftEmitted = true;
             break;
@@ -3025,53 +3040,58 @@ document.addEventListener('click', async (e) => {
             : 0;
           const prevPctVal = Number(summary.previousModelShare[modelName] || 0);
           if (pctVal - prevPctVal >= 10.0) {
-            const byProj = {};
-            summary.rows.forEach((row) => {
-              if (Number(row[2]) !== topModel.modelIndex) return;
-              const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-              if (isUnattributed(projName)) return;
-              byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
-            });
-            let topProject = '';
-            let topProjectTokens = -1;
-            Object.entries(byProj).forEach(([projName, value]) => {
-              if (value > topProjectTokens) {
-                topProjectTokens = value;
-                topProject = projName;
-              }
-            });
-            const pctStr = formatPercent(pctVal, 1).slice(0, -1);
-            const prevPctStr = formatPercent(prevPctVal, 1).slice(0, -1);
-            if (topProject && topProject !== 'unknown') {
-              const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
+            const pctStr = formatPercent(pctVal, 0).slice(0, -1);
+            if (!hasOwn(summary.previousModelShare, modelName)) {
+              const key = summary.isSingleDay ? 'insightsModelNewDay' : 'insightsModelNew';
               components.push(insightElement('insight-note', shareConfig[key], {
                 model: modelName,
-                prev_pct: prevPctStr,
                 pct: pctStr,
-                project: makeProjectSpan(topProject),
               }));
             } else {
-              const key = summary.isSingleDay
-                ? 'insightsShiftModelUpDayPlain'
-                : 'insightsShiftModelUpPlain';
-              components.push(insightElement('insight-note', shareConfig[key], {
-                model: modelName,
-                prev_pct: prevPctStr,
-                pct: pctStr,
-              }));
+              const byProj = Object.create(null);
+              summary.rows.forEach((row) => {
+                if (Number(row[2]) !== topModel.modelIndex) return;
+                const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
+                if (isUnattributed(projName)) return;
+                byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
+              });
+              let topProject = '';
+              let topProjectTokens = -1;
+              Object.entries(byProj).forEach(([projName, value]) => {
+                if (value > topProjectTokens) {
+                  topProjectTokens = value;
+                  topProject = projName;
+                }
+              });
+              const prevPctStr = formatPercent(prevPctVal, 0).slice(0, -1);
+              if (topProject && topProject !== 'unknown') {
+                const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
+                components.push(insightElement('insight-note', shareConfig[key], {
+                  model: modelName,
+                  prev_pct: prevPctStr,
+                  pct: pctStr,
+                  project: makeProjectSpan(topProject),
+                }));
+              } else {
+                const key = summary.isSingleDay
+                  ? 'insightsShiftModelUpDayPlain'
+                  : 'insightsShiftModelUpPlain';
+                components.push(insightElement('insight-note', shareConfig[key], {
+                  model: modelName,
+                  prev_pct: prevPctStr,
+                  pct: pctStr,
+                }));
+              }
             }
           }
         }
       }
     }
 
-    if (changeTriggered) {
-      components.push(insightElement('insight-action', shareConfig.insightsActionWatchQuota));
-    }
     if (!components.length) {
       components.push(insightElement('insight-note', shareConfig.insightsQuiet));
     }
-    replaceSectionBody(section, ...components.slice(0, 5));
+    replaceSectionBody(section, ...components);
   }
 
   function updateSectionHeadings(summary) {
@@ -3112,7 +3132,7 @@ document.addEventListener('click', async (e) => {
       return day && day >= summary.bounds.from && day <= summary.bounds.to;
     }).sort((a, b) => Number(b.tokens) - Number(a.tokens) || Number(b.cost) - Number(a.cost));
     if (matched.length) titles.sessions = text('title_sessions_top', {tokens: formatTokens(Number(matched[0].tokens))});
-    const source = text('source_note', {tools: agents.map((a) => displayName(cube.agents[a.index].name)).join(shareConfig.sourceSeparator), from: summary.bounds.from, to: summary.bounds.to});
+    const tools = agents.map((a) => displayName(cube.agents[a.index].name)).join(shareConfig.sourceSeparator);
     const trendSubtitle = summary.hasContextAvg
       ? text('sub_trend_context_avg')
       : summary.hasContextBars
@@ -3132,7 +3152,11 @@ document.addEventListener('click', async (e) => {
           : text(`sub_${kind}`, {total: formatTokens(summary.tokens)});
       }
       const footer = section.querySelector('.report-source');
-      if (footer) footer.textContent = source;
+      if (footer) {
+        const start = kind === 'trend' && summary.hasContextBars ? summary.contextFrom : summary.bounds.from;
+        const end = summary.bounds.to;
+        footer.textContent = text('source_note', {tools, dates: start === end ? start : `${start} – ${end}`});
+      }
       const pricing = section.querySelector('.report-pricing');
       if (pricing) pricing.textContent = text('source_pricing');
     }

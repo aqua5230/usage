@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from analyzer.reporter import DailyTrendPoint
+from analyzer.usual_day import usual_day
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from ui import html_report
@@ -372,7 +373,7 @@ var sections = [env.toolsSection, env.projectSection, env.trendSection,
             ".some((row) => /% |（ | ）/.test(row.textContent)), false);\n"
         )
         weekly = html_report._trend_ascii(data["daily_trend"], lang, date.fromisoformat(end))
-        usual = html_report._usual_day_stats(data)
+        usual = usual_day(data)
         daily = render_daily_chart(
             cube,
             lambda key: html_report._t(lang, key),
@@ -380,7 +381,7 @@ var sections = [env.toolsSection, env.projectSection, env.trendSection,
             html_report._fmt_cost,
             date_from=start,
             date_to=end,
-            usual_tokens=usual[0] if usual is not None else None,
+            usual_tokens=usual.tokens if usual is not None else None,
         )
         for css_class, rendered in (
             ("weekly-heading", weekly),
