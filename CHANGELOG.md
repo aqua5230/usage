@@ -25,7 +25,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **When your Codex quota runs out, the card says so.** It could still show 88% after Codex had started refusing requests. The quota also disappeared for a moment while Codex compressed a session, and that's fixed too.
 - **Opus 5.6 and Sonnet 5.6 have a cost.** Without an up-to-date price table, both were counted as $0. usage now has built-in prices for them, and tables use their short names.
 - **Several Antigravity quota and notification errors are fixed.** If Google doesn't say how much is left, the card shows `--` instead of a full quota. The last minute before a reset shows your real usage. Switching accounts doesn't send a false notice, and an early reset sends one notice, not two. The quota group you pick stays picked.
-- **Report numbers stay the same after the page loads.** The 7-day report lost its comparison with the previous period, and became a 6-day report if you hadn't used anything on the first day. The 30-day report could lose its weekly change. "Other projects" flashed $0.00, and a 5.5% drop turned into "flat".
+- **Report numbers stay the same after the page loads.** The 7-day report lost its comparison with the previous period, and became a 6-day report if you hadn't used anything on the first day. The 30-day report could lose its weekly change. "Other projects" flashed $0.00, and a 5.5% drop turned into "flat". The chart scale could also jump from 1.2M to 1.3M.
 - **Reports include days that were skipped.** If one tool's saved total for a day was outdated, usage left out every other tool's total for that day as well. You get those tokens back, but without a cost.
 - **"Resume work" only lists what was definitely finished.** If a commit or push failed in the middle of a long command, it was still listed as done. usage now leaves out anything it isn't sure about, so the list is a little shorter.
 - **Turning the status line on or off leaves your own Codex setup alone.** People who only use Codex could lose the items they had picked, and a Codex server of your own could be deleted if it had the same name. If you're on an older Codex and couldn't turn the switch off, you can now. usage also puts the status line script back if it goes missing.
@@ -34,7 +34,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Small fixes
 - The Beginner Mode quiz skips broken questions, such as ones with a cut-off explanation or two identical options.
-- Beginner Mode is much less likely to lose a term when two conversations save at the same moment.
+- Beginner Mode checks twice that a new term was saved, so two conversations saving at the same moment don't lose one.
 - Clear Replies leaves automated runs such as `codex exec` and `claude -p` alone.
 - When Claude Code sends no usage details, the status line doesn't show 0% or warn about compacting at "0 / 0".
 - One bad record doesn't stop usage from reading the rest. This covers half-written Codex logs, broken model prices and empty quota replies.
