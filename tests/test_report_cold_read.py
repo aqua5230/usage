@@ -40,7 +40,7 @@ def daily(start: date, days: int) -> list[DailyTrendPoint]:
 def test_summary_names_last_complete_week() -> None:
     weeks = html_report._weekly_trend(daily(date(2026, 8, 3), 17))
     result = html_report._trend_summary(weeks, "zh-TW", date(2026, 8, 19))
-    assert "上個完整週（W33）" in result
+    assert "08/10 那週跟前一週差不多。" in result
     assert "本週" not in result
 
 
@@ -102,7 +102,7 @@ def test_wrapped_dominance(claude: int, codex: int, beast: str, dominant: bool) 
         (1_040_000_000, 1_200_000_000),
         (900_000_000, 1_000_000_000),
         (0, 0),
-        (1_000_000_000, 1_200_000_000),
+        (1_000_000_000, 1_000_000_000),
         (999, 1000),
     ],
 )

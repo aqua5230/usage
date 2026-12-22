@@ -289,7 +289,7 @@ function makeEnvironment(
     project: 'Project',
     rank: 'Rank',
     startTime: 'Start time',
-    trendCompareDown: 'Last complete week (W{week}) dropped {pct}% vs the preceding week.',
+    trendCompareDown: 'Usage in the week of {week} was down {pct}% from the previous week.',
     trendPartialWeek: 'only {days} days',
     trendIncompleteWeek: 'Incomplete week',
     compositionMissing: 'Another {tokens} tokens have no input/output breakdown.',
@@ -656,10 +656,10 @@ assert.equal(crossYear.tokens, 100);
 assert.equal(crossYear.cost, 1);
 const crossRows = trendRows();
 assert.equal(crossRows.length, 1);
-assert.equal(crossRows[0].querySelector('.week').textContent, 'W1 (12/29–01/04)');
+assert.equal(crossRows[0].querySelector('.week').textContent, '12/29–01/04');
 assert.equal(crossRows[0].querySelector('em').textContent, '100');
 assert.equal(crossRows[0].getAttribute('title'),
-  'W1 (12/29–01/04) · 2025-12-29 – 2026-01-04 · 100 · $1.00');
+  '2025-12-29 – 2026-01-04 · 100 · $1.00');
 assert.equal(crossRows[0].querySelector('.delta').textContent, '');
 assert.equal(
   filterEnv.trendSection.querySelector('.trend-summary').textContent,
@@ -723,7 +723,7 @@ assert.equal(emptyDump.includes('Infinity'), false);
 const oneDay = applyFilter('2026-01-05', '2026-01-05');
 assert.equal(oneDay.tokens, 400);
 assert.equal(trendRows().length, 1);
-assert.equal(trendRows()[0].querySelector('.week').textContent, 'W2 (01/05–01/05) · only 1 days');
+assert.equal(trendRows()[0].querySelector('.week').textContent, '01/05–01/05 · only 1 days');
 assert.equal(trendRows()[0].querySelector('.delta').textContent, 'in progress');
 assert.equal(filterEnv.compositionSection.hidden, false);
 const oneDaySessions = filterEnv.sessionSection.querySelectorAll('tr').slice(1);
@@ -737,7 +737,7 @@ applyFilter('2025-12-28', '2026-01-05');
 const fullRows = trendRows();
 assert.deepEqual(
   fullRows.map((row) => row.querySelector('.week').textContent),
-  ['W52 (12/28–12/28) · only 1 days', 'W1 (12/29–01/04)', 'W2 (01/05–01/05)']
+  ['12/28–12/28 · only 1 days', '12/29–01/04', '01/05–01/05']
 );
 assert.deepEqual(
   fullRows.map((row) => row.querySelector('em').textContent),
@@ -864,13 +864,13 @@ const monthChart = monthEnv.trendSection.querySelector('.daily-chart-wrap');
 assert.deepEqual(monthChart.querySelectorAll('.daily-x-label').map((el) => el.textContent),
   ['01-31', '03-01', '04-02']);
 assert.deepEqual(monthChart.querySelectorAll('.daily-y-label').map((el) => el.textContent),
-  ['2', '1', '0']);
+  ['1', '0']);
 monthCube.rows = monthCube.rows.map((row) => [...row.slice(0, 4), 0, 0, 0, 0, 0, 1]);
 const zeroChartEnv = run(makeEnvironment(monthCube, {}, true, [], true));
 window.usageReportFilter.applyBounds({from: monthDays[0], to: monthDays.at(-1)});
 assert.ok(zeroChartEnv.trendSection.querySelector('.daily-chart-wrap').querySelector('.empty'));
 for (const [peak, ceiling] of [
-  [1040000000, '1.20B'], [900000000, '1.00B'], [1000000000, '1.20B'], [999, '1.0K'],
+  [1040000000, '1.2B'], [900000000, '1B'], [1000000000, '1B'], [999, '1K'],
 ]) {
   const axisCube = {...chartCube, dates: ['2026-03-01'], rows: [[0, 0, 0, 0, peak, 0, 0, 0, 0, 1]]};
   const axisEnv = run(makeEnvironment(axisCube, {}, false, [], true));
@@ -1401,7 +1401,7 @@ def test_csv_excludes_unattributed_from_top_ten_and_appends_it_last(tmp_path: Pa
     ]
     assert [row["name"] for row in plain_projects] == [
         *[f"project-{i:02d}" for i in range(1, 11)],
-        "Old records (totals only)",
+        "No project recorded",
     ]
     assert plain_projects[-1]["cost_usd"] == "—"
     masked_projects = [
@@ -1602,12 +1602,12 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
 @pytest.mark.parametrize(
     ("previous", "current", "expected_delta", "expected_summary_part"),
     [
-        (200, 189, ("down", "↘ -6%"), "dropped 6%"),
-        (200, 211, ("up", "↗ +6%"), "1.1×"),
-        (1000, 949, ("down", "↘ -5%"), "dropped 5%"),
-        (1000, 1051, ("up", "↗ +5%"), "1.1×"),
-        (200, 190, ("flat", "→ 0%"), "flat"),
-        (200, 210, ("flat", "→ 0%"), "flat"),
+        (200, 189, ("down", "↘ -6%"), "down 6%"),
+        (200, 211, ("up", "↗ +6%"), "1.1 times"),
+        (1000, 949, ("down", "↘ -5%"), "down 5%"),
+        (1000, 1051, ("up", "↗ +5%"), "1.1 times"),
+        (200, 190, ("flat", "→ 0%"), "about the same"),
+        (200, 210, ("flat", "→ 0%"), "about the same"),
     ],
 )
 def test_weekly_trend_threshold_and_half_away_rounding_match_python_and_js(

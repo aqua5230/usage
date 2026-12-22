@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 import json
 import logging
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -22,7 +23,7 @@ import threading
 import time
 from typing import Any, NotRequired, TypedDict, cast
 
-from loaders import cache_quarantine, codex_loader
+from loaders import agy_loader, cache_quarantine, codex_loader
 from analyzer import claude_activity, persona_loader
 from analyzer import subscription
 from adapters import agy, claude, codex, grok, muse
@@ -47,7 +48,7 @@ _YEAR_WEEKS = 53
 YEAR_CACHE_PATH = Path(os.path.expanduser("~/.usage/year_cache.json"))
 YEAR_LEDGER_PATH = YEAR_CACHE_PATH.with_name("year_ledger.json")
 YEAR_CACHE_TTL_SECONDS = 6 * 3600
-_YEAR_CACHE_SCHEMA = 12
+_YEAR_CACHE_SCHEMA = 13
 _YEAR_LEDGER_SCHEMA = 1
 _LEDGER_AGENT_VERSIONS: dict[str, int] = usage_snapshot.AGENT_VERSIONS
 _year_ledger_lock = threading.RLock()
@@ -413,7 +414,7 @@ def _load_codex_entries(hours_back: int) -> list[UsageEntry]:
 
 
 def _pct(value: int, total: int) -> float:
-    return round((value / total * 100), 1) if total else 0.0
+    return math.floor(value / total * 100 * 10 + 0.5) / 10 if total else 0.0
 
 
 def _round_cost(value: float) -> float:
@@ -481,9 +482,10 @@ def _build_comparison(
 
 
 def _top_project(project_tokens: dict[str, int]) -> str | None:
-    if not project_tokens:
+    named = {name: tokens for name, tokens in project_tokens.items() if name != "unknown"}
+    if not named:
         return None
-    return max(project_tokens.items(), key=lambda item: item[1])[0]
+    return max(named.items(), key=lambda item: item[1])[0]
 
 
 def _top_name(bucket: dict[str, int]) -> str | None:
@@ -601,6 +603,22 @@ def _year_day_from_json(value: object) -> _YearDay | None:
     }
     if "agent_versions" in value:
         day["agent_versions"] = _token_map(value.get("agent_versions"))
+    if (
+        day["agent_tokens"].get("antigravity", 0) > 0
+        and day.get("agent_versions", {}).get("antigravity", 0)
+        < _LEDGER_AGENT_VERSIONS["antigravity"]
+    ):
+        projects = day["project_tokens"]
+        remaining = day["agent_tokens"]["antigravity"]
+        for name in sorted(agy_loader.LEGACY_FALSE_PROJECTS):
+            moved = min(projects.get(name, 0), remaining)
+            if moved <= 0:
+                continue
+            remaining -= moved
+            projects[name] -= moved
+            if not projects[name]:
+                del projects[name]
+            projects["unknown"] = projects.get("unknown", 0) + moved
     return day
 
 
@@ -893,7 +911,9 @@ def _build_year_output_from_ledger(
         "active_days": active_days,
         "total_sessions": total_sessions,
         "top_model": _top_name(model_tokens),
-        "top_project": _top_name(project_tokens),
+        "top_project": _top_name(
+            {name: tokens for name, tokens in project_tokens.items() if name != "unknown"}
+        ),
         "busiest_day": busiest_day,
         "longest_streak": longest_streak,
         "claude_tokens": claude_tokens,
@@ -1273,10 +1293,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         agent_totals["messages"] += entry.message_count
 
         project_name = entry.project or "unknown"
-        is_unattributed_ledger = (
-            ledger_backfill.is_ledger_entry(entry) and project_name == "unknown"
-        )
-        project = by_project_totals[(project_name, is_unattributed_ledger)]
+        project = by_project_totals[(project_name, project_name == "unknown")]
         project["tokens"] += entry.total_tokens
         project["cost"] += cost
         project["cost_known"] = project["cost_known"] or is_model_priced(entry.model)
@@ -1336,7 +1353,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     by_agent.sort(key=lambda item: item["tokens"], reverse=True)
 
     by_project: list[ProjectReportRow] = []
-    for (project_name_key, is_unattributed_ledger), proj_data in by_project_totals.items():
+    for (project_name_key, unattributed), proj_data in by_project_totals.items():
         row: ProjectReportRow = {
             "project": project_name_key,
             "tokens": proj_data["tokens"],
@@ -1345,10 +1362,8 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             "sessions": len(proj_data["sessions"]),
             "pct": _pct(proj_data["tokens"], total_tokens),
         }
-        if is_unattributed_ledger:
+        if unattributed:
             row["is_unattributed"] = True
-        elif project_name_key == "unknown":
-            row["is_unattributed"] = False
         by_project.append(row)
     by_project.sort(key=lambda item: item["tokens"], reverse=True)
 

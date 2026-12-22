@@ -39,8 +39,6 @@ _AGY_SUFFIXES = frozenset(
     }
 )
 
-_PROJECT_NAME = "Antigravity"
-
 
 def detect() -> AgentInfo | None:
     existing = [directory for directory in shared_agy_loader.session_dirs() if directory.is_dir()]
@@ -76,7 +74,7 @@ def _to_usage_entry(entry: shared_agy_loader.AgyUsageEntry) -> UsageEntry:
         cache_creation_tokens=0,
         cache_read_tokens=entry.cache_read_tokens,
         cost_usd=None,
-        project=entry.project or _PROJECT_NAME,
+        project=entry.project or "unknown",
         agent_id="antigravity",
     )
 

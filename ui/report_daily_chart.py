@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from collections import defaultdict
 from html import escape
-import math
 from typing import Any, Callable, Mapping
 
-from .report_charts import is_unattributed
+from .report_charts import CHART_SCALE_JS, format_axis_tokens, format_percent, is_unattributed
+from .report_charts import nice_ticks as nice_ticks
 
 
 AGENT_COLORS = {
@@ -78,7 +78,7 @@ def pricing_usage(cube: Mapping[str, Any]) -> tuple[int, int, list[str]]:
 
 
 def _pct(value: int, total: int) -> str:
-    return f"{value / total * 100:.1f}%" if total else "0.0%"
+    return format_percent(value / total * 100 if total else 0)
 
 
 def render_daily_chart_toggle(t: Callable[[str], str]) -> str:
@@ -89,18 +89,6 @@ def render_daily_chart_toggle(t: Callable[[str], str]) -> str:
         f'<button type="button" data-daily-mode="cost" aria-pressed="false">{escape(t("daily_chart_mode_cost"))}</button>'
         "</div>"
     )
-
-
-def nice_ticks(maximum: float, minimum_step: float = 0) -> list[float]:
-    """Round the ceiling to a readable value, with two intervals where possible."""
-    if maximum <= 0:
-        return [0.0]
-    power = 10 ** math.floor(math.log10(maximum))
-    ceiling = next(
-        value * power for value in (1, 1.2, 1.5, 2, 2.5, 5, 10) if value * power > maximum
-    )
-    step = max(minimum_step, ceiling / 2)
-    return [index * step for index in range(math.ceil(ceiling / step) + 1)]
 
 
 def date_label_indices(dates: list[str], plot_width: float = 704) -> list[int]:
@@ -131,8 +119,9 @@ def render_daily_chart(
     """Render the initial inline-SVG daily chart; the browser redraws it on filters."""
     dates, agents = daily_usage(cube)
     totals = [sum(agent["tokens"][index] for agent in agents) for index in range(len(dates))]
+    heading = f'<p class="cache-heading daily-heading">{escape(t("daily_chart_title"))}</p>'
     if not dates or max(totals, default=0) <= 0:
-        return f'<div class="daily-chart-wrap">{_empty(t("empty_daily"))}</div>'
+        return f'<div class="daily-chart-wrap">{heading}{_empty(t("empty_daily"))}</div>'
 
     width, height, left, right, top, bottom = 760, 180, 48, 8, 18, 32
     plot_width = width - left - right
@@ -155,7 +144,7 @@ def render_daily_chart(
     labels: list[str] = []
     for tick in reversed(ticks):
         y = top + plot_height * (1 - tick / scale_max)
-        label = fmt_tokens(round(tick))
+        label = format_axis_tokens(tick)
         svg.append(
             f'<line class="daily-grid" x1="{left}" y1="{y:.1f}" x2="{width - right}" '
             f'y2="{y:.1f}" vector-effect="non-scaling-stroke"/>'
@@ -202,7 +191,7 @@ def render_daily_chart(
         if sum(agent["tokens"]) > 0
     )
     return (
-        '<div class="daily-chart-wrap"><div class="daily-chart-canvas">'
+        f'<div class="daily-chart-wrap">{heading}<div class="daily-chart-canvas">'
         f'{"".join(svg)}{"".join(labels)}</div><div class="daily-chart-legend">{legend}</div></div>'
     )
 
@@ -290,12 +279,11 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     const number = Math.max(0, Number(value) || 0);
     return number > 0 && number < 1 ? `$${number.toFixed(4)}` : `$${number.toFixed(2)}`;
   }
-  function niceTicks(maximum, minimumStep = 0) {
-    if (maximum <= 0) return [0];
-    const power = 10 ** Math.floor(Math.log10(maximum));
-    const ceiling = [1, 1.2, 1.5, 2, 2.5, 5, 10].find((value) => value * power > maximum) * power;
-    const step = Math.max(minimumStep, ceiling / 2);
-    return Array.from({length: Math.ceil(ceiling / step) + 1}, (_, index) => index * step);
+/* CHART_SCALE */
+  function formatAxisCost(value, step) {
+    const [fraction = '', exponent = 0] = String(step).split('e');
+    const precision = Math.max(0, (fraction.split('.')[1] || '').length - Number(exponent));
+    return `$${value.toFixed(Math.max(precision, value > 0 && value < 1 ? 4 : 2))}`;
   }
   function dateLabelIndices(days, plotWidth) {
     if (!days.length) return [];
@@ -365,6 +353,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     const data = dailyData(summary);
     const totals = data.days.map((_day, index) => data.agents.reduce((sum, agent) => sum + modeValue(agent, index), 0));
     const wrap = textNode('div', 'daily-chart-wrap', '');
+    wrap.append(textNode('p', 'cache-heading daily-heading', shareConfig.dailyChartTitle));
     if (!data.days.length || Math.max(...totals, 0) <= 0) {
       wrap.append(textNode('div', 'empty', `→ ${shareConfig.emptyDaily}`));
       return wrap;
@@ -391,7 +380,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     ticks.slice().reverse().forEach((tick) => {
       const y = top + plotHeight * (1 - tick / scaleMax);
       svg.append(svgNode('line', 'daily-grid', {x1: left, y1: y, x2: width - right, y2: y, 'vector-effect': 'non-scaling-stroke'}));
-      canvas.append(label('daily-y-label', mode === 'cost' ? formatCost(tick) : formatTokens(tick), left - 7, y));
+      canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatAxisTokens(tick), left - 7, y));
     });
     const peak = totals.indexOf(maximum);
     data.days.forEach((_day, dayIndex) => {
@@ -456,7 +445,7 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     });
     return {priced, unpriced, names: Object.entries(models).sort((a, b) => b[1] - a[1]).map(([name]) => name)};
   }
-  function pricingPercent(value, total) { return total ? `${(value / total * 100).toFixed(1)}%` : '0.0%'; }
+  function pricingPercent(value, total) { return formatPercent(total ? value / total * 100 : 0); }
   function pricingLine(name, percent, value, color, models = '') {
     const line = textNode('div', 'rank-line pricing-line', '');
     const tick = textNode('span', 'left-tick', ''); tick.style.background = color;
@@ -487,4 +476,4 @@ REPORT_DAILY_CHART_JS = r"""(() => {
   window.usageReportDaily = {buildDailyChart, bindDailyToggle, rebuildPricing};
   bindDailyToggle();
 })();
-"""
+""".replace("/* CHART_SCALE */", CHART_SCALE_JS)

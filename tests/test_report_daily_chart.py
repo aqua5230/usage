@@ -83,7 +83,7 @@ def test_daily_chart_centers_55_percent_bars_for_31_or_fewer_days() -> None:
     html = render_daily_chart(cube, _t, _tokens, str)
 
     assert 'preserveAspectRatio="none"' in html
-    assert html.count('vector-effect="non-scaling-stroke"') == 3
+    assert html.count('vector-effect="non-scaling-stroke"') == 2
     assert "<text " not in html
     assert 'width="77.44"' in html
     assert 'x="79.68"' in html
@@ -109,10 +109,10 @@ def test_pricing_usage_and_body_cover_priced_and_unpriced() -> None:
 
 def test_daily_ticks_are_nice_and_cover_zero_and_large_values() -> None:
     assert nice_ticks(0) == [0]
-    assert nice_ticks(1) == [0, 0.6, 1.2]
-    assert nice_ticks(1, 1) == [0, 1, 2]
-    assert nice_ticks(1_040_000_000) == [0, 600_000_000, 1_200_000_000]
-    assert nice_ticks(900_000_000) == [0, 500_000_000, 1_000_000_000]
+    assert nice_ticks(1) == [0, 0.25, 0.5, 0.75, 1]
+    assert nice_ticks(1, 1) == [0, 1]
+    assert nice_ticks(1_040_000_000) == [i * 200_000_000 for i in range(7)]
+    assert nice_ticks(900_000_000) == [i * 250_000_000 for i in range(5)]
 
 
 def test_daily_date_labels_keep_endpoints_and_skip_nearby_month_starts() -> None:

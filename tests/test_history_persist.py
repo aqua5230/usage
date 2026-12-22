@@ -9,7 +9,8 @@ from typing import Any, Self
 import pytest
 
 from adapters.types import AgentInfo, UsageEntry
-from analyzer import claude_activity, history_persist, reporter, usage_snapshot
+from analyzer import claude_activity, history_persist, ledger_backfill, reporter, usage_snapshot
+from loaders.agy_loader import LEGACY_FALSE_PROJECTS
 
 
 class _UtcLocalDateTime(datetime):
@@ -62,6 +63,53 @@ def _write_stale_agy_ledger(entries: list[UsageEntry]) -> None:
     days = reporter._aggregate_year_days(entries)
     days[NOW.date().isoformat()]["agent_versions"] = {"antigravity": 1}
     reporter._write_year_ledger({"schema_version": reporter._YEAR_LEDGER_SCHEMA, "days": days})
+
+
+@pytest.mark.parametrize("false_project", sorted(LEGACY_FALSE_PROJECTS))
+def test_agy_project_upgrade_recounts_live_sources_and_preserves_deleted_history(
+    monkeypatch: pytest.MonkeyPatch, false_project: str
+) -> None:
+    old_live = replace(_agy_entry(100), project=false_project)
+    deleted = replace(
+        _agy_entry(80, "deleted"), project=false_project, timestamp=NOW - timedelta(days=1)
+    )
+    ledger_only = replace(deleted, input_tokens=75, timestamp=NOW - timedelta(days=2))
+    with monkeypatch.context() as old:
+        old.setattr(usage_snapshot, "AGENT_VERSIONS", {"antigravity": 2})
+        old.setattr(reporter, "_LEDGER_AGENT_VERSIONS", {"antigravity": 2})
+        usage_snapshot.record_entries([old_live, deleted])
+        reporter.persist_year_entries([old_live, deleted, ledger_only], NOW.date())
+
+    new_live = replace(old_live, project="real-project")
+    first = ledger_only.timestamp.date()
+    end = NOW.date()
+    snapshot = usage_snapshot.record_entries([new_live])
+    assert usage_snapshot.period_totals(snapshot, first, end).total_tokens == 180
+    assert snapshot["sessions"]["agy"]["project"] == "real-project"
+    assert snapshot["day_versions"][end.isoformat()] == {"antigravity": 3}
+
+    reporter.persist_year_entries([new_live], end)
+    days = reporter._read_year_ledger()["days"]
+    assert days[end.isoformat()]["project_tokens"] == {"real-project": 100}
+    assert days[end.isoformat()]["agent_versions"] == {"antigravity": 3}
+    assert days[deleted.timestamp.date().isoformat()]["project_tokens"] == {"unknown": 80}
+    assert days[first.isoformat()]["project_tokens"] == {"unknown": 75}
+
+    for live in ([new_live], []):
+        snap_entries, snap_dates = usage_snapshot.merge_live_with_snapshot(
+            live, {id(entry): end for entry in live}, first, end
+        )
+        entries, dates = ledger_backfill.merge_with_ledger(
+            snap_entries, snap_dates, days, first, end
+        )
+        for day, tokens, project in [
+            (end, 100, "real-project"),
+            (deleted.timestamp.date(), 80, "unknown"),
+            (first, 75, "unknown"),
+        ]:
+            matching = [entry for entry in entries if dates[id(entry)] == day]
+            assert sum(entry.total_tokens for entry in matching) == tokens
+            assert {entry.project for entry in matching} == {project}
 
 
 @pytest.fixture(autouse=True)

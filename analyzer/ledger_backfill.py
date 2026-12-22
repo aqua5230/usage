@@ -29,7 +29,7 @@ def _stale_agents(day: _YearDay) -> set[str]:
     versions = day.get("agent_versions", {})
     return {
         agent
-        for agent, version in usage_snapshot.AGENT_VERSIONS.items()
+        for agent, version in usage_snapshot.TOKEN_COUNT_VERSIONS.items()
         if day["agent_tokens"].get(agent, 0) > 0 and versions.get(agent, 0) < version
     }
 

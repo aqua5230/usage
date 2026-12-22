@@ -109,7 +109,7 @@ def test_load_entries_maps_usage_without_precomputing_cost(
     assert entries[0].cost_usd is None
     assert entries[0].project == "my-project"
     assert entries[0].agent_id == "antigravity"
-    assert entries[1].project == "Antigravity"
+    assert entries[1].project == "unknown"
 
 
 def test_normalize_model_covers_tokscale_aliases() -> None:

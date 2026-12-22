@@ -98,7 +98,7 @@ def _build_new_project_shift(data: dict[str, Any]) -> dict[str, Any] | None:
             continue
         name = _str_value(item.get("project"), "unknown")
         pct = _float_value(item.get("pct"))
-        if pct >= 15.0 and name not in prev_projects:
+        if pct >= 15.0 and name != "unknown" and name not in prev_projects:
             return {
                 "type": INSIGHT_SHIFT,
                 "key": "insights_shift_new_project",
