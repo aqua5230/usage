@@ -196,6 +196,26 @@ def test_effort_and_language_follow_the_claude_labels() -> None:
     assert hook.detect_lang({"USAGE_LANG": "ko_KR.UTF-8", "LANG": "zh_TW.UTF-8"}) == "ko"
 
 
+@pytest.mark.parametrize(
+    ("level", "label"),
+    [
+        ("low", "速答"),
+        ("medium", "標準"),
+        ("high", "深思"),
+        ("xhigh", "深思熟慮"),
+        ("max", "全力思考"),
+        ("ultra", "全力分工"),
+        ("persistent", "持續作業"),
+    ],
+)
+def test_every_codex_effort_level_is_translated(level: str, label: str) -> None:
+    state = _state()
+    state["thread"]["model"]["reasoning_level"] = level
+
+    parts = _flat(hook.render(state, now=NOW, lang="zh-TW")).split(" | ")
+    assert f"GPT-6.1 Terra/{label}" in parts
+
+
 def test_detect_lang_falls_back_to_windows_system_language(monkeypatch: pytest.MonkeyPatch) -> None:
     for key in ("USAGE_LANG", "TT_LANG", "LANG"):
         monkeypatch.delenv(key, raising=False)

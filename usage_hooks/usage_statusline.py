@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.23"
+__version__ = "1.24"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -140,6 +140,7 @@ STATUSLINE_TRANSLATIONS = {
         "cost": "花費:",
         "session_dur": "會話時長:",
         "remaining_prefix": "剩",
+        "effort_max": "全力思考",
         "effort_xhigh": "深思熟慮",
         "effort_high": "深思",
         "effort_normal": "標準",
@@ -181,6 +182,7 @@ STATUSLINE_TRANSLATIONS = {
         "cost": "花费:",
         "session_dur": "会话时长:",
         "remaining_prefix": "剩",
+        "effort_max": "全力思考",
         "effort_xhigh": "深思熟虑",
         "effort_high": "深思",
         "effort_normal": "标准",
@@ -222,6 +224,7 @@ STATUSLINE_TRANSLATIONS = {
         "cost": "Cost:",
         "session_dur": "Session:",
         "remaining_prefix": "left",
+        "effort_max": "Maximum",
         "effort_xhigh": "Extended",
         "effort_high": "Deep",
         "effort_normal": "Standard",
@@ -263,7 +266,8 @@ STATUSLINE_TRANSLATIONS = {
         "cost": "費用:",
         "session_dur": "セッション時間:",
         "remaining_prefix": "残り",
-        "effort_xhigh": "熟考",
+        "effort_max": "全力思考",
+        "effort_xhigh": "長考",
         "effort_high": "熟考",
         "effort_normal": "標準",
         "effort_low": "即答",
@@ -304,6 +308,7 @@ STATUSLINE_TRANSLATIONS = {
         "cost": "비용:",
         "session_dur": "세션 시간:",
         "remaining_prefix": "남음",
+        "effort_max": "최대 사고",
         "effort_xhigh": "심사숙고",
         "effort_high": "깊은 사고",
         "effort_normal": "표준",
@@ -1187,8 +1192,10 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
         effort = _as_dict(data.get("effort")).get("level", "")
         if effort:
             effort_label = {
+                "max": _t("effort_max"),
                 "xhigh": _t("effort_xhigh"),
                 "high": _t("effort_high"),
+                "medium": _t("effort_normal"),
                 "normal": _t("effort_normal"),
                 "low": _t("effort_low"),
             }.get(effort, effort)

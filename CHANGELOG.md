@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Claude Opus 5.6 and Sonnet 5.6 have an offline price and a short name.** Without a current downloaded price table, their usage was counted as $0. Tables now show "Opus 5.6" and "Sonnet 5.6" instead of a cut-off model ID.
+- **The status line translates every thinking level.** Claude Code's `medium` and `max`, and Codex's `max`, `ultra` and `persistent`, showed up as raw English words. In Japanese, `high` and `xhigh` no longer share one label.
 
 ## [0.35.10] - 2026-12-20
 

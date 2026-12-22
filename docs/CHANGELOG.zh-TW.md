@@ -12,6 +12,7 @@
 
 ### 修正
 - **Claude Opus 5.6、Sonnet 5.6 有離線價格和短名稱了。** 以前沒有最新的下載價目表時，它們的用量會算成 $0。表格也改顯示「Opus 5.6」「Sonnet 5.6」，不再是被截斷的模型 ID。
+- **狀態列的思考程度全部有中文了。** Claude Code 的 `medium`、`max`，和 Codex 的 `max`、`ultra`、`persistent`，以前直接顯示英文。日文版的 `high` 和 `xhigh` 也不再共用同一個詞。
 
 ## [0.35.10] - 2026-12-20
 
