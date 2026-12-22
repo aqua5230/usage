@@ -60,7 +60,7 @@ CODEX_CONFIG = setup_hook.CODEX_CONFIG
 # session. Off by default: enabled only via the menu toggle, never by self_heal.
 RESUME_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-session-resume.py"))
 RESUME_PROMPT_SIDECAR = Path(os.path.expanduser("~/.claude/usage-resume-prompt.json"))
-RESUME_HOOK_VERSION = "1.18"
+RESUME_HOOK_VERSION = "1.19"
 RESUME_MATCHER = "startup|clear|resume"
 RESUME_LANGS = ("zh-TW", "zh-CN", "en", "ja", "ko")
 _RESUME_MARKER = "usage-session-resume"
@@ -1192,8 +1192,31 @@ def _debug_self_heal_failure(action: str, exc: BaseException) -> None:
         print(f"usage self-heal {action} failed: {type(exc).__name__}: {exc}", file=sys.stderr)
 
 
+def _self_heal_codex_provider(*, selected_only: bool) -> None:
+    try:
+        from installer import codex_statusline, statusline_settings
+
+        wanted = (
+            codex_statusline.is_selected()
+            if selected_only
+            else setup_hook.CODEX_CONFIG.is_file() and statusline_settings._statusline_enabled()
+        )
+        if (
+            wanted
+            and (not codex_statusline.is_setup() or codex_statusline.script_is_stale())
+            and codex_statusline.setup()
+        ):
+            _append_self_heal_log("setup_codex_provider", "installed or updated Codex provider")
+    except BaseException as exc:
+        if isinstance(exc, KeyboardInterrupt):
+            raise
+        _debug_self_heal_failure("setup_codex_provider", exc)
+
+
 def _self_heal_statuslines() -> None:
     """Best-effort startup repair for usage-owned status lines."""
+    # The Claude checks below can return early; an existing Codex provider is separate.
+    _self_heal_codex_provider(selected_only=True)
     try:
         settings = _load_settings()
         state = _detect_current_state(settings)
@@ -1304,20 +1327,7 @@ def _self_heal_statuslines() -> None:
             raise
         _debug_self_heal_failure("setup_codex", exc)
 
-    try:
-        from installer import codex_statusline, statusline_settings
-
-        if (
-            setup_hook.CODEX_CONFIG.is_file()
-            and statusline_settings._statusline_enabled()
-            and (not codex_statusline.is_setup() or codex_statusline.script_is_stale())
-            and codex_statusline.setup()
-        ):
-            _append_self_heal_log("setup_codex_provider", "installed or updated Codex provider")
-    except BaseException as exc:
-        if isinstance(exc, KeyboardInterrupt):
-            raise
-        _debug_self_heal_failure("setup_codex_provider", exc)
+    _self_heal_codex_provider(selected_only=False)
 
 
 def self_heal() -> None:

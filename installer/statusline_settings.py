@@ -217,7 +217,7 @@ def _statusline_enabled() -> bool:
         return (
             setup_hook.is_agy_setup()
             or setup_hook.is_grok_setup()
-            or codex_statusline.is_setup()
+            or codex_statusline.is_selected()
             or (
                 (setup_hook.CODEX_BACKUP.exists() or setup_hook.LEGACY_CODEX_BACKUP.exists())
                 and (result := setup_hook._read_codex_config()) is not None

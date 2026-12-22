@@ -1,6 +1,6 @@
-// The host has no file locks or atomic replacement. Two conversations writing in the
-// same millisecond-scale window can still overwrite each other's changes. An interrupted
-// write can leave a damaged file; glossary operations then stop quietly without overwriting it.
+// The host has no file locks or atomic replacement. Re-reading and verifying new terms
+// narrows the window for lost updates, but another host may write after verification.
+// A malformed file is left alone.
 import type { EngineInterface } from 'claude-code'
 import { clean, cleanCodeLine } from './clean'
 import { FOCUS_HISTORY_LIMIT, FOCUS_NOTE_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
@@ -132,15 +132,32 @@ export async function updateGlossary<T>($: EngineInterface, path: string, mutate
 }
 
 async function writeGlossary<T>($: EngineInterface, path: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
-  const data = await $.fs.exists(path)
-    ? parseGlossary(path, await $.fs.read(path))
-    : (invalid.delete(path), valid.delete(path), emptyGlossary())
-  const result = mutate(data)
-  if (result !== undefined) {
+  let data = await readGlossary($, path)
+  const originalKeys = new Set(Object.keys(data.terms))
+  let result = mutate(data)
+  if (result === undefined) return undefined
+  let added = Object.keys(data.terms).filter(key => !originalKeys.has(key))
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (added.length) {
+      // Reapply the mutation to the latest snapshot, preserving unrelated changes.
+      data = await readGlossary($, path)
+      const latestKeys = new Set(Object.keys(data.terms))
+      result = mutate(data)
+      if (result === undefined) return undefined
+      added = Object.keys(data.terms).filter(key => !latestKeys.has(key))
+    }
+
     const written = JSON.stringify(data)
     await $.fs.write(path, written)
-    invalid.delete(path)
-    valid.set(path, { text: written, data: cloneGlossary(data) })
+    if (!added.length) {
+      invalid.delete(path)
+      valid.set(path, { text: written, data: cloneGlossary(data) })
+      return result
+    }
+    const saved = await readGlossary($, path)
+    if (added.every(key => key in saved.terms)) return result
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 20 + Math.random() * 40))
   }
   return result
 }

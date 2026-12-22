@@ -339,8 +339,8 @@ def test_closeout_ignores_queries_scheduled_merges_and_ambiguous_commands(comman
 
 def test_closeout_splits_chains_outside_quotes() -> None:
     assert mod._closeout_actions(
-        'cd /repo && git tag -a v0.34.24 -m "notes; git push" ; '
-        "git tag v0.34.25 && gh pr merge 386 --merge; git push"
+        'cd /repo && git tag -a v0.34.24 -m "notes; git push" && '
+        "git tag v0.34.25 && gh pr merge 386 --merge && git push"
     ) == ["tagged v0.34.24", "tagged v0.34.25", "merged PR #386", "pushed"]
 
 
@@ -349,7 +349,28 @@ def test_closeout_skips_complex_chunks_and_keeps_unambiguous_neighbors() -> None
         'git -C "/repo with spaces" tag v1.16 -m "-l"; '
         "git tag fake | tee result.log && (git tag another-fake; git push); "
         "gh pr merge 386 --merge"
-    ) == ["tagged v1.16", "merged PR #386"]
+    ) == ["merged PR #386"]
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("false && git tag v9.9.9; printf 'continued\\n'", []),
+        ("git push; git status", []),
+        ("git push\ngit status", []),
+        ("git tag a; git tag b && git push", ["tagged b", "pushed"]),
+        ("git tag a && git push || true", []),
+        ("git tag a || true && git push", ["pushed"]),
+        ("git tag a && sleep 9 &", []),
+        ("git tag a && git push 2>&1 | tail -2", ["tagged a"]),
+        ("git tag a &&\n  git push;\n", ["tagged a", "pushed"]),
+        ("git push; (cd /tmp && ls)", []),
+    ],
+)
+def test_closeout_only_reports_steps_known_to_have_succeeded(
+    command: str, expected: list[str]
+) -> None:
+    assert mod._closeout_actions(command) == expected
 
 
 def test_closeout_requires_later_matching_nonfailure_results(tmp_path: Path) -> None:
