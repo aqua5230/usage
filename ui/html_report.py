@@ -35,6 +35,7 @@ from usage_common.usage_lang import detect_lang
 from usage_common.subprocess_utils import hidden_console_kwargs
 from ui.report_charts import (
     format_axis_tokens,
+    format_percent,
     half_up,
     is_unattributed,
     is_unattributed_project,
@@ -182,9 +183,7 @@ def _report_heading(data: Mapping[str, Any], lang: str, kind: str) -> tuple[str,
             (
                 p
                 for p in data.get("by_project", [])
-                if not p.get("is_other")
-                and not is_unattributed_project(p, data)
-                and p["tokens"] > 0
+                if not p.get("is_other") and not is_unattributed_project(p) and p["tokens"] > 0
             ),
             key=lambda p: -p["tokens"],
         )
@@ -194,24 +193,12 @@ def _report_heading(data: Mapping[str, Any], lang: str, kind: str) -> tuple[str,
             )
     elif kind == "trend":
         daily = data.get("daily_trend", [])
-        start = _parse_daily_date(
-            data.get("date_from", daily[0]["date"] if daily else "1970-01-01")
-        )
-        end = _parse_daily_date(data.get("date_to", daily[-1]["date"] if daily else "1970-01-01"))
-        complete = [
-            w
-            for w in _weekly_trend(daily)
-            if date.fromisocalendar(int(w["year"]), int(w["week"]), 1) >= start
-            and not _week_is_in_progress(w, end)
-        ]
-        peak = max(complete, key=lambda w: w["tokens"], default=None)
-        if len(complete) >= 2 and peak is not None and peak["tokens"] > 0:
+        peak = _peak_day(daily)
+        start = data.get("date_from", daily[0]["date"] if daily else "")
+        end = data.get("date_to", daily[-1]["date"] if daily else "")
+        if start != end and peak is not None and peak[1] > 0:
             title = _t(
-                lang,
-                "title_trend_peak_week",
-                date=date.fromisocalendar(int(peak["year"]), int(peak["week"]), 1).strftime(
-                    "%m/%d"
-                ),
+                lang, "title_trend_peak_day", date=_parse_daily_date(peak[0]).strftime("%m/%d")
             )
     elif kind == "composition":
         parts = [
@@ -225,7 +212,7 @@ def _report_heading(data: Mapping[str, Any], lang: str, kind: str) -> tuple[str,
             key, value = max(parts, key=lambda p: p[1])
             title = _t(
                 lang,
-                "title_composition_top",
+                "title_composition_reread" if key == "cache_read" else "title_composition_top",
                 pct=pct(value, breakdown),
                 kind=_t(lang, "composition_" + key),
             )
@@ -297,7 +284,7 @@ def _rank_line(
         f'<div class="{classes}"{attributes}{" hidden" if hidden else ""}>'
         f'<div class="hlabel"><span class="arrow">{arrow}</span>'
         f'<span class="name">{html.escape(name)}</span></div>'
-        f"{render_lane(pct, f'{pct:.1f}%', detail, color)}</div>"
+        f"{render_lane(pct, format_percent(pct), detail, color)}</div>"
     )
 
 
@@ -339,6 +326,10 @@ def _weekly_trend(daily: list[DailyTrendPoint]) -> list[dict[str, int | float]]:
     return [weekly[key] for key in sorted(weekly)]
 
 
+def _week_start(week: Mapping[str, int | float]) -> date:
+    return date.fromisocalendar(int(week["year"]), int(week["week"]), 1)
+
+
 def _week_is_in_progress(week: Mapping[str, int | float], date_to: date) -> bool:
     return date.fromisocalendar(int(week["year"]), int(week["week"]), 7) > date_to
 
@@ -352,7 +343,7 @@ def _trend_summary(weekly: list[dict[str, int | float]], lang: str, date_to: dat
     if len(completed) < 2:
         return f"→ {_t(lang, 'trend_compare_first')}"
 
-    week = int(completed[-1]["week"])
+    week = _week_start(completed[-1]).strftime("%m/%d")
     current = int(completed[-1]["tokens"])
     previous = int(completed[-2]["tokens"])
     if previous == 0:
@@ -365,7 +356,7 @@ def _trend_summary(weekly: list[dict[str, int | float]], lang: str, date_to: dat
         return f"→ {_t(lang, 'trend_compare_flat', week=week)}"
     pct = _round_half_away(raw_pct)
     if raw_pct > 0:
-        return f"→ {_t(lang, 'trend_compare_up', week=week, ratio=f'{current / previous:.1f}')}"
+        return f"→ {_t(lang, 'trend_compare_up', week=week, ratio=half_up(current / previous, 1))}"
     return f"→ {_t(lang, 'trend_compare_down', week=week, pct=abs(pct))}"
 
 
@@ -440,13 +431,13 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
     latest = complete[-1] if complete else -1
     if peak >= 0 and not weekly[peak]["tokens"]:
         peak = latest = -1
-    tick_indices = {round(i * (len(weekly) - 1) / 7) for i in range(8)}
+    tick_indices = {math.floor(i * (len(weekly) - 1) / 7 + 0.5) for i in range(8)}
     rows = []
     xlabels = []
     for idx, week in enumerate(weekly):
         tokens = int(week["tokens"])
         cost = float(week["cost"])
-        week_start = date.fromisocalendar(int(week["year"]), int(week["week"]), 1)
+        week_start = _week_start(week)
         week_end = min(date.fromisocalendar(int(week["year"]), int(week["week"]), 7), date_to)
         if data_start is not None:
             week_start = max(week_start, data_start)
@@ -463,17 +454,17 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
             partial_label = " · " + _t(
                 lang, "trend_partial_week", days=(week_end - week_start).days + 1
             )
-        label = f"W{int(week['week'])} ({week_start:%m/%d}–{week_end:%m/%d}){partial_label}"
+        label = f"{week_start:%m/%d}–{week_end:%m/%d}{partial_label}"
         delta_text = re.sub("<[^>]+>", "", delta_html)
         tooltip = _escape(
-            f"{label} · {week_start.isoformat()} – {week_end.isoformat()} · {_fmt_tokens(tokens)} · {_fmt_cost(cost)}"
+            f"{week_start.isoformat()} – {week_end.isoformat()}{partial_label} · {_fmt_tokens(tokens)} · {_fmt_cost(cost)}"
             + (f" · {html.unescape(delta_text)}" if delta_text else "")
         )
         partial = idx not in complete
         classes = "weekly-column" + (" partial" if partial else " peak" if idx == peak else "")
         number = f"<strong>{_fmt_tokens(tokens)}</strong>" if idx in (peak, latest) else ""
         rows.append(
-            f'<div class="trend-row {classes}" title="{tooltip}" style="height:{tokens / ceiling * 100:.2f}%" tabindex="0">'
+            f'<div class="trend-row {classes}" title="{tooltip}" style="height:{format_percent(tokens / ceiling * 100, 2)}" tabindex="0">'
             f'<span class="week">{_escape(label)}</span><em>{_fmt_tokens(tokens)}</em>{delta_html}{number}</div>'
         )
         xlabels.append(
@@ -482,13 +473,19 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
     if not rows:
         return _empty_line(_t(lang, "empty_daily"))
 
+    intervals = ceiling // step
+    heading = (
+        _t(lang, "title_trend_peak_week", date=_week_start(weekly[peak]).strftime("%m/%d"))
+        if len(complete) >= 2 and peak >= 0
+        else _t(lang, "weekly_chart_title")
+    )
     grid = "".join(
-        f'<div class="weekly-grid{(" zero" if i == 0 else "")}" style="bottom:{i * 25}%"><span>{format_axis_tokens(step * i)}</span></div>'
-        for i in range(5)
+        f'<div class="weekly-grid{(" zero" if i == 0 else "")}" style="bottom:{format_percent(i / intervals * 100, 2)}"><span>{format_axis_tokens(step * i)}</span></div>'
+        for i in range(intervals + 1)
     )
     comparable = weekly[1:] if first_partial else weekly
     return (
-        f'<div class="trend"><p class="cache-heading weekly-heading">{_escape(_t(lang, "weekly_chart_title"))}</p><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true">{grid}</div>'
+        f'<div class="trend"><p class="cache-heading weekly-heading">{_escape(heading)}</p><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true">{grid}</div>'
         f'<div class="weekly-columns" style="--weeks:{len(weekly)}">{"".join(rows)}</div>'
         f'<div class="weekly-xlabels" style="--weeks:{len(weekly)}" aria-hidden="true">{"".join(xlabels)}</div></div>'
         f'<div class="weekly-note">● {_escape(_t(lang, "trend_incomplete_week"))}</div>'
@@ -496,62 +493,40 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
     )
 
 
-def _hour_histogram_html(histogram: list[int], lang: str) -> str:
-    values = [max(0, int(value)) for value in histogram[:24]]
-    if len(values) < 24:
-        values.extend([0] * (24 - len(values)))
-    max_count = max(values, default=0)
+def _render_persona_section(data: Mapping[str, Any], lang: str) -> str:
+    persona = data.get("persona")
+    histogram = persona.get("hour_histogram", []) if isinstance(persona, Mapping) else []
+    if not isinstance(histogram, list):
+        histogram = []
+    values = [max(0, int(value)) if isinstance(value, int) else 0 for value in histogram[:24]]
+    values.extend([0] * (24 - len(values)))
+    max_count = max(values)
+    if not max_count:
+        return _section(
+            _t(lang, "persona_section"), _empty_line(_t(lang, "persona_empty")), "persona-section"
+        )
+
+    peaks = sorted(
+        (hour for hour, count in enumerate(values) if count), key=lambda hour: (-values[hour], hour)
+    )[:2]
+    h2 = _t(lang, "persona_title_second", h2=f"{peaks[1]:02d}:00") if len(peaks) > 1 else ""
+    title = _t(lang, "persona_title", h1=f"{peaks[0]:02d}:00", h2=h2)
     bars = []
     for hour, count in enumerate(values):
-        height = max(6, round(count / max_count * 100)) if max_count and count else 0
-        class_name = "persona-hour is-peak" if max_count and count == max_count else "persona-hour"
+        height = max(6, math.floor(count / max_count * 100 + 0.5)) if count else 0
+        class_name = "persona-hour is-peak" if hour in peaks else "persona-hour"
         bars.append(
-            f'<div class="{class_name}"'
-            f' title="{hour:02d}:00 {count}"'
+            f'<div class="{class_name}" title="{hour:02d}:00 {count}"'
             f' aria-label="{hour:02d}:00 {count}">'
-            f'<span style="height:{height}%"></span>'
-            f"<em>{hour:02d}</em>"
-            "</div>"
+            f'<span style="height:{height}%"></span><em>{hour:02d}</em></div>'
         )
-    peak = (
-        f'<div class="persona-peak">{_escape(_t(lang, "persona_peak", count=max_count, hour=f"{values.index(max_count):02d}:00–{values.index(max_count) + 1:02d}:00"))}</div>'
-        if max_count
-        else ""
-    )
-    return f'<div class="persona-hours">{"".join(bars)}</div>{peak}'
-
-
-def _persona_body(persona: Mapping[str, object] | None, lang: str) -> str:
-    if persona is None:
-        return _empty_line(_t(lang, "persona_empty"))
-
-    raw_histogram = persona.get("hour_histogram", [])
-    histogram = raw_histogram if isinstance(raw_histogram, list) else []
-    values = [max(0, int(value)) if isinstance(value, int) else 0 for value in histogram[:24]]
-    if len(values) < 24:
-        values.extend([0] * (24 - len(values)))
-    if not any(values):
-        return _empty_line(_t(lang, "persona_empty"))
-
-    peak_hours = sorted(
-        ((count, hour) for hour, count in enumerate(values) if count > 0),
-        key=lambda item: (-item[0], item[1]),
-    )[:2]
-    h1 = f"{peak_hours[0][1]:02d}:00"
-    h2 = (
-        _t(lang, "persona_caption_second", h2=f"{peak_hours[1][1]:02d}:00")
-        if len(peak_hours) > 1
-        else ""
-    )
-    caption = _t(lang, "persona_caption", h1=h1, h2=h2)
-    active_hours = (
+    body = (
         '<div class="persona-card">'
         f"<h3>{_escape(_t(lang, 'persona_active_hours'))}</h3>"
-        f'<p class="persona-caption">{_escape(caption)}</p>'
-        f"{_hour_histogram_html(values, lang)}"
-        "</div>"
+        f'<div class="persona-hours">{"".join(bars)}</div>'
+        f'<div class="persona-peak">{_escape(_t(lang, "persona_peak", count=max_count, hour=f"{peaks[0]:02d}:00–{peaks[0] + 1:02d}:00"))}</div></div>'
     )
-    return active_hours
+    return _section(title, body, "persona-section")
 
 
 def _tools_body(
@@ -616,7 +591,7 @@ def _tools_body(
             f'<div class="tool-row{(" model-group" if models else "")}" data-agent-id="{_escape(agent["id"])}">'
             f'<div class="tool-head hlabel">{arrow}<span class="sub-agent">{_escape(name)}</span>'
             f'<small class="tool-plan">{_plan_html(by_name.get(str(agent["name"])))}</small></div>'
-            f"{render_lane(float(agent['pct']), f'{float(agent["pct"]):.1f}%', detail, color)}</div>"
+            f"{render_lane(float(agent['pct']), format_percent(float(agent['pct'])), detail, color)}</div>"
         )
         target_rows.extend(
             _rank_line(
@@ -647,7 +622,7 @@ def _tools_body(
 def _peak_day(daily: list[DailyTrendPoint]) -> tuple[str, int] | None:
     if not daily:
         return None
-    peak = max(daily, key=lambda day: int(day["tokens"]))
+    peak = min(daily, key=lambda day: (-int(day["tokens"]), _parse_daily_date(day["date"])))
     return str(peak["date"]), int(peak["tokens"])
 
 
@@ -981,7 +956,7 @@ def _render_composition_section(data: Mapping[str, Any], lang: str) -> str:
     legends = []
     for index, (key, tokens) in enumerate(ordered):
         pct = tokens / total * 100
-        label = f"{pct:.1f}%"
+        label = format_percent(pct)
         segments.append(
             f'<div class="stack-segment stack-{index}" style="flex:{tokens}">'
             f"{label if index == 0 else ''}</div>"
@@ -997,7 +972,7 @@ def _render_composition_section(data: Mapping[str, Any], lang: str) -> str:
         key=lambda row: (_cache_hit_rate(row) is None, -(_cache_hit_rate(row) or 0.0)),
     ):
         rate = _cache_hit_rate(agent)
-        label = "—" if rate is None else f"{rate:.1f}%"
+        label = "—" if rate is None else format_percent(rate)
         agent_rows.append(
             '<div class="rank-line"><div class="hlabel">'
             f'<span class="name">{_escape(_display_name(agent["name"], lang))}</span></div>'
@@ -1354,15 +1329,6 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
-def _render_persona_section(data: Mapping[str, Any], lang: str) -> str:
-    persona_body = _persona_body(data.get("persona"), lang)
-    return _section(
-        _t(lang, "persona_section"),
-        persona_body,
-        "persona-section",
-    )
-
-
 def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
     sessions = list(data.get("top_sessions", []))
     max_tokens = max((int(session["tokens"]) for session in sessions), default=0)
@@ -1420,9 +1386,11 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
             "sub_tools",
             "title_projects_top3",
             "sub_projects",
+            "title_trend_peak_day",
             "title_trend_peak_week",
             "sub_trend",
             "title_composition_top",
+            "title_composition_reread",
             "sub_composition",
             "title_sessions_top",
             "source_note",
@@ -1547,7 +1515,7 @@ def _build_csv_data(data: Mapping[str, Any], lang: str, *, mask_projects: bool =
             [
                 "project",
                 name,
-                f"{pct:.1f}",
+                format_percent(pct).removesuffix("%"),
                 str(int(item.get("tokens", 0))),
                 _csv_cost(cost_val),
             ]
@@ -1563,7 +1531,7 @@ def _build_csv_data(data: Mapping[str, Any], lang: str, *, mask_projects: bool =
             [
                 "model",
                 name,
-                f"{float(model_item.get('pct', 0.0)):.1f}",
+                format_percent(float(model_item.get("pct", 0.0))).removesuffix("%"),
                 str(int(model_item.get("tokens", 0))),
                 _csv_cost(cost_val),
             ]

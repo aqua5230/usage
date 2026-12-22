@@ -567,6 +567,10 @@ def test_blocks_sort_and_roll_up_each_quota_independently() -> None:
     assert '3 more dispatching conversations</span><span class="pct">about 12%</span>' in rendered
     assert rendered.index("Argon") < rendered.index("Codex ·")
     assert rendered.count('class="rank-line"') == 13
+    assert rendered.count('class="trend-bar"') == 13
+    assert "width:100.00%;background:var(--chart-purple)" in rendered
+    assert "width:50.00%;background:var(--chart-orange)" in rendered
+    assert "width:25.00%;background:var(--muted)" in rendered
 
 
 @pytest.mark.parametrize(

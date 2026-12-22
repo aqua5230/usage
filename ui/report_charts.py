@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import html
+import math
 from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -32,48 +33,15 @@ def _row_in_range(cube: Mapping[str, Any], row: Sequence[Any], data: Mapping[str
     return bool(date_from <= day <= date_to)
 
 
-def _row_is_ledger_unattributed(cube: Mapping[str, Any], row: Sequence[Any]) -> bool:
+def _row_is_unattributed(cube: Mapping[str, Any], row: Sequence[Any]) -> bool:
     projects = cube.get("projects", [])
     index = int(row[3])
-    name = projects[index] if 0 <= index < len(projects) else None
-    return len(row) > 10 and row[10] == 1 and is_unattributed(name)
+    return is_unattributed(projects[index] if 0 <= index < len(projects) else None)
 
 
-def is_unattributed_project(
-    project: Mapping[str, Any],
-    data: Mapping[str, Any] | None = None,
-) -> bool:
-    """Identify total-only legacy project buckets without mislabeling live unknown projects."""
-    if "is_unattributed" in project:
-        return bool(project["is_unattributed"])
-    name = project.get("project")
-    if not is_unattributed(name):
-        return False
-    cube = data.get("cube") if isinstance(data, Mapping) else None
-    if not isinstance(cube, Mapping) or not cube.get("rows") or data is None:
-        return True
-    projects = cube.get("projects", [])
-    matched_ledger = False
-    matched_live = False
-    for row in cube.get("rows", []):
-        if not _row_in_range(cube, row, data):
-            continue
-        index = int(row[3])
-        if 0 <= index < len(projects) and projects[index] == name:
-            if len(row) > 10 and row[10] == 1:
-                matched_ledger = True
-            else:
-                matched_live = True
-    if matched_ledger and matched_live:
-        return not any(
-            other is not project
-            and other.get("project") == name
-            and other.get("is_unattributed") is True
-            for other in data.get("by_project", [])
-        )
-    if matched_ledger:
-        return True
-    return not matched_live
+def is_unattributed_project(project: Mapping[str, Any]) -> bool:
+    """Usage with no recorded project is totalled separately instead of being ranked."""
+    return not project.get("is_other") and is_unattributed(project.get("project"))
 
 
 def project_chart_rows(data: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -81,24 +49,20 @@ def project_chart_rows(data: Mapping[str, Any]) -> list[dict[str, Any]]:
     projects = list(data.get("by_project", []))
     cube = data.get("cube")
     cube = cube if isinstance(cube, Mapping) else {}
-    has_unattributed_in_projects = any(
-        is_unattributed_project(p, data) and not p.get("is_other") for p in projects
-    )
-    has_unattributed_in_cube = any(
-        _row_is_ledger_unattributed(cube, row) for row in cube.get("rows", [])
-    )
+    has_unattributed_in_projects = any(is_unattributed_project(p) for p in projects)
+    has_unattributed_in_cube = any(_row_is_unattributed(cube, row) for row in cube.get("rows", []))
     if not has_unattributed_in_projects and not has_unattributed_in_cube:
         return projects
 
     # The analyzer supplies only ten rows. Recover omitted rows from the embedded
     # cube so legacy totals neither consume a rank nor disappear into Other projects.
-    present = {(p["project"], is_unattributed_project(p, data)) for p in projects}
+    present = {(p["project"], is_unattributed_project(p)) for p in projects}
     missing: dict[tuple[str, bool], dict[str, Any]] = {}
     for row in cube.get("rows", []):
         if not _row_in_range(cube, row, data):
             continue
         name = cube["projects"][int(row[3])]
-        row_unattributed = _row_is_ledger_unattributed(cube, row)
+        row_unattributed = _row_is_unattributed(cube, row)
         key = (name, row_unattributed)
         if key in present:
             continue
@@ -115,10 +79,10 @@ def project_chart_rows(data: Mapping[str, Any]) -> list[dict[str, Any]]:
         item["cost"] += float(row[8])
         item["cost_known"] |= bool(cube["models"][int(row[2])].get("cost_known"))
     projects.extend(p for p in missing.values() if p["tokens"] > 0 or p["cost"] > 0)
-    unknown = [p for p in projects if is_unattributed_project(p, data) and not p.get("is_other")]
+    unknown = [p for p in projects if is_unattributed_project(p)]
     project_order = {name: index for index, name in enumerate(cube.get("projects", []))}
     ranked = sorted(
-        [p for p in projects if not is_unattributed_project(p, data) and not p.get("is_other")],
+        [p for p in projects if not is_unattributed_project(p) and not p.get("is_other")],
         key=lambda p: (-p["tokens"], project_order.get(p["project"], len(project_order))),
     )[:10]
     ranked.extend(p for p in projects if p.get("is_other"))
@@ -147,7 +111,7 @@ def other_projects_cost_known(
     shown = {str(project["project"]) for project in displayed if not project.get("is_other")}
     groups: dict[str, tuple[int, float, bool]] = {}
     for row in cube.get("rows", []):
-        if not _row_in_range(cube, row, data) or _row_is_ledger_unattributed(cube, row):
+        if not _row_in_range(cube, row, data) or _row_is_unattributed(cube, row):
             continue
         proj_idx = int(row[3])
         if not 0 <= proj_idx < len(cube_projects):
@@ -169,11 +133,12 @@ def other_projects_cost_known(
     return any(item[2] for item in others) if others else True
 
 
-def render_trend_bar(tokens: int, max_tokens: int) -> str:
+def render_trend_bar(value: float, maximum: float, color: str | None = None) -> str:
     width = 0.0
-    if tokens > 0 and max_tokens > 0:
-        width = max(2.0, min(100.0, tokens / max_tokens * 100))
-    return f'<div class="trend-bar" aria-hidden="true"><div style="width:{width:.2f}%"></div></div>'
+    if value > 0 and maximum > 0:
+        width = max(2.0, min(100.0, value / maximum * 100))
+    background = f";background:{html.escape(color, quote=True)}" if color else ""
+    return f'<div class="trend-bar" aria-hidden="true"><div style="width:{format_percent(width, 2)}{background}"></div></div>'
 
 
 def render_share_bar(pct: float, color: str | None = None) -> str:
@@ -181,7 +146,7 @@ def render_share_bar(pct: float, color: str | None = None) -> str:
     color_style = f";background:{html.escape(color, quote=True)}" if color else ""
     return (
         '<span class="share-bar" aria-hidden="true">'
-        f'<span style="width:{width:.2f}%{color_style}"></span>'
+        f'<span style="width:{format_percent(width, 2)}{color_style}"></span>'
         "</span>"
     )
 
@@ -195,28 +160,87 @@ def render_axis() -> str:
 
 
 def render_lane(pct: float, label: str, detail: str = "", color: str | None = None) -> str:
-    width = max(0.0, min(100.0, pct))
+    width = format_percent(max(0.0, min(100.0, pct)))
     background = f";background:{html.escape(color, quote=True)}" if color else ""
     return (
-        f'<div class="hlane" style="--value:{width:.1f}%">'
-        f'<div class="hbar" aria-hidden="true" style="width:{width:.1f}%{background}"></div>'
+        f'<div class="hlane" style="--value:{width}">'
+        f'<div class="hbar" aria-hidden="true" style="width:{width}{background}"></div>'
         f'<span class="htail"><span class="pct">{html.escape(label)}</span>{detail}</span></div>'
     )
 
 
+def nice_ticks(
+    maximum: float, minimum_step: float = 0, *, integer_step: bool = False
+) -> list[float]:
+    """Choose the lowest ceiling, then the fewest intervals at that ceiling."""
+    if maximum <= 0:
+        return [0.0]
+    if minimum_step == 1 and maximum <= 2:
+        return list(range(math.ceil(maximum) + 1))
+
+    # Any valid step is at least maximum / 6. Include the preceding decade
+    # to handle a logarithm rounded up at a power-of-ten boundary.
+    power = math.floor(math.log10(max(maximum / 6, minimum_step)))
+    candidates = []
+    for exponent in range(power - 1, power + 2):
+        for factor in (1, 2, 2.5, 5):
+            step = float(f"{factor}e{exponent}")
+            if step < minimum_step or (integer_step and not step.is_integer()):
+                continue
+            for count in range(3, 7):
+                ceiling = float(f"{factor * count}e{exponent}")
+                if ceiling >= maximum:
+                    candidates.append((ceiling, count, factor, exponent))
+    _, count, factor, exponent = min(candidates)
+    return [float(f"{i * factor}e{exponent}") for i in range(count + 1)]
+
+
 def weekly_scale(max_tokens: int) -> tuple[int, int]:
-    """Four intervals with integer 1/2/5 steps, including an all-zero range."""
-    import math
-
-    raw = max(1, max_tokens) / 4
-    unit = 10 ** math.floor(math.log10(raw))
-    step = next(factor * unit for factor in (1, 2, 5, 10) if factor * unit >= raw)
-    step = max(1, int(step))
-    return step, step * 4
+    if max_tokens <= 0:
+        return 1, 4
+    ticks = nice_ticks(max_tokens, 1, integer_step=True)
+    return int(ticks[1]), int(ticks[-1])
 
 
-def format_axis_tokens(value: int) -> str:
+def format_axis_tokens(value: float) -> str:
     for unit, suffix in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
         if value >= unit:
             return f"{value / unit:.10f}".rstrip("0").rstrip(".") + suffix
-    return str(value)
+    return f"{value:g}"
+
+
+def format_percent(value: float, digits: int = 1) -> str:
+    scale = 10**digits
+    return f"{math.floor(value * scale + 0.5) / scale:.{digits}f}%"
+
+
+CHART_SCALE_JS = r"""  function niceTicks(maximum, minimumStep = 0, integerStep = false) {
+    if (maximum <= 0) return [0];
+    if (minimumStep === 1 && maximum <= 2) return Array.from({length: Math.ceil(maximum) + 1}, (_, i) => i);
+    const power = Math.floor(Math.log10(Math.max(maximum / 6, minimumStep)));
+    let best = null;
+    for (let exponent = power - 1; exponent <= power + 1; exponent += 1) {
+      for (const factor of [1, 2, 2.5, 5]) {
+        const step = Number(`${factor}e${exponent}`);
+        if (step < minimumStep || (integerStep && !Number.isInteger(step))) continue;
+        for (let count = 3; count <= 6; count += 1) {
+          const ceiling = Number(`${factor * count}e${exponent}`);
+          if (ceiling >= maximum && (!best || ceiling < best.ceiling || (ceiling === best.ceiling && count < best.count))) {
+            best = {ceiling, count, factor, exponent};
+          }
+        }
+      }
+    }
+    return Array.from({length: best.count + 1}, (_, i) => Number(`${i * best.factor}e${best.exponent}`));
+  }
+  function formatAxisTokens(value) {
+    for (const [unit, suffix] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
+      if (value >= unit) return String(Number((value / unit).toFixed(10))) + suffix;
+    }
+    return String(value);
+  }
+  function formatPercent(value, digits = 1) {
+    const scale = 10 ** digits;
+    return `${(Math.floor(value * scale + 0.5) / scale).toFixed(digits)}%`;
+  }
+"""

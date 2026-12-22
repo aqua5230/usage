@@ -7,6 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage, and dispatch quota bars share one scale across tools.
+- **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
+
+### Fixed
+- **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.
+
 ## [0.35.11] - 2026-12-22
 
 ### Heads-up

@@ -528,7 +528,7 @@ def test_old_agy_snapshot_replaced_when_all_sources_present(
 
     saved = usage_snapshot.record_entries(live, entry_dates=live_dates)
     assert usage_snapshot.period_totals(saved, day, day).total_tokens == 4000
-    assert saved.get("day_versions", {}).get(day.isoformat()) == {"antigravity": 2}
+    assert saved.get("day_versions", {}).get(day.isoformat()) == {"antigravity": 3}
 
 
 def test_old_agy_snapshot_kept_when_other_agent_or_session_missing(

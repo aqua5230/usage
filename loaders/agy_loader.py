@@ -20,7 +20,8 @@ from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import unquote, urlsplit
 
 from loaders.agy_disk_cache import flush_caches, seed_caches
 from loaders.disk_cache_lifecycle import (
@@ -30,7 +31,7 @@ from loaders.disk_cache_lifecycle import (
 from loaders.disk_cache_lifecycle import (
     flush_caches_on_terminate as _flush_caches_on_terminate,
 )
-from usage_common.project_resolver import resolve_project_name
+from usage_common.project_resolver import project_from_encoded_path, resolve_project_name
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +53,9 @@ def session_dirs() -> tuple[Path, ...]:
 # permanent full SQLite/protobuf reparse on every load (LRU thrashing).
 _FILE_CACHE_MAXSIZE = 16384
 _file_cache_maxsize = 0
-_AGY_DB_CACHE_SCHEMA = 5
+_AGY_DB_CACHE_SCHEMA = 6
+# Earlier versions stored a source-code fragment, or the tool's own name, as the project.
+LEGACY_FALSE_PROJECTS = frozenset({"((?:[^", "Antigravity"})
 AGY_CACHE_PATH = Path(os.path.expanduser("~/.usage/agy_db_cache.json"))
 _disk_cache_seeded = False
 _DISK_CACHE_FLUSH_INTERVAL_S = 300.0
@@ -339,26 +342,86 @@ def _session_timestamp(connection: sqlite3.Connection, path: Path) -> datetime:
 
 
 def _session_project(connection: sqlite3.Connection) -> str:
+    return _workspace_project(connection) or _tool_call_project(connection)
+
+
+def _workspace_project(connection: sqlite3.Connection) -> str:
+    """Read the folder Antigravity records for the conversation, preferring its Git root."""
     try:
-        row = connection.execute(
-            "SELECT step_payload FROM steps "
-            'WHERE step_payload LIKE \'%"Cwd":"%\' '
-            "ORDER BY idx LIMIT 1"
-        ).fetchone()
+        row = connection.execute("SELECT data FROM trajectory_metadata_blob LIMIT 1").fetchone()
     except sqlite3.Error:
         return ""
     if row is None or not isinstance(row[0], bytes):
         return ""
-    match = re.search(rb'"Cwd":"((?:[^"\\]|\\.)*)"', row[0])
+    workspace = _message_field(row[0], 1) or b""
+    for field in (2, 1):
+        project = _project_from_cwd(_path_from_file_uri(_string_field(workspace, field) or ""))
+        if project:
+            return project
+    return ""
+
+
+def _path_from_file_uri(uri: str) -> str:
+    parts = urlsplit(uri)
+    if parts.scheme != "file":
+        return ""
+    path = unquote(uri.removeprefix("file://"))
+    if parts.netloc:
+        return "//" + path
+    # file:///C:/work carries a slash in front of the drive letter.
+    return path[1:] if PureWindowsPath(path[1:]).is_absolute() else path
+
+
+def _project_from_cwd(cwd: str) -> str:
+    """Name the project for an absolute path from any platform, or return an empty string."""
+    if "\x00" in cwd:
+        return ""
+    windows_path = PureWindowsPath(cwd)
+    if windows_path.is_absolute():
+        return resolve_project_name(cwd) if os.name == "nt" else windows_path.name or "unknown"
+    posix_path = PurePosixPath(cwd)
+    if posix_path.is_absolute():
+        project = _project_from_claude_scratchpad(cwd)
+        if project:
+            return project
+        return posix_path.name or "unknown" if os.name == "nt" else resolve_project_name(cwd)
+    return ""
+
+
+def _project_from_claude_scratchpad(cwd: str) -> str:
+    """Claude Code's temp folders carry the encoded path of the project that opened them."""
+    match = re.search(r"/claude-\d+/(-[^/]+)/", cwd)
     if match is None:
         return ""
+    encoded = match.group(1)
+    root = Path(os.sep)
+    project = project_from_encoded_path(root / encoded / "session.jsonl", root)
+    return "" if project == encoded.removeprefix("-") else project
+
+
+def _tool_call_project(connection: sqlite3.Connection) -> str:
+    """Fall back to the first tool call's Cwd, which older Antigravity versions recorded."""
     try:
-        cwd = json.loads('"' + match.group(1).decode("utf-8", "replace") + '"')
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        with closing(
+            connection.execute(
+                "SELECT step_payload FROM steps WHERE instr(step_payload, ?) > 0 ORDER BY idx",
+                (b'"Cwd":"',),
+            )
+        ) as rows:
+            for (payload,) in rows:
+                if not isinstance(payload, bytes):
+                    continue
+                for match in re.finditer(rb'"Cwd":"((?:[^"\\]|\\.)*)"', payload):
+                    try:
+                        cwd = json.loads('"' + match.group(1).decode("utf-8") + '"')
+                    except (json.JSONDecodeError, UnicodeDecodeError):
+                        continue
+                    project = _project_from_cwd(cwd)
+                    if project:
+                        return project
+    except sqlite3.Error:
         return ""
-    if not isinstance(cwd, str) or not cwd:
-        return ""
-    return resolve_project_name(cwd)
+    return ""
 
 
 def _parse_generation(

@@ -619,7 +619,7 @@ def test_generate_html_wires_cube_rows_to_report_filter_script() -> None:
     assert 'data-project-index="0"' in html
     assert (
         '<div class="rank-line"><div class="hlabel"><span class="arrow">→</span>'
-        '<span class="name">Old records (totals only)</span>'
+        '<span class="name">No project recorded</span>'
         '</div><div class="hlane"'
     ) in html
     assert "window.usageReportFilter = {cube, aggregateRows, displayName, normalizeBounds" in html
@@ -716,7 +716,7 @@ def test_generate_html_without_cube_keeps_python_rendered_filter_sections() -> N
     assert '<div class="date-filter" data-date-filter>' not in html
     assert 'id="usage-cube-data"' not in html
     assert 'id="usage-session-data"' not in html
-    assert '<span class="week">W19 (05/04–05/10)</span>' in html
+    assert '<span class="week">05/04–05/10</span>' in html
     assert "Cache read" in html
     assert "2026-05-20 09:15" in html
     assert 'class="section trend-section"' in html
@@ -899,7 +899,7 @@ def test_trend_ascii_marks_an_unfinished_final_week_without_a_delta() -> None:
 
     html = html_report._trend_ascii(daily, "en", date(2026, 8, 31))
 
-    last_row = html.split('<span class="week">W36 (08/31–08/31)</span>', 1)[1].split(
+    last_row = html.split('<span class="week">08/31–08/31</span>', 1)[1].split(
         '</div><div class="trend-summary">', 1
     )[0]
     assert "in progress" in last_row
@@ -915,9 +915,9 @@ def test_trend_ascii_adds_week_range_tokens_and_cost_tooltip() -> None:
     html = html_report._trend_ascii(daily, "en", date(2026, 9, 7))
 
     assert (
-        'class="trend-row weekly-column partial" title="W36 (09/01–09/06) · only 6 days · '
-        '2026-09-01 – 2026-09-06 · 1.2M · $3.45"' in html
-    )
+        'class="trend-row weekly-column partial" '
+        'title="2026-09-01 – 2026-09-06 · only 6 days · 1.2M · $3.45"'
+    ) in html
 
 
 def test_trend_ascii_tooltip_clamps_an_unfinished_final_week_to_the_report_range() -> None:
@@ -928,10 +928,7 @@ def test_trend_ascii_tooltip_clamps_an_unfinished_final_week_to_the_report_range
 
     html = html_report._trend_ascii(daily, "en", date(2026, 9, 9))
 
-    assert (
-        'title="W37 (09/07–09/09) · only 3 days · '
-        '2026-09-07 – 2026-09-09 · 300.0K · $3.00 · in progress"' in html
-    )
+    assert 'title="2026-09-07 – 2026-09-09 · only 3 days · 300.0K · $3.00 · in progress"' in html
 
 
 def test_trend_ascii_shows_delta_when_final_week_ends_on_sunday() -> None:
@@ -954,7 +951,7 @@ def test_trend_summary_excludes_an_unfinished_final_week() -> None:
     ]
 
     assert html_report._trend_summary(weekly, "en", date(2026, 8, 31)) == (
-        "→ Last complete week (W35) is 2.0× the preceding week."
+        "→ Usage in the week of 08/24 was 2.0 times the previous week's."
     )
 
 
@@ -1166,6 +1163,6 @@ def test_build_csv_data_recovers_tenth_project_and_appends_unattributed() -> Non
     project_rows = [row for row in rows if row["type"] == "project"]
     assert [row["name"] for row in project_rows] == [
         *[f"project-{i:02d}" for i in range(1, 11)],
-        "Old records (totals only)",
+        "No project recorded",
     ]
     assert project_rows[-1]["cost_usd"] == "—"

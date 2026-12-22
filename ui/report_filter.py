@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from .report_charts import CHART_SCALE_JS
+
 
 REPORT_FILTER_JS = r"""(() => {
   const cubeNode = document.querySelector('#usage-cube-data');
@@ -31,10 +33,7 @@ REPORT_FILTER_JS = r"""(() => {
     }
   }
 
-  const palette = [
-    '#5abfa0', '#8f86c9', '#e0885a', '#78cdb2',
-    '#aaa3d4', '#dca080', '#3f9f82', '#7168ad',
-  ];
+/* CHART_SCALE */
   const agentColors = {
     'claude-code': '#5abfa0',
     codex: '#e0885a',
@@ -223,6 +222,7 @@ REPORT_FILTER_JS = r"""(() => {
     );
     return {
       topModel,
+      byDay,
       bounds,
       rows,
       tokens: tokenTotal,
@@ -392,15 +392,15 @@ REPORT_FILTER_JS = r"""(() => {
     return value == null || value === '' || value === 'unknown';
   }
 
-  function isLegacyUnattributedProjectRow(row) {
-    return row[10] === 1 && isUnattributed(cube.projects[Number(row[3])]);
+  function isUnattributedProjectRow(row) {
+    return isUnattributed(cube.projects[Number(row[3])]);
   }
 
   function projectSummaryRows(rows) {
     const groups = {};
     rows.forEach((row) => {
       const projectIndex = Number(row[3]);
-      const unattributed = isLegacyUnattributedProjectRow(row);
+      const unattributed = isUnattributedProjectRow(row);
       const key = unattributed ? `u:${projectIndex}` : `p:${projectIndex}`;
       if (!Object.prototype.hasOwnProperty.call(groups, key)) {
         groups[key] = {
@@ -462,11 +462,11 @@ REPORT_FILTER_JS = r"""(() => {
   function appendLane(row, share, label, item = null, color = null, costKnown = true) {
     const lane = document.createElement('div');
     lane.className = 'hlane';
-    lane.setAttribute('style', `--value:${clampedShare(share).toFixed(1)}%`);
+    lane.setAttribute('style', `--value:${formatPercent(clampedShare(share))}`);
     const bar = document.createElement('div');
     bar.className = 'hbar';
     bar.setAttribute('aria-hidden', 'true');
-    bar.style.width = `${clampedShare(share).toFixed(1)}%`;
+    bar.style.width = formatPercent(clampedShare(share));
     if (color) bar.style.background = color;
     const tail = document.createElement('span');
     tail.className = 'htail';
@@ -494,7 +494,7 @@ REPORT_FILTER_JS = r"""(() => {
     appendTextSpan(head, options.nameClass || 'name', name);
     row.append(head);
     const costKnown = options.costKnown === undefined ? item.costKnown : options.costKnown;
-    appendLane(row, share, `${share.toFixed(1)}%`, item, color, costKnown);
+    appendLane(row, share, formatPercent(share), item, color, costKnown);
     return row;
   }
 
@@ -521,7 +521,7 @@ REPORT_FILTER_JS = r"""(() => {
     const byModel = aggregateRows(
       cube.rows,
       2,
-      (row) => Number(row[3]) === projectIndex && !isLegacyUnattributedProjectRow(row) && (!activeBounds || rowMatches(activeBounds)(row))
+      (row) => Number(row[3]) === projectIndex && !isUnattributedProjectRow(row) && (!activeBounds || rowMatches(activeBounds)(row))
     );
     const details = Object.entries(byModel)
       .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
@@ -586,7 +586,7 @@ REPORT_FILTER_JS = r"""(() => {
     appendToolPlan(head, metadata);
     row.append(head);
     const share = total ? item.tokens / total * 100 : 0;
-    appendLane(row, share, `${share.toFixed(1)}%`, item, null, item.costKnown);
+    appendLane(row, share, formatPercent(share), item, null, item.costKnown);
     return row;
   }
 
@@ -834,7 +834,8 @@ REPORT_FILTER_JS = r"""(() => {
       ? weekly.slice(0, -1)
       : weekly;
     if (completed.length < 2) return `→ ${shareConfig.trendCompareFirst}`;
-    const week = completed[completed.length - 1].week;
+    const last = completed[completed.length - 1];
+    const week = formatDate(isoWeekDate(last.year, last.week, 1)).slice(5).replace('-', '/');
     const label = (text) => text.replace('{week}', String(week));
     const current = completed[completed.length - 1].tokens;
     const previous = completed[completed.length - 2].tokens;
@@ -855,13 +856,10 @@ REPORT_FILTER_JS = r"""(() => {
   function rebuildTrend(summary) {
     const section = document.querySelector('.trend-section');
     if (!section) return;
-    const byDayTokens = {};
     const byDayCost = {};
     summary.rows.forEach((row) => {
       const day = cube.dates[Number(row[0])];
-      if (!day) return;
-      byDayTokens[day] = (byDayTokens[day] || 0) + rowTokens(row);
-      byDayCost[day] = (byDayCost[day] || 0) + Number(row[8]);
+      if (day) byDayCost[day] = (byDayCost[day] || 0) + Number(row[8]);
     });
     const weeklyMap = {};
     const weeklyOrder = [];
@@ -873,7 +871,7 @@ REPORT_FILTER_JS = r"""(() => {
         weeklyOrder.push(bucketKey);
       }
       const bucket = weeklyMap[bucketKey];
-      bucket.tokens += byDayTokens[key] || 0;
+      bucket.tokens += summary.byDay[key] || 0;
       bucket.cost += byDayCost[key] || 0;
     });
     const weekly = weeklyOrder.map((key) => weeklyMap[key]);
@@ -894,10 +892,8 @@ REPORT_FILTER_JS = r"""(() => {
     let peak = complete.reduce((best, index) => best < 0 || weekly[index].tokens > weekly[best].tokens ? index : best, -1);
     let latest = complete.length ? complete[complete.length - 1] : -1;
     if (peak >= 0 && !weekly[peak].tokens) peak = latest = -1;
-    const raw = Math.max(1, maxTokens) / 4;
-    const unit = 10 ** Math.floor(Math.log10(raw));
-    const step = Math.max(1, [1, 2, 5, 10].find((factor) => factor * unit >= raw) * unit);
-    const ceiling = step * 4;
+    const ticks = maxTokens > 0 ? niceTicks(maxTokens, 1, true) : [0, 1, 2, 3, 4];
+    const ceiling = ticks[ticks.length - 1];
     const tickIndices = new Set(Array.from({length: 8}, (_, i) => Math.round(i * (weekly.length - 1) / 7)));
     const wrap = document.createElement('div');
     wrap.className = 'trend';
@@ -906,13 +902,13 @@ REPORT_FILTER_JS = r"""(() => {
     const grid = document.createElement('div');
     grid.className = 'weekly-ygrid';
     grid.setAttribute('aria-hidden', 'true');
-    for (let i = 0; i <= 4; i += 1) {
+    ticks.forEach((tick, i) => {
       const line = document.createElement('div');
       line.className = `weekly-grid${i === 0 ? ' zero' : ''}`;
-      line.style.bottom = `${i * 25}%`;
-      appendTextSpan(line, '', formatAxisTokens(step * i));
+      line.style.bottom = formatPercent(i / (ticks.length - 1) * 100, 2);
+      appendTextSpan(line, '', formatAxisTokens(tick));
       grid.append(line);
-    }
+    });
     const columns = document.createElement('div');
     columns.className = 'weekly-columns';
     columns.setAttribute('style', `--weeks:${weekly.length}`);
@@ -931,11 +927,11 @@ REPORT_FILTER_JS = r"""(() => {
       const weekEnd = dateTo && isoEnd > dateTo ? dateTo : isoEnd;
       const row = document.createElement('div');
       row.className = `trend-row weekly-column${!complete.includes(idx) ? ' partial' : idx === peak ? ' peak' : ''}`;
-      row.style.height = `${(week.tokens / ceiling * 100).toFixed(2)}%`;
+      row.style.height = formatPercent(week.tokens / ceiling * 100, 2);
       row.tabIndex = 0;
       const days = Math.round((weekEnd - weekStart) / 86400000) + 1;
       const partial = idx === 0 && days < 7 ? ` · ${shareConfig.trendPartialWeek.replace('{days}', String(days))}` : '';
-      appendTextSpan(row, 'week', `W${week.week} (${formatDate(weekStart).slice(5).replace('-', '/')}–${formatDate(weekEnd).slice(5).replace('-', '/')})${partial}`);
+      appendTextSpan(row, 'week', `${formatDate(weekStart).slice(5).replace('-', '/')}–${formatDate(weekEnd).slice(5).replace('-', '/')}${partial}`);
       const tokensNode = document.createElement('em');
       tokensNode.textContent = formatTokens(week.tokens);
       row.append(tokensNode);
@@ -951,8 +947,7 @@ REPORT_FILTER_JS = r"""(() => {
         delta.className = 'delta flat';
       }
       row.append(delta);
-      const label = row.querySelector('.week').textContent;
-      row.setAttribute('title', `${label} · ${formatDate(weekStart)} – ${formatDate(weekEnd)} · ${formatTokens(week.tokens)} · ${formatCost(week.cost, true)}${delta.textContent ? ` · ${delta.textContent}` : ''}`);
+      row.setAttribute('title', `${formatDate(weekStart)} – ${formatDate(weekEnd)}${partial} · ${formatTokens(week.tokens)} · ${formatCost(week.cost, true)}${delta.textContent ? ` · ${delta.textContent}` : ''}`);
       if (idx === peak || idx === latest) {
         const number = document.createElement('strong');
         number.textContent = formatTokens(week.tokens);
@@ -964,6 +959,11 @@ REPORT_FILTER_JS = r"""(() => {
     const heading = document.createElement('p');
     heading.className = 'cache-heading weekly-heading';
     heading.textContent = shareConfig.weekly_chart_title;
+    if (complete.length >= 2 && peak >= 0) {
+      const week = weekly[peak];
+      const monday = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
+      heading.textContent = String(shareConfig.title_trend_peak_week || heading.textContent || '').replace('{date}', monday);
+    }
     wrap.append(heading, chart);
     const note = document.createElement('div');
     note.className = 'weekly-note';
@@ -1010,10 +1010,10 @@ REPORT_FILTER_JS = r"""(() => {
     const lists = section.querySelectorAll('.rank-list');
     if (lists.length < 2) return;
     const parts = [
-      {key: 'input', name: shareConfig.compositionInput, tokens: input, color: palette[0]},
-      {key: 'output', name: shareConfig.compositionOutput, tokens: output, color: palette[1]},
-      {key: 'cache_write', name: shareConfig.compositionCacheWrite, tokens: cacheWrite, color: palette[2]},
-      {key: 'cache_read', name: shareConfig.compositionCacheRead, tokens: cacheRead, color: palette[3]},
+      {key: 'input', name: shareConfig.compositionInput, tokens: input},
+      {key: 'output', name: shareConfig.compositionOutput, tokens: output},
+      {key: 'cache_write', name: shareConfig.compositionCacheWrite, tokens: cacheWrite},
+      {key: 'cache_read', name: shareConfig.compositionCacheRead, tokens: cacheRead},
     ]
       .filter((part) => part.tokens > 0)
       .sort((left, right) => right.tokens - left.tokens);
@@ -1030,7 +1030,7 @@ REPORT_FILTER_JS = r"""(() => {
       const label = document.createElement('span');
       appendTextSpan(label, 'name', part.name);
       appendTextSpan(label, '', ' ');
-      appendTextSpan(label, 'pct', `${share.toFixed(1)}%`);
+      appendTextSpan(label, 'pct', formatPercent(share));
       appendTextSpan(label, '', '（');
       appendTextSpan(label, 'tokens', formatTokens(part.tokens));
       appendTextSpan(label, '', '）');
@@ -1039,7 +1039,7 @@ REPORT_FILTER_JS = r"""(() => {
         const segment = document.createElement('div');
         segment.className = `stack-segment stack-${index}`;
         segment.style.flex = String(part.tokens);
-        if (index === 0) segment.textContent = `${share.toFixed(1)}%`;
+        if (index === 0) segment.textContent = formatPercent(share);
         stack.append(segment);
       }
       lists[0].append(row);
@@ -1076,7 +1076,7 @@ REPORT_FILTER_JS = r"""(() => {
       head.className = 'hlabel';
       appendTextSpan(head, 'name', displayName(agent.name));
       row.append(head);
-      appendLane(row, item.rate || 0, item.rate === null ? '—' : `${item.rate.toFixed(1)}%`);
+      appendLane(row, item.rate || 0, item.rate === null ? '—' : formatPercent(item.rate));
       lists[1].append(row);
     });
   }
@@ -1171,7 +1171,7 @@ REPORT_FILTER_JS = r"""(() => {
       const name = maskProjects ? `Project ${index + 1}` : displayName(project.name);
       const share = total ? project.tokens / total * 100 : 0;
       lines.push([
-        'project', csvField(name), share.toFixed(1),
+        'project', csvField(name), formatPercent(share).slice(0, -1),
         String(Math.round(project.tokens)), csvCost(project.cost, project.costKnown),
       ].join(','));
     });
@@ -1184,7 +1184,7 @@ REPORT_FILTER_JS = r"""(() => {
         : (shareConfig.unattributedProjects || displayName(unattributed[0].name));
       const share = total ? tokens / total * 100 : 0;
       lines.push([
-        'project', csvField(name), share.toFixed(1),
+        'project', csvField(name), formatPercent(share).slice(0, -1),
         String(Math.round(tokens)), csvCost(cost, costKnown),
       ].join(','));
     }
@@ -1197,19 +1197,12 @@ REPORT_FILTER_JS = r"""(() => {
       const name = displayName(model ? model.name : '');
       const share = total ? item.tokens / total * 100 : 0;
       lines.push([
-        'model', csvField(name), share.toFixed(1),
+        'model', csvField(name), formatPercent(share).slice(0, -1),
         String(Math.round(item.tokens)),
         csvCost(item.cost, Boolean(model && model.cost_known)),
       ].join(','));
     });
     return `${lines.join('\r\n')}\r\n`;
-  }
-
-  function formatAxisTokens(value) {
-    for (const [unit, suffix] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
-      if (value >= unit) return String(Number((value / unit).toFixed(10))) + suffix;
-    }
-    return String(value);
   }
 
   function updateSectionHeadings(summary) {
@@ -1231,26 +1224,15 @@ REPORT_FILTER_JS = r"""(() => {
     if (projects.length >= 3) titles.projects = text('title_projects_top3', {
       pct: pct(projects.slice(0, 3).reduce((sum, p) => sum + p.tokens, 0), summary.tokens),
     });
-    const weekly = {};
-    eachDate(summary.bounds.from, summary.bounds.to, (day) => {
-      const iso = isoWeek(day);
-      const start = formatDate(isoWeekDate(iso.year, iso.week, 1));
-      const end = formatDate(isoWeekDate(iso.year, iso.week, 7));
-      if (start >= summary.bounds.from && end <= summary.bounds.to) weekly[start] = 0;
-    });
-    summary.rows.forEach((row) => {
-      const iso = isoWeek(parseDate(cube.dates[Number(row[0])]));
-      const start = formatDate(isoWeekDate(iso.year, iso.week, 1));
-      if (Object.prototype.hasOwnProperty.call(weekly, start)) weekly[start] += rowTokens(row);
-    });
-    const complete = Object.entries(weekly).sort((a, b) => b[1] - a[1]);
-    if (complete.length >= 2 && complete[0][1] > 0) titles.trend = text('title_trend_peak_week', {date: complete[0][0].slice(5).replace('-', '/')});
+    if (summary.totalDays >= 2 && summary.peakTokens > 0) {
+      titles.trend = text('title_trend_peak_day', {date: summary.peakDate.slice(5).replace('-', '/')});
+    }
     const parts = [0, 0, 0, 0];
     summary.rows.forEach((row) => { if (!row[10]) parts.forEach((_, i) => { parts[i] += Number(row[i + 4]); }); });
     const total = parts.reduce((sum, value) => sum + value, 0);
     if (total > 0) {
       const index = parts.indexOf(Math.max(...parts));
-      titles.composition = text('title_composition_top', {
+      titles.composition = text(index === 3 ? 'title_composition_reread' : 'title_composition_top', {
         pct: pct(parts[index], total), kind: [shareConfig.compositionInput, shareConfig.compositionOutput, shareConfig.compositionCacheWrite, shareConfig.compositionCacheRead][index],
       });
     }
@@ -1350,4 +1332,4 @@ REPORT_FILTER_JS = r"""(() => {
       : 'all');
   }
 })();
-"""
+""".replace("/* CHART_SCALE */", CHART_SCALE_JS)

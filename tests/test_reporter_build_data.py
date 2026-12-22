@@ -1655,11 +1655,11 @@ def test_read_year_ledger_accepts_days_without_agent_versions_and_persists_new_d
     )
     assert year_data["wrapped"]["total_tokens"] == 6700
     assert reporter._YEAR_LEDGER_SCHEMA == 1
-    assert reporter._YEAR_CACHE_SCHEMA == 12
+    assert reporter._YEAR_CACHE_SCHEMA == 13
 
     persisted = json.loads(reporter.YEAR_LEDGER_PATH.read_text(encoding="utf-8"))
     assert "agent_versions" not in persisted["days"]["2026-11-01"]
-    assert persisted["days"]["2026-11-02"]["agent_versions"] == {"antigravity": 2}
+    assert persisted["days"]["2026-11-02"]["agent_versions"] == {"antigravity": 3}
     assert "agent_versions" not in reporter._read_year_ledger()["days"]["2026-11-01"]
 
 

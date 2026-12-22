@@ -318,13 +318,12 @@ h1{
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
 .persona-card+.persona-card{margin-top:16px}
 .persona-card h3{margin:0 0 14px;color:var(--text);font-size:.95rem;font-weight:700}
-.persona-caption{margin:0 0 16px;color:var(--text-soft);font-size:.88rem;line-height:1.5}
-.persona-peak{margin-top:10px;text-align:right;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
 /* .share-bar 是 position:absolute，這一格沒有定位錨點的話，五條長條會全部
    跑到頁面左上角疊成一塊。 */
 .tokens-cell{position:relative}
 td.tokens-cell .share-bar{top:4px;bottom:4px;left:6px;height:calc(100% - 8px);max-width:none;width:calc(100% - 12px);border-radius:4px}
 td.tokens-cell .share-bar span{height:100%;opacity:.12;border-radius:4px}
+.persona-peak{margin-top:10px;text-align:right;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
 .persona-hours{display:grid;grid-template-columns:repeat(24,minmax(8px,1fr));gap:4px;align-items:end;height:176px;padding-top:8px}
 .persona-hour{display:grid;grid-template-rows:1fr auto;gap:7px;align-items:end;min-width:0;height:100%}
 .persona-hour span{display:block;width:100%;min-height:1.5px;border-radius:4px 4px 1px 1px;background:var(--cost);opacity:.35}
@@ -522,6 +521,9 @@ td:first-child{color:var(--muted)}
 .ledger-quota{margin:20px 0 8px;color:var(--text);font-size:.98rem;font-weight:700}
 .rank-list.ledger-list>.rank-line{grid-template-columns:minmax(0,1fr) auto}
 .rank-list.ledger-list>.rank-line:first-child{margin-top:0}
+.ledger-list .rank-line>.trend-bar{z-index:0}
+.ledger-list .rank-line>.name{position:relative;min-width:0;overflow-wrap:anywhere;color:var(--text)}
+.ledger-list .rank-line>.pct{white-space:nowrap;color:var(--text)}
 .ledger-meta{color:var(--muted)}
 @media (min-width:641px){
   header>div:first-child{grid-column:1/-1;grid-row:1}
@@ -679,20 +681,25 @@ REPORT_CSS += """
 .haxis{height:26px;position:relative;margin-left:calc(var(--label) + var(--hgap));margin-right:var(--reserve);color:var(--muted);font-size:.62rem}
 .haxis span{position:absolute;bottom:0;transform:translateX(-50%)}
 .haxis span:first-child{transform:none}.haxis span:last-child{transform:translateX(-100%)}
-.composition-stack{display:flex;width:100%;height:36px;border-radius:6px;overflow:hidden;margin:24px 0 16px}
-.stack-segment{min-width:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:.85rem;font-weight:700;color:#fff}
-.stack-0{background:var(--chart-accent)}.stack-1{background:var(--chart-purple)}.stack-2{background:var(--chart-orange)}.stack-3{background:var(--chart-neutral)}
+.composition-section{--stack-dark:color-mix(in srgb,var(--text) 12%,#606060);--stack-light:color-mix(in srgb,var(--text) 8%,#ededed)}
+.composition-stack{display:flex;width:100%;height:36px;border-radius:6px;overflow:hidden;margin:24px 0 16px;print-color-adjust:exact}
+.stack-segment{min-width:0;display:flex;align-items:center;justify-content:center;white-space:nowrap;font-size:.85rem;font-weight:700}
+.stack-0{background:var(--stack-dark);color:#fff}
+.stack-1{background:color-mix(in srgb,var(--stack-dark) 78%,var(--stack-light));color:#fff}
+.stack-2{background:color-mix(in srgb,var(--stack-dark) 35%,var(--stack-light));color:#161616}
+.stack-3{background:var(--stack-light);color:#161616}
 .rank-list.composition-legend{display:flex;flex-wrap:wrap;gap:10px 20px;margin-bottom:16px}
 .composition-item{display:inline-flex;align-items:center;gap:6px;color:var(--text-soft);font-size:.74rem;white-space:nowrap}
-.composition-item i{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.composition-item i{width:8px;height:8px;border-radius:50%;flex-shrink:0;print-color-adjust:exact}
 .composition-item .name,.composition-item .tokens,.composition-item .pct{font:inherit;color:inherit;white-space:normal}
 .cache-heading{margin:32px 0 6px;font-weight:600;font-size:.85rem}
 .cache-chart{margin-top:14px}
+.ledger-list .trend-bar{print-color-adjust:exact}
 .report-subtitle{font-size:14px;color:var(--text-soft);margin:8px 0 20px}
 .report-source,.report-pricing{font-size:12px;color:var(--muted);margin:20px 0 0}
 .report-pricing{margin-top:4px}
 .trend-section .trend{margin-top:32px}
-.weekly-heading{margin:0 0 6px}
+.daily-heading,.weekly-heading{margin:0 0 6px}
 .weekly-chart{position:relative;height:280px;margin:38px 0 0;padding:0 0 30px 50px;min-width:0}
 .weekly-ygrid{position:absolute;left:50px;right:0;top:0;bottom:30px;pointer-events:none}
 .weekly-grid{position:absolute;left:0;right:0;border-top:1px solid var(--chart-grid)}

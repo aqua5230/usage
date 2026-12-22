@@ -28,14 +28,16 @@ from typing import NotRequired, TypeGuard, TypedDict
 
 from adapters import agy
 from adapters.types import UsageEntry
-from loaders import cache_quarantine
+from loaders import agy_loader, cache_quarantine
 from usage_common.pricing import calculate_cost
 
 logger = logging.getLogger(__name__)
 
 SNAPSHOT_PATH = Path(os.path.expanduser("~/.usage/usage_snapshot.json"))
 SNAPSHOT_SCHEMA = 1
-AGENT_VERSIONS: dict[str, int] = {"antigravity": 2}
+AGENT_VERSIONS: dict[str, int] = {"antigravity": 3}
+# Version 3 repairs project attribution. Only version 2 changed token totals.
+TOKEN_COUNT_VERSIONS: dict[str, int] = {"antigravity": 2}
 _snapshot_lock = threading.Lock()
 
 _RowKey = tuple[str, str, str, str, str]
@@ -96,11 +98,11 @@ def read_snapshot() -> UsageSnapshot:
 
 
 def current_day_agent_tokens(snapshot: UsageSnapshot) -> dict[str, dict[str, int]]:
-    """Return per-agent totals for snapshot days with current parser versions."""
+    """Return per-agent totals for snapshot days with current token counting."""
     current_days = {
         day
         for day, versions in snapshot.get("day_versions", {}).items()
-        if all(versions.get(agent, 0) >= version for agent, version in AGENT_VERSIONS.items())
+        if all(versions.get(agent, 0) >= version for agent, version in TOKEN_COUNT_VERSIONS.items())
     }
     totals: dict[str, dict[str, int]] = {}
     for row in snapshot["rows"]:
@@ -195,8 +197,8 @@ def should_replace_day(
         return False
     upgraded_agents = [
         agent
-        for agent, version in target_versions.items()
-        if stored_versions.get(agent, 0) < version
+        for agent, version in TOKEN_COUNT_VERSIONS.items()
+        if stored_versions.get(agent, 0) < version <= target_versions.get(agent, 0)
     ]
     return any(
         current_agents.get(agent, 0) > 0
@@ -431,6 +433,12 @@ def _replay_model(row: SnapshotRow) -> str:
     return row["model"]
 
 
+def _replay_project(row: SnapshotRow) -> str:
+    if row["agent_id"] == "antigravity" and row["project"] in agy_loader.LEGACY_FALSE_PROJECTS:
+        return "unknown"
+    return row["project"]
+
+
 def _zero_entry(row: SnapshotRow, timestamp: datetime, suffix: str) -> UsageEntry:
     message_id, request_id = _synthetic_ids(row, suffix)
     return UsageEntry(
@@ -444,7 +452,7 @@ def _zero_entry(row: SnapshotRow, timestamp: datetime, suffix: str) -> UsageEntr
         cache_creation_tokens=0,
         cache_read_tokens=0,
         cost_usd=0.0,
-        project=row["project"],
+        project=_replay_project(row),
         agent_id=row["agent_id"],
         message_count=0,
     )
@@ -485,7 +493,7 @@ def _replay_row(row: SnapshotRow, header: SessionHeader | None) -> list[UsageEnt
             # Live agy entries carry no cost and are priced on read; replay them the same
             # way so rows stored while their model was unpriced are not frozen at 0.
             cost_usd=None if row["agent_id"] == "antigravity" else row["cost"],
-            project=row["project"],
+            project=_replay_project(row),
             agent_id=row["agent_id"],
             message_count=row["message_count"],
         )
@@ -663,12 +671,20 @@ def _read_snapshot() -> UsageSnapshot:
                 seen[_row_key(row)] = row
         rows = list(seen.values())
     sessions: dict[str, SessionHeader] = {}
+    false_project_sessions = {
+        row["session_id"] for row in rows if _replay_project(row) != row["project"]
+    }
     if isinstance(raw_sessions, dict):
         for session_id, raw_header in raw_sessions.items():
             if not isinstance(session_id, str):
                 continue
             header = _header_from_json(raw_header)
             if header is not None:
+                if (
+                    session_id in false_project_sessions
+                    and header.get("project") in agy_loader.LEGACY_FALSE_PROJECTS
+                ):
+                    header.pop("project")
                 sessions[session_id] = header
     raw_day_versions = payload.get("day_versions")
     day_versions: dict[str, dict[str, int]] = {}

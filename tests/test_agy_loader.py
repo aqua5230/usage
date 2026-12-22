@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -472,12 +474,67 @@ def test_load_entries_falls_back_to_empty_project_when_steps_table_missing(
     assert entries[0].timestamp == now
 
 
+_CWD_SOURCE = rb"""match = re.search(rb'"Cwd":"((?:[^"\\]|\\.)*)"', row[0])"""
+
+
+@pytest.mark.parametrize(
+    ("payloads", "expected"),
+    [
+        ([_CWD_SOURCE, b'{"Cwd":"/home/me/real-project"}'], "real-project"),
+        ([_CWD_SOURCE + b' {"Cwd":"/home/me/real-project"}'], "real-project"),
+        ([_CWD_SOURCE], ""),
+        ([b'{"Cwd":"C:relative-project"}', b'{"Cwd":"C:/Users/me/win-project"}'], "win-project"),
+        ([rb'{"Cwd":"C:\\Users\\me\\win-project"}'], "win-project"),
+        ([rb'{"Cwd":"\\\\server\\share\\unc-project"}'], "unc-project"),
+    ],
+)
+def test_load_entries_skips_source_code_cwd_and_accepts_absolute_paths(
+    sessions_dir: Path, payloads: list[bytes], expected: str
+) -> None:
+    now = datetime.now(UTC)
+    _write_database(
+        sessions_dir / "absolute.db",
+        [_generation_blob(timestamp=now, dedup_key="absolute")],
+        now,
+        steps_payloads=payloads,
+    )
+    assert [entry.project for entry in agy_loader.load_entries()] == [expected]
+
+
+def test_project_parser_upgrade_rebuilds_disk_cache(
+    monkeypatch: pytest.MonkeyPatch, sessions_dir: Path
+) -> None:
+    now = datetime.now(UTC)
+    _write_database(
+        sessions_dir / "cached.db",
+        [_generation_blob(timestamp=now, dedup_key="cached-project")],
+        now,
+        steps_payloads=[b'{"Cwd":"/home/me/real-project"}'],
+    )
+    with monkeypatch.context() as old:
+        old.setattr(agy_loader, "_AGY_DB_CACHE_SCHEMA", 5)
+        old.setattr(agy_loader, "_session_project", lambda _connection: "Antigravity")
+        entries = agy_loader.load_entries()
+        assert [entry.project for entry in entries] == ["Antigravity"]
+        assert (
+            json.loads(agy_loader.AGY_CACHE_PATH.read_text(encoding="utf-8"))["schema_version"] == 5
+        )
+
+    agy_loader._file_cache.clear()
+    monkeypatch.setattr(agy_loader, "_disk_cache_seeded", False)
+    rebuilt = agy_loader.load_entries()
+    assert [entry.project for entry in rebuilt] == ["real-project"]
+    assert [entry.total_tokens for entry in rebuilt] == [entry.total_tokens for entry in entries]
+
+
 def test_load_entries_takes_first_cwd_and_handles_escapes(
     monkeypatch: pytest.MonkeyPatch, sessions_dir: Path
 ) -> None:
     now = datetime.now(UTC)
-    payload1 = b'{"CommandLine":"ls","Cwd":"/path/to/first\\/project"}'
-    payload2 = b'{"CommandLine":"git status","Cwd":"/path/to/second"}'
+    # Only a native absolute path goes through the resolver, so Windows needs a drive letter.
+    drive = "C:" if os.name == "nt" else ""
+    payload1 = f'{{"CommandLine":"ls","Cwd":"{drive}/path/to/first\\/project"}}'.encode()
+    payload2 = f'{{"CommandLine":"git status","Cwd":"{drive}/path/to/second"}}'.encode()
     _write_database(
         sessions_dir / "multi.db",
         [_generation_blob(timestamp=now, dedup_key="multi")],
@@ -494,7 +551,7 @@ def test_load_entries_takes_first_cwd_and_handles_escapes(
     entries = agy_loader.load_entries()
     assert len(entries) == 1
     assert entries[0].project == "first/project"
-    assert resolved == ["/path/to/first/project"]
+    assert resolved == [f"{drive}/path/to/first/project"]
 
 
 def test_load_entries_does_not_thrash_when_file_count_exceeds_floor(
@@ -577,3 +634,49 @@ def test_disk_cache_seeding_preserves_entries_above_floor(
     assert len(entries) == 120
     assert parse_db.call_count == 0
     assert len(agy_loader._file_cache) == 120
+
+
+def _workspace_connection(folder: str, git_root: str = "") -> sqlite3.Connection:
+    workspace = _message_field(1, folder.encode())
+    if git_root:
+        workspace += _message_field(2, git_root.encode())
+    connection = sqlite3.connect(":memory:")
+    connection.execute("CREATE TABLE trajectory_metadata_blob (data BLOB)")
+    connection.execute("CREATE TABLE steps (idx INTEGER, step_payload BLOB)")
+    connection.execute(
+        "INSERT INTO trajectory_metadata_blob VALUES (?)", (_message_field(1, workspace),)
+    )
+    connection.execute("INSERT INTO steps VALUES (0, ?)", (b'{"Cwd":"/home/me/old-cwd"}',))
+    return connection
+
+
+@pytest.mark.parametrize(
+    ("folder", "git_root", "expected"),
+    [
+        ("file:///home/me/repo/docs", "file:///home/me/repo", "repo"),
+        ("file:///home/me/%E8%BC%B8%E5%87%BA", "", "輸出"),
+        ("file:///C:/Users/me/win-project", "", "win-project"),
+        ("file:///c%3A/Users/me/win-project", "", "win-project"),
+        ("file://server/share/unc-project", "", "unc-project"),
+        ("vscode-remote://host/work", "", "old-cwd"),
+        ("", "", "old-cwd"),
+    ],
+)
+def test_project_comes_from_the_recorded_workspace(
+    folder: str, git_root: str, expected: str
+) -> None:
+    with closing(_workspace_connection(folder, git_root)) as connection:
+        assert agy_loader._session_project(connection) == expected
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Claude Code's POSIX temp folder layout")
+def test_claude_scratchpad_workspace_belongs_to_the_project_that_opened_it(tmp_path: Path) -> None:
+    project = tmp_path.resolve() / "my-project"
+    project.mkdir()
+    encoded = re.sub(r"[^A-Za-z0-9]", "-", str(project))
+    uri = f"file:///private/tmp/claude-501/{encoded}/session/scratchpad/work"
+    with closing(_workspace_connection(uri)) as connection:
+        assert agy_loader._session_project(connection) == "my-project"
+    missing = "file:///private/tmp/claude-501/-no-such-folder/session/scratchpad/work"
+    with closing(_workspace_connection(missing)) as connection:
+        assert agy_loader._session_project(connection) == "work"

@@ -16,7 +16,7 @@ from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from tests.test_report_headings import Texts
 from ui import html_report
-from ui.report_charts import weekly_scale
+from ui.report_charts import CHART_SCALE_JS, format_axis_tokens, nice_ticks, weekly_scale
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 
@@ -268,8 +268,8 @@ def test_weekly_highlight_and_latest_complete_labels() -> None:
         True,
         False,
     ]
-    assert columns[1]["attrs"]["style"] == "height:70.00%"
-    assert len(chart.nodes("weekly-grid")) == 5
+    assert columns[1]["attrs"]["style"] == "height:93.33%"
+    assert len(chart.nodes("weekly-grid")) == 4
 
 
 def test_weekly_incomplete_weeks_do_not_win_highlight() -> None:
@@ -280,24 +280,66 @@ def test_weekly_incomplete_weeks_do_not_win_highlight() -> None:
     assert "partial" in columns[0]["class"]
     assert "partial" in columns[-1]["class"]
     assert len(chart.nodes("peak")) == 1
-    assert "W32" in chart.nodes("peak")[0]["attrs"]["title"]
+    assert chart.nodes("peak")[0]["attrs"]["title"] == "2026-08-03 – 2026-08-09 · 1.4K · $7.00"
     assert "不完整週" in html_report._trend_ascii(daily, "zh-TW", date(2026, 8, 19))
 
 
 def test_weekly_tooltips_keep_ranges_tokens_cost_and_status() -> None:
     chart = ChartTree(html_report._trend_ascii(chart_daily(), "en", date(2026, 8, 19)))
     titles = [node["attrs"]["title"] for node in chart.nodes("weekly-column")]
-    assert titles[0] == "W31 (08/01–08/02) · only 2 days · 2026-08-01 – 2026-08-02 · 200 · $2.00"
-    assert titles[2] == "W33 (08/10–08/16) · 2026-08-10 – 2026-08-16 · 700 · $7.00 · ↘ -50%"
-    assert titles[-1] == "W34 (08/17–08/19) · 2026-08-17 – 2026-08-19 · 300 · $3.00 · in progress"
+    assert titles[0] == "2026-08-01 – 2026-08-02 · only 2 days · 200 · $2.00"
+    assert titles[2] == "2026-08-10 – 2026-08-16 · 700 · $7.00 · ↘ -50%"
+    assert titles[-1] == "2026-08-17 – 2026-08-19 · 300 · $3.00 · in progress"
 
 
-@pytest.mark.parametrize("maximum", [0, 1, 999, 1_200_000, 3_680_000_000])
-def test_weekly_axis_has_four_readable_integer_intervals(maximum: int) -> None:
+@pytest.mark.parametrize(
+    ("maximum", "expected"),
+    [
+        (0, (1, 4)),
+        (1, (1, 1)),
+        (2, (1, 2)),
+        (999, (250, 1000)),
+        (1_200_000, (200_000, 1_200_000)),
+        (513_700_000, (200_000_000, 600_000_000)),
+        (2_040_000_000, (500_000_000, 2_500_000_000)),
+        (3_680_000_000, (1_000_000_000, 4_000_000_000)),
+    ],
+)
+def test_weekly_axis_uses_smallest_ceiling_and_fewest_intervals(
+    maximum: int, expected: tuple[int, int]
+) -> None:
     step, ceiling = weekly_scale(maximum)
     assert isinstance(step, int)
-    assert ceiling == step * 4 >= maximum
-    assert str(step).rstrip("0") in {"1", "2", "5"}
+    assert (step, ceiling) == expected
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_chart_ticks_match_javascript_at_boundaries_and_for_large_values() -> None:
+    cases: list[tuple[float, float, bool]] = [
+        (value, minimum, integer)
+        for value in (0, 1, 2, 3, 7, 10, 513_700_000, 2_040_000_000)
+        for minimum, integer in ((0, False), (1, False), (1, True))
+    ]
+    cases += [(0.000001, 0, False), (0.3, 0, False), (0.0000025, 0, False)]
+    expected = [
+        nice_ticks(value, minimum, integer_step=integer) for value, minimum, integer in cases
+    ]
+    billion_labels = [format_axis_tokens(value) for value in nice_ticks(2_040_000_000, 1)]
+    js = (
+        CHART_SCALE_JS
+        + f"""
+const assert = require('node:assert/strict');
+const cases = {json.dumps(cases)};
+const axes = cases.map(([max, min, integer]) => niceTicks(max, min, integer));
+assert.deepEqual(axes, {json.dumps(expected)});
+const axis = niceTicks(2040000000, 1, true).map(formatAxisTokens);
+assert.deepEqual(axis, {json.dumps(billion_labels)});
+assert.equal(axis.at(-1), '2.5B');
+assert.equal(new Set(axis).size, axis.length);
+"""
+    )
+    result = subprocess.run([NODE or "node", "-e", js], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -391,9 +433,10 @@ assert.equal(env.tools.querySelector('.hbar').style.background, 'var(--chart-acc
 assert.equal(env.trendSection.querySelector('.peak').querySelector('strong').textContent, '1.4K');
 const columns = env.trendSection.querySelectorAll('.weekly-column');
 assert.equal(columns.filter((node) => node.classList.contains('partial')).length, 2);
-assert.equal(columns.at(-1).getAttribute('title').endsWith('in progress'), true);
+assert.equal(columns.at(-1).getAttribute('title'),
+  '2026-08-17 – 2026-08-19 · 300 · $3.00 · in progress');
 const grid = env.trendSection.querySelectorAll('.weekly-grid');
-assert.deepEqual(grid.map((node) => node.textContent), ['0', '500', '1K', '1.5K', '2K']);
+assert.deepEqual(grid.map((node) => node.textContent), ['0', '500', '1K', '1.5K']);
 cube.rows = [[2, 0, 0, 0, 3680000000, 0, 0, 0, 1, 1]];
 const billionEnv = run(makeEnvironment(cube));
 window.usageReportFilter.applyBounds({from: cube.dates[0], to: cube.dates.at(-1)});
@@ -408,9 +451,7 @@ assert.deepEqual(billionEnv.trendSection.querySelectorAll('.weekly-grid')
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
 @pytest.mark.parametrize("lang", ["zh-TW", "en"])
-def test_live_unknown_project_uses_unknown_label_while_ledger_unknown_stays_legacy(
-    tmp_path: Path, lang: str
-) -> None:
+def test_all_usage_without_a_project_shares_one_unranked_row(tmp_path: Path, lang: str) -> None:
     import csv as csv_module
     import io
 
@@ -458,16 +499,15 @@ def test_live_unknown_project_uses_unknown_label_while_ledger_unknown_stays_lega
     }
     rendered = html_report._render_project_section(data, lang)
     names = Texts(rendered, "name").values
-    unknown_label = html_report._t(lang, "unknown")
-    legacy_label = html_report._t(lang, "unattributed_projects")
-    assert names == ["alpha", unknown_label, legacy_label]
+    unattributed_label = html_report._t(lang, "unattributed_projects")
+    assert names == ["alpha", unattributed_label]
 
     csv_rows = [
         row
         for row in csv_module.DictReader(io.StringIO(html_report._build_csv_data(data, lang)))
         if row["type"] == "project"
     ]
-    assert [row["name"] for row in csv_rows] == ["alpha", unknown_label, legacy_label]
+    assert [row["name"] for row in csv_rows] == ["alpha", unattributed_label]
 
     config = json.loads(html_report._share_config_json(lang, interactive=True))
     prefix = NODE_HARNESS.split("const cube = {", 1)[0]
@@ -481,14 +521,14 @@ def test_live_unknown_project_uses_unknown_label_while_ledger_unknown_stays_lega
     script += (
         "assert.deepEqual("
         "env.projectList.children.map((r) => r.querySelector('.name').textContent), "
-        + json.dumps(["alpha", unknown_label])
+        + json.dumps(["alpha", unattributed_label])
         + ");\n"
     )
     script += "window.usageReportFilter.applyBounds({from: '2026-08-01', to: '2026-11-16'});\n"
     script += (
         "assert.deepEqual("
         "env.projectList.children.map((r) => r.querySelector('.name').textContent), "
-        + json.dumps(["alpha", unknown_label, legacy_label])
+        + json.dumps(["alpha", unattributed_label])
         + ");\n"
     )
     path = tmp_path / "live-unknown.cjs"
@@ -497,7 +537,7 @@ def test_live_unknown_project_uses_unknown_label_while_ledger_unknown_stays_lega
     assert result.returncode == 0, result.stderr
 
 
-def test_recovered_live_unknown_stays_out_of_ledger_totals() -> None:
+def test_recovered_usage_without_a_project_joins_the_unattributed_total() -> None:
     from ui.report_charts import project_chart_rows
 
     named = [f"p{i:02d}" for i in range(1, 11)]
@@ -524,8 +564,8 @@ def test_recovered_live_unknown_stays_out_of_ledger_totals() -> None:
             ],
         },
     }
-    legacy = [row for row in project_chart_rows(data) if row.get("is_unattributed")]
-    assert [row["tokens"] for row in legacy] == [300]
+    unattributed = [row for row in project_chart_rows(data) if row.get("is_unattributed")]
+    assert [row["tokens"] for row in unattributed] == [500]
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
