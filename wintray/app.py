@@ -30,12 +30,13 @@ from analyzer import diagnosis_snapshot, history_persist
 from installer.setup_hook import _atomic_write_text
 from installer.statusline_settings import _statusline_enabled, _toggle_statusline_settings
 from loaders import codex_loader, codex_reset_credits, grok_loader, muse_loader
-from loaders.claude_usage import ClaudeUsageClient, PollState
+from loaders.claude_usage import ClaudeUsageClient
 from loaders.history_loader import UsageEntry, load_entries
 from menubar import agy as menubar_agy
 from menubar import grok as menubar_grok
 from menubar import manual_refresh, reset_notes, reset_notifications
 from menubar import muse as menubar_muse
+from menubar import refresh as menubar_refresh
 from menubar import state as menubar_state
 from menubar.prefs import (
     QUOTA_THRESHOLD_PRESETS,
@@ -2038,6 +2039,7 @@ class _WindowsTrayController:
         notify_failures(
             self.language, _quota_notifications_enabled(), self.mock, send_keeper_notification
         )
+        hide_claude = _hide_claude_enabled()
         state = menubar_state.build_popover_state(
             outcome=outcome,
             codex_rows=codex_rows,
@@ -2067,8 +2069,10 @@ class _WindowsTrayController:
                 if self.mock
                 else _yesterday_total(history.entries)
             ),
-            show_install_button=outcome.state == PollState.TOKEN_ERROR,
-            hide_claude=_hide_claude_enabled(),
+            show_install_button=menubar_refresh.should_show_install_button(
+                hide_claude, outcome.state
+            ),
+            hide_claude=hide_claude,
             hide_codex=_hide_codex_enabled(),
             hide_agy=agy_result.hide_agy or _hide_agy_enabled(),
             hide_grok=grok_result.hide_grok or _hide_grok_enabled(),

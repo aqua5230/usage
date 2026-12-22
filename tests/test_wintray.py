@@ -3815,6 +3815,75 @@ def test_build_state_fetches_relevant_service_feeds_and_builds_banner(
     assert state.service_alerts == ("⚠ Claude service issue: Major outage",)
 
 
+@pytest.mark.parametrize(
+    ("hide_claude", "setup_available", "expected"),
+    [
+        (True, True, False),
+        (False, False, False),
+        (False, True, True),
+    ],
+)
+def test_build_state_install_button_matches_macos_conditions(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    hide_claude: bool,
+    setup_available: bool,
+    expected: bool,
+) -> None:
+    from installer import setup_hook
+    from loaders.claude_usage import PollOutcome, PollState
+    from menubar import grok as menubar_grok
+    from menubar import muse as menubar_muse
+
+    controller = wintray._WindowsTrayController(mock=False, interval=60)
+    controller.language = "zh-TW"
+    row = _state().codex_session
+
+    async def fake_fetch() -> PollOutcome:
+        return PollOutcome(state=PollState.TOKEN_ERROR, message="missing")
+
+    monkeypatch.setattr(controller, "_fetch", fake_fetch)
+    monkeypatch.setattr(
+        controller, "_history_source_scan", lambda: menubar_state.HistorySourceScan((), (), ())
+    )
+    monkeypatch.setattr(controller, "_load_entries", lambda _scan: wintray._RefreshData([], None))
+    monkeypatch.setattr(controller, "_service_statuses", lambda: ())
+    monkeypatch.setattr(
+        menubar_state, "codex_rows", lambda **_kwargs: ((row, row), None, "unknown", None, None)
+    )
+    monkeypatch.setattr(
+        menubar_agy,
+        "load_refresh_result",
+        lambda *_args: menubar_agy.AgyRefreshResult(None, True),
+    )
+    monkeypatch.setattr(
+        menubar_grok,
+        "load_refresh_result",
+        lambda *_args: menubar_grok.GrokRefreshResult(None, True),
+    )
+    monkeypatch.setattr(
+        menubar_muse,
+        "load_refresh_result",
+        lambda *_args, **_kwargs: menubar_muse.MuseRefreshResult(None, True),
+    )
+    monkeypatch.setattr("wintray.app.window_keeper.maybe_ping", lambda *args: None)
+    monkeypatch.setattr("wintray.app.agy_window_keeper.maybe_ping", lambda *args: None)
+    monkeypatch.setattr("wintray.app.codex_window_keeper.maybe_ping", lambda *args: None)
+    monkeypatch.setattr("wintray.app.reset_notes.apply_other_notes", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        "wintray.app.reset_notes.update_codex_rows",
+        lambda rows, *_args, **_kwargs: rows,
+    )
+    monkeypatch.setattr(wintray, "_hide_claude_enabled", lambda: hide_claude)
+    monkeypatch.setattr(setup_hook, "_claude_install_exists", lambda: setup_available)
+    monkeypatch.setattr(setup_hook, "CODEX_CONFIG", tmp_path / "missing-config.toml")
+
+    state = controller._build_state()
+
+    assert state.hide_claude is hide_claude
+    assert state.show_install_button is expected
+
+
 def test_history_source_scan_is_cached_between_tray_ticks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -927,12 +927,7 @@ class AppDelegate(NSObject):
         return cast(PollOutcome, await self._usage_client.fetch_once())
 
     def _statusline_setup_available(self) -> bool:
-        try:
-            from installer import setup_hook
-
-            return setup_hook._claude_install_exists() or setup_hook.CODEX_CONFIG.exists()
-        except Exception:
-            return False
+        return menubar_refresh.statusline_setup_available()
 
     def _history_sources_fingerprint(self) -> tuple[tuple[str, int, float], ...]:
         return menubar_state.app_history_sources_fingerprint(self)

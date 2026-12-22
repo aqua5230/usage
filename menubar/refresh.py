@@ -12,7 +12,7 @@ import asyncio
 import logging
 import os
 import time
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -45,6 +45,23 @@ from usage_common.service_status import CLAUDE_STATUS, CODEX_STATUS, get_service
 logger = logging.getLogger(__name__)
 
 type ProjectRows = list[tuple[str, int, float | None]]
+
+
+def statusline_setup_available() -> bool:
+    try:
+        from installer import setup_hook
+
+        return setup_hook._claude_install_exists() or setup_hook.CODEX_CONFIG.exists()
+    except Exception:
+        return False
+
+
+def should_show_install_button(
+    hide_claude: bool,
+    poll_state: PollState,
+    setup_available: Callable[[], bool] = statusline_setup_available,
+) -> bool:
+    return not hide_claude and poll_state == PollState.TOKEN_ERROR and setup_available()
 
 
 class _RefreshApp(Protocol):
@@ -215,10 +232,8 @@ def build_result(app: _RefreshApp, sources: RefreshSources) -> dict[str, Any]:
         codex_model = codex_result.get("codex_model", "unknown")
         codex_stale = codex_result.get("codex_stale")
         codex_credits = codex_result.get("codex_credits")
-        show_install_button = (
-            not hide_claude
-            and outcome.state == PollState.TOKEN_ERROR
-            and app._statusline_setup_available()
+        show_install_button = should_show_install_button(
+            hide_claude, outcome.state, app._statusline_setup_available
         )
         service_statuses = (
             get_service_status(CLAUDE_STATUS),

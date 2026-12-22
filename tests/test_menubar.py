@@ -1206,6 +1206,75 @@ def test_update_alert_choices(monkeypatch: pytest.MonkeyPatch, code: int) -> Non
         assert prefs.get("update_skipped_version") == release.version
 
 
+def test_update_alert_never_stacks_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakePanel:
+        def __init__(self, controller: Any) -> None:
+            self._controller = controller
+            self.closed = False
+
+        def close(self) -> None:
+            if self.closed:
+                return
+            self.closed = True
+            callback = self._controller.on_choice
+            if callback is not None and self._controller.cancel is not None:
+                callback(self._controller.cancel)
+
+    shown: list[tuple[str, Any]] = []
+
+    def fake_present(
+        title: str,
+        body: str,
+        buttons: Any,
+        on_choice: Any = None,
+        cancel: int | None = None,
+    ) -> Any:
+        controller = SimpleNamespace(on_choice=on_choice, cancel=cancel, panel=None)
+        controller.panel = FakePanel(controller)
+        shown.append((title, controller))
+        return controller
+
+    prefs: dict[str, Any] = {}
+
+    def save_prefs(data: dict[str, Any]) -> None:
+        prefs.clear()
+        prefs.update(data)
+
+    monkeypatch.setattr("menubar.notice_panel.present", fake_present)
+    monkeypatch.setattr(menubar_update, "_load_preferences", lambda: dict(prefs))
+    monkeypatch.setattr(menubar_update, "_save_preferences", save_prefs)
+
+    app = cast(Any, SimpleNamespace(language="en"))
+    v99 = ReleaseInfo("99.0.0", "https://example.test/releases/v99.0.0", "Current")
+    v100 = ReleaseInfo("100.0.0", "https://example.test/releases/v100.0.0", "Newer")
+
+    menubar_update.show_update_alert(app, v99)
+    assert len(shown) == 1
+    first = shown[0][1]
+
+    # A later check for the same version must not open a second window.
+    menubar_update.show_update_alert(app, v99)
+    assert len(shown) == 1
+
+    # Newer version closes the old panel without writing update_dismissed_at, then opens a new one.
+    menubar_update.show_update_alert(app, v100)
+    assert len(shown) == 2
+    assert first.panel.closed is True
+    assert "update_dismissed_at" not in prefs
+    second = shown[1][1]
+    assert second.panel.closed is False
+
+    # Closing via Skip persists the skipped version and clears the open-notice record.
+    second.on_choice(1002)
+    assert prefs.get("update_skipped_version") == "100.0.0"
+
+    # Once closed, a later alert for the same version can open again.
+    menubar_update.show_update_alert(app, v100)
+    assert len(shown) == 3
+
+
 def test_statusline_enabled_detects_usage_hook(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
