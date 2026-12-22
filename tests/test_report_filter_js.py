@@ -1682,3 +1682,43 @@ def test_previous_period_change_rounds_the_same_in_python_and_js() -> None:
     expected = ["↓6% vs", "↑6% vs", "↓7% vs", "↑7% vs", "↓1% vs", "↑1% vs", "↑0% vs"]
     assert [html_report._delta_sub(a, b, "vs") for a, b in pairs] == expected
     assert json.loads(result.stdout) == expected
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_cost_card_change_ignores_summing_noise(tmp_path: Path) -> None:
+    from ui import html_report
+
+    costs = [1.05] * 9
+    assert sum(costs) != 9.45
+    cube = {
+        "today": "2026-12-22",
+        "dates": ["2026-12-09", "2026-12-22"],
+        "agents": [{"id": "codex", "name": "Codex"}],
+        "models": [{"name": "gpt", "cost_known": True}],
+        "projects": [f"project-{index}" for index in range(9)],
+        "rows": [
+            [0, 0, 0, 0, 100, 0, 0, 0, 10.0, 1],
+            *([1, 0, 0, index, 10, 0, 0, 0, cost, 1] for index, cost in enumerate(costs)),
+        ],
+    }
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+window.usageReportFilter.applyBounds({{from: '2026-12-16', to: '2026-12-22'}});
+console.log(env.cards.cost.querySelector('i')?.textContent ?? 'none');
+"""
+    path = tmp_path / "cost-noise.cjs"
+    path.write_text(script, encoding="utf-8")
+    result = subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, encoding="utf-8"
+    )
+
+    expected = html_report._delta_sub(9.45, 10.0, config["vsPrevious"])
+    assert expected.startswith("↓6%")
+    assert result.stdout.strip() == expected

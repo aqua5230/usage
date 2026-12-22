@@ -2163,10 +2163,15 @@ document.addEventListener('click', async (e) => {
     sub.textContent = subtitle;
   }
 
+  // Same precision as Python's _round_cost, so summing noise cannot flip a .5.
+  function roundCost(value) {
+    return Math.round(value * 10000) / 10000;
+  }
+
   function updateSummary(summary) {
     const tokenDelta = deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
     const tokenSub = [formatInteger(summary.tokens), tokenDelta].filter(Boolean).join('\n');
-    const costDelta = deltaText(summary.cost, summary.previousCost, summary.hasPrevious);
+    const costDelta = deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
     const unpriced = summary.unpricedTokens
       ? shareConfig.costUnpriced.replace('{tokens}', formatTokens(summary.unpricedTokens))
       : '';
