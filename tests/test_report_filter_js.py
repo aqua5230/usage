@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -1660,3 +1661,24 @@ assert.equal(summary, {json.dumps(py_summary)});
     path = tmp_path / "trend-rounding.cjs"
     path.write_text(script, encoding="utf-8")
     subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_previous_period_change_rounds_the_same_in_python_and_js() -> None:
+    from ui import html_report
+
+    pairs = [(189, 200), (211, 200), (187, 200), (213, 200), (995, 1000), (1005, 1000), (999, 1000)]
+    functions = "".join(
+        re.findall(r"  function (?:deltaText|roundHalfAway)\(.*?\n  }\n", REPORT_FILTER_JS, re.S)
+    )
+    script = (
+        f"const shareConfig = {{vsPrevious: 'vs'}};\n{functions}"
+        f"console.log(JSON.stringify({json.dumps(pairs)}.map(([a, b]) => deltaText(a, b, true))));"
+    )
+    result = subprocess.run(
+        [NODE or "node", "-e", script], check=True, capture_output=True, encoding="utf-8"
+    )
+
+    expected = ["↓6% vs", "↑6% vs", "↓7% vs", "↑7% vs", "↓1% vs", "↑1% vs", "↑0% vs"]
+    assert [html_report._delta_sub(a, b, "vs") for a, b in pairs] == expected
+    assert json.loads(result.stdout) == expected

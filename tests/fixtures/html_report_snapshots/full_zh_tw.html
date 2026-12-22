@@ -2142,7 +2142,7 @@ document.addEventListener('click', async (e) => {
 
   function deltaText(current, previous, hasPrevious) {
     if (!hasPrevious || previous <= 0) return '';
-    const pct = Math.round((current - previous) / previous * 100);
+    const pct = roundHalfAway((current - previous) / previous * 100);
     return `${pct >= 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
   }
 
