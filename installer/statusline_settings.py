@@ -115,6 +115,16 @@ def _sync_codex_provider(enable: bool) -> bool:
     return False
 
 
+def _has_claude_status_line(settings: dict[str, Any]) -> bool:
+    """Whether Claude Code has a status line, in use or parked by the switch."""
+    from installer import setup_hook
+
+    usage_settings = settings.get("usage")
+    return "statusLine" in settings or (
+        isinstance(usage_settings, dict) and setup_hook.DISABLED_SL_KEY in usage_settings
+    )
+
+
 def _disable_statusline_settings() -> int:
     from installer import setup_hook
 
@@ -130,7 +140,9 @@ def _disable_statusline_settings() -> int:
     # provider, a restored list would never become ours again.
     if provider_removed or not claude_is_ours:
         with contextlib.suppress(Exception):
-            setup_hook._unsetup_codex(restore_only=True)
+            setup_hook._unsetup_codex(
+                restore_only=provider_removed or _has_claude_status_line(settings)
+            )
     if not claude_is_ours:
         return 0
     usage_settings = settings.setdefault("usage", {})
@@ -219,7 +231,12 @@ def _statusline_enabled() -> bool:
             or setup_hook.is_grok_setup()
             or codex_statusline.is_selected()
             or (
-                (setup_hook.CODEX_BACKUP.exists() or setup_hook.LEGACY_CODEX_BACKUP.exists())
+                (
+                    setup_hook.CODEX_BACKUP.exists()
+                    or setup_hook.LEGACY_CODEX_BACKUP.exists()
+                    # Without a list of their own to back up, Codex-only users have no backup.
+                    or not _has_claude_status_line(settings)
+                )
                 and (result := setup_hook._read_codex_config()) is not None
                 and setup_hook._codex_status_line(result[1]) == setup_hook.CODEX_STATUS_LINE
             )

@@ -918,6 +918,24 @@ def test_codex_only_switch_preserves_or_restores_custom_items(
     assert _parsed(codex_config) == {**original, "tui": {"status_line": expected}}
 
 
+def test_codex_only_switch_turns_off_without_a_list_of_their_own(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(codex_statusline, "codex_version", lambda: (0, 171, 0))
+    codex_config.write_text('model = "gpt-6.2-sol"\n', encoding="utf-8")
+
+    for _ in range(2):
+        assert statusline_settings._toggle_statusline_settings() == ("install", 0)
+        assert _parsed(codex_config)["tui"]["status_line"] == setup_hook.CODEX_STATUS_LINE
+        assert not setup_hook.CODEX_BACKUP.exists()
+        assert statusline_settings._statusline_enabled()
+
+        assert statusline_settings._toggle_statusline_settings() == ("uninstall", 0)
+        assert "status_line" not in _parsed(codex_config).get("tui", {})
+        assert not statusline_settings._statusline_enabled()
+
+
 def test_switch_cycle_keeps_the_list_for_claude_users_on_an_old_codex(
     codex_config: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
