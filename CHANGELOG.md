@@ -15,6 +15,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **See which projects used this week's quota.** A new section splits each weekly quota by project. The shares are estimates and cover the time since each tool's last reset.
 - **Dispatched work sits next to the quota it used.** Each tool shows its top three conversations, and the rest open on click. A full bar now means the whole weekly quota, so 19% no longer looks full.
 - **One usage chart instead of two.** The report shows days for up to 62 days and weeks for longer ranges.
+- **New colors in the report.** Each tool and each of your main projects keeps one color in every chart and date range. The palette is adapted from [Flexoki](https://github.com/kepano/flexoki), with a warm dark mode. Antigravity is now blue in the report.
+- **Text sizes are consistent.** About forty slightly different sizes are down to a handful.
 - **7 days are compared with the previous four weeks.** A single earlier week goes up and down too much to compare with.
 - **The notes under the top numbers are more useful.** They show your daily average, the days you did not use AI, and when the quota resets.
 - **The insights section is gone.** The new quota section and the cards cover what it said.

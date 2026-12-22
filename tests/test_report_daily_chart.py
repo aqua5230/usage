@@ -44,7 +44,7 @@ def test_daily_usage_handles_empty_and_single_day() -> None:
             {
                 "id": "claude-code",
                 "name": "Claude Code",
-                "color": "#5abfa0",
+                "color": "var(--tool-claude)",
                 "tokens": [],
                 "cost": [],
             }

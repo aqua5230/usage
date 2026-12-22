@@ -570,9 +570,9 @@ def test_blocks_sort_and_roll_up_each_quota_independently() -> None:
     assert rendered.count('class="rank-line"') == 13
     assert rendered.count('class="trend-bar"') == 13
     # Bars are shares of the whole weekly quota, not of the largest row.
-    assert "width:16.00%;background:var(--chart-purple)" in rendered
-    assert "width:8.00%;background:var(--chart-orange)" in rendered
-    assert "width:4.00%;background:var(--muted)" in rendered
+    assert "width:16.00%;background:var(--tool-antigravity)" in rendered
+    assert "width:8.00%;background:var(--tool-codex)" in rendered
+    assert "width:4.00%;background:var(--color-rest)" in rendered
     argon, codex = rendered.split('<h3 class="ledger-quota">')[1:]
     for block, rest in ((argon, "about 30%"), (codex, "about 19%")):
         shown, folded = block.split('<details class="ledger-rest">')

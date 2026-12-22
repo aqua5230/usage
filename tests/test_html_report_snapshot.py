@@ -958,7 +958,7 @@ def test_trend_summary_returns_first_week_copy_without_two_completed_weeks() -> 
     )
 
 
-def test_project_share_bar_highlights_leader_and_uses_shared_main_color() -> None:
+def test_project_share_bars_use_one_color_per_project() -> None:
     data = {
         "summary": {"total_tokens": 300},
         "by_project": [
@@ -970,8 +970,8 @@ def test_project_share_bar_highlights_leader_and_uses_shared_main_color() -> Non
     html = html_report._render_project_section(data, "en")
 
     for name, pct, color in (
-        ("alpha", "66.7", ";background:var(--chart-accent)"),
-        ("beta", "33.3", ""),
+        ("alpha", "66.7", ";background:var(--project-1)"),
+        ("beta", "33.3", ";background:var(--project-2)"),
     ):
         assert f'<span class="name">{name}</span></div><div class="hlane"' in html
         assert f'<div class="hbar" aria-hidden="true" style="width:{pct}%{color}"></div>' in html
@@ -1009,7 +1009,7 @@ def test_projects_include_remainder_share_and_cost_without_mutating_input() -> N
     assert 'data-project-other="true"' in rendered
     assert '<span class="name">Other projects</span>' in rendered
     assert 'class="pct">25.0%</span>' in rendered
-    assert "width:25.0%;background:var(--chart-neutral)" in rendered
+    assert "width:25.0%;background:var(--color-rest)" in rendered
     assert 'data-label="Tokens">25</span>' in rendered
     assert 'data-label="API equivalent">$1.00</span>' in rendered
     assert len(data["by_project"]) == 1

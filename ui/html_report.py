@@ -48,6 +48,7 @@ from ui.report_charts import (
     render_share_bar,
     weekly_scale,
 )
+from ui.report_colors import REST_COLOR, project_color, project_slots, tool_color
 from ui.report_daily_chart import (
     REPORT_DAILY_CHART_JS,
     daily_chart_days,
@@ -393,48 +394,6 @@ def _trend_summary(weekly: list[dict[str, int | float]], lang: str, date_to: dat
     return f"→ {_t(lang, 'trend_compare_down', week=week, pct=abs(pct))}"
 
 
-_PALETTE = [
-    "#5abfa0",
-    "#8f86c9",
-    "#e0885a",
-    "#78cdb2",
-    "#aaa3d4",
-    "#dca080",
-    "#3f9f82",
-    "#7168ad",
-]
-
-
-# 專案一律用中性色：顏色留給工具，專案若也上彩色會被誤認成某個工具。
-_PROJECT_COLOR = "#8b8577"
-
-
-def _model_share_color(model: object) -> str:
-    name = str(model).lower()
-    if name.startswith("claude"):
-        return "#5abfa0"
-    if name.startswith("gemini"):
-        return "#8f86c9"
-    if name.startswith("gpt"):
-        return "#e0885a"
-    return "#8b8577"
-
-
-_AGENT_COLORS = {
-    "claude-code": "#5abfa0",
-    "codex": "#e0885a",
-    "antigravity": "#8f86c9",
-    "grok": "#c7839f",
-    "muse": "#d7ba62",
-}
-
-
-def _agent_share_color(agent_id: object) -> str:
-    # Keyed on the tool, not its rank — the ordering is by tokens, so a palette
-    # indexed by position would repaint every tool whenever two swap places.
-    return _AGENT_COLORS.get(str(agent_id), "#8b8577")
-
-
 def _trend_delta(current: int, previous: int, lang: str) -> tuple[str, str]:
     if previous == 0:
         if current == 0:
@@ -653,11 +612,6 @@ def _tools_body(
     def _has_sub_meta(sub: dict[str, str | None] | None) -> bool:
         return bool(sub and (sub.get("plan") or sub.get("since")))
 
-    peak = max(
-        (int(agent["tokens"]) for agent in agents if not is_unattributed(agent["id"])),
-        default=0,
-    )
-    highlighted = False
     for agent in agents:
         if int(agent.get("tokens", 0)) <= 0 and float(agent.get("cost", 0)) <= 0:
             continue
@@ -668,14 +622,7 @@ def _tools_body(
         )
         seen.add(str(agent["name"]))
         models = models_by_agent.get(str(agent["id"]), [])
-        color = (
-            "var(--chart-neutral)"
-            if unattributed
-            else "var(--chart-accent)"
-            if not highlighted and int(agent["tokens"]) == peak
-            else None
-        )
-        highlighted = highlighted or (not unattributed and color is not None)
+        color = REST_COLOR if unattributed else tool_color(agent["id"])
         detail = (
             f'<small><span class="tokens" data-label="{_escape(_t(lang, "tokens"))}">{_fmt_tokens(int(agent["tokens"]))}</span>'
             f'<span class=""> · </span><span class="cost" data-label="{_escape(_t(lang, "cost"))}">{_fmt_cost(float(agent["cost"]) if cost_known_by_agent.get(str(agent["id"]), True) else None)}</span></small>'
@@ -1052,6 +999,7 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
     cube = data.get("cube")
     cube_projects = cube.get("projects", []) if isinstance(cube, Mapping) else []
     project_indices = {str(project): index for index, project in enumerate(cube_projects)}
+    slots = project_slots(data)
     project_rows = [
         _rank_line(
             _t(lang, "unattributed_projects")
@@ -1062,11 +1010,9 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
             None if not project.get("cost_known", True) else float(project["cost"]),
             lang,
             (
-                "var(--chart-neutral)"
+                REST_COLOR
                 if project.get("is_other") or project.get("is_unattributed")
-                else "var(--chart-accent)"
-                if index == 0
-                else None
+                else project_color(project["project"], slots)
             ),
             show_share=True,
             data_attributes=(
@@ -1080,7 +1026,7 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
                 )
             ),
         )
-        for index, project in enumerate(projects)
+        for project in projects
     ]
     project_rows_html = "".join(project_rows)
     project_body = (
@@ -1435,6 +1381,7 @@ def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
     sessions = list(data.get("top_sessions", []))
     max_tokens = max((int(session["tokens"]) for session in sessions), default=0)
     has_quota = any(_session_has_quota(session) for session in sessions)
+    slots = project_slots(data)
     session_rows = []
     for idx, session in enumerate(sessions, 1):
         tokens = int(session["tokens"])
@@ -1472,7 +1419,7 @@ def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
             f"<td>#{idx}</td>"
             f'<td class="session-main">{title_html}{tag_html}{meta_html}</td>'
             f'<td class="tokens-cell">{_fmt_tokens(tokens)}'
-            f"{render_share_bar(share, _model_share_color(session['model']))}</td>"
+            f"{render_share_bar(share, project_color(session.get('project'), slots))}</td>"
             f"{quota_cell}"
             f"<td>{_fmt_cost(float(session['cost']))}</td>"
             "</tr>"
@@ -1747,9 +1694,15 @@ def generate_html(
     ).replace("</", "<\\/")
     cube_data_node = ""
     if "cube" in report_data:
-        cube_data_json = json.dumps(
-            report_data["cube"], ensure_ascii=False, separators=(",", ":")
-        ).replace("</", "<\\/")
+        slots = project_slots(report_data)
+        # Slots line up with cube.projects, so masking the names masks everything.
+        cube_data = {
+            **report_data["cube"],
+            "project_slots": [slots.get(str(name), 0) for name in report_data["cube"]["projects"]],
+        }
+        cube_data_json = json.dumps(cube_data, ensure_ascii=False, separators=(",", ":")).replace(
+            "</", "<\\/"
+        )
         cube_data_node = (
             f'<script type="application/json" id="usage-cube-data">{cube_data_json}</script>\n'
         )

@@ -11,6 +11,7 @@ from typing import Any, Mapping, cast
 from analyzer.dispatch_ledger import AGY_GROUP_SHORT, LedgerData, ledger_blocks, quota_label
 from usage_common.i18n import _t
 from .report_charts import format_percent, render_trend_bar
+from .report_colors import REST_COLOR, tool_color
 
 
 def _label(lang: str, key: str, **kwargs: object) -> str:
@@ -54,7 +55,7 @@ def render_ledger(data: Mapping[str, Any], lang: str) -> str:
     body = []
     for block in blocks:
         quota = block["quota"]
-        color = "var(--chart-orange)" if quota == "codex" else "var(--chart-purple)"
+        color = tool_color("codex" if quota == "codex" else "antigravity")
         name = quota_label(quota) or quota
         used = block["used_pct"]
         header = html.escape(name)
@@ -100,7 +101,7 @@ def render_ledger(data: Mapping[str, Any], lang: str) -> str:
                         html.escape(_label(lang, "ledger_other")),
                         block["other_pct"],
                         lang,
-                        "var(--muted)",
+                        REST_COLOR,
                     )
                 )
         rest = ""

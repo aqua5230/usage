@@ -9,9 +9,11 @@
 from __future__ import annotations
 
 from .report_charts import CHART_SCALE_JS, WEEKLY_CHART_MIN_DAYS
+from .report_colors import TOOL_COLORS_JS
 
 
-REPORT_FILTER_JS = r"""(() => {
+REPORT_FILTER_JS = (
+    r"""(() => {
   const cubeNode = document.querySelector('#usage-cube-data');
   let cube = null;
   if (cubeNode) {
@@ -34,13 +36,7 @@ REPORT_FILTER_JS = r"""(() => {
   }
 
 /* CHART_SCALE */
-  const agentColors = {
-    'claude-code': '#5abfa0',
-    codex: '#e0885a',
-    antigravity: '#8f86c9',
-    grok: '#c7839f',
-    muse: '#d7ba62',
-  };
+  const agentColors = /* TOOL_COLORS */;
   let activeBounds = null;
   let activeShortcut = null;
 
@@ -495,12 +491,9 @@ REPORT_FILTER_JS = r"""(() => {
     };
   }
 
-  function modelColor(name) {
-    const normalized = name.toLowerCase();
-    if (normalized.startsWith('claude')) return '#5abfa0';
-    if (normalized.startsWith('gemini')) return '#8f86c9';
-    if (normalized.startsWith('gpt')) return '#e0885a';
-    return '#8b8577';
+  function projectColor(projectIndex) {
+    const slot = (cube.project_slots || [])[Number(projectIndex)];
+    return slot ? `var(--project-${slot})` : 'var(--color-other)';
   }
 
   function appendTextSpan(row, className, text, label = null) {
@@ -691,13 +684,14 @@ REPORT_FILTER_JS = r"""(() => {
       .filter((item) => item.tokens > 0 || item.cost > 0)
       .sort((left, right) => Number(isUnattributed(cube.agents[left.agentIndex]?.id)) - Number(isUnattributed(cube.agents[right.agentIndex]?.id)) || right.tokens - left.tokens || left.agentIndex - right.agentIndex);
     const usedIds = new Set();
-    entries.forEach((item, index) => {
+    entries.forEach((item) => {
       const agent = cube.agents[item.agentIndex];
       if (!agent) return;
       usedIds.add(String(agent.id));
       const groupRow = createToolRow(agent, item, summary.tokens);
-      if (isUnattributed(agent.id)) groupRow.querySelector('.hbar').style.background = 'var(--chart-neutral)';
-      else if (index === 0) groupRow.querySelector('.hbar').style.background = 'var(--chart-accent)';
+      groupRow.querySelector('.hbar').style.background = isUnattributed(agent.id)
+        ? 'var(--color-rest)'
+        : agentColors[String(agent.id)] || 'var(--color-other)';
       tools.append(groupRow);
       const byModel = aggregateRows(
         summary.rows,
@@ -737,12 +731,12 @@ REPORT_FILTER_JS = r"""(() => {
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
     const displayed = ranked.slice(0, 10)
       .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
-    displayed.forEach((project, index) => {
+    displayed.forEach((project) => {
       const row = createRankRow(
         displayName(project.name),
         project,
         summary.tokens,
-        index === 0 ? 'var(--chart-accent)' : null,
+        projectColor(project.projectIndex),
         {projectIndex: project.projectIndex, showShare: true}
       );
       list.append(row);
@@ -753,7 +747,7 @@ REPORT_FILTER_JS = r"""(() => {
       const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
       const others = ranked.slice(displayed.length);
       const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
-      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--chart-neutral)', {costKnown: otherCostKnown, showShare: true});
+      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--color-rest)', {costKnown: otherCostKnown, showShare: true});
       other.dataset.projectOther = 'true';
       list.append(other);
     }
@@ -763,7 +757,7 @@ REPORT_FILTER_JS = r"""(() => {
         cost: unattributed.reduce((sum, project) => sum + project.cost, 0),
         costKnown: unattributed.some((project) => project.costKnown),
       };
-      list.append(createRankRow(shareConfig.unattributedProjects, item, summary.tokens, 'var(--chart-neutral)', {costKnown: item.costKnown, showShare: true}));
+      list.append(createRankRow(shareConfig.unattributedProjects, item, summary.tokens, 'var(--color-rest)', {costKnown: item.costKnown, showShare: true}));
     }
     if (!ranked.length && !unattributed.length && remaining <= 0) {
       const empty = document.createElement('div');
@@ -1363,7 +1357,7 @@ REPORT_FILTER_JS = r"""(() => {
       row.append(mainCell);
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
-      appendShareBar(tokenCell, share, modelColor(modelName));
+      appendShareBar(tokenCell, share, projectColor(session.project_idx));
       if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
@@ -1580,6 +1574,7 @@ REPORT_FILTER_JS = r"""(() => {
       : 'all');
   }
 })();
-""".replace("/* CHART_SCALE */", CHART_SCALE_JS).replace(
-    "__WEEKLY_CHART_MIN_DAYS__", str(WEEKLY_CHART_MIN_DAYS)
+""".replace("/* CHART_SCALE */", CHART_SCALE_JS)
+    .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
+    .replace("__WEEKLY_CHART_MIN_DAYS__", str(WEEKLY_CHART_MIN_DAYS))
 )

@@ -12,16 +12,8 @@ from typing import Any, Callable, Mapping
 
 from .report_charts import CHART_SCALE_JS, format_axis_tokens, format_percent, is_unattributed
 from .report_charts import nice_ticks as nice_ticks
+from .report_colors import TOOL_COLORS_JS, tool_color
 
-
-AGENT_COLORS = {
-    "claude-code": "#5abfa0",
-    "codex": "#e0885a",
-    "antigravity": "#8f86c9",
-    "grok": "#c7839f",
-    "muse": "#d7ba62",
-}
-_FALLBACK_COLOR = "#8b8577"
 # Half of a label like "11-27 · $199.37": keeps it off the axis numbers and inside the page
 # when the peak is one of the first or last bars.
 _PEAK_LABEL_HALF = "4.7em"
@@ -112,7 +104,7 @@ def daily_usage(
             {
                 "id": str(agent.get("id", "")),
                 "name": str(agent.get("name", agent.get("id", ""))),
-                "color": AGENT_COLORS.get(str(agent.get("id", "")), _FALLBACK_COLOR),
+                "color": tool_color(agent.get("id", "")),
                 "tokens": [int(values[day, index][0]) for day in range(len(days))],
                 "cost": [float(values[day, index][1]) for day in range(len(days))],
             }
@@ -318,9 +310,9 @@ def render_pricing_body(
     model_text = model_separator.join(display_name(name) for name in displayed) + suffix
     priced_pct, unpriced_pct = _pct(priced, total), _pct(unpriced, total)
     return (
-        f'<div class="pricing-bar" aria-hidden="true"><i style="width:{priced_pct};background:var(--cost)"></i><i style="width:{unpriced_pct};background:#8b8577"></i></div>'
+        f'<div class="pricing-bar" aria-hidden="true"><i style="width:{priced_pct};background:var(--cost)"></i><i style="width:{unpriced_pct};background:var(--color-other)"></i></div>'
         f'<div class="rank-list pricing-list"><div class="rank-line pricing-line"><span class="left-tick"></span><span class="arrow">→</span><span class="name">{escape(t("pricing_priced"))}</span><span class="pct">{priced_pct}</span><span class="tokens">{escape(fmt_tokens(priced))}</span></div>'
-        f'<div class="rank-line pricing-line"><span class="left-tick" style="background:#8b8577"></span><span class="arrow">→</span><span class="name">{escape(t("pricing_unpriced"))}<span class="pricing-models">{escape(model_text)}</span></span><span class="pct">{unpriced_pct}</span><span class="tokens">{escape(fmt_tokens(unpriced))}</span></div></div>{hint}'
+        f'<div class="rank-line pricing-line"><span class="left-tick" style="background:var(--color-other)"></span><span class="arrow">→</span><span class="name">{escape(t("pricing_unpriced"))}<span class="pricing-models">{escape(model_text)}</span></span><span class="pct">{unpriced_pct}</span><span class="tokens">{escape(fmt_tokens(unpriced))}</span></div></div>{hint}'
     )
 
 
@@ -336,9 +328,7 @@ REPORT_DAILY_CHART_JS = (
   try { cube = JSON.parse(node.textContent); } catch (_) { return; }
   if (!Array.isArray(cube.dates) || !Array.isArray(cube.rows)) return;
   const svgNs = 'http://www.w3.org/2000/svg';
-  const agentColors = {
-    'claude-code': '#5abfa0', codex: '#e0885a', antigravity: '#8f86c9', grok: '#c7839f', muse: '#d7ba62',
-  };
+  const agentColors = /* TOOL_COLORS */;
   let mode = 'tokens';
   let lastSummary = null;
 
@@ -410,7 +400,7 @@ REPORT_DAILY_CHART_JS = (
     const positions = Object.fromEntries(days.map((day, index) => [day, index]));
     const agents = (cube.agents || []).map((agent, index) => ({
       id: String(agent.id || ''), name: displayName(agent.name || agent.id || ''),
-      color: agentColors[String(agent.id || '')] || '#8b8577',
+      color: agentColors[String(agent.id || '')] || 'var(--color-other)',
       tokens: Array(days.length).fill(0), cost: Array(days.length).fill(0), index,
     }));
     cube.rows.forEach((row) => {
@@ -574,11 +564,11 @@ REPORT_DAILY_CHART_JS = (
     if (!data.unpriced) body.append(textNode('div', 'pricing-all', shareConfig.pricingAllPriced));
     else {
       const bar = textNode('div', 'pricing-bar', ''); bar.setAttribute('aria-hidden', 'true');
-      [[data.priced, 'var(--cost)'], [data.unpriced, '#8b8577']].forEach(([value, color]) => { const segment = textNode('i', '', ''); segment.style.width = pricingPercent(value, total); segment.style.background = color; bar.append(segment); });
+      [[data.priced, 'var(--cost)'], [data.unpriced, 'var(--color-other)']].forEach(([value, color]) => { const segment = textNode('i', '', ''); segment.style.width = pricingPercent(value, total); segment.style.background = color; bar.append(segment); });
       const list = textNode('div', 'rank-list pricing-list', '');
       const models = data.names.slice(0, 3).map(displayName).join(shareConfig.pricingModelSeparator || ', ');
       const suffix = data.names.length > 3 ? ` +${data.names.length - 3}` : '';
-      list.append(pricingLine(shareConfig.pricingPriced, pricingPercent(data.priced, total), data.priced, 'var(--cost)'), pricingLine(shareConfig.pricingUnpriced, pricingPercent(data.unpriced, total), data.unpriced, '#8b8577', `${models}${suffix}`));
+      list.append(pricingLine(shareConfig.pricingPriced, pricingPercent(data.priced, total), data.priced, 'var(--cost)'), pricingLine(shareConfig.pricingUnpriced, pricingPercent(data.unpriced, total), data.unpriced, 'var(--color-other)', `${models}${suffix}`));
       body.append(bar, list);
     }
     body.append(textNode('p', 'pricing-hint', shareConfig.pricingHint));
@@ -590,6 +580,7 @@ REPORT_DAILY_CHART_JS = (
   bindDailyToggle();
 })();
 """.replace("/* CHART_SCALE */", CHART_SCALE_JS)
+    .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
     .replace("PEAK_LABEL_HALF", _PEAK_LABEL_HALF)
     .replace("MIN_ROUNDED_BAR", str(_MIN_ROUNDED_BAR))
 )
