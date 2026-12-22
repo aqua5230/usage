@@ -531,8 +531,10 @@ def test_load_entries_takes_first_cwd_and_handles_escapes(
     monkeypatch: pytest.MonkeyPatch, sessions_dir: Path
 ) -> None:
     now = datetime.now(UTC)
-    payload1 = b'{"CommandLine":"ls","Cwd":"/path/to/first\\/project"}'
-    payload2 = b'{"CommandLine":"git status","Cwd":"/path/to/second"}'
+    # Only a native absolute path goes through the resolver, so Windows needs a drive letter.
+    drive = "C:" if os.name == "nt" else ""
+    payload1 = f'{{"CommandLine":"ls","Cwd":"{drive}/path/to/first\\/project"}}'.encode()
+    payload2 = f'{{"CommandLine":"git status","Cwd":"{drive}/path/to/second"}}'.encode()
     _write_database(
         sessions_dir / "multi.db",
         [_generation_blob(timestamp=now, dedup_key="multi")],
@@ -549,7 +551,7 @@ def test_load_entries_takes_first_cwd_and_handles_escapes(
     entries = agy_loader.load_entries()
     assert len(entries) == 1
     assert entries[0].project == "first/project"
-    assert resolved == ["/path/to/first/project"]
+    assert resolved == [f"{drive}/path/to/first/project"]
 
 
 def test_load_entries_does_not_thrash_when_file_count_exceeds_floor(
