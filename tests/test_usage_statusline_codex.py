@@ -785,3 +785,76 @@ def test_one_sided_and_empty_states_on_0174_omit_spacer() -> None:
     assert not any(
         isinstance(child, dict) and child.get("type") == "spacer" for child in tree["children"]
     )
+
+
+@pytest.mark.parametrize("platform", ["darwin", "win32"])
+@pytest.mark.parametrize("scenario", ["provider", "fallback", "old_backup", "user_edit"])
+def test_codex_only_switch_preserves_or_restores_custom_items(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch, scenario: str, platform: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.setattr(setup_hook, "_find_system_python", lambda: r"C:\Python313\python.exe")
+    if scenario == "fallback":
+        monkeypatch.setattr(codex_statusline, "codex_version", lambda: (0, 171, 0))
+    original = _parsed(codex_config)
+    expected = original["tui"]["status_line"]
+
+    if scenario in {"old_backup", "user_edit"}:
+        setup_hook._setup_codex()
+        assert codex_statusline.setup()
+        if scenario == "user_edit":
+            expected = ["model"]
+            text = codex_config.read_text(encoding="utf-8")
+            text = setup_hook._replace_tui_status_line(text, setup_hook._status_line_toml(expected))
+            codex_config.write_text(text, encoding="utf-8")
+    else:
+        assert statusline_settings._toggle_statusline_settings() == ("install", 0)
+        installed = _parsed(codex_config)["tui"]["status_line"]
+        if scenario == "provider":
+            assert installed == expected
+            assert not setup_hook.CODEX_BACKUP.exists()
+        else:
+            assert installed == setup_hook.CODEX_STATUS_LINE
+
+    assert statusline_settings._toggle_statusline_settings() == ("uninstall", 0)
+    assert not statusline_settings._statusline_enabled()
+    assert _parsed(codex_config) == {**original, "tui": {"status_line": expected}}
+
+
+def test_switch_cycle_keeps_the_list_for_claude_users_on_an_old_codex(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(codex_statusline, "codex_version", lambda: (0, 171, 0))
+    store: dict[str, object] = {"statusLine": {"type": "command", "command": "usage"}}
+    monkeypatch.setattr(statusline_settings, "_load_claude_settings", lambda: dict(store))
+
+    def save(settings: dict[str, object]) -> None:
+        store.clear()
+        store.update(settings)
+
+    monkeypatch.setattr(statusline_settings, "_save_claude_settings", save)
+    monkeypatch.setattr(
+        setup_hook, "_detect_current_state", lambda s: "us-direct" if "statusLine" in s else "none"
+    )
+    setup_hook._setup_codex()
+
+    assert statusline_settings._disable_statusline_settings() == 0
+    assert statusline_settings._enable_statusline_settings() == 0
+
+    assert "statusLine" in store
+    assert _parsed(codex_config)["tui"]["status_line"] == setup_hook.CODEX_STATUS_LINE
+
+
+def test_switch_off_survives_a_failed_codex_restore(
+    codex_config: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(codex_statusline, "codex_version", lambda: (0, 171, 0))
+    setup_hook._setup_codex()
+
+    def locked(*_: object) -> None:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(setup_hook, "_atomic_write_text", locked)
+
+    assert statusline_settings._disable_statusline_settings() == 0
+    assert setup_hook.CODEX_BACKUP.exists()

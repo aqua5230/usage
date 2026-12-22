@@ -757,3 +757,21 @@ def test_render_context_bar_matches_full_window_label(
 
     assert expected in output
     assert absent not in output
+
+
+@pytest.mark.parametrize("current_usage", [{}, {"input_tokens": "unknown"}, {"input_tokens": 0}])
+def test_render_uses_upstream_context_when_current_usage_has_no_tokens(
+    monkeypatch: pytest.MonkeyPatch, current_usage: dict[str, object]
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    data = _fixture_data()
+    data["context_window"] = {
+        "context_window_size": 200_000,
+        "used_percentage": 85,
+        "current_usage": None,
+    }
+    expected = usage_statusline_agy.render(data)
+    data["context_window"]["current_usage"] = current_usage
+
+    assert "85%" in expected
+    assert usage_statusline_agy.render(data) == expected

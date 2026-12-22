@@ -1889,3 +1889,31 @@ def test_render_quota_countdown_variants(
         if width == 200:
             expected += suffix
     assert usage_statusline._render_core(payload, now) == expected
+
+
+@pytest.mark.parametrize("current_usage", [{}, {"input_tokens": "unknown"}, {"input_tokens": 0}])
+def test_render_uses_upstream_context_when_current_usage_has_no_tokens(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, current_usage: dict[str, object]
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    monkeypatch.setattr(usage_statusline, "_write_context_burn_sample", lambda *_: None)
+    monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(tmp_path / "burn.json"))
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    context = {"context_window_size": 200_000, "used_percentage": 85}
+
+    expected = usage_statusline.render({"context_window": {**context, "current_usage": None}}, now)
+    actual = usage_statusline.render(
+        {"context_window": {**context, "current_usage": current_usage}}, now
+    )
+
+    assert "85%" in expected
+    assert actual == expected
+
+
+def test_compaction_warning_never_displays_a_zero_limit() -> None:
+    warning = usage_statusline._heavy_warning(
+        85, 0.05, 0, tokens=100, window_size=200_000, compacts_early=True
+    )
+
+    assert warning is None

@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.25"
+__version__ = "1.26"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -944,8 +944,11 @@ def _heavy_warning(
         # used_percentage is a whole number, so the limit is only good to about 1%;
         # capped at 100 it says nothing about the limit.
         limit = round(tokens * 100 / pct, -4)
-        message = _t("warn_compact_soon").format(used=fmt_tokens(tokens), limit=fmt_tokens(limit))
-        return f"\033[38;5;214m⚠ {message}{C['reset']}"
+        if limit > 0:
+            message = _t("warn_compact_soon").format(
+                used=fmt_tokens(tokens), limit=fmt_tokens(limit)
+            )
+            return f"\033[38;5;214m⚠ {message}{C['reset']}"
     if tokens is not None and window_size is not None and window_size >= LARGE_CONTEXT_WINDOW:
         if tokens < LARGE_CONTEXT_HEAVY_TOKENS:
             return None
@@ -1177,6 +1180,9 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
             _as_float(current_usage.get(key)) or 0.0
             for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
         )
+        if tokens == 0 and ctx_pct is not None and ctx_pct > 0:
+            tokens = None
+    if tokens is not None:
         if window_size is not None and window_size > 0:
             window_pct = max(0.0, min(100.0, tokens / window_size * 100))
             compacts_early = ctx_pct is not None and ctx_pct >= 5 and window_pct < ctx_pct * 0.95

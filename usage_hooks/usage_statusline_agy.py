@@ -425,7 +425,8 @@ def _render_core(data: Dict[str, Any]) -> str:
             _as_float(current_usage.get(key)) or 0.0
             for key in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
         )
-        context_pct = tokens / window_size * 100
+        if tokens != 0 or context_pct is None or context_pct <= 0:
+            context_pct = tokens / window_size * 100
     context_parts: List[str] = []
     if context_pct is not None:
         context_pct = max(0.0, min(100.0, context_pct))
