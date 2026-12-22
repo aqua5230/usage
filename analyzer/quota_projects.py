@@ -1,23 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 lollapalooza <https://github.com/aqua5230>
 
-"""Split each tool's used weekly quota by project, and tell when it runs out."""
+"""Split each tool's used weekly quota by project."""
 
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import TypedDict
 
 from adapters.types import UsageEntry
 
-from quota.burn_rate import WARNING_PERCENT_FLOOR, WEEKLY_AVERAGE_WARNING_RATIO
-
 from .dispatch_ledger import QuotaWindow, SessionGroup, quota_label
-
-# A day or less of a new week says little about its pace.
-_MIN_ELAPSED = timedelta(days=1)
 
 
 class ProjectShare(TypedDict):
@@ -31,37 +26,24 @@ class QuotaProjects(TypedDict):
     projects: list[ProjectShare]
 
 
-class QuotaOutlook(TypedDict):
+class WeeklyQuota(TypedDict):
     quota: str
     used_pct: float
     resets_at: str
-    runs_out_at: str | None
 
 
-def build_quota_outlook(windows: Mapping[str, QuotaWindow], now: datetime) -> list[QuotaOutlook]:
-    """Return every live weekly quota, most used first.
-
-    ``runs_out_at`` is set only when this week's average pace uses the quota up well before
-    it resets, by the same thresholds as the app's own warning.
-    """
-    result: list[QuotaOutlook] = []
+def build_weekly_quotas(windows: Mapping[str, QuotaWindow], now: datetime) -> list[WeeklyQuota]:
+    """Return every live weekly quota, most used first."""
+    result: list[WeeklyQuota] = []
     for key, window in windows.items():
         label = quota_label(key)
         if label is None or window.resets_at <= now or window.used_pct <= 0:
             continue
-        elapsed = now - (window.resets_at - window.length)
-        left = window.resets_at - now
-        runs_out_at = None
-        if elapsed >= _MIN_ELAPSED and WARNING_PERCENT_FLOOR <= window.used_pct < 100:
-            until_empty = elapsed * ((100 - window.used_pct) / window.used_pct)
-            if until_empty < left * WEEKLY_AVERAGE_WARNING_RATIO:
-                runs_out_at = (now + until_empty).isoformat()
         result.append(
             {
                 "quota": label,
                 "used_pct": window.used_pct,
                 "resets_at": window.resets_at.isoformat(),
-                "runs_out_at": runs_out_at,
             }
         )
     return sorted(result, key=lambda item: (-item["used_pct"], item["quota"]))

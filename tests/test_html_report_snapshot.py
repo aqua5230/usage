@@ -223,8 +223,6 @@ def _full_report_data() -> dict[str, Any]:
             "has_prev": True,
             "prev_tokens": 1500000,
             "prev_cost": 30.0,
-            "prev_projects": ["client<portal>", "unknown"],
-            "prev_model_share": {"claude-sonnet-4": 45.0, "gpt-5-codex": 42.0},
         },
         "persona": {
             "hour_histogram": histogram,
@@ -635,7 +633,6 @@ def test_generate_html_wires_cube_rows_to_report_filter_script() -> None:
 def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -> None:
     html = html_report.generate_html(_full_report_data(), language="zh-TW")
     ordered = (
-        "insights-section",
         "trend-section",
         "tools-section",
         "project-section",
@@ -693,7 +690,6 @@ def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() ->
     )
     assert contribution
     for class_name in (
-        "insights-section",
         "trend-section",
         "composition-section",
         "session-section",
@@ -754,30 +750,6 @@ def test_masked_share_covers_both_project_lists_and_private_data_nodes() -> None
     assert ".project-section .lg-name" in html
     assert "['#usage-csv-data', '#usage-cube-data', '#usage-session-data']" in html
     assert "detached.slice().reverse().forEach" in html
-
-
-def test_insight_naming_a_project_masks_only_the_name() -> None:
-    """A project-naming insight keeps its sentence; only the name is swapped."""
-    sentinel = "Zzz-Sentinel-Project"
-    data = _full_report_data()
-    data["by_project"][0]["project"] = sentinel
-    data["cube"]["projects"][0] = sentinel
-    data["daily_trend"] = [
-        {"date": f"2026-05-0{day}", "tokens": 1000, "cost": 0.1} for day in range(1, 5)
-    ] + [{"date": "2026-05-13", "tokens": 300000, "cost": 6.01}]
-    html = html_report.generate_html(data, language="en")
-
-    spans = re.findall(r'<span class="insight-project" data-mask-as="([^"]*)">([^<]*)</span>', html)
-    assert spans, "expected the project name to be wrapped for masking"
-    assert all(name == sentinel for _, name in spans)
-    # by_project[0] -> Project 1, matching the project table and donut legend.
-    assert all(label == "Project 1" for label, _ in spans)
-
-    notes = re.findall(r'<div class="insight-note">(.*?)</div>', html, re.S)
-    outside = [re.sub(r"<span.*?</span>", "", note) for note in notes]
-    assert all(text.strip() and sentinel not in text for text in outside), (
-        "masking must keep the sentence and swap only the name"
-    )
 
 
 def test_save_and_open_sets_private_permissions_for_custom_path(tmp_path: Path) -> None:
@@ -1260,7 +1232,7 @@ def test_quota_card_shows_the_most_used_quota_and_hides_a_zero() -> None:
         "comparison": {"has_prev": False},
         "cube": {"today": "2026-12-22", "dates": ["2026-12-22"], "models": []},
         "top_sessions": [session],
-        "quota_outlook": [
+        "weekly_quotas": [
             {"quota": "Claude", "used_pct": 50.4, "resets_at": "2026-12-26T18:00:00+00:00"},
             {"quota": "Codex", "used_pct": 49.0, "resets_at": "2026-12-27T08:49:00+00:00"},
         ],
@@ -1278,7 +1250,7 @@ def test_quota_card_shows_the_most_used_quota_and_hides_a_zero() -> None:
     assert "quota" not in [c[0] for c in html_report._summary_cards(data, "en")]
 
     data["date_to"] = "2026-12-22"
-    data["quota_outlook"][0]["used_pct"] = 0.4
+    data["weekly_quotas"][0]["used_pct"] = 0.4
     assert "quota" not in [c[0] for c in html_report._summary_cards(data, "en")]
 
 

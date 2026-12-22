@@ -168,8 +168,6 @@ class CubePrevData(TypedDict):
     period: str
     tokens: float
     cost: float
-    project_tokens: NotRequired[dict[str, float]]
-    model_share: NotRequired[dict[str, float]]
     usual_week: NotRequired[bool]
 
 
@@ -206,9 +204,6 @@ class ComparisonReportData(TypedDict):
     has_prev: bool
     prev_tokens: float
     prev_cost: float
-    prev_projects: list[str]
-    prev_project_tokens: dict[str, float]
-    prev_model_share: dict[str, float]
     # Set when the baseline is an average week over the previous four, not the previous period.
     usual_week: NotRequired[bool]
 
@@ -290,7 +285,7 @@ class ReportData(_ReportDataRequired, total=False):
     sessions: list[SessionRowData]
     dispatch_ledger: dispatch_ledger.LedgerData
     quota_projects: list[quota_projects.QuotaProjects]
-    quota_outlook: list[quota_projects.QuotaOutlook]
+    weekly_quotas: list[quota_projects.WeeklyQuota]
 
 
 @dataclass(frozen=True)
@@ -463,9 +458,6 @@ def _empty_comparison(period: str) -> ComparisonReportData:
         "has_prev": False,
         "prev_tokens": 0,
         "prev_cost": 0.0,
-        "prev_projects": [],
-        "prev_project_tokens": {},
-        "prev_model_share": {},
     }
 
 
@@ -500,26 +492,12 @@ def _build_comparison(
 
     prev_tokens = sum(entry.total_tokens for entry in prev_entries)
     prev_cost = sum(calculate_cost(entry) for entry in prev_entries)
-    project_tokens: dict[str, int] = defaultdict(int)
-    model_tokens: dict[str, int] = defaultdict(int)
-    for entry in prev_entries:
-        project_tokens[entry.project or "unknown"] += entry.total_tokens
-        model_tokens[entry.model or "unknown"] += entry.total_tokens
-    prev_model_share = {
-        model: _pct(tokens, prev_tokens) for model, tokens in sorted(model_tokens.items())
-    }
 
     result: ComparisonReportData = {
         "period": period,
         "has_prev": bool(prev_entries),
         "prev_tokens": prev_tokens / weeks if usual_week else prev_tokens,
         "prev_cost": _round_cost(prev_cost / weeks),
-        "prev_projects": sorted(project_tokens),
-        "prev_project_tokens": {
-            name: tokens / weeks if usual_week else tokens
-            for name, tokens in project_tokens.items()
-        },
-        "prev_model_share": prev_model_share,
     }
     if usual_week:
         result["usual_week"] = True
@@ -1553,8 +1531,6 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             "period": comparison["period"],
             "tokens": comparison["prev_tokens"],
             "cost": comparison["prev_cost"],
-            "project_tokens": comparison["prev_project_tokens"],
-            "model_share": comparison["prev_model_share"],
         }
         if comparison.get("usual_week"):
             cube["prev"]["usual_week"] = True
@@ -1722,7 +1698,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "daily_trend": daily_trend,
         "top_sessions": top_sessions,
         "dispatch_ledger": ledger_data,
-        "quota_outlook": quota_projects.build_quota_outlook(windows, now),
+        "weekly_quotas": quota_projects.build_weekly_quotas(windows, now),
         "quota_projects": quota_projects.build_quota_projects(
             group_estimates, used_pct, weekly_entries
         ),

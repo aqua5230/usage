@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 from adapters.types import UsageEntry
 from analyzer.dispatch_ledger import QuotaWindow
-from analyzer.quota_projects import build_quota_outlook, build_quota_projects
+from analyzer.quota_projects import build_quota_projects, build_weekly_quotas
 from ui.report_quota_projects import render_quota_projects
 
 
@@ -95,24 +95,7 @@ def test_section_is_absent_without_data() -> None:
     assert render_quota_projects({"quota_projects": []}, "en") == ""
 
 
-def test_outlook_names_a_run_out_date_only_when_the_pace_is_clearly_too_fast() -> None:
-    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
-    week = timedelta(days=7)
-
-    def runs_out(used: float, elapsed_days: float) -> str | None:
-        window = QuotaWindow(used, now + week - timedelta(days=elapsed_days), week)
-        return build_quota_outlook({"codex": window}, now)[0]["runs_out_at"]
-
-    # 60% in two days leaves a third of that time.
-    assert runs_out(60, 2) == (now + timedelta(days=2) * (40 / 60)).isoformat()
-    assert runs_out(60, 5) is None
-    # Under half used, or less than a day into the week, is too early to say.
-    assert runs_out(49, 1.5) is None
-    assert runs_out(80, 0.5) is None
-    assert runs_out(100, 3) is None
-
-
-def test_outlook_lists_live_quotas_most_used_first() -> None:
+def test_lists_live_quotas_most_used_first() -> None:
     now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     week = timedelta(days=7)
     windows = {
@@ -123,4 +106,4 @@ def test_outlook_lists_live_quotas_most_used_first() -> None:
         "antigravity:GEMINI MODELS": QuotaWindow(0, now + timedelta(days=3), week),
     }
 
-    assert [item["quota"] for item in build_quota_outlook(windows, now)] == ["Codex", "Claude"]
+    assert [item["quota"] for item in build_weekly_quotas(windows, now)] == ["Codex", "Claude"]

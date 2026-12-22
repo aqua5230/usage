@@ -198,8 +198,7 @@ h1{
 .fixed-range-tag{padding:1px 6px;border:1px solid var(--card-border);border-radius:999px;color:var(--muted);font-size:.64rem;font-weight:500;letter-spacing:.03em;white-space:nowrap}
 .rule{display:none;font-size:0;height:1px;background:var(--card-border);margin-bottom:12px;border:none}
 .section .rule{background:transparent}
-.insights-section{margin-block:72px 0;padding-block:24px}
-.insights-section .rule,.wrapped-section .rule{height:0;margin-bottom:16px}
+.wrapped-section .rule{height:0;margin-bottom:16px}
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
@@ -327,12 +326,6 @@ h1{
 }
 :where(html[data-theme="light"]) .pricing-bar{background:rgba(0,0,0,.06)}
 :where(html[data-theme="light"]) .scope-tag,:where(html[data-theme="light"]) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
-/* Keep insight copy frameless and aligned with the surrounding section. */
-.insight-note{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--faint);font-size:1rem;line-height:1.6;color:var(--text-soft)}
-.insight-note[hidden]{display:none}
-.insight-note>b{color:var(--text);font-size:1.45rem;font-weight:650;line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.insights-section .rule+.insight-note{border-top:0}
-.insight-note [data-mask],.insight-note .insight-project{color:var(--text);font-weight:600}
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
@@ -849,12 +842,6 @@ td:first-child{color:var(--muted)}
   <section class="cards"><div class="card" data-card="tokens"><span>Burned Tokens</span><b title="2,345,678">≈ 2.3M</b><i>↑56% vs previous period
 111.7K a day on average</i></div><div class="card" data-card="cost"><span>API equivalent</span><b>$45.68</b><i>↑52% vs previous period
 3% of usage has no price</i></div><div class="card" data-card="active"><span>Active Days</span><b>18 / 23 days</b><i>Days without use: 5</i></div></section>
-
-    <section class="section insights-section">
-      <div class="prompt"><span>[usage]&gt;</span> Worth noting</div>
-      <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="insight-note"><b>↑56%</b> <span>vs. the previous period, mostly <span class="insight-project" data-mask-as="Project 1">usage</span> (0 → 980.0K).</span></div>
-    </section>
   
     <section class="section trend-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">05/13 was the busiest day</span><div class="daily-chart-toggle"><button type="button" data-daily-mode="tokens" aria-pressed="true">Tokens</button><button type="button" data-daily-mode="cost" aria-pressed="false">API equivalent</button></div></div>
@@ -949,7 +936,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Daily and weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "weekly_chart_title": "Weekly usage", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your most-used model was {top_model}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Most-used model: {top_model}.", "narrativeDayNear": "{day} is about a usual day. Most-used model: {top_model}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Most-used model: {top_model}.", "narrativeDayPlain": "{day}, your most-used model is {top_model}.", "dayToday": "Today so far", "dayDate": "{date}", "insightsRecent": "for the last 4 weeks vs. the 4 before, now averaging {recent} tokens a week.", "insightsMoreTwo": "vs. {than}, mostly more use in {project} and {project2}.", "insightsLessTwo": "vs. {than}, mostly less use in {project} and {project2}.", "thanUsualWeek": "the average of the previous 4 weeks", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "insightsMoreTop": "vs. {than}, mostly {project} ({base} → {cur}).", "insightsMoreSpread": "vs. {than}, up across several projects.", "insightsLessTop": "vs. {than}, mostly {project} ({base} → {cur}).", "insightsLessSpread": "vs. {than}, down across several projects.", "thanUsualDay": "a usual day", "thanPrevious": "the previous period", "insightsModelNew": "of usage came from {model}, a new model this period.", "insightsModelNewDay": "of usage came from {model}, a model not used in the previous 14 days.", "insightsSpikeTop": "the daily average on {date}, at {tokens} tokens, with {pct}% from {project}.", "insightsSpikeV2": "the daily average on {date}, at {tokens} tokens, {share}% of this period.", "insightsShiftNewProject": "of usage came from {project}, a new project this period.", "insightsShiftNewProjectDay": "of usage came from {project}, a project not seen in the previous 14 days.", "insightsShiftModelUp": "of usage came from {model}, up from {prev_pct}% last period, mostly on {project}.", "insightsShiftModelUpPlain": "of usage came from {model}, up from {prev_pct}% last period.", "insightsShiftModelUpDay": "of usage came from {model}, up from {prev_pct}% over the previous 14 days, mostly on {project}.", "insightsShiftModelUpDayPlain": "of usage came from {model}, up from {prev_pct}% over the previous 14 days.", "projectSection": "Project hot zones", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "quotaApprox": "about {value}%", "quotaShare": "Approx. weekly quota", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
+const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Daily and weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "weekly_chart_title": "Weekly usage", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your most-used model was {top_model}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Most-used model: {top_model}.", "narrativeDayNear": "{day} is about a usual day. Most-used model: {top_model}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Most-used model: {top_model}.", "narrativeDayPlain": "{day}, your most-used model is {top_model}.", "dayToday": "Today so far", "dayDate": "{date}", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "projectSection": "Project hot zones", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "quotaApprox": "about {value}%", "quotaShare": "Approx. weekly quota", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1586,10 +1573,6 @@ document.addEventListener('click', async (e) => {
   let activeBounds = null;
   let activeShortcut = null;
 
-  function hasOwn(object, key) {
-    return Object.prototype.hasOwnProperty.call(object, key);
-  }
-
   function rowTokens(row) {
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
   }
@@ -1742,14 +1725,11 @@ document.addEventListener('click', async (e) => {
     let hasUsualDay = false;
     let usualTokens = 0;
     let usualCost = 0;
-    const usualProjectTokens = Object.create(null);
     if (isSingleDay) {
       const usualByDay = {};
       previousRows.forEach((row) => {
         const day = cube.dates[Number(row[0])];
-        const project = String(cube.projects[Number(row[3])] || 'unknown');
         const tokens = rowTokens(row);
-        usualProjectTokens[project] = (usualProjectTokens[project] || 0) + tokens;
         if (!Object.prototype.hasOwnProperty.call(usualByDay, day)) {
           usualByDay[day] = {tokens: 0, cost: 0};
         }
@@ -1761,9 +1741,6 @@ document.addEventListener('click', async (e) => {
         hasUsualDay = true;
         usualTokens = activeUsual.reduce((sum, item) => sum + item.tokens, 0) / activeUsual.length;
         usualCost = activeUsual.reduce((sum, item) => sum + item.cost, 0) / activeUsual.length;
-        Object.keys(usualProjectTokens).forEach((project) => {
-          usualProjectTokens[project] /= activeUsual.length;
-        });
       }
     }
     let hasContextBars = false;
@@ -1824,33 +1801,6 @@ document.addEventListener('click', async (e) => {
     );
     const usualWeek = storedPrev ? Boolean(cube.prev.usual_week) : cubeUsualWeek;
     const weeks = cubeUsualWeek && !storedPrev ? 4 : 1;
-    let previousProjectTokens = null;
-    let previousModelShare = null;
-    if (storedPrev) {
-      previousProjectTokens = cube.prev.project_tokens || null;
-      previousModelShare = (cube.prev.model_share && typeof cube.prev.model_share === 'object')
-        ? cube.prev.model_share
-        : null;
-    } else if (hasCubePrevious) {
-      previousProjectTokens = Object.create(null);
-      const prevModelTok = Object.create(null);
-      let prevTok = 0;
-      previousRows.forEach((row) => {
-        const value = rowTokens(row);
-        prevTok += value;
-        const proj = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-        previousProjectTokens[proj] = (previousProjectTokens[proj] || 0) + value / weeks;
-        const mod = cube.models[Number(row[2])];
-        const modName = String((mod && mod.name) || 'unknown') || 'unknown';
-        prevModelTok[modName] = (prevModelTok[modName] || 0) + value;
-      });
-      previousModelShare = Object.create(null);
-      Object.entries(prevModelTok).forEach(([modelName, value]) => {
-        previousModelShare[modelName] = prevTok > 0
-          ? Math.floor((value / prevTok * 100) * 10 + 0.5) / 10
-          : 0;
-      });
-    }
     return {
       contextFrom,
       topModel,
@@ -1863,7 +1813,6 @@ document.addEventListener('click', async (e) => {
       hasUsualDay,
       usualTokens,
       usualCost,
-      usualProjectTokens,
       hasContextBars,
       hasContextAvg,
       hasWeeklyChart: false,
@@ -1884,9 +1833,6 @@ document.addEventListener('click', async (e) => {
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
       hasPrevious: hasCubePrevious || storedPrev,
-      previousProjectTokens,
-      previousProjects: previousProjectTokens === null ? null : Object.keys(previousProjectTokens),
-      previousModelShare,
       previousTokens: storedPrev
         ? (Number(cube.prev.tokens) || 0)
         : previousRows.reduce((total, row) => total + rowTokens(row), 0) / weeks,
@@ -3020,236 +2966,6 @@ document.addEventListener('click', async (e) => {
     return `${lines.join('\r\n')}\r\n`;
   }
 
-  function insightElement(lead, template, values = {}) {
-    const note = document.createElement('div');
-    note.className = 'insight-note';
-    const figure = document.createElement('b');
-    figure.textContent = lead;
-    const div = document.createElement('span');
-    note.append(figure, document.createTextNode(' '), div);
-    String(template || '').split(/(\{\w+\})/).forEach((part) => {
-      if (!part) return;
-      const match = /^\{(\w+)\}$/.exec(part);
-      if (match && Object.prototype.hasOwnProperty.call(values, match[1])) {
-        const value = values[match[1]];
-        if (value && typeof value === 'object') div.append(value);
-        else div.append(document.createTextNode(String(value)));
-      } else {
-        div.append(document.createTextNode(part));
-      }
-    });
-    return note;
-  }
-
-  function changeLead(ratio) {
-    if (ratio >= 2) return `${formatPercent(ratio, 1).slice(0, -1)}×`;
-    return `${ratio > 1 ? '↑' : '↓'}${roundHalfAway(Math.abs(ratio - 1) * 100)}%`;
-  }
-
-  function rebuildInsights(summary) {
-    const section = document.querySelector('.insights-section');
-    if (!section) return;
-    const components = [];
-    const {ranked} = projectSummaryRows(summary.rows);
-    const projectRank = new Map(ranked.slice(0, 10).map((project, index) => [project.name, index + 1]));
-    const makeProjectSpan = (name) => {
-      const span = document.createElement('span');
-      span.className = 'insight-project';
-      const rank = projectRank.get(name);
-      span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
-      span.textContent = name;
-      return span;
-    };
-    const baseTotal = summary.isSingleDay
-      ? summary.usualTokens
-      : summary.hasPrevious ? summary.previousTokens : 0;
-    const ratio = summary.tokens / baseTotal;
-    const more = ratio >= 1.15;
-    let changeProject = null;
-    if (summary.tokens > 0 && baseTotal > 0 && (more || (ratio < 0.85 && !summary.isToday))) {
-      const previous = summary.isSingleDay ? summary.usualProjectTokens : summary.previousProjectTokens;
-      const current = new Map(ranked.map((project) => [project.name, project.tokens]));
-      const names = new Set([...current.keys(), ...Object.keys(previous || {})]);
-      const delta = summary.tokens - baseTotal;
-      const values = {
-        than: summary.isSingleDay ? shareConfig.thanUsualDay
-          : summary.usualWeek ? shareConfig.thanUsualWeek : shareConfig.thanPrevious,
-      };
-      const direction = more ? 'More' : 'Less';
-      const leaders = Array.from(names).filter((name) => !isUnattributed(name)).map((name) => {
-        const base = hasOwn(previous || {}, name) ? Number(previous[name]) : 0;
-        const cur = current.get(name) || 0;
-        return {name, base, cur, share: (cur - base) / delta};
-      }).sort((a, b) => b.share - a.share || (a.name < b.name ? -1 : 1));
-      const [first, second, third] = leaders;
-      let kind = 'Spread';
-      if (first && first.share >= 0.5) {
-        kind = 'Top';
-        values.base = formatTokens(roundHalfAway(first.base));
-        values.cur = formatTokens(roundHalfAway(first.cur));
-      } else if (second && second.share > 0 && first.share + second.share >= 0.5
-        && second.share >= (third ? third.share : 0) * 1.5) {
-        kind = 'Two';
-        values.project2 = makeProjectSpan(second.name);
-      }
-      if (kind !== 'Spread') {
-        changeProject = first.name;
-        values.project = makeProjectSpan(first.name);
-      }
-      const key = `insights${direction}${kind}`;
-      components.push(insightElement(changeLead(ratio), shareConfig[key], values));
-    }
-
-    const dailyPoints = [];
-    eachDate(summary.recordedFrom, summary.bounds.to, (_date, key) => {
-      dailyPoints.push({date: key, tokens: summary.byDay[key] || 0});
-    });
-    let hasRecent = false;
-    if (!components.length && !summary.isSingleDay && !summary.hasPrevious
-      && summary.bounds.to === cube.today && dailyPoints.length >= 56) {
-      const sum = (points) => points.reduce((total, point) => total + point.tokens, 0);
-      const recent = sum(dailyPoints.slice(-28));
-      const before = sum(dailyPoints.slice(-56, -28));
-      if (recent > 0 && before > 0) {
-        const recentRatio = recent / before;
-        if (recentRatio >= 1.15 || recentRatio < 0.85) {
-          components.push(insightElement(changeLead(recentRatio), shareConfig.insightsRecent, {
-            recent: formatTokens(roundHalfAway(recent / 4)),
-          }));
-        }
-        hasRecent = true;
-      }
-    }
-    // The recent trend says more about a long range than its single highest day.
-    let spikeNote = null;
-    if (!hasRecent && dailyPoints.length >= 2) {
-      const mean = dailyPoints.reduce((sum, point) => sum + point.tokens, 0) / dailyPoints.length;
-      if (mean > 0) {
-        const variance = dailyPoints.reduce((sum, point) => sum + (point.tokens - mean) ** 2, 0) / dailyPoints.length;
-        const threshold = mean + Math.sqrt(variance);
-        const candidates = dailyPoints.filter((point) => point.tokens > threshold && point.tokens >= mean * 3.0);
-        if (candidates.length) {
-          candidates.sort((left, right) => (
-            right.tokens - left.tokens
-            || (left.date < right.date ? -1 : left.date > right.date ? 1 : 0)
-          ));
-          const spike = candidates[0];
-          const multiplier = spike.tokens / mean;
-          const share = summary.tokens > 0
-            ? Math.floor(spike.tokens / summary.tokens * 100 + 0.5)
-            : 0;
-          const values = {
-            date: spike.date,
-            tokens: formatTokens(spike.tokens),
-            share: formatPercent(share, 0).slice(0, -1),
-          };
-          const lead = projectSummaryRows(
-            summary.rows.filter((row) => cube.dates[Number(row[0])] === spike.date)
-          ).ranked[0];
-          if (lead && lead.tokens > 0) {
-            values.project = makeProjectSpan(lead.name);
-            values.pct = String(Math.floor(lead.tokens / spike.tokens * 100 + 0.5));
-          }
-          spikeNote = insightElement(
-            `${formatPercent(multiplier, 1).slice(0, -1)}×`,
-            values.project ? shareConfig.insightsSpikeTop : shareConfig.insightsSpikeV2,
-            values
-          );
-        }
-      }
-    }
-
-    if (summary.hasPrevious) {
-      let shiftEmitted = false;
-      if (summary.previousProjects !== null) {
-        const prevProjects = new Set(summary.previousProjects);
-        for (const project of ranked.slice(0, 10)) {
-          const pctVal = summary.tokens > 0
-            ? Math.floor((project.tokens / summary.tokens * 100) * 10 + 0.5) / 10
-            : 0;
-          if (pctVal >= 15.0 && project.name && project.name !== 'unknown' && !prevProjects.has(project.name)) {
-            if (project.name === changeProject) break;
-            const key = summary.isSingleDay
-              ? 'insightsShiftNewProjectDay'
-              : 'insightsShiftNewProject';
-            components.push(insightElement(formatPercent(pctVal, 0), shareConfig[key], {
-              project: makeProjectSpan(project.name),
-            }));
-            shiftEmitted = true;
-            break;
-          }
-        }
-      }
-      if (!shiftEmitted && summary.previousModelShare !== null) {
-        const models = Object.entries(aggregateRows(summary.rows, 2))
-          .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
-          .filter((item) => item.tokens > 0 || item.cost > 0)
-          .sort((left, right) => right.tokens - left.tokens || left.modelIndex - right.modelIndex);
-        if (models.length) {
-          const topModel = models[0];
-          const modelObj = cube.models[topModel.modelIndex];
-          const modelName = String((modelObj && modelObj.name) || 'unknown') || 'unknown';
-          const pctVal = summary.tokens > 0
-            ? Math.floor((topModel.tokens / summary.tokens * 100) * 10 + 0.5) / 10
-            : 0;
-          const prevPctVal = Number(summary.previousModelShare[modelName] || 0);
-          if (pctVal - prevPctVal >= 10.0) {
-            const lead = formatPercent(pctVal, 0);
-            if (!hasOwn(summary.previousModelShare, modelName)) {
-              const key = summary.isSingleDay ? 'insightsModelNewDay' : 'insightsModelNew';
-              components.push(insightElement(lead, shareConfig[key], {model: modelName}));
-            } else {
-              const byProj = Object.create(null);
-              summary.rows.forEach((row) => {
-                if (Number(row[2]) !== topModel.modelIndex) return;
-                const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-                if (isUnattributed(projName)) return;
-                byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
-              });
-              let topProject = '';
-              let topProjectTokens = -1;
-              Object.entries(byProj).forEach(([projName, value]) => {
-                if (value > topProjectTokens) {
-                  topProjectTokens = value;
-                  topProject = projName;
-                }
-              });
-              const prevPctStr = formatPercent(prevPctVal, 0).slice(0, -1);
-              if (topProject && topProject !== 'unknown') {
-                const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
-                components.push(insightElement(lead, shareConfig[key], {
-                  model: modelName,
-                  prev_pct: prevPctStr,
-                  project: makeProjectSpan(topProject),
-                }));
-              } else {
-                const key = summary.isSingleDay
-                  ? 'insightsShiftModelUpDayPlain'
-                  : 'insightsShiftModelUpPlain';
-                components.push(insightElement(lead, shareConfig[key], {
-                  model: modelName,
-                  prev_pct: prevPctStr,
-                }));
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (spikeNote) components.push(spikeNote);
-    const quotaNotes = Array.from(section.querySelectorAll('.insight-quota'));
-    quotaNotes.forEach((note) => {
-      note.hidden = summary.bounds.to !== cube.today
-        || (summary.isSingleDay && !note.hasAttribute('data-any-range'));
-    });
-    const shown = quotaNotes.filter((note) => !note.hidden);
-    const rest = components.slice(0, 3 - shown.length);
-    section.hidden = !shown.length && !rest.length;
-    // Shown notes come first so the first one has no line above it.
-    replaceSectionBody(section, ...shown, ...rest, ...quotaNotes.filter((note) => note.hidden));
-  }
-
   function updateSectionHeadings(summary) {
     const text = (key, values = {}) => String(shareConfig[key] || '').replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
     const pct = (value, total) => total ? Math.floor(value / total * 100 + 0.5) : 0;
@@ -3325,7 +3041,6 @@ document.addEventListener('click', async (e) => {
     activeShortcut = shortcut;
     updateSummary(summary);
     updateNarrative(summary);
-    rebuildInsights(summary);
     rebuildTools(summary);
     rebuildProjects(summary);
     rebuildTrend(summary);

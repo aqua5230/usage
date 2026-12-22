@@ -44,10 +44,6 @@ REPORT_FILTER_JS = r"""(() => {
   let activeBounds = null;
   let activeShortcut = null;
 
-  function hasOwn(object, key) {
-    return Object.prototype.hasOwnProperty.call(object, key);
-  }
-
   function rowTokens(row) {
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
   }
@@ -200,14 +196,11 @@ REPORT_FILTER_JS = r"""(() => {
     let hasUsualDay = false;
     let usualTokens = 0;
     let usualCost = 0;
-    const usualProjectTokens = Object.create(null);
     if (isSingleDay) {
       const usualByDay = {};
       previousRows.forEach((row) => {
         const day = cube.dates[Number(row[0])];
-        const project = String(cube.projects[Number(row[3])] || 'unknown');
         const tokens = rowTokens(row);
-        usualProjectTokens[project] = (usualProjectTokens[project] || 0) + tokens;
         if (!Object.prototype.hasOwnProperty.call(usualByDay, day)) {
           usualByDay[day] = {tokens: 0, cost: 0};
         }
@@ -219,9 +212,6 @@ REPORT_FILTER_JS = r"""(() => {
         hasUsualDay = true;
         usualTokens = activeUsual.reduce((sum, item) => sum + item.tokens, 0) / activeUsual.length;
         usualCost = activeUsual.reduce((sum, item) => sum + item.cost, 0) / activeUsual.length;
-        Object.keys(usualProjectTokens).forEach((project) => {
-          usualProjectTokens[project] /= activeUsual.length;
-        });
       }
     }
     let hasContextBars = false;
@@ -282,33 +272,6 @@ REPORT_FILTER_JS = r"""(() => {
     );
     const usualWeek = storedPrev ? Boolean(cube.prev.usual_week) : cubeUsualWeek;
     const weeks = cubeUsualWeek && !storedPrev ? 4 : 1;
-    let previousProjectTokens = null;
-    let previousModelShare = null;
-    if (storedPrev) {
-      previousProjectTokens = cube.prev.project_tokens || null;
-      previousModelShare = (cube.prev.model_share && typeof cube.prev.model_share === 'object')
-        ? cube.prev.model_share
-        : null;
-    } else if (hasCubePrevious) {
-      previousProjectTokens = Object.create(null);
-      const prevModelTok = Object.create(null);
-      let prevTok = 0;
-      previousRows.forEach((row) => {
-        const value = rowTokens(row);
-        prevTok += value;
-        const proj = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-        previousProjectTokens[proj] = (previousProjectTokens[proj] || 0) + value / weeks;
-        const mod = cube.models[Number(row[2])];
-        const modName = String((mod && mod.name) || 'unknown') || 'unknown';
-        prevModelTok[modName] = (prevModelTok[modName] || 0) + value;
-      });
-      previousModelShare = Object.create(null);
-      Object.entries(prevModelTok).forEach(([modelName, value]) => {
-        previousModelShare[modelName] = prevTok > 0
-          ? Math.floor((value / prevTok * 100) * 10 + 0.5) / 10
-          : 0;
-      });
-    }
     return {
       contextFrom,
       topModel,
@@ -321,7 +284,6 @@ REPORT_FILTER_JS = r"""(() => {
       hasUsualDay,
       usualTokens,
       usualCost,
-      usualProjectTokens,
       hasContextBars,
       hasContextAvg,
       hasWeeklyChart: false,
@@ -342,9 +304,6 @@ REPORT_FILTER_JS = r"""(() => {
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
       hasPrevious: hasCubePrevious || storedPrev,
-      previousProjectTokens,
-      previousProjects: previousProjectTokens === null ? null : Object.keys(previousProjectTokens),
-      previousModelShare,
       previousTokens: storedPrev
         ? (Number(cube.prev.tokens) || 0)
         : previousRows.reduce((total, row) => total + rowTokens(row), 0) / weeks,
@@ -1478,236 +1437,6 @@ REPORT_FILTER_JS = r"""(() => {
     return `${lines.join('\r\n')}\r\n`;
   }
 
-  function insightElement(lead, template, values = {}) {
-    const note = document.createElement('div');
-    note.className = 'insight-note';
-    const figure = document.createElement('b');
-    figure.textContent = lead;
-    const div = document.createElement('span');
-    note.append(figure, document.createTextNode(' '), div);
-    String(template || '').split(/(\{\w+\})/).forEach((part) => {
-      if (!part) return;
-      const match = /^\{(\w+)\}$/.exec(part);
-      if (match && Object.prototype.hasOwnProperty.call(values, match[1])) {
-        const value = values[match[1]];
-        if (value && typeof value === 'object') div.append(value);
-        else div.append(document.createTextNode(String(value)));
-      } else {
-        div.append(document.createTextNode(part));
-      }
-    });
-    return note;
-  }
-
-  function changeLead(ratio) {
-    if (ratio >= 2) return `${formatPercent(ratio, 1).slice(0, -1)}×`;
-    return `${ratio > 1 ? '↑' : '↓'}${roundHalfAway(Math.abs(ratio - 1) * 100)}%`;
-  }
-
-  function rebuildInsights(summary) {
-    const section = document.querySelector('.insights-section');
-    if (!section) return;
-    const components = [];
-    const {ranked} = projectSummaryRows(summary.rows);
-    const projectRank = new Map(ranked.slice(0, 10).map((project, index) => [project.name, index + 1]));
-    const makeProjectSpan = (name) => {
-      const span = document.createElement('span');
-      span.className = 'insight-project';
-      const rank = projectRank.get(name);
-      span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
-      span.textContent = name;
-      return span;
-    };
-    const baseTotal = summary.isSingleDay
-      ? summary.usualTokens
-      : summary.hasPrevious ? summary.previousTokens : 0;
-    const ratio = summary.tokens / baseTotal;
-    const more = ratio >= 1.15;
-    let changeProject = null;
-    if (summary.tokens > 0 && baseTotal > 0 && (more || (ratio < 0.85 && !summary.isToday))) {
-      const previous = summary.isSingleDay ? summary.usualProjectTokens : summary.previousProjectTokens;
-      const current = new Map(ranked.map((project) => [project.name, project.tokens]));
-      const names = new Set([...current.keys(), ...Object.keys(previous || {})]);
-      const delta = summary.tokens - baseTotal;
-      const values = {
-        than: summary.isSingleDay ? shareConfig.thanUsualDay
-          : summary.usualWeek ? shareConfig.thanUsualWeek : shareConfig.thanPrevious,
-      };
-      const direction = more ? 'More' : 'Less';
-      const leaders = Array.from(names).filter((name) => !isUnattributed(name)).map((name) => {
-        const base = hasOwn(previous || {}, name) ? Number(previous[name]) : 0;
-        const cur = current.get(name) || 0;
-        return {name, base, cur, share: (cur - base) / delta};
-      }).sort((a, b) => b.share - a.share || (a.name < b.name ? -1 : 1));
-      const [first, second, third] = leaders;
-      let kind = 'Spread';
-      if (first && first.share >= 0.5) {
-        kind = 'Top';
-        values.base = formatTokens(roundHalfAway(first.base));
-        values.cur = formatTokens(roundHalfAway(first.cur));
-      } else if (second && second.share > 0 && first.share + second.share >= 0.5
-        && second.share >= (third ? third.share : 0) * 1.5) {
-        kind = 'Two';
-        values.project2 = makeProjectSpan(second.name);
-      }
-      if (kind !== 'Spread') {
-        changeProject = first.name;
-        values.project = makeProjectSpan(first.name);
-      }
-      const key = `insights${direction}${kind}`;
-      components.push(insightElement(changeLead(ratio), shareConfig[key], values));
-    }
-
-    const dailyPoints = [];
-    eachDate(summary.recordedFrom, summary.bounds.to, (_date, key) => {
-      dailyPoints.push({date: key, tokens: summary.byDay[key] || 0});
-    });
-    let hasRecent = false;
-    if (!components.length && !summary.isSingleDay && !summary.hasPrevious
-      && summary.bounds.to === cube.today && dailyPoints.length >= 56) {
-      const sum = (points) => points.reduce((total, point) => total + point.tokens, 0);
-      const recent = sum(dailyPoints.slice(-28));
-      const before = sum(dailyPoints.slice(-56, -28));
-      if (recent > 0 && before > 0) {
-        const recentRatio = recent / before;
-        if (recentRatio >= 1.15 || recentRatio < 0.85) {
-          components.push(insightElement(changeLead(recentRatio), shareConfig.insightsRecent, {
-            recent: formatTokens(roundHalfAway(recent / 4)),
-          }));
-        }
-        hasRecent = true;
-      }
-    }
-    // The recent trend says more about a long range than its single highest day.
-    let spikeNote = null;
-    if (!hasRecent && dailyPoints.length >= 2) {
-      const mean = dailyPoints.reduce((sum, point) => sum + point.tokens, 0) / dailyPoints.length;
-      if (mean > 0) {
-        const variance = dailyPoints.reduce((sum, point) => sum + (point.tokens - mean) ** 2, 0) / dailyPoints.length;
-        const threshold = mean + Math.sqrt(variance);
-        const candidates = dailyPoints.filter((point) => point.tokens > threshold && point.tokens >= mean * 3.0);
-        if (candidates.length) {
-          candidates.sort((left, right) => (
-            right.tokens - left.tokens
-            || (left.date < right.date ? -1 : left.date > right.date ? 1 : 0)
-          ));
-          const spike = candidates[0];
-          const multiplier = spike.tokens / mean;
-          const share = summary.tokens > 0
-            ? Math.floor(spike.tokens / summary.tokens * 100 + 0.5)
-            : 0;
-          const values = {
-            date: spike.date,
-            tokens: formatTokens(spike.tokens),
-            share: formatPercent(share, 0).slice(0, -1),
-          };
-          const lead = projectSummaryRows(
-            summary.rows.filter((row) => cube.dates[Number(row[0])] === spike.date)
-          ).ranked[0];
-          if (lead && lead.tokens > 0) {
-            values.project = makeProjectSpan(lead.name);
-            values.pct = String(Math.floor(lead.tokens / spike.tokens * 100 + 0.5));
-          }
-          spikeNote = insightElement(
-            `${formatPercent(multiplier, 1).slice(0, -1)}×`,
-            values.project ? shareConfig.insightsSpikeTop : shareConfig.insightsSpikeV2,
-            values
-          );
-        }
-      }
-    }
-
-    if (summary.hasPrevious) {
-      let shiftEmitted = false;
-      if (summary.previousProjects !== null) {
-        const prevProjects = new Set(summary.previousProjects);
-        for (const project of ranked.slice(0, 10)) {
-          const pctVal = summary.tokens > 0
-            ? Math.floor((project.tokens / summary.tokens * 100) * 10 + 0.5) / 10
-            : 0;
-          if (pctVal >= 15.0 && project.name && project.name !== 'unknown' && !prevProjects.has(project.name)) {
-            if (project.name === changeProject) break;
-            const key = summary.isSingleDay
-              ? 'insightsShiftNewProjectDay'
-              : 'insightsShiftNewProject';
-            components.push(insightElement(formatPercent(pctVal, 0), shareConfig[key], {
-              project: makeProjectSpan(project.name),
-            }));
-            shiftEmitted = true;
-            break;
-          }
-        }
-      }
-      if (!shiftEmitted && summary.previousModelShare !== null) {
-        const models = Object.entries(aggregateRows(summary.rows, 2))
-          .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
-          .filter((item) => item.tokens > 0 || item.cost > 0)
-          .sort((left, right) => right.tokens - left.tokens || left.modelIndex - right.modelIndex);
-        if (models.length) {
-          const topModel = models[0];
-          const modelObj = cube.models[topModel.modelIndex];
-          const modelName = String((modelObj && modelObj.name) || 'unknown') || 'unknown';
-          const pctVal = summary.tokens > 0
-            ? Math.floor((topModel.tokens / summary.tokens * 100) * 10 + 0.5) / 10
-            : 0;
-          const prevPctVal = Number(summary.previousModelShare[modelName] || 0);
-          if (pctVal - prevPctVal >= 10.0) {
-            const lead = formatPercent(pctVal, 0);
-            if (!hasOwn(summary.previousModelShare, modelName)) {
-              const key = summary.isSingleDay ? 'insightsModelNewDay' : 'insightsModelNew';
-              components.push(insightElement(lead, shareConfig[key], {model: modelName}));
-            } else {
-              const byProj = Object.create(null);
-              summary.rows.forEach((row) => {
-                if (Number(row[2]) !== topModel.modelIndex) return;
-                const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-                if (isUnattributed(projName)) return;
-                byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
-              });
-              let topProject = '';
-              let topProjectTokens = -1;
-              Object.entries(byProj).forEach(([projName, value]) => {
-                if (value > topProjectTokens) {
-                  topProjectTokens = value;
-                  topProject = projName;
-                }
-              });
-              const prevPctStr = formatPercent(prevPctVal, 0).slice(0, -1);
-              if (topProject && topProject !== 'unknown') {
-                const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
-                components.push(insightElement(lead, shareConfig[key], {
-                  model: modelName,
-                  prev_pct: prevPctStr,
-                  project: makeProjectSpan(topProject),
-                }));
-              } else {
-                const key = summary.isSingleDay
-                  ? 'insightsShiftModelUpDayPlain'
-                  : 'insightsShiftModelUpPlain';
-                components.push(insightElement(lead, shareConfig[key], {
-                  model: modelName,
-                  prev_pct: prevPctStr,
-                }));
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (spikeNote) components.push(spikeNote);
-    const quotaNotes = Array.from(section.querySelectorAll('.insight-quota'));
-    quotaNotes.forEach((note) => {
-      note.hidden = summary.bounds.to !== cube.today
-        || (summary.isSingleDay && !note.hasAttribute('data-any-range'));
-    });
-    const shown = quotaNotes.filter((note) => !note.hidden);
-    const rest = components.slice(0, 3 - shown.length);
-    section.hidden = !shown.length && !rest.length;
-    // Shown notes come first so the first one has no line above it.
-    replaceSectionBody(section, ...shown, ...rest, ...quotaNotes.filter((note) => note.hidden));
-  }
-
   function updateSectionHeadings(summary) {
     const text = (key, values = {}) => String(shareConfig[key] || '').replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
     const pct = (value, total) => total ? Math.floor(value / total * 100 + 0.5) : 0;
@@ -1783,7 +1512,6 @@ REPORT_FILTER_JS = r"""(() => {
     activeShortcut = shortcut;
     updateSummary(summary);
     updateNarrative(summary);
-    rebuildInsights(summary);
     rebuildTools(summary);
     rebuildProjects(summary);
     rebuildTrend(summary);

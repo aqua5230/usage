@@ -601,9 +601,6 @@ def test_report_week_includes_previous_period_comparison(monkeypatch: Any) -> No
         "has_prev": True,
         "prev_tokens": 400,
         "prev_cost": 4.0,
-        "prev_projects": ["old", "usage"],
-        "prev_project_tokens": {"old": 100, "usage": 300},
-        "prev_model_share": {"gpt-5-codex": 75.0, "gpt-5-mini": 25.0},
     }
 
 
@@ -681,9 +678,6 @@ def test_report_last7_includes_previous_period_comparison(monkeypatch: Any) -> N
         "has_prev": True,
         "prev_tokens": 400,
         "prev_cost": 4.0,
-        "prev_projects": ["old", "usage"],
-        "prev_project_tokens": {"old": 100, "usage": 300},
-        "prev_model_share": {"gpt-5-codex": 75.0, "gpt-5-mini": 25.0},
     }
 
 

@@ -59,7 +59,7 @@ from ui.report_daily_chart import (
     render_pricing_section,
 )
 from ui.report_filter import REPORT_FILTER_JS
-from ui.report_ledger import format_pct, render_ledger, render_quota_notes
+from ui.report_ledger import format_pct, render_ledger
 from ui.report_quota_projects import render_quota_projects
 from ui.report_scripts import HTML_TO_IMAGE_UMD, REPORT_JS_TEMPLATE, REPORT_THEME_INIT_JS
 from ui.report_styles import REPORT_CSS
@@ -803,10 +803,10 @@ def _render_cards_section(cards: list[_Card], *, interactive: bool = False) -> s
 
 def _quota_card(data: Mapping[str, Any], lang: str) -> _Card | None:
     """Show the most used weekly quota; the split below lists the others."""
-    outlook = data.get("quota_outlook")
-    if not isinstance(outlook, list) or not outlook:
+    quotas = data.get("weekly_quotas")
+    if not isinstance(quotas, list) or not quotas:
         return None
-    top = outlook[0]
+    top = quotas[0]
     pct = format_percent(float(top["used_pct"]), 0)
     if pct == "0%":
         return None
@@ -1153,95 +1153,6 @@ def _render_composition_section(data: Mapping[str, Any], lang: str) -> str:
         body,
         "composition-section",
     )
-
-
-def _render_insight_note(
-    component: dict[str, Any], lang: str, mask_labels: Mapping[str, str]
-) -> str:
-    return (
-        f'<div class="insight-note"><b>{_escape(_insight_lead(component))}</b> <span>'
-        f"{_t(lang, component['key'], **_insight_kwargs(component, lang, mask_labels))}"
-        "</span></div>"
-    )
-
-
-def _insight_lead(component: Mapping[str, Any]) -> str:
-    """Return the figure shown large before the sentence."""
-    if "ratio" in component:
-        ratio = float(component["ratio"])
-        if ratio >= 2:
-            return format_percent(ratio, 1).removesuffix("%") + "×"
-        return f"{'↑' if ratio > 1 else '↓'}{_round_half_away(abs(ratio - 1) * 100)}%"
-    if "mean_multiplier" in component:
-        return format_percent(float(component["mean_multiplier"]), 1).removesuffix("%") + "×"
-    return format_percent(float(component["pct"]), 0)
-
-
-def _insight_kwargs(
-    component: dict[str, Any], lang: str, mask_labels: Mapping[str, str]
-) -> dict[str, object]:
-    kwargs: dict[str, object] = {}
-    for key, value in component.items():
-        if key in {"key", "type", "direction", "delta_pct", "ratio", "mean_multiplier"}:
-            continue
-        if key == "tokens" or key == "mean_tokens":
-            kwargs[key] = _fmt_tokens(int(value))
-        elif key in {"base", "cur", "recent"}:
-            kwargs[key] = _fmt_tokens(_round_half_away(float(value)))
-        elif key == "than":
-            kwargs[key] = _t(lang, value)
-        elif key == "cost_usd":
-            kwargs[key] = _fmt_cost(float(value))
-        elif key in {"share", "pct", "prev_pct"}:
-            kwargs[key] = format_percent(float(value), 0).removesuffix("%")
-        elif key in {"project", "project2"}:
-            kwargs[key] = (
-                f'<span class="insight-project" '
-                f'data-mask-as="{_escape(mask_labels.get(str(value), "Project"))}">'
-                f"{_escape(value)}</span>"
-            )
-        elif key in {"model", "higher_model", "lower_model", "date"}:
-            kwargs[key] = _escape(value)
-        else:
-            kwargs[key] = value
-    return kwargs
-
-
-_MAX_INSIGHTS = 3
-
-
-def _render_insight_surface(data: Mapping[str, Any], lang: str) -> str:
-    from analyzer.insights import build_insights
-
-    components = build_insights(dict(data))
-    quota, quota_visible = render_quota_notes(data, lang)
-    components = components[: _MAX_INSIGHTS - quota_visible]
-    ranked_projects = [
-        project
-        for project in project_chart_rows(data)
-        if not project.get("is_unattributed") and not project.get("is_other")
-    ]
-    mask_labels = {
-        str(project["project"]): f"Project {index}"
-        for index, project in enumerate(ranked_projects[:10], start=1)
-    }
-    renderers = {
-        "change": _render_insight_note,
-        "spike": _render_insight_note,
-        "recent": _render_insight_note,
-        "shift": _render_insight_note,
-        "pace_note": _render_insight_note,
-    }
-    body = "".join(
-        renderer(component, lang, mask_labels)
-        for component in components
-        if (renderer := renderers.get(str(component.get("type")))) is not None
-    )
-    section = _section(_t(lang, "insights_section"), f"{quota}{body}", "insights-section")
-    if body or quota_visible:
-        return section
-    # Keep the empty section in the page: another date range may have something to say.
-    return section.replace("<section ", "<section hidden ", 1)
 
 
 def _render_trend_section(data: Mapping[str, Any], lang: str, date_to: date) -> str:
@@ -1689,121 +1600,8 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                 ),
                 "dayToday": _t(lang, "day_today"),
                 "dayDate": _t(lang, "day_date", date="{date}"),
-                "insightsRecent": _t(lang, "insights_recent", recent="{recent}"),
-                "insightsMoreTwo": _t(
-                    lang,
-                    "insights_more_two",
-                    than="{than}",
-                    delta="{delta}",
-                    project="{project}",
-                    project2="{project2}",
-                ),
-                "insightsLessTwo": _t(
-                    lang,
-                    "insights_less_two",
-                    than="{than}",
-                    delta="{delta}",
-                    project="{project}",
-                    project2="{project2}",
-                ),
-                "thanUsualWeek": _t(lang, "than_usual_week"),
                 "kpiSameAsUsualWeek": _t(lang, "kpi_same_as_usual_week"),
                 "vsUsualWeek": _t(lang, "kpi_vs_usual_week"),
-                "insightsMoreTop": _t(
-                    lang,
-                    "insights_more_top",
-                    than="{than}",
-                    delta="{delta}",
-                    project="{project}",
-                    base="{base}",
-                    cur="{cur}",
-                ),
-                "insightsMoreSpread": _t(
-                    lang,
-                    "insights_more_spread",
-                    than="{than}",
-                    delta="{delta}",
-                ),
-                "insightsLessTop": _t(
-                    lang,
-                    "insights_less_top",
-                    than="{than}",
-                    delta="{delta}",
-                    project="{project}",
-                    base="{base}",
-                    cur="{cur}",
-                ),
-                "insightsLessSpread": _t(
-                    lang,
-                    "insights_less_spread",
-                    than="{than}",
-                    delta="{delta}",
-                ),
-                "thanUsualDay": _t(lang, "than_usual_day"),
-                "thanPrevious": _t(lang, "than_previous"),
-                "insightsModelNew": _t(lang, "insights_model_new", model="{model}", pct="{pct}"),
-                "insightsModelNewDay": _t(
-                    lang, "insights_model_new_day", model="{model}", pct="{pct}"
-                ),
-                "insightsSpikeTop": _t(
-                    lang,
-                    "insights_spike_top",
-                    date="{date}",
-                    tokens="{tokens}",
-                    mean_multiplier="{mean_multiplier}",
-                    project="{project}",
-                    pct="{pct}",
-                ),
-                "insightsSpikeV2": _t(
-                    lang,
-                    "insights_spike_v2",
-                    date="{date}",
-                    tokens="{tokens}",
-                    mean_multiplier="{mean_multiplier}",
-                    share="{share}",
-                ),
-                "insightsShiftNewProject": _t(
-                    lang,
-                    "insights_shift_new_project",
-                    project="{project}",
-                    pct="{pct}",
-                ),
-                "insightsShiftNewProjectDay": _t(
-                    lang,
-                    "insights_shift_new_project_day",
-                    project="{project}",
-                    pct="{pct}",
-                ),
-                "insightsShiftModelUp": _t(
-                    lang,
-                    "insights_shift_model_up",
-                    model="{model}",
-                    prev_pct="{prev_pct}",
-                    pct="{pct}",
-                    project="{project}",
-                ),
-                "insightsShiftModelUpPlain": _t(
-                    lang,
-                    "insights_shift_model_up_plain",
-                    model="{model}",
-                    prev_pct="{prev_pct}",
-                    pct="{pct}",
-                ),
-                "insightsShiftModelUpDay": _t(
-                    lang,
-                    "insights_shift_model_up_day",
-                    model="{model}",
-                    prev_pct="{prev_pct}",
-                    pct="{pct}",
-                    project="{project}",
-                ),
-                "insightsShiftModelUpDayPlain": _t(
-                    lang,
-                    "insights_shift_model_up_day_plain",
-                    model="{model}",
-                    prev_pct="{prev_pct}",
-                    pct="{pct}",
-                ),
                 "projectSection": _t(lang, "project_section"),
                 "share": _t(lang, "share"),
                 "tokens": _t(lang, "tokens"),
@@ -1957,11 +1755,9 @@ def generate_html(
     detail_sections = ""
     fixed_sections = ""
     if not is_empty:
-        insight_surface = _render_insight_surface(report_data, lang)
         ledger_section = render_ledger(report_data, lang)
         quota_section = render_quota_projects(report_data, lang)
         detail_sections = (
-            f"{insight_surface.rstrip()}\n"
             f"{('  ' + quota_section + chr(10)) if quota_section else ''}"
             f"  {_render_trend_section(report_data, lang, date_to)}\n"
             f"  {_render_tools_section(report_data, lang)}\n"

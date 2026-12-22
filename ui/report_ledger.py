@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import html
-from datetime import datetime
 from typing import Any, Mapping, cast
 
 from analyzer.dispatch_ledger import AGY_GROUP_SHORT, LedgerData, ledger_blocks, quota_label
@@ -115,69 +114,3 @@ def render_ledger(data: Mapping[str, Any], lang: str) -> str:
         '<div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>'
         f"<p>{html.escape(_label(lang, 'ledger_lead'))}</p>" + "".join(body) + "</section>"
     )
-
-
-_QUOTA_NOTE_MIN_PCT = 10
-
-
-def _quota_note(lead: str, text: str, *, visible: bool, any_range: bool) -> str:
-    hidden = "" if visible else " hidden"
-    single = " data-any-range" if any_range else ""
-    return (
-        f'<div class="insight-note insight-quota"{single}{hidden}>'
-        f"<b>{html.escape(lead)}</b> <span>{text}</span></div>"
-    )
-
-
-def _run_out_note(data: Mapping[str, Any], lang: str, visible: bool) -> str:
-    """Warn about the quota that runs out first at this week's pace."""
-    running_out = [item for item in data.get("quota_outlook") or [] if item["runs_out_at"]]
-    if not running_out:
-        return ""
-    first = min(running_out, key=lambda item: str(item["runs_out_at"]))
-    empty, resets = (
-        datetime.fromisoformat(first[key]).astimezone() for key in ("runs_out_at", "resets_at")
-    )
-    text = _label(
-        lang, "insights_quota_runs_out", quota=first["quota"], reset=f"{resets:%m/%d %H:%M}"
-    )
-    return _quota_note(f"{empty:%m/%d}", html.escape(text), visible=visible, any_range=True)
-
-
-def _conversation_note(data: Mapping[str, Any], lang: str, visible: bool) -> str:
-    """Name the conversation that used the most of one weekly quota."""
-    ledger = data.get("dispatch_ledger")
-    rows = ledger.get("rows", []) if isinstance(ledger, Mapping) else []
-    shares: list[tuple[float, str, str]] = []
-    for row in rows:
-        quotas = {"claude-code": row.get("claude_pct"), "codex": row.get("codex_pct")}
-        quotas |= {f"antigravity:{name}": pct for name, pct in row.get("agy_groups", {}).items()}
-        shares += [
-            (float(pct), quota_label(quota) or quota, str(row["title"]))
-            for quota, pct in quotas.items()
-            if pct is not None and row.get("title")
-        ]
-    pct, quota, title = max(shares, default=(0.0, "", ""))
-    if pct < _QUOTA_NOTE_MIN_PCT:
-        return ""
-    # Escape the translated template before inserting masked title markup.
-    text = html.escape(
-        _label(lang, "insights_quota_conversation", title="{title}", quota=quota)
-    ).replace("{title}", f"<span data-mask>{html.escape(title)}</span>")
-    return _quota_note(format_percent(pct, 0), text, visible=visible, any_range=False)
-
-
-def render_quota_notes(data: Mapping[str, Any], lang: str) -> tuple[str, int]:
-    """Return the notes about this week's quota, and how many of them to show.
-
-    They only fit ranges that reach today. The rest of the time they stay in the page
-    hidden, for the date filter to bring back.
-    """
-    cube = data.get("cube")
-    today = cube.get("today") if isinstance(cube, Mapping) else None
-    current = today is not None and data.get("date_to") == today
-    several_days = data.get("date_from") != data.get("date_to")
-    run_out = _run_out_note(data, lang, current)
-    conversation = _conversation_note(data, lang, current and several_days)
-    shown = current * bool(run_out) + (current and several_days) * bool(conversation)
-    return run_out + conversation, shown

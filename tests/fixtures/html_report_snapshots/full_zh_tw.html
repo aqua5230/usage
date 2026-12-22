@@ -198,8 +198,7 @@ h1{
 .fixed-range-tag{padding:1px 6px;border:1px solid var(--card-border);border-radius:999px;color:var(--muted);font-size:.64rem;font-weight:500;letter-spacing:.03em;white-space:nowrap}
 .rule{display:none;font-size:0;height:1px;background:var(--card-border);margin-bottom:12px;border:none}
 .section .rule{background:transparent}
-.insights-section{margin-block:72px 0;padding-block:24px}
-.insights-section .rule,.wrapped-section .rule{height:0;margin-bottom:16px}
+.wrapped-section .rule{height:0;margin-bottom:16px}
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
@@ -327,12 +326,6 @@ h1{
 }
 :where(html[data-theme="light"]) .pricing-bar{background:rgba(0,0,0,.06)}
 :where(html[data-theme="light"]) .scope-tag,:where(html[data-theme="light"]) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
-/* Keep insight copy frameless and aligned with the surrounding section. */
-.insight-note{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--faint);font-size:1rem;line-height:1.6;color:var(--text-soft)}
-.insight-note[hidden]{display:none}
-.insight-note>b{color:var(--text);font-size:1.45rem;font-weight:650;line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.insights-section .rule+.insight-note{border-top:0}
-.insight-note [data-mask],.insight-note .insight-project{color:var(--text);font-weight:600}
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
@@ -849,12 +842,6 @@ td:first-child{color:var(--muted)}
   <section class="cards"><div class="card" data-card="tokens"><span>燒掉 Tokens</span><b title="2,345,678">≈ 2.3M</b><i>↑56% 較前期
 平均一天 111.7K</i></div><div class="card" data-card="cost"><span>API 等值</span><b>$45.68</b><i>↑52% 較前期
 另有 3% 的用量查不到價格</i></div><div class="card" data-card="active"><span>活躍日</span><b>18 / 23 天</b><i>5 天沒用</i></div></section>
-
-    <section class="section insights-section">
-      <div class="prompt"><span>[usage]&gt;</span> 值得注意</div>
-      <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="insight-note"><b>↑56%</b> <span>跟前期比，主要是 <span class="insight-project" data-mask-as="Project 1">usage</span>：從 0 變成 980.0K。</span></div>
-    </section>
   
     <section class="section trend-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">05/13 用量最高</span><div class="daily-chart-toggle"><button type="button" data-daily-mode="tokens" aria-pressed="true">Tokens</button><button type="button" data-daily-mode="cost" aria-pressed="false">API 等值</button></div></div>
@@ -949,7 +936,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "title_tools_top": "{tool} 用得最多，佔 {pct}%", "title_tools_single": "全部用量來自 {tool}", "sub_tools": "各工具 token 佔比 · 共 {total} tokens", "title_projects_top3": "前 3 個專案佔了 {pct}% 的用量", "sub_projects": "各專案 token 佔比", "title_trend_peak_day": "{date} 用量最高", "title_trend_peak_week": "{date} 那週用量最高", "title_trend_context": "跟前 14 天比", "sub_trend": "每日與每週 token 用量", "sub_trend_context": "淡色是前 14 天", "sub_trend_context_avg": "淡色是前 14 天，虛線是它們的平均", "sub_trend_daily": "每日 token 用量", "title_composition_top": "{pct}% 的 token 是{kind}", "title_composition_reread": "{pct}% 的 token，是 AI 在重看舊內容", "sub_composition": "各類 token 佔比", "title_sessions_top": "最大的一段對話用了 {tokens} tokens", "source_note": "資料來源：本機 {tools} 使用紀錄 · {dates}", "source_pricing": "API 等值依公開 API 價目換算", "weekly_chart_title": "每週用量", "tools_section": "你的工具", "project_section": "專案熱區", "trend_section": "用量趨勢", "composition_section": "Token 組成", "session_section": "用最多 token 的 5 段對話", "sourceSeparator": "、", "chartOther": "其他", "cost": "API 等值", "costUnpriced": "另有 {pct}% 的用量查不到價格", "missingUsageTitle": "沒算到的用量", "missingUsageBody": "有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。", "emptyProjects": "這段期間還沒有專案用量", "kpiEveryDay": "每天都有用", "kpiIdleDays": "{days} 天沒用", "kpiAverage": "平均一天 {value}", "kpiActiveValue": "{active} / {total} 天", "kpiUsual": "平常一天約 {value}", "kpiSameAsPrev": "跟前期差不多", "kpiTokens": "燒掉 Tokens", "kpiCost": "API 等值", "kpiActive": "活躍日", "narrative": "用最多的模型是 {top_model}，佔 {pct}%。", "narrativeNone": "這段時間沒有用量。", "narrativeDayOver": "{day}是平常一天的 {ratio} 倍，用最多的模型是 {top_model}。", "narrativeDayNear": "{day}跟平常一天差不多，用最多的模型是 {top_model}。", "narrativeDayUnder": "{day}是平常一天的 {pct}%，用最多的模型是 {top_model}。", "narrativeDayPlain": "{day}用最多的模型是 {top_model}。", "dayToday": "今天到目前", "dayDate": "{date} 這天", "insightsRecent": "最近 4 週跟再前 4 週比，現在平均每週用 {recent} tokens。", "insightsMoreTwo": "跟{than}比，主要是 {project} 和 {project2} 用得多。", "insightsLessTwo": "跟{than}比，主要是 {project} 和 {project2} 用得少。", "thanUsualWeek": "前 4 週的平均", "kpiSameAsUsualWeek": "跟前 4 週平均差不多", "vsUsualWeek": "較前 4 週平均", "insightsMoreTop": "跟{than}比，主要是 {project}：從 {base} 變成 {cur}。", "insightsMoreSpread": "跟{than}比，好幾個專案都用得比較多。", "insightsLessTop": "跟{than}比，主要是 {project}：從 {base} 變成 {cur}。", "insightsLessSpread": "跟{than}比，好幾個專案都用得比較少。", "thanUsualDay": "平常一天", "thanPrevious": "前期", "insightsModelNew": "的用量來自 {model}，這期新用上的模型。", "insightsModelNewDay": "的用量來自 {model}，前 14 天沒用過的模型。", "insightsSpikeTop": "{date} 用了 {tokens} tokens，是平均一天的好幾倍，其中 {pct}% 來自 {project}。", "insightsSpikeV2": "{date} 用了 {tokens} tokens，是平均一天的好幾倍，佔這段時間的 {share}%。", "insightsShiftNewProject": "的用量來自 {project}，這期新出現的專案。", "insightsShiftNewProjectDay": "的用量來自 {project}，前 14 天沒出現過的專案。", "insightsShiftModelUp": "的用量來自 {model}，前期是 {prev_pct}%，主要用在 {project}。", "insightsShiftModelUpPlain": "的用量來自 {model}，前期是 {prev_pct}%。", "insightsShiftModelUpDay": "的用量來自 {model}，前 14 天是 {prev_pct}%，主要用在 {project}。", "insightsShiftModelUpDayPlain": "的用量來自 {model}，前 14 天是 {prev_pct}%。", "projectSection": "專案熱區", "share": "Token 佔比", "tokens": "Tokens", "unknown": "未知", "vsPrevious": "較前期", "compositionCacheRead": "快取讀取", "compositionCacheWrite": "快取寫入", "compositionHitRate": "快取命中率", "compositionInput": "輸入", "compositionMissing": "另有 {tokens} tokens 沒有輸入／輸出拆解", "trendPartialWeek": "僅 {days} 天", "trendIncompleteWeek": "不完整週", "compositionOutput": "輸出", "conversation": "對話", "dailyChartTitle": "每日用量", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API 等值", "dailyChartTotal": "合計", "emptyDaily": "這段期間還沒有每日用量", "emptySessions": "這段期間還沒有可列出的會話", "pricingAllPriced": "全部用量都有公開價格。", "pricingHint": "API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。", "pricingModelSeparator": "、", "pricingPriced": "可換算 API 等值", "pricingUnpriced": "沒有價格資料", "quotaApprox": "約 {value}%", "quotaShare": "約佔週額度", "rank": "排名", "sessionDispatched": "派工", "trendCompareDown": "{week} 那週比前一週少 {pct}%。", "trendCompareFirst": "尚不足兩個完整週可比較。", "trendCompareFlat": "{week} 那週跟前一週差不多。", "trendCompareNew": "{week} 那週有用量，前一週沒有。", "trendCompareUp": "{week} 那週是前一週的 {ratio} 倍。", "trendMarkerNew": "new", "trendWeekInProgress": "進行中"};
+const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "title_tools_top": "{tool} 用得最多，佔 {pct}%", "title_tools_single": "全部用量來自 {tool}", "sub_tools": "各工具 token 佔比 · 共 {total} tokens", "title_projects_top3": "前 3 個專案佔了 {pct}% 的用量", "sub_projects": "各專案 token 佔比", "title_trend_peak_day": "{date} 用量最高", "title_trend_peak_week": "{date} 那週用量最高", "title_trend_context": "跟前 14 天比", "sub_trend": "每日與每週 token 用量", "sub_trend_context": "淡色是前 14 天", "sub_trend_context_avg": "淡色是前 14 天，虛線是它們的平均", "sub_trend_daily": "每日 token 用量", "title_composition_top": "{pct}% 的 token 是{kind}", "title_composition_reread": "{pct}% 的 token，是 AI 在重看舊內容", "sub_composition": "各類 token 佔比", "title_sessions_top": "最大的一段對話用了 {tokens} tokens", "source_note": "資料來源：本機 {tools} 使用紀錄 · {dates}", "source_pricing": "API 等值依公開 API 價目換算", "weekly_chart_title": "每週用量", "tools_section": "你的工具", "project_section": "專案熱區", "trend_section": "用量趨勢", "composition_section": "Token 組成", "session_section": "用最多 token 的 5 段對話", "sourceSeparator": "、", "chartOther": "其他", "cost": "API 等值", "costUnpriced": "另有 {pct}% 的用量查不到價格", "missingUsageTitle": "沒算到的用量", "missingUsageBody": "有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。", "emptyProjects": "這段期間還沒有專案用量", "kpiEveryDay": "每天都有用", "kpiIdleDays": "{days} 天沒用", "kpiAverage": "平均一天 {value}", "kpiActiveValue": "{active} / {total} 天", "kpiUsual": "平常一天約 {value}", "kpiSameAsPrev": "跟前期差不多", "kpiTokens": "燒掉 Tokens", "kpiCost": "API 等值", "kpiActive": "活躍日", "narrative": "用最多的模型是 {top_model}，佔 {pct}%。", "narrativeNone": "這段時間沒有用量。", "narrativeDayOver": "{day}是平常一天的 {ratio} 倍，用最多的模型是 {top_model}。", "narrativeDayNear": "{day}跟平常一天差不多，用最多的模型是 {top_model}。", "narrativeDayUnder": "{day}是平常一天的 {pct}%，用最多的模型是 {top_model}。", "narrativeDayPlain": "{day}用最多的模型是 {top_model}。", "dayToday": "今天到目前", "dayDate": "{date} 這天", "kpiSameAsUsualWeek": "跟前 4 週平均差不多", "vsUsualWeek": "較前 4 週平均", "projectSection": "專案熱區", "share": "Token 佔比", "tokens": "Tokens", "unknown": "未知", "vsPrevious": "較前期", "compositionCacheRead": "快取讀取", "compositionCacheWrite": "快取寫入", "compositionHitRate": "快取命中率", "compositionInput": "輸入", "compositionMissing": "另有 {tokens} tokens 沒有輸入／輸出拆解", "trendPartialWeek": "僅 {days} 天", "trendIncompleteWeek": "不完整週", "compositionOutput": "輸出", "conversation": "對話", "dailyChartTitle": "每日用量", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API 等值", "dailyChartTotal": "合計", "emptyDaily": "這段期間還沒有每日用量", "emptySessions": "這段期間還沒有可列出的會話", "pricingAllPriced": "全部用量都有公開價格。", "pricingHint": "API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。", "pricingModelSeparator": "、", "pricingPriced": "可換算 API 等值", "pricingUnpriced": "沒有價格資料", "quotaApprox": "約 {value}%", "quotaShare": "約佔週額度", "rank": "排名", "sessionDispatched": "派工", "trendCompareDown": "{week} 那週比前一週少 {pct}%。", "trendCompareFirst": "尚不足兩個完整週可比較。", "trendCompareFlat": "{week} 那週跟前一週差不多。", "trendCompareNew": "{week} 那週有用量，前一週沒有。", "trendCompareUp": "{week} 那週是前一週的 {ratio} 倍。", "trendMarkerNew": "new", "trendWeekInProgress": "進行中"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1586,10 +1573,6 @@ document.addEventListener('click', async (e) => {
   let activeBounds = null;
   let activeShortcut = null;
 
-  function hasOwn(object, key) {
-    return Object.prototype.hasOwnProperty.call(object, key);
-  }
-
   function rowTokens(row) {
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
   }
@@ -1742,14 +1725,11 @@ document.addEventListener('click', async (e) => {
     let hasUsualDay = false;
     let usualTokens = 0;
     let usualCost = 0;
-    const usualProjectTokens = Object.create(null);
     if (isSingleDay) {
       const usualByDay = {};
       previousRows.forEach((row) => {
         const day = cube.dates[Number(row[0])];
-        const project = String(cube.projects[Number(row[3])] || 'unknown');
         const tokens = rowTokens(row);
-        usualProjectTokens[project] = (usualProjectTokens[project] || 0) + tokens;
         if (!Object.prototype.hasOwnProperty.call(usualByDay, day)) {
           usualByDay[day] = {tokens: 0, cost: 0};
         }
@@ -1761,9 +1741,6 @@ document.addEventListener('click', async (e) => {
         hasUsualDay = true;
         usualTokens = activeUsual.reduce((sum, item) => sum + item.tokens, 0) / activeUsual.length;
         usualCost = activeUsual.reduce((sum, item) => sum + item.cost, 0) / activeUsual.length;
-        Object.keys(usualProjectTokens).forEach((project) => {
-          usualProjectTokens[project] /= activeUsual.length;
-        });
       }
     }
     let hasContextBars = false;
@@ -1824,33 +1801,6 @@ document.addEventListener('click', async (e) => {
     );
     const usualWeek = storedPrev ? Boolean(cube.prev.usual_week) : cubeUsualWeek;
     const weeks = cubeUsualWeek && !storedPrev ? 4 : 1;
-    let previousProjectTokens = null;
-    let previousModelShare = null;
-    if (storedPrev) {
-      previousProjectTokens = cube.prev.project_tokens || null;
-      previousModelShare = (cube.prev.model_share && typeof cube.prev.model_share === 'object')
-        ? cube.prev.model_share
-        : null;
-    } else if (hasCubePrevious) {
-      previousProjectTokens = Object.create(null);
-      const prevModelTok = Object.create(null);
-      let prevTok = 0;
-      previousRows.forEach((row) => {
-        const value = rowTokens(row);
-        prevTok += value;
-        const proj = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-        previousProjectTokens[proj] = (previousProjectTokens[proj] || 0) + value / weeks;
-        const mod = cube.models[Number(row[2])];
-        const modName = String((mod && mod.name) || 'unknown') || 'unknown';
-        prevModelTok[modName] = (prevModelTok[modName] || 0) + value;
-      });
-      previousModelShare = Object.create(null);
-      Object.entries(prevModelTok).forEach(([modelName, value]) => {
-        previousModelShare[modelName] = prevTok > 0
-          ? Math.floor((value / prevTok * 100) * 10 + 0.5) / 10
-          : 0;
-      });
-    }
     return {
       contextFrom,
       topModel,
@@ -1863,7 +1813,6 @@ document.addEventListener('click', async (e) => {
       hasUsualDay,
       usualTokens,
       usualCost,
-      usualProjectTokens,
       hasContextBars,
       hasContextAvg,
       hasWeeklyChart: false,
@@ -1884,9 +1833,6 @@ document.addEventListener('click', async (e) => {
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
       hasPrevious: hasCubePrevious || storedPrev,
-      previousProjectTokens,
-      previousProjects: previousProjectTokens === null ? null : Object.keys(previousProjectTokens),
-      previousModelShare,
       previousTokens: storedPrev
         ? (Number(cube.prev.tokens) || 0)
         : previousRows.reduce((total, row) => total + rowTokens(row), 0) / weeks,
@@ -3020,236 +2966,6 @@ document.addEventListener('click', async (e) => {
     return `${lines.join('\r\n')}\r\n`;
   }
 
-  function insightElement(lead, template, values = {}) {
-    const note = document.createElement('div');
-    note.className = 'insight-note';
-    const figure = document.createElement('b');
-    figure.textContent = lead;
-    const div = document.createElement('span');
-    note.append(figure, document.createTextNode(' '), div);
-    String(template || '').split(/(\{\w+\})/).forEach((part) => {
-      if (!part) return;
-      const match = /^\{(\w+)\}$/.exec(part);
-      if (match && Object.prototype.hasOwnProperty.call(values, match[1])) {
-        const value = values[match[1]];
-        if (value && typeof value === 'object') div.append(value);
-        else div.append(document.createTextNode(String(value)));
-      } else {
-        div.append(document.createTextNode(part));
-      }
-    });
-    return note;
-  }
-
-  function changeLead(ratio) {
-    if (ratio >= 2) return `${formatPercent(ratio, 1).slice(0, -1)}×`;
-    return `${ratio > 1 ? '↑' : '↓'}${roundHalfAway(Math.abs(ratio - 1) * 100)}%`;
-  }
-
-  function rebuildInsights(summary) {
-    const section = document.querySelector('.insights-section');
-    if (!section) return;
-    const components = [];
-    const {ranked} = projectSummaryRows(summary.rows);
-    const projectRank = new Map(ranked.slice(0, 10).map((project, index) => [project.name, index + 1]));
-    const makeProjectSpan = (name) => {
-      const span = document.createElement('span');
-      span.className = 'insight-project';
-      const rank = projectRank.get(name);
-      span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
-      span.textContent = name;
-      return span;
-    };
-    const baseTotal = summary.isSingleDay
-      ? summary.usualTokens
-      : summary.hasPrevious ? summary.previousTokens : 0;
-    const ratio = summary.tokens / baseTotal;
-    const more = ratio >= 1.15;
-    let changeProject = null;
-    if (summary.tokens > 0 && baseTotal > 0 && (more || (ratio < 0.85 && !summary.isToday))) {
-      const previous = summary.isSingleDay ? summary.usualProjectTokens : summary.previousProjectTokens;
-      const current = new Map(ranked.map((project) => [project.name, project.tokens]));
-      const names = new Set([...current.keys(), ...Object.keys(previous || {})]);
-      const delta = summary.tokens - baseTotal;
-      const values = {
-        than: summary.isSingleDay ? shareConfig.thanUsualDay
-          : summary.usualWeek ? shareConfig.thanUsualWeek : shareConfig.thanPrevious,
-      };
-      const direction = more ? 'More' : 'Less';
-      const leaders = Array.from(names).filter((name) => !isUnattributed(name)).map((name) => {
-        const base = hasOwn(previous || {}, name) ? Number(previous[name]) : 0;
-        const cur = current.get(name) || 0;
-        return {name, base, cur, share: (cur - base) / delta};
-      }).sort((a, b) => b.share - a.share || (a.name < b.name ? -1 : 1));
-      const [first, second, third] = leaders;
-      let kind = 'Spread';
-      if (first && first.share >= 0.5) {
-        kind = 'Top';
-        values.base = formatTokens(roundHalfAway(first.base));
-        values.cur = formatTokens(roundHalfAway(first.cur));
-      } else if (second && second.share > 0 && first.share + second.share >= 0.5
-        && second.share >= (third ? third.share : 0) * 1.5) {
-        kind = 'Two';
-        values.project2 = makeProjectSpan(second.name);
-      }
-      if (kind !== 'Spread') {
-        changeProject = first.name;
-        values.project = makeProjectSpan(first.name);
-      }
-      const key = `insights${direction}${kind}`;
-      components.push(insightElement(changeLead(ratio), shareConfig[key], values));
-    }
-
-    const dailyPoints = [];
-    eachDate(summary.recordedFrom, summary.bounds.to, (_date, key) => {
-      dailyPoints.push({date: key, tokens: summary.byDay[key] || 0});
-    });
-    let hasRecent = false;
-    if (!components.length && !summary.isSingleDay && !summary.hasPrevious
-      && summary.bounds.to === cube.today && dailyPoints.length >= 56) {
-      const sum = (points) => points.reduce((total, point) => total + point.tokens, 0);
-      const recent = sum(dailyPoints.slice(-28));
-      const before = sum(dailyPoints.slice(-56, -28));
-      if (recent > 0 && before > 0) {
-        const recentRatio = recent / before;
-        if (recentRatio >= 1.15 || recentRatio < 0.85) {
-          components.push(insightElement(changeLead(recentRatio), shareConfig.insightsRecent, {
-            recent: formatTokens(roundHalfAway(recent / 4)),
-          }));
-        }
-        hasRecent = true;
-      }
-    }
-    // The recent trend says more about a long range than its single highest day.
-    let spikeNote = null;
-    if (!hasRecent && dailyPoints.length >= 2) {
-      const mean = dailyPoints.reduce((sum, point) => sum + point.tokens, 0) / dailyPoints.length;
-      if (mean > 0) {
-        const variance = dailyPoints.reduce((sum, point) => sum + (point.tokens - mean) ** 2, 0) / dailyPoints.length;
-        const threshold = mean + Math.sqrt(variance);
-        const candidates = dailyPoints.filter((point) => point.tokens > threshold && point.tokens >= mean * 3.0);
-        if (candidates.length) {
-          candidates.sort((left, right) => (
-            right.tokens - left.tokens
-            || (left.date < right.date ? -1 : left.date > right.date ? 1 : 0)
-          ));
-          const spike = candidates[0];
-          const multiplier = spike.tokens / mean;
-          const share = summary.tokens > 0
-            ? Math.floor(spike.tokens / summary.tokens * 100 + 0.5)
-            : 0;
-          const values = {
-            date: spike.date,
-            tokens: formatTokens(spike.tokens),
-            share: formatPercent(share, 0).slice(0, -1),
-          };
-          const lead = projectSummaryRows(
-            summary.rows.filter((row) => cube.dates[Number(row[0])] === spike.date)
-          ).ranked[0];
-          if (lead && lead.tokens > 0) {
-            values.project = makeProjectSpan(lead.name);
-            values.pct = String(Math.floor(lead.tokens / spike.tokens * 100 + 0.5));
-          }
-          spikeNote = insightElement(
-            `${formatPercent(multiplier, 1).slice(0, -1)}×`,
-            values.project ? shareConfig.insightsSpikeTop : shareConfig.insightsSpikeV2,
-            values
-          );
-        }
-      }
-    }
-
-    if (summary.hasPrevious) {
-      let shiftEmitted = false;
-      if (summary.previousProjects !== null) {
-        const prevProjects = new Set(summary.previousProjects);
-        for (const project of ranked.slice(0, 10)) {
-          const pctVal = summary.tokens > 0
-            ? Math.floor((project.tokens / summary.tokens * 100) * 10 + 0.5) / 10
-            : 0;
-          if (pctVal >= 15.0 && project.name && project.name !== 'unknown' && !prevProjects.has(project.name)) {
-            if (project.name === changeProject) break;
-            const key = summary.isSingleDay
-              ? 'insightsShiftNewProjectDay'
-              : 'insightsShiftNewProject';
-            components.push(insightElement(formatPercent(pctVal, 0), shareConfig[key], {
-              project: makeProjectSpan(project.name),
-            }));
-            shiftEmitted = true;
-            break;
-          }
-        }
-      }
-      if (!shiftEmitted && summary.previousModelShare !== null) {
-        const models = Object.entries(aggregateRows(summary.rows, 2))
-          .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
-          .filter((item) => item.tokens > 0 || item.cost > 0)
-          .sort((left, right) => right.tokens - left.tokens || left.modelIndex - right.modelIndex);
-        if (models.length) {
-          const topModel = models[0];
-          const modelObj = cube.models[topModel.modelIndex];
-          const modelName = String((modelObj && modelObj.name) || 'unknown') || 'unknown';
-          const pctVal = summary.tokens > 0
-            ? Math.floor((topModel.tokens / summary.tokens * 100) * 10 + 0.5) / 10
-            : 0;
-          const prevPctVal = Number(summary.previousModelShare[modelName] || 0);
-          if (pctVal - prevPctVal >= 10.0) {
-            const lead = formatPercent(pctVal, 0);
-            if (!hasOwn(summary.previousModelShare, modelName)) {
-              const key = summary.isSingleDay ? 'insightsModelNewDay' : 'insightsModelNew';
-              components.push(insightElement(lead, shareConfig[key], {model: modelName}));
-            } else {
-              const byProj = Object.create(null);
-              summary.rows.forEach((row) => {
-                if (Number(row[2]) !== topModel.modelIndex) return;
-                const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
-                if (isUnattributed(projName)) return;
-                byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
-              });
-              let topProject = '';
-              let topProjectTokens = -1;
-              Object.entries(byProj).forEach(([projName, value]) => {
-                if (value > topProjectTokens) {
-                  topProjectTokens = value;
-                  topProject = projName;
-                }
-              });
-              const prevPctStr = formatPercent(prevPctVal, 0).slice(0, -1);
-              if (topProject && topProject !== 'unknown') {
-                const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
-                components.push(insightElement(lead, shareConfig[key], {
-                  model: modelName,
-                  prev_pct: prevPctStr,
-                  project: makeProjectSpan(topProject),
-                }));
-              } else {
-                const key = summary.isSingleDay
-                  ? 'insightsShiftModelUpDayPlain'
-                  : 'insightsShiftModelUpPlain';
-                components.push(insightElement(lead, shareConfig[key], {
-                  model: modelName,
-                  prev_pct: prevPctStr,
-                }));
-              }
-            }
-          }
-        }
-      }
-    }
-
-    if (spikeNote) components.push(spikeNote);
-    const quotaNotes = Array.from(section.querySelectorAll('.insight-quota'));
-    quotaNotes.forEach((note) => {
-      note.hidden = summary.bounds.to !== cube.today
-        || (summary.isSingleDay && !note.hasAttribute('data-any-range'));
-    });
-    const shown = quotaNotes.filter((note) => !note.hidden);
-    const rest = components.slice(0, 3 - shown.length);
-    section.hidden = !shown.length && !rest.length;
-    // Shown notes come first so the first one has no line above it.
-    replaceSectionBody(section, ...shown, ...rest, ...quotaNotes.filter((note) => note.hidden));
-  }
-
   function updateSectionHeadings(summary) {
     const text = (key, values = {}) => String(shareConfig[key] || '').replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
     const pct = (value, total) => total ? Math.floor(value / total * 100 + 0.5) : 0;
@@ -3325,7 +3041,6 @@ document.addEventListener('click', async (e) => {
     activeShortcut = shortcut;
     updateSummary(summary);
     updateNarrative(summary);
-    rebuildInsights(summary);
     rebuildTools(summary);
     rebuildProjects(summary);
     rebuildTrend(summary);

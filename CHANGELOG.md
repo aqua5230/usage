@@ -12,12 +12,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
 - **See which conversations used your weekly quota.** The biggest-conversations table now shows each conversation's name and roughly how much of the weekly quota it used. Work that Claude handed to Codex or Antigravity is tagged and shows which conversation it came from.
 - **Today is compared with your usual day.** The report used to set an unfinished day against all of yesterday. It now uses the average of the previous 14 days, and the chart shows those days faded.
-- **Insights follow the dates you pick and say why.** They used to stay on your busiest day ever. Now they tell you how much more or less you used than usual and which project it came from.
+- **See which projects used this week's quota.** A new section splits each weekly quota by project. The shares are estimates and cover the time since each tool's last reset.
+- **7 days are compared with the previous four weeks.** A single earlier week goes up and down too much to compare with.
+- **The notes under the top numbers are more useful.** They show your daily average, the days you did not use AI, and when the quota resets.
+- **The insights section is gone.** The new quota section and the cards cover what it said.
 - **Your weekly quota is at the top.** The cards that repeated the chart are gone.
 - **Less repetition.** Token composition moves into "How the numbers are calculated". The "What you worked on" list is gone now that the table has names. The weekly chart appears once there are two full weeks, and projects under 1% are grouped as "Other projects".
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed
+- **The daily average is no longer too low.** Days before the first usage record were counted as days with no usage.
+- **The usage charts are easier to read over long periods.** They start on the first day with data, thin bars no longer look like floating pills, and numbers do not cover the next bar.
 - **The Felt panel's project card no longer flashes.** The project card and footer used to flash each time an AI started or stopped working and the quota bars began or stopped breathing.
 - **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.
 - **Temp folders and subfolders no longer show up as projects.** Work that Claude hands to Codex or Antigravity in a temp folder, conversations that move into a subfolder, and git worktrees you have since deleted all count toward the original project. This also covers past days that are restored from saved totals.

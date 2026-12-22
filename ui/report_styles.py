@@ -181,8 +181,7 @@ h1{
 .fixed-range-tag{padding:1px 6px;border:1px solid var(--card-border);border-radius:999px;color:var(--muted);font-size:.64rem;font-weight:500;letter-spacing:.03em;white-space:nowrap}
 .rule{display:none;font-size:0;height:1px;background:var(--card-border);margin-bottom:12px;border:none}
 .section .rule{background:transparent}
-.insights-section{margin-block:72px 0;padding-block:24px}
-.insights-section .rule,.wrapped-section .rule{height:0;margin-bottom:16px}
+.wrapped-section .rule{height:0;margin-bottom:16px}
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:1.15rem}
 .wrap>.wrapped-section>.prompt{font-size:1.05rem}
 .composition-section{padding-top:24px}
@@ -310,12 +309,6 @@ h1{
   .scope-tag,.session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
 """)
     + """
-/* Keep insight copy frameless and aligned with the surrounding section. */
-.insight-note{display:grid;grid-template-columns:5.2rem minmax(0,1fr);gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--faint);font-size:1rem;line-height:1.6;color:var(--text-soft)}
-.insight-note[hidden]{display:none}
-.insight-note>b{color:var(--text);font-size:1.45rem;font-weight:650;line-height:1.25;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.insights-section .rule+.insight-note{border-top:0}
-.insight-note [data-mask],.insight-note .insight-project{color:var(--text);font-weight:600}
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
