@@ -799,7 +799,7 @@ def _date_filter(data: Mapping[str, Any], lang: str) -> str:
     dates = cube.get("dates")
     if not isinstance(dates, list) or not dates:
         return ""
-    date_min = _escape(dates[0])
+    date_min = _escape(min(dates[0], cube.get("date_from") or dates[0]))
     date_max = _escape(max(dates[-1], cube.get("today") or dates[-1]))
     buttons = "".join(
         f'<button type="button" data-range="{key}">{_escape(_t(lang, label))}</button>'

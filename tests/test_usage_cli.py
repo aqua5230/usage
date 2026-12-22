@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 from datetime import UTC, datetime, tzinfo
@@ -1249,3 +1250,17 @@ def test_antigravity_not_signed_in_overrides_cache(monkeypatch: pytest.MonkeyPat
     result = status_payload._status_antigravity(1700000000)
     assert result["reason"] == "not_signed_in"
     assert result["available"] is False
+
+
+def test_piped_output_on_windows_can_print_a_check_mark(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = io.BytesIO()
+    piped = io.TextIOWrapper(raw, encoding="cp950")
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "stdout", piped)
+    monkeypatch.setattr(sys, "argv", ["usage", "--version"])
+
+    usage_cli.main()
+    print("Codex ✓")
+
+    piped.flush()
+    assert raw.getvalue().decode("utf-8").rstrip().endswith("Codex ✓")

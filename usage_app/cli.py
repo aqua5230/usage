@@ -5,6 +5,7 @@
 # License v3.0 only; see the LICENSE file for full terms and the warranty disclaimer.
 
 import csv
+import io
 import json
 import sys
 from collections.abc import Callable
@@ -709,7 +710,17 @@ def _get_version() -> str:
     return version("usage-cli")
 
 
+def _use_utf8_output() -> None:
+    """Piped output on Windows uses the system code page, which may lack "✓"."""
+    if sys.platform != "win32":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
+
+
 def main() -> None:
+    _use_utf8_output()
     args = sys.argv[1:]
     command = args[0] if args else "dashboard"
 

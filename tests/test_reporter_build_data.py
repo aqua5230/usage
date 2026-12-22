@@ -1026,6 +1026,7 @@ def test_cube_boundary_values_do_not_create_empty_indexes(
     empty = reporter.build_report_data([agent], "today")
     expected_cube: reporter.CubeReportData = {
         "today": "2026-05-21",
+        "date_from": "2026-05-21",
         "claude_activity_dates": [],
         "unknown_ledger_dates": [],
         "dates": [],
@@ -1223,6 +1224,7 @@ def test_report_cube_uses_generation_date(monkeypatch: pytest.MonkeyPatch, perio
     data = reporter.build_report_data([AgentInfo("codex", "Codex", "unused", True)], period)
 
     assert data["cube"]["today"] == "2026-11-04"
+    assert data["cube"].get("date_from") == (None if period == "all" else data["date_from"])
     assert data["date_to"] == "2026-11-04"
     if period in ("today", "month"):
         assert data["date_from"] == ("2026-11-04" if period == "today" else "2026-11-01")

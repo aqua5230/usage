@@ -164,6 +164,8 @@ class CubeReportData(TypedDict):
     claude_activity_dates: NotRequired[list[str]]
     unknown_ledger_dates: NotRequired[list[str]]
     prev: NotRequired[CubePrevData]
+    # First day of a fixed period; "dates" only lists days with records.
+    date_from: NotRequired[str]
     dates: list[str]
     agents: list[CubeAgentData]
     models: list[CubeModelData]
@@ -1138,6 +1140,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     """
     today = datetime.now().astimezone().date()
     date_from, date_to = _period_bounds(period, today)
+    fixed_period = date_from is not None
     hours_back = 0 if date_from is None else ((date_to - date_from).days + 2) * 24
     if date_from is not None and _period_spec(period).has_comparison:
         total_days_for_comparison = (date_to - date_from).days + 1
@@ -1479,6 +1482,8 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "projects": cube_projects,
         "rows": cube_rows,
     }
+    if fixed_period:
+        cube["date_from"] = date_from.isoformat()
     if comparison["has_prev"]:
         cube["prev"] = {
             "period": comparison["period"],
