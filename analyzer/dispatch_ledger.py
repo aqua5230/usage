@@ -20,7 +20,7 @@ from loaders import agy_loader, agy_quota_probe, codex_loader, muse_quota_probe
 from loaders.codex_session_logs import open_session_log, preferred_session_logs, session_log_paths
 from loaders.jsonl_limits import read_bounded_jsonl_line
 from loaders.claude_paths import claude_config_dirs
-from usage_common.project_resolver import resolve_project_name
+from usage_common.project_resolver import resolve_conversation_project
 
 _DISPATCH = {
     "codex": re.compile(r"(^|[;&|(\s])codex exec"),
@@ -544,12 +544,15 @@ def build_ledger(
             or session in children.get(agent, set())
         }
         first = min(origin, key=lambda item: item.timestamp)
+        owner_path = path_by_session[owner]
         rows.append(
             (
                 owner,
                 {
                     "date": first.timestamp.astimezone().strftime("%Y-%m-%d"),
-                    "project": resolve_project_name(first.cwd),
+                    "project": resolve_conversation_project(
+                        first.cwd, owner_path, owner_path.parent.parent
+                    ),
                     "title": "",
                     "dispatch_count": len(origin),
                     "claude_pct": claude_pct,

@@ -179,7 +179,7 @@ def _sqlite_file_fingerprint(path: Path) -> _SqliteFileFingerprint:
 
 # Disk cache for JSONL parsing results. Schema version must be bumped when the
 # serialization format or parsing logic changes incompatibly.
-_CODEX_JSONL_CACHE_SCHEMA = 9
+_CODEX_JSONL_CACHE_SCHEMA = 10
 JSONL_CACHE_PATH = Path(os.path.expanduser("~/.usage/codex_jsonl_cache.json"))
 
 # Module-level flag to ensure seed loading happens exactly once.
@@ -1462,7 +1462,11 @@ def _parse_linear_jsonl_bytes(
             payload = _as_dict(data.get("payload"))
             if not state.session_timestamp:
                 state.session_timestamp = _as_str(payload.get("timestamp"))
-                state.project = _project_from_cwd(_as_str(payload.get("cwd")))
+                git_info = _as_dict(payload.get("git"))
+                state.project = _project_from_cwd(
+                    _as_str(payload.get("cwd")),
+                    _as_str(git_info.get("repository_url")),
+                )
                 state.session_model = _session_model(payload, state.session_model)
             continue
         if data.get("type") == "turn_context":
@@ -1675,7 +1679,11 @@ def _parse_jsonl(
                     payload = _as_dict(data.get("payload"))
                     if not session_timestamp:
                         session_timestamp = _as_str(payload.get("timestamp"))
-                        project = _project_from_cwd(_as_str(payload.get("cwd")))
+                        git_info = _as_dict(payload.get("git"))
+                        project = _project_from_cwd(
+                            _as_str(payload.get("cwd")),
+                            _as_str(git_info.get("repository_url")),
+                        )
                         session_model = _session_model(payload, session_model)
                     continue
                 if line_number <= replay_boundary:
@@ -1763,5 +1771,7 @@ def _parse_timestamp(value: Any) -> datetime | None:
     return parse_optional_iso8601_utc(value)
 
 
-def _project_from_cwd(cwd: str) -> str:
-    return resolve_project_name(cwd)
+def _project_from_cwd(cwd: str, repository_url: str = "") -> str:
+    return (
+        resolve_project_name(cwd, repository_url) if repository_url else resolve_project_name(cwd)
+    )

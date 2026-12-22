@@ -680,3 +680,29 @@ def test_claude_scratchpad_workspace_belongs_to_the_project_that_opened_it(tmp_p
     missing = "file:///private/tmp/claude-501/-no-such-folder/session/scratchpad/work"
     with closing(_workspace_connection(missing)) as connection:
         assert agy_loader._session_project(connection) == "work"
+
+
+def test_workspace_repository_url_resolves_deleted_worktree_when_repo_dir_exists(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    dev = home / "Developer"
+    (dev / "usage").mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    deleted_wt = (dev / "usage-wt-kamakura").as_uri()
+    deleted_alpha = (dev / "alpha").as_uri()
+
+    for uri, repo_url, expected in (
+        (deleted_wt, "https://github.com/aqua5230/usage.git", "usage"),
+        (deleted_alpha, "https://github.com/TickBase/TickBase.git", "alpha"),
+    ):
+        workspace = _message_field(1, uri.encode()) + _message_field(
+            3, _message_field(2, repo_url.encode())
+        )
+        with closing(sqlite3.connect(":memory:")) as connection:
+            connection.execute("CREATE TABLE trajectory_metadata_blob (data BLOB)")
+            connection.execute("CREATE TABLE steps (idx INTEGER, step_payload BLOB)")
+            connection.execute(
+                "INSERT INTO trajectory_metadata_blob VALUES (?)", (_message_field(1, workspace),)
+            )
+            assert agy_loader._session_project(connection) == expected

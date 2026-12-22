@@ -767,3 +767,24 @@ def test_one_pass_stats_are_empty_below_comparison_thresholds(
     )
 
     assert persona_loader.load_profile().one_pass is None
+
+
+def test_top_projects_uses_conversation_start_folder_across_subfolders_and_subagents(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    projects_dir = tmp_path / "projects"
+    start_dir = tmp_path / "Developer" / "LINE"
+    sub_dir = start_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    encoded = project_resolver._encode(str(start_dir))
+    monkeypatch.setattr(persona_loader, "_claude_projects_dirs", lambda: [projects_dir])
+    now = datetime.now(UTC)
+    _write_jsonl(
+        projects_dir / encoded / "sess-1" / "subagents" / "agent-1.jsonl",
+        [_row(timestamp=now, session_id="sess-1", cwd=str(sub_dir))],
+    )
+
+    profile = persona_loader.load_profile()
+
+    assert profile.top_projects == [("LINE", 1)]

@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.
+- **Temp folders and subfolders no longer show up as projects.** Work that Claude hands to Codex or Antigravity in a temp folder, conversations that move into a subfolder, and git worktrees you have since deleted all count toward the original project.
 
 ## [0.35.11] - 2026-12-22
 

@@ -31,7 +31,7 @@ from loaders.disk_cache_lifecycle import (
 from loaders.disk_cache_lifecycle import (
     flush_caches_on_terminate as _flush_caches_on_terminate,
 )
-from usage_common.project_resolver import project_from_encoded_path, resolve_project_name
+from usage_common.project_resolver import resolve_project_name
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +53,7 @@ def session_dirs() -> tuple[Path, ...]:
 # permanent full SQLite/protobuf reparse on every load (LRU thrashing).
 _FILE_CACHE_MAXSIZE = 16384
 _file_cache_maxsize = 0
-_AGY_DB_CACHE_SCHEMA = 6
+_AGY_DB_CACHE_SCHEMA = 7
 # Earlier versions stored a source-code fragment, or the tool's own name, as the project.
 LEGACY_FALSE_PROJECTS = frozenset({"((?:[^", "Antigravity"})
 AGY_CACHE_PATH = Path(os.path.expanduser("~/.usage/agy_db_cache.json"))
@@ -354,8 +354,13 @@ def _workspace_project(connection: sqlite3.Connection) -> str:
     if row is None or not isinstance(row[0], bytes):
         return ""
     workspace = _message_field(row[0], 1) or b""
+    repo_info = _message_field(workspace, 3) or b""
+    repository_url = _string_field(repo_info, 2) or ""
     for field in (2, 1):
-        project = _project_from_cwd(_path_from_file_uri(_string_field(workspace, field) or ""))
+        project = _project_from_cwd(
+            _path_from_file_uri(_string_field(workspace, field) or ""),
+            repository_url,
+        )
         if project:
             return project
     return ""
@@ -372,31 +377,29 @@ def _path_from_file_uri(uri: str) -> str:
     return path[1:] if PureWindowsPath(path[1:]).is_absolute() else path
 
 
-def _project_from_cwd(cwd: str) -> str:
+def _project_from_cwd(cwd: str, repository_url: str = "") -> str:
     """Name the project for an absolute path from any platform, or return an empty string."""
     if "\x00" in cwd:
         return ""
     windows_path = PureWindowsPath(cwd)
     if windows_path.is_absolute():
-        return resolve_project_name(cwd) if os.name == "nt" else windows_path.name or "unknown"
+        if os.name == "nt":
+            return (
+                resolve_project_name(cwd, repository_url)
+                if repository_url
+                else resolve_project_name(cwd)
+            )
+        return windows_path.name or "unknown"
     posix_path = PurePosixPath(cwd)
     if posix_path.is_absolute():
-        project = _project_from_claude_scratchpad(cwd)
-        if project:
-            return project
-        return posix_path.name or "unknown" if os.name == "nt" else resolve_project_name(cwd)
+        if os.name == "nt":
+            return posix_path.name or "unknown"
+        return (
+            resolve_project_name(cwd, repository_url)
+            if repository_url
+            else resolve_project_name(cwd)
+        )
     return ""
-
-
-def _project_from_claude_scratchpad(cwd: str) -> str:
-    """Claude Code's temp folders carry the encoded path of the project that opened them."""
-    match = re.search(r"/claude-\d+/(-[^/]+)/", cwd)
-    if match is None:
-        return ""
-    encoded = match.group(1)
-    root = Path(os.sep)
-    project = project_from_encoded_path(root / encoded / "session.jsonl", root)
-    return "" if project == encoded.removeprefix("-") else project
 
 
 def _tool_call_project(connection: sqlite3.Connection) -> str:

@@ -15,7 +15,7 @@ from typing import Any
 
 from loaders.claude_paths import claude_config_dirs
 from loaders.jsonl_utils import iter_jsonl_dicts
-from usage_common.project_resolver import resolve_project_name
+from usage_common.project_resolver import resolve_conversation_project, resolve_project_name
 from usage_common.time_utils import parse_optional_iso8601_utc
 
 from .types import AgentInfo
@@ -98,7 +98,7 @@ def load_entries(hours_back: int = 0) -> list[UsageEntry]:
 
     for base, jsonl_path in path_pairs:
         fallback_project = extract_project_from_dir(jsonl_path, base)
-        parse_jsonl(jsonl_path, fallback_project, entries, seen, cutoff)
+        parse_jsonl(jsonl_path, fallback_project, entries, seen, cutoff, projects_dir=base)
 
     entries.sort(key=lambda e: e.timestamp)
     return entries
@@ -132,13 +132,25 @@ def extract_project_from_dir(jsonl_path: Path, base: Path) -> str:
     return parts[-1] if parts else "unknown"
 
 
+def _projects_dir_for_path(jsonl_path: Path) -> Path | None:
+    for base_dir in get_claude_dirs():
+        base = Path(base_dir)
+        if jsonl_path.is_relative_to(base):
+            return base
+    return None
+
+
 def parse_jsonl(
     path: Path,
     project: str,
     entries: list[Any],
     seen: set[str],
     cutoff: datetime | None,
+    *,
+    projects_dir: Path | None = None,
 ) -> None:
+    if projects_dir is None:
+        projects_dir = _projects_dir_for_path(path)
     try:
         st = path.stat()
     except (OSError, PermissionError) as exc:
@@ -157,7 +169,12 @@ def parse_jsonl(
                 if data.get("type") != "assistant":
                     continue
 
-                for entry in _parse_assistant_entry(data, project):
+                for entry in _parse_assistant_entry(
+                    data,
+                    project,
+                    jsonl_path=path,
+                    projects_dir=projects_dir,
+                ):
                     kept = by_key.setdefault(entry.dedup_key, entry)
                     # Subagent transcripts log one request several times while it streams,
                     # with output_tokens still growing, so keep the largest, not the first.
@@ -186,7 +203,13 @@ def parse_jsonl(
         entries.append(entry)
 
 
-def _parse_assistant_entry(data: dict[str, Any], project: str) -> list[UsageEntry]:
+def _parse_assistant_entry(
+    data: dict[str, Any],
+    project: str,
+    *,
+    jsonl_path: Path | None = None,
+    projects_dir: Path | None = None,
+) -> list[UsageEntry]:
     message = data.get("message")
     if not message or not isinstance(message, dict):
         return []
@@ -217,7 +240,13 @@ def _parse_assistant_entry(data: dict[str, Any], project: str) -> list[UsageEntr
     cost_usd = _as_optional_float(data.get("costUSD"))
 
     cwd = data.get("cwd", "")
-    if cwd:
+    if jsonl_path is not None and projects_dir is not None:
+        project = resolve_conversation_project(
+            cwd if isinstance(cwd, str) else "",
+            jsonl_path,
+            projects_dir,
+        )
+    elif cwd:
         project = project_from_cwd(cwd)
 
     entries: list[UsageEntry] = []

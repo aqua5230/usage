@@ -17,7 +17,11 @@ from typing import Any
 
 from loaders.claude_paths import claude_config_dirs
 from loaders.jsonl_utils import iter_jsonl_dicts
-from usage_common.project_resolver import project_from_encoded_path, resolve_project_name
+from usage_common.project_resolver import (
+    project_from_encoded_path,
+    resolve_conversation_project,
+    resolve_project_name,
+)
 from usage_common.time_utils import parse_optional_iso8601_utc
 
 logger = logging.getLogger(__name__)
@@ -200,7 +204,12 @@ def _load_profile_uncached(days_back: int) -> PersonaProfile:
     for jsonl_path in jsonl_paths:
         current_turn: _UserTurn | None = None
         try:
-            fallback_project = _project_from_path(jsonl_path)
+            projects_dir = _projects_dir_for_path(jsonl_path)
+            fallback_project = (
+                project_from_encoded_path(jsonl_path, projects_dir)
+                if projects_dir is not None
+                else "unknown"
+            )
             for data in iter_jsonl_dicts(jsonl_path, errors="replace"):
                 parsed = _parse_metadata_line(data)
                 if parsed is None:
@@ -253,7 +262,11 @@ def _load_profile_uncached(days_back: int) -> PersonaProfile:
                     total_messages += 1
 
                 if session_id and is_message:
-                    project = _project_from_cwd(parsed.cwd) or fallback_project
+                    project = (
+                        resolve_conversation_project(parsed.cwd, jsonl_path, projects_dir)
+                        if projects_dir is not None
+                        else (_project_from_cwd(parsed.cwd) or fallback_project)
+                    )
                     sessions_by_project.setdefault(project, set()).add(session_id)
                     message_sessions.add(session_id)
                     _record_session_message_time(parsed, session_last_message_at)
@@ -477,14 +490,21 @@ def _project_from_cwd(cwd: str) -> str:
     return resolve_project_name(cwd)
 
 
-def _project_from_path(jsonl_path: Path) -> str:
+def _projects_dir_for_path(jsonl_path: Path) -> Path | None:
     for projects_dir in _claude_projects_dirs():
         try:
             jsonl_path.relative_to(projects_dir)
         except ValueError:
             continue
-        return project_from_encoded_path(jsonl_path, projects_dir)
-    return "unknown"
+        return projects_dir
+    return None
+
+
+def _project_from_path(jsonl_path: Path) -> str:
+    projects_dir = _projects_dir_for_path(jsonl_path)
+    if projects_dir is None:
+        return "unknown"
+    return project_from_encoded_path(jsonl_path, projects_dir)
 
 
 def _recent_unique_titles(

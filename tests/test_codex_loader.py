@@ -4168,3 +4168,124 @@ def test_disk_cache_seeding_preserves_entries_above_floor(
     assert refresh_jsonl.call_count == 0
     assert read_info.call_count == 0
     assert len(codex_loader._jsonl_cache) == 120
+
+
+@pytest.mark.parametrize("forked", [False, True])
+def test_session_meta_repository_url_resolves_deleted_worktree(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, forked: bool
+) -> None:
+    home = tmp_path / "home"
+    dev = home / "Developer"
+    (dev / "usage").mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+
+    now = datetime.now(UTC).isoformat()
+    deleted_wt = str(dev / "usage-wt-kamakura")
+    deleted_alpha = str(dev / "alpha")
+    parent_path = sessions_dir / "parent.jsonl"
+    if forked:
+        parent_path.parent.mkdir(parents=True, exist_ok=True)
+        parent_path.write_text(
+            "\n".join(
+                [
+                    json.dumps(
+                        {
+                            "type": "session_meta",
+                            "payload": {
+                                "id": "parent",
+                                "timestamp": now,
+                                "cwd": deleted_wt,
+                                "git": {"repository_url": "https://github.com/aqua5230/usage.git"},
+                            },
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "type": "event_msg",
+                            "timestamp": now,
+                            "payload": {
+                                "type": "token_count",
+                                "info": {"total_token_usage": {"input_tokens": 10}},
+                            },
+                        }
+                    ),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        child_path = sessions_dir / "child.jsonl"
+        child_path.write_text(
+            "\n".join(
+                [
+                    json.dumps(
+                        {
+                            "type": "session_meta",
+                            "payload": {
+                                "id": "child",
+                                "forked_from_id": "parent",
+                                "timestamp": now,
+                                "cwd": deleted_alpha,
+                                "git": {
+                                    "repository_url": "https://github.com/TickBase/TickBase.git"
+                                },
+                            },
+                        }
+                    ),
+                    json.dumps(
+                        {
+                            "type": "event_msg",
+                            "timestamp": now,
+                            "payload": {
+                                "type": "token_count",
+                                "info": {"total_token_usage": {"input_tokens": 20}},
+                            },
+                        }
+                    ),
+                ]
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        entries = codex_loader.load_entries()
+        assert {e.session_id: e.project for e in entries} == {"parent": "usage", "child": "alpha"}
+    else:
+        for name, cwd, repo_url in (
+            ("wt", deleted_wt, "https://github.com/aqua5230/usage.git"),
+            ("alpha", deleted_alpha, "https://github.com/TickBase/TickBase.git"),
+        ):
+            path = sessions_dir / f"{name}.jsonl"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                "\n".join(
+                    [
+                        json.dumps(
+                            {
+                                "type": "session_meta",
+                                "payload": {
+                                    "id": name,
+                                    "timestamp": now,
+                                    "cwd": cwd,
+                                    "git": {"repository_url": repo_url},
+                                },
+                            }
+                        ),
+                        json.dumps(
+                            {
+                                "type": "event_msg",
+                                "timestamp": now,
+                                "payload": {
+                                    "type": "token_count",
+                                    "info": {"total_token_usage": {"input_tokens": 10}},
+                                },
+                            }
+                        ),
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        entries = codex_loader.load_entries()
+        assert {e.session_id: e.project for e in entries} == {"wt": "usage", "alpha": "alpha"}

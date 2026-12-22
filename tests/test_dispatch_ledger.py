@@ -33,7 +33,7 @@ def paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, 
     monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", agy)
     monkeypatch.setattr(agy_quota_probe, "CACHE_PATH", tmp_path / ".usage" / "agy-quota.json")
     monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", tmp_path / ".usage" / "quarantine")
-    monkeypatch.setattr(ledger, "resolve_project_name", lambda cwd: "test-project")
+    monkeypatch.setattr(ledger, "resolve_conversation_project", lambda cwd, *_args: "test-project")
     ledger._file_cache.clear()
     ledger._codex_cache.clear()
     return claude, codex, agy
@@ -523,15 +523,15 @@ def test_project_uses_resolver(
     cwd = "/work/election-desk/戰情室"
     _claude(claude, A, "codex exec task", cwd=cwd)
     _codex(codex, "child", cwd=cwd)
-    seen: list[str] = []
+    seen: list[tuple[str | Path, Path, Path | None]] = []
 
-    def resolve(value: str) -> str:
-        seen.append(value)
+    def resolve(value: str | Path, jsonl_path: Path, projects_dir: Path | None) -> str:
+        seen.append((value, jsonl_path, projects_dir))
         return "election-desk"
 
-    monkeypatch.setattr(ledger, "resolve_project_name", resolve)
+    monkeypatch.setattr(ledger, "resolve_conversation_project", resolve)
     data = ledger.build_ledger({}, NOW)
-    assert seen == [cwd]
+    assert seen == [(cwd, claude / "projects" / "project" / f"{A}.jsonl", claude / "projects")]
     assert data["rows"][0]["project"] == "election-desk"
 
 
@@ -681,3 +681,44 @@ def test_untitled_conversation_renders_without_leading_separator() -> None:
     rendered = render_ledger({"dispatch_ledger": data}, "zh-TW")
     assert '<span class="ledger-meta"><span data-mask>work</span> · 派工 1 次</span>' in rendered
     assert "<span data-mask></span>" not in rendered
+
+
+def test_build_ledger_attributes_subfolder_dispatch_to_conversation_start_project(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from usage_common import project_resolver
+
+    claude = tmp_path / ".claude"
+    codex = tmp_path / ".codex" / "sessions"
+    agy = tmp_path / ".gemini" / "conversations"
+    monkeypatch.setattr(ledger, "claude_config_dirs", lambda: [claude])
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", codex)
+    monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", agy)
+    ledger._file_cache.clear()
+    ledger._codex_cache.clear()
+
+    start_dir = tmp_path / "Developer" / "LINE"
+    sub_dir = start_dir / "v16"
+    sub_dir.mkdir(parents=True)
+    encoded = project_resolver._encode(str(start_dir))
+    log_path = claude / "projects" / encoded / f"{A}.jsonl"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    block = {"type": "tool_use", "name": "Bash", "input": {"command": "codex exec work"}}
+    log_path.write_text(
+        json.dumps(
+            {
+                "type": "assistant",
+                "timestamp": NOW.isoformat(),
+                "cwd": str(sub_dir),
+                "message": {"content": [block]},
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    os.utime(log_path, (NOW.timestamp(), NOW.timestamp()))
+    _codex(codex, "child", cwd=str(sub_dir))
+
+    data = ledger.build_ledger({("codex", "child", "codex"): 1}, NOW)
+
+    assert data["rows"][0]["project"] == "LINE"

@@ -93,10 +93,10 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     """Keep shared startup workers out of the user's real config directories."""
     from analyzer import diagnosis_snapshot, history_persist, reporter, subscription, usage_snapshot
     from installer import claude_pane, session_hooks, setup_hook
-    from loaders import cache_quarantine, codex_reset_credits, history_loader
+    from loaders import cache_quarantine, claude_scratchpads, codex_reset_credits, history_loader
     from menubar import reset_notifications
     from quota import early_reset, model_registry, quota_snapshot
-    from usage_common import prefs, pricing, service_status
+    from usage_common import prefs, pricing, project_resolver, service_status
     from usage_hooks import usage_quota_aware, usage_session_resume
 
     state_dir = tmp_path / "user-state"
@@ -104,6 +104,13 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     monkeypatch.setattr(
         history_loader, "HISTORY_CACHE_PATH", state_dir / "history_jsonl_cache.json"
     )
+    monkeypatch.setattr(
+        claude_scratchpads, "SCRATCHPAD_CACHE_PATH", state_dir / "scratchpad_projects.json"
+    )
+    claude_scratchpads._reset_cache()
+    project_resolver.resolve_project_name.cache_clear()
+    project_resolver._resolve_project_name.cache_clear()
+    project_resolver.resolve_conversation_project.cache_clear()
     monkeypatch.setattr(setup_hook, "HOOK_TARGET", state_dir / "claude" / "usage-statusline.py")
     monkeypatch.setattr(
         setup_hook, "FORWARDER_TARGET", state_dir / "claude" / "usage-statusline-forwarder.py"
@@ -185,6 +192,10 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         ),
     )
     yield
+    claude_scratchpads._reset_cache()
+    project_resolver.resolve_project_name.cache_clear()
+    project_resolver._resolve_project_name.cache_clear()
+    project_resolver.resolve_conversation_project.cache_clear()
     # Wait for any credit probe before restoring the paths and CLI lookup.
     if (pending := codex_reset_credits._active_probe) is not None:
         pending.result(timeout=3)
