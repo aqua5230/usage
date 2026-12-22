@@ -17,6 +17,7 @@ import re
 import sqlite3
 import struct
 import zlib
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
@@ -420,9 +421,20 @@ def _open_cache(path: Path) -> _BlockCache | _SimpleCache | _SqlCache:
     return _BlockCache(path)
 
 
-def load_cached_json(path: Path, url: bytes, earliest: float, now: float) -> CachedResponse | None:
+def load_cached_json(
+    path: Path,
+    url: bytes,
+    earliest: float,
+    now: float,
+    *,
+    accept: Callable[[dict[str, object]], bool] | None = None,
+) -> CachedResponse | None:
     try:
         responses = _open_cache(path).responses(url, earliest, now)
     except (OSError, ValueError, struct.error):
         return None
-    return max(responses, key=lambda response: response.fetched_at, default=None)
+    return max(
+        (response for response in responses if accept is None or accept(response.data)),
+        key=lambda response: response.fetched_at,
+        default=None,
+    )

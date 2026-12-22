@@ -22,7 +22,21 @@ _MAX_FILE_SIZE = 5 * 1024 * 1024
 _MAX_BACKUPS = 10
 
 
-def quarantine(path: Path, reason: str) -> None:
+def _matches_bytes(path: Path, expected_bytes: bytes) -> bool:
+    with path.open("rb") as file:
+        return file.read(len(expected_bytes) + 1) == expected_bytes
+
+
+def remove_if_unchanged(path: Path, expected_bytes: bytes) -> None:
+    """Drop a corrupt cache that quarantine left behind, but never a newer one."""
+    try:
+        if _matches_bytes(path, expected_bytes):
+            path.unlink()
+    except OSError:
+        pass
+
+
+def quarantine(path: Path, reason: str, *, expected_bytes: bytes | None = None) -> None:
     """Best-effort move of a corrupt cache file into the quarantine directory."""
     try:
         if path.stat().st_size > _MAX_FILE_SIZE:
@@ -32,13 +46,21 @@ def quarantine(path: Path, reason: str) -> None:
         quarantine_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         timestamp_ms = time.time_ns() // 1_000_000
         backup_path = quarantine_dir / f"{path.name}.{timestamp_ms}.bak"
+        if expected_bytes is not None and not _matches_bytes(path, expected_bytes):
+            return
         try:
             os.replace(path, backup_path)
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise
+            if expected_bytes is not None and not _matches_bytes(path, expected_bytes):
+                return
             shutil.copy2(path, backup_path)
-            path.unlink()
+            if expected_bytes is not None and not _matches_bytes(backup_path, expected_bytes):
+                backup_path.unlink()
+                return
+            if expected_bytes is None or _matches_bytes(path, expected_bytes):
+                path.unlink()
 
         backups = sorted(
             quarantine_dir.glob("*.bak"), key=lambda candidate: candidate.stat().st_mtime

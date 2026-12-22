@@ -106,11 +106,14 @@ def _fetch_hub_quota(port: int, token: str, timeout: float) -> object | None:
 
 
 def fetch_quota(timeout: float) -> object | None:
+    return next(iter_quota_responses(timeout), None)
+
+
+def iter_quota_responses(timeout: float) -> Iterator[object]:
     """Try the most recently updated desktop hubs first."""
     if timeout <= 0:
-        return None
+        return
     for _, path in sorted(_hub_files(), reverse=True):
         hub = _read_hub(path)
         if hub is not None and (quota := _fetch_hub_quota(*hub, min(timeout, 3))) is not None:
-            return quota
-    return None
+            yield quota

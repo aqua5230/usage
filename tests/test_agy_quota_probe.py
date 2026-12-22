@@ -714,9 +714,9 @@ def test_load_quota_probes_after_corrupt_or_missing_cache(
     calls: list[tuple[Path, str]] = []
     quarantine = cache_quarantine.quarantine
 
-    def record_quarantine(path: Path, why: str) -> None:
+    def record_quarantine(path: Path, why: str, **kwargs: bytes) -> None:
         calls.append((path, why))
-        quarantine(path, why)
+        quarantine(path, why, **kwargs)
 
     monkeypatch.setattr(agy_quota_probe, "quarantine", record_quarantine)
     fresh = _result(datetime.now(UTC))
@@ -2009,3 +2009,39 @@ def test_enabled_buckets_without_ratios_stay_unknown_after_cache_round_trip() ->
         False,
         False,
     )
+
+
+def test_corrupt_quota_cache_does_not_quarantine_replacement(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cache_path = tmp_path / "quota.json"
+    quarantine_dir = tmp_path / "quarantine"
+    monkeypatch.setattr(agy_quota_probe, "CACHE_PATH", cache_path)
+    monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", quarantine_dir)
+    cache_path.write_bytes(b"{")
+    fresh = _result(datetime.now(UTC))
+    quarantine = cache_quarantine.quarantine
+
+    def replace_then_quarantine(path: Path, reason: str, **kwargs: bytes) -> None:
+        agy_quota_probe._write_cache(fresh)
+        quarantine(path, reason, **kwargs)
+
+    with monkeypatch.context() as reader:
+        reader.setattr(agy_quota_probe, "quarantine", replace_then_quarantine)
+        assert agy_quota_probe._read_cache() is None
+
+    assert agy_quota_probe._read_cache() == fresh
+    assert not list(quarantine_dir.glob("*.bak"))
+
+
+def test_corrupt_quota_cache_too_large_to_quarantine_is_removed(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    cache_path = tmp_path / "quota.json"
+    monkeypatch.setattr(agy_quota_probe, "CACHE_PATH", cache_path)
+    monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", tmp_path / "quarantine")
+    monkeypatch.setattr(cache_quarantine, "_MAX_FILE_SIZE", 0)
+    cache_path.write_bytes(b"{")
+
+    assert agy_quota_probe._read_cache() is None
+    assert not cache_path.exists()

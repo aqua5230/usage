@@ -68,16 +68,16 @@ def seed_caches(
 
     values: dict[Any, Any] = {}
     try:
-        with cache_path.open(encoding="utf-8") as f:
-            cache = json.load(f)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
-        if isinstance(exc, UnicodeDecodeError):
-            quarantine(cache_path, "decode-error")
-        elif isinstance(exc, json.JSONDecodeError):
-            quarantine(cache_path, "json-error")
+        raw = cache_path.read_bytes()
+        cache = json.loads(raw.decode("utf-8"))
+    except OSError:
+        return
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        reason = "decode-error" if isinstance(exc, UnicodeDecodeError) else "json-error"
+        quarantine(cache_path, reason, expected_bytes=raw)
         return
     if not isinstance(cache, dict):
-        quarantine(cache_path, "not-a-mapping")
+        quarantine(cache_path, "not-a-mapping", expected_bytes=raw)
         return
     if cache.get("schema_version") != schema_version:
         return

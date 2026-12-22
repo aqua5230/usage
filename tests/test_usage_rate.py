@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
@@ -211,3 +212,26 @@ def test_baseline_sums_a_slot_and_skips_empty_ones() -> None:
 
 def test_baseline_falls_back_without_enough_history() -> None:
     assert usage_rate.baseline_thresholds(_slots([10_000] * 95)) == (2500.0, 6000.0)
+
+
+def test_group_uses_one_clock_read_and_excludes_future_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock_reads = 0
+
+    def now() -> datetime:
+        nonlocal clock_reads
+        clock_reads += 1
+        return START_TIME
+
+    monkeypatch.setattr(usage_rate, "_utc_now", now)
+    allowed = _entry(15_000, timestamp=START_TIME + timedelta(seconds=60))
+    future = _entry(150_000, timestamp=START_TIME + timedelta(seconds=61))
+
+    def thresholds(entries: Iterable[usage_rate.RateEntry]) -> tuple[float, float]:
+        assert list(entries) == [allowed]
+        return 2500, 6000
+
+    monkeypatch.setattr(usage_rate, "baseline_thresholds", thresholds)
+    assert usage_rate.UsageRateTracker(load=lambda _: [allowed, future]).group() == 1
+    assert clock_reads == 1

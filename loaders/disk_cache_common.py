@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from loaders.cache_quarantine import quarantine
+from loaders.cache_quarantine import quarantine, remove_if_unchanged
 
 _SHARD_COUNT = 32
 _USAGE_COUNT_FIELDS = (
@@ -100,11 +100,11 @@ def _remove_legacy_cache(cache_path: Path) -> None:
 
 def _load_payload(path: Path, schema_version: int) -> dict[str, Any] | None:
     try:
-        with path.open(encoding="utf-8") as file:
-            payload = json.load(file)
+        raw = path.read_bytes()
+        payload = json.loads(raw.decode("utf-8"))
         if not isinstance(payload, dict):
-            quarantine(path, "not-a-mapping")
-            path.unlink(missing_ok=True)
+            quarantine(path, "not-a-mapping", expected_bytes=raw)
+            remove_if_unchanged(path, raw)
             return None
         if payload.get("schema_version") != schema_version:
             path.unlink(missing_ok=True)
@@ -112,15 +112,12 @@ def _load_payload(path: Path, schema_version: int) -> dict[str, Any] | None:
         return payload
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         if isinstance(exc, UnicodeDecodeError):
-            quarantine(path, "decode-error")
+            quarantine(path, "decode-error", expected_bytes=raw)
         else:
-            quarantine(path, "json-error")
-        with contextlib.suppress(OSError):
-            path.unlink()
+            quarantine(path, "json-error", expected_bytes=raw)
+        remove_if_unchanged(path, raw)
         return None
     except OSError:
-        with contextlib.suppress(OSError):
-            path.unlink()
         return None
 
 

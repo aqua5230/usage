@@ -173,6 +173,14 @@ def _read_history(path: Path, now: float, expected_org: str | None = None) -> De
     return _with_cached_usage(path, now, org, quota)
 
 
+def _window_percent(window: object) -> int | None:
+    return _percent(window.get("utilization")) if isinstance(window, dict) else None
+
+
+def _has_cached_quota(data: dict[str, object]) -> bool:
+    return any(_window_percent(data.get(key)) is not None for key in ("five_hour", "seven_day"))
+
+
 def _with_cached_usage(
     path: Path,
     now: float,
@@ -186,20 +194,20 @@ def _with_cached_usage(
     # for windows whose percentages match it (_reset_time); a previous window's reset
     # has already passed.
     earliest = now - MAX_AGE_SECONDS
-    response = load_cached_json(path.parent / "Cache" / "Cache_Data", url, earliest, now)
+    response = load_cached_json(
+        path.parent / "Cache" / "Cache_Data", url, earliest, now, accept=_has_cached_quota
+    )
     if response is None:
         return quota
     # Desktop history is throttled to one sample every few minutes. The HTTP
     # cache can already contain a newer complete observation from the same org.
     five, seven = response.data.get("five_hour"), response.data.get("seven_day")
-    cached_current = _percent(five.get("utilization")) if isinstance(five, dict) else None
-    cached_weekly = _percent(seven.get("utilization")) if isinstance(seven, dict) else None
-    if (quota is None or response.fetched_at >= quota.polled_at) and (
-        cached_current is not None or cached_weekly is not None
-    ):
-        current, weekly, polled_at = cached_current, cached_weekly, response.fetched_at
-    elif quota is None:
-        return None
+    if quota is None or response.fetched_at >= quota.polled_at:
+        current, weekly, polled_at = (
+            _window_percent(five),
+            _window_percent(seven),
+            response.fetched_at,
+        )
     else:
         current, weekly, polled_at = quota.current_percent, quota.weekly_percent, quota.polled_at
     current_reset = _reset_time(five, polled_at, now + 5 * 3600 + 60, current)
