@@ -46,6 +46,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **usage leaves your own Codex server alone.** Turning the status line on and off could delete one with the same name and script name. If the Codex status line script goes missing, usage now puts it back, and an interrupted setup no longer leaves a setting behind.
 - **Beginner Mode keeps terms from two conversations.** When both saved at the same moment, one could be lost. This is now much less likely.
 - **Reports agree with themselves.** "Other projects" briefly showed $0.00, and a 5.5% weekly drop turned into "flat" once the page loaded.
+- **Reports keep the full period.** A 7-day report whose first day had no usage switched to 6 days once the page loaded, and a 30-day report could lose its weekly change.
+- **`usage report` works when its output goes to a file or another program on Windows.** On a Traditional Chinese system it could stop at the "✓" and never write the report.
+- **The status line switch turns off for people who only use an older Codex.** It stayed off in the menu while the items remained in Codex.
 - **Terminal tables show `[ ]` in names.** A project called `demo[lab]` appeared as `demo`.
 
 ## [0.35.10] - 2026-12-20
