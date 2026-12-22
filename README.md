@@ -209,14 +209,14 @@ Switch between **25 visual themes** directly from the UI:
 
 ## Comparison
 
-As of October 2026. ccusage and TokenTracker read many more AI tools; `usage` focuses on five and their quotas.
+As of December 2026. ccusage and TokenTracker read many more AI tools; `usage` focuses on five and their quotas.
 
 | Feature | usage | ccusage | TokenTracker |
 |---------|:-----:|:-------:|:------------:|
 | Menu bar or system tray app | macOS, Windows | — | macOS, Windows, Linux |
 | Token and cost reports | ✅ | ✅ | ✅ |
 | Live 5-hour and weekly quota | ✅ | Estimated Claude 5-hour blocks only | ✅ |
-| Muse Code quota | ✅ | — | — |
+| Muse Code quota | ✅ | — | ✅ |
 | Service status from official status pages | Claude, Codex | — | 8 providers |
 | Claude Code helpers (Clear Replies, Progress Concierge, Beginner and Quota-Aware modes, side pane, health check) | ✅ | — | — |
 | AI tool release notes | ✅ | — | — |
@@ -240,6 +240,8 @@ The system-tray icon shows the remaining session quota percentage for Claude or 
 Enable **Show Taskbar Quota** in either menu for a transparent `Codex: 92% left` label inside the taskbar, immediately left of the notification area. It follows taskbar position, scaling, and light/dark theme, and hides during fullscreen use or taskbar auto-hide. Click the label to open the panel. If buttons leave insufficient space, it moves just outside the taskbar. The normal app icon remains as a menu entry point; the label follows the selected source and quota window. Right-click the label to open the same menu as the tray icon. **Taskbar Services** shows up to four services at once, and **Tray Number** switches between quota left and quota used. When the quota is used up, the label counts down to its recovery.
 
 The panel opens at the bottom-right of the working area rather than next to the tray icon, and update prompts use a system Yes/No dialog.
+
+Windows PowerShell 5.1 garbles non-ASCII text when you save command output with `>`. Run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` in that window first.
 
 </details>
 
