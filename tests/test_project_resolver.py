@@ -361,6 +361,10 @@ def test_encoded_cache_handles_missing_growing_truncated_and_deleted_journal(
     assert project_from_encoded_path(path, projects) == "real"
 
 
+# CI runners have no git identity, and git on Windows refuses to guess one.
+_GIT_AUTHOR = ("-c", "user.name=t", "-c", "user.email=t@example.com")
+
+
 def _init_git_repo(repo: Path) -> None:
     if shutil.which("git") is None:
         pytest.skip("git not installed")
@@ -473,7 +477,7 @@ def test_resolve_project_name_scratchpad_clone_vs_external_worktree(
     main_usage = tmp_path / "usage"
     _init_git_repo(main_usage)
     subprocess.run(
-        ["git", "-C", str(main_usage), "commit", "--allow-empty", "-m", "init"],
+        ["git", "-C", str(main_usage), *_GIT_AUTHOR, "commit", "--allow-empty", "-m", "init"],
         check=True,
         capture_output=True,
     )
@@ -574,7 +578,7 @@ def test_resolve_conversation_project_empty_cwd_decodes_real_git_repo(tmp_path: 
     repo = tmp_path / "usage"
     _init_git_repo(repo)
     subprocess.run(
-        ["git", "-C", str(repo), "commit", "--allow-empty", "-m", "init"],
+        ["git", "-C", str(repo), *_GIT_AUTHOR, "commit", "--allow-empty", "-m", "init"],
         check=True,
         capture_output=True,
     )
