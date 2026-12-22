@@ -97,7 +97,7 @@ class _JsonlParseState:
     previous_usage: _TokenUsage | None = None
     token_count_index: int = 0
     turn_model: str = ""
-    fallback_entry_count: int = 0
+    fallback_entry_indexes: list[int] = field(default_factory=list)
     # Model of the token_usage_record just read; Codex writes one right before
     # each token_count, so a model switch inside a turn is charged per response.
     record_model: str = ""
@@ -110,7 +110,7 @@ class _JsonlParseState:
             previous_usage=self.previous_usage,
             token_count_index=self.token_count_index,
             turn_model=self.turn_model,
-            fallback_entry_count=self.fallback_entry_count,
+            fallback_entry_indexes=self.fallback_entry_indexes.copy(),
             record_model=self.record_model,
         )
 
@@ -124,7 +124,7 @@ class _JsonlCacheEntry:
     confirmed_offset: int = 0
     confirmed_prefix_digest: bytes = b""
     state: _JsonlParseState = field(default_factory=_JsonlParseState)
-    fallback_entry_count: int | None = None
+    fallback_entry_indexes: list[int] | None = None
 
 
 @dataclass(slots=True)
@@ -179,7 +179,7 @@ def _sqlite_file_fingerprint(path: Path) -> _SqliteFileFingerprint:
 
 # Disk cache for JSONL parsing results. Schema version must be bumped when the
 # serialization format or parsing logic changes incompatibly.
-_CODEX_JSONL_CACHE_SCHEMA = 8
+_CODEX_JSONL_CACHE_SCHEMA = 9
 JSONL_CACHE_PATH = Path(os.path.expanduser("~/.usage/codex_jsonl_cache.json"))
 
 # Module-level flag to ensure seed loading happens exactly once.
@@ -495,30 +495,39 @@ def load_rate_limits(
     *,
     jsonl_candidates: Iterable[tuple[Path, float]] | None = None,
 ) -> CodexRateLimits | None:
-    return prefer_live(_load_local_rate_limits(jsonl_candidates=jsonl_candidates))
+    local, rejections = _load_local_rate_limits(jsonl_candidates=jsonl_candidates)
+    # A refusal without a pool can still mark a local reading, as before.
+    # Only a pool-specific refusal can be applied to a live reading.
+    unknown = rejections.get("")
+    if local is not None and unknown is not None:
+        known = rejections.get(local.limit_id) if local.limit_id else None
+        if known is None or known[0] <= _rate_limits_timestamp(local):
+            local = _with_limit_reached_at(local, {"": unknown})
+    selected = prefer_live(local)
+    if selected is not local:
+        rejections.pop("", None)
+    return _with_limit_reached_at(selected, rejections)
 
 
 def _load_local_rate_limits(
     *,
     jsonl_candidates: Iterable[tuple[Path, float]] | None,
-) -> CodexRateLimits | None:
+) -> tuple[CodexRateLimits | None, dict[str, _RateLimitRejection]]:
     sqlite_limits = _load_sqlite_rate_limits()
     jsonl_limits, rejections = _load_jsonl_rate_limits_with_rejection(
         jsonl_candidates=jsonl_candidates
     )
-    if sqlite_limits is None:
-        return _with_limit_reached_at(jsonl_limits, rejections)
-    if jsonl_limits is None:
-        return _with_limit_reached_at(sqlite_limits, rejections)
+    if sqlite_limits is None or jsonl_limits is None:
+        return sqlite_limits or jsonl_limits, rejections
     merged = _merge_rate_limits(sqlite_limits, jsonl_limits)
     if merged is not None:
-        return _with_limit_reached_at(merged, rejections)
+        return merged, rejections
     selected = (
         jsonl_limits
         if _rate_limits_timestamp(jsonl_limits) > _rate_limits_timestamp(sqlite_limits)
         else sqlite_limits
     )
-    return _with_limit_reached_at(selected, rejections)
+    return selected, rejections
 
 
 def _with_limit_reached_at(
@@ -599,12 +608,25 @@ def _load_jsonl_rate_limits_with_rejection(
                 mtime = (
                     candidate_mtimes[path] if candidate_mtimes is not None else path.stat().st_mtime
                 )
+            except FileNotFoundError:
+                mtime = None
             except OSError as exc:
                 logger.warning("failed to stat codex session %s: %s", path, exc)
                 continue
-            if mtime < selected_dt.timestamp():
+            if mtime is not None and mtime < selected_dt.timestamp():
                 break
         rate_limits, file_rejections = _extract_rate_limits_and_rejection(path, models)
+        if (
+            rate_limits is None
+            and not file_rejections
+            and path.suffix == ".jsonl"
+            and not path.exists()
+        ):
+            replacement = _compressed_rate_limit_replacement(path, candidate_mtimes or {})
+            if replacement is not None:
+                rate_limits, file_rejections = _extract_rate_limits_and_rejection(
+                    replacement, models
+                )
         for limit_id, rejection in file_rejections.items():
             previous = rejections.get(limit_id)
             if previous is None or rejection[0] > previous[0]:
@@ -1143,15 +1165,36 @@ def _recent_jsonl_files(
         visible_candidates.sort(key=lambda item: item[0], reverse=True)
         return [path for _, path in visible_candidates[:_RECENT_JSONL_SCAN_LIMIT]]
     try:
-        paths = preferred_session_logs(
+        paths = [
             path
             for root in _session_roots(SESSIONS_DIR)
             for path in session_log_paths(root)
             if _is_visible_jsonl(path)
-        )
+        ]
     except OSError:
         return []
     return _sort_recent_jsonl_files(paths)
+
+
+def _compressed_rate_limit_replacement(plain: Path, candidates: Iterable[Path]) -> Path | None:
+    name = plain.name + ".zst"
+    paths = [
+        plain.with_name(name),
+        *(path for path in candidates if path.name == name and _is_visible_jsonl(path)),
+        ARCHIVED_SESSIONS_DIR / name,
+    ]
+    replacement = next((path for path in preferred_session_logs(paths) if path.is_file()), None)
+    if replacement is not None:
+        return replacement
+    try:
+        archived = (
+            path
+            for path in session_log_paths(ARCHIVED_SESSIONS_DIR)
+            if path.name == name and _is_visible_jsonl(path)
+        )
+        return next((path for path in preferred_session_logs(archived) if path.is_file()), None)
+    except OSError:
+        return None
 
 
 def _is_visible_jsonl(path: Path) -> bool:
@@ -1170,7 +1213,7 @@ def _sort_recent_jsonl_files(paths: list[Path]) -> list[Path]:
         except OSError as exc:
             logger.warning("failed to stat codex session %s: %s", path, exc)
     paths_with_mtime.sort(key=lambda item: item[0], reverse=True)
-    return [path for _, path in paths_with_mtime[:_RECENT_JSONL_SCAN_LIMIT]]
+    return preferred_session_logs(path for _, path in paths_with_mtime)[:_RECENT_JSONL_SCAN_LIMIT]
 
 
 def _extract_rate_limits(path: Path, models: dict[str, str]) -> CodexRateLimits | None:
@@ -1447,7 +1490,7 @@ def _parse_linear_jsonl_bytes(
             continue
         state.token_count_index += 1
         if not record_model and not state.turn_model:
-            state.fallback_entry_count = state.token_count_index
+            state.fallback_entry_indexes.append(len(entries))
         entries.append(
             UsageEntry(
                 timestamp=timestamp,
@@ -1509,7 +1552,7 @@ def _refresh_linear_jsonl_cache(
             confirmed_offset=confirmed_offset,
             confirmed_prefix_digest=prefix_hasher.digest(),
             state=state,
-            fallback_entry_count=state.fallback_entry_count,
+            fallback_entry_indexes=state.fallback_entry_indexes,
         )
 
     entries: list[UsageEntry] = []
@@ -1537,7 +1580,7 @@ def _refresh_linear_jsonl_cache(
         confirmed_offset=confirmed_offset,
         confirmed_prefix_digest=digest.digest(),
         state=state,
-        fallback_entry_count=state.fallback_entry_count,
+        fallback_entry_indexes=state.fallback_entry_indexes,
     )
 
 
@@ -1561,7 +1604,7 @@ def _parse_jsonl(
 
     cache_entry = _jsonl_cache.get(path)
     # An entry without model provenance must be rebuilt from the source.
-    if cache_entry is not None and cache_entry.fallback_entry_count is None:
+    if cache_entry is not None and cache_entry.fallback_entry_indexes is None:
         cache_entry = None
     if (
         cache_entry is not None
@@ -1571,7 +1614,8 @@ def _parse_jsonl(
     ):
         _jsonl_cache.move_to_end(path)
         cached_entries = cache_entry.entries
-        for entry in cached_entries[: cache_entry.fallback_entry_count]:
+        for index in cache_entry.fallback_entry_indexes or ():
+            entry = cached_entries[index]
             if entry.session_id in models:
                 entry.model = models[entry.session_id]
         if cutoff is None:
@@ -1595,8 +1639,8 @@ def _parse_jsonl(
             return []
         _cache_jsonl_entry(path, refreshed)
         refreshed_entries = refreshed.entries
-        # Only entries before the first turn model use the SQLite fallback.
-        for entry in refreshed_entries[: refreshed.fallback_entry_count]:
+        for index in refreshed.fallback_entry_indexes or ():
+            entry = refreshed_entries[index]
             if entry.session_id in models:
                 entry.model = models[entry.session_id]
         if cutoff is not None:
@@ -1609,7 +1653,7 @@ def _parse_jsonl(
     session_model = "unknown"
     turn_model = ""
     record_model = ""
-    fallback_entry_count = 0
+    fallback_entry_indexes: list[int] = []
     entries: list[UsageEntry] = []
     previous_usage: _TokenUsage | None = None
     token_count_index = 0
@@ -1659,7 +1703,7 @@ def _parse_jsonl(
                     continue
                 token_count_index += 1
                 if not step_model and not turn_model:
-                    fallback_entry_count = token_count_index
+                    fallback_entry_indexes.append(len(entries))
                 entries.append(
                     UsageEntry(
                         timestamp=timestamp,
@@ -1707,7 +1751,7 @@ def _parse_jsonl(
             size=st.st_size,
             replay_cache_key=replay_cache_key,
             entries=entries,
-            fallback_entry_count=fallback_entry_count,
+            fallback_entry_indexes=fallback_entry_indexes,
         ),
     )
     if cutoff is not None:

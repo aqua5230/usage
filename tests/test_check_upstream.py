@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import zstandard
 
 from loaders import chromium_cache, claude_desktop
 
@@ -315,6 +316,20 @@ CODEX_LIMIT_ERROR = {
         "error": {"message": "usage limit", "codex_error_info": "usage_limit_exceeded"},
     },
 }
+
+
+@pytest.mark.parametrize("stale", [False, True])
+def test_codex_checks_compressed_session(codex_event: dict[str, Any], stale: bool) -> None:
+    path = check.codex_loader.SESSIONS_DIR / "rollout.jsonl.zst"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(zstandard.compress((json.dumps(codex_event) + "\n").encode()))
+    if stale:
+        old = time.time() - check.MAX_AGE - 60
+        os.utime(path, (old, old))
+
+    status, detail = check.check_codex_sessions()
+    assert status == ("NO_DATA" if stale else "OK")
+    assert path.name in detail
 
 
 def test_codex_skips_session_that_hit_usage_limit(codex_event: dict[str, Any]) -> None:

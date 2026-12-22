@@ -120,6 +120,25 @@ def test_codex_activity(days_ago: int, age: int, events: tuple[str, ...], expect
     assert ai_activity.read_activity({"codex": not expected})["codex"] is expected
 
 
+@pytest.mark.parametrize(
+    ("event", "previous", "expected"),
+    [("task_started", False, True), ("task_complete", True, False), (None, True, True)],
+)
+def test_codex_bad_file_preserves_other_activity_results(
+    event: str | None, previous: bool, expected: bool
+) -> None:
+    directory = codex_loader.SESSIONS_DIR / f"{date.fromtimestamp(NOW):%Y/%m/%d}"
+    directory.mkdir(parents=True)
+    broken = directory / "broken.jsonl"
+    broken.write_bytes(b'{"type":')
+    os.utime(broken, (NOW, NOW))
+    if event is not None:
+        valid = directory / "valid.jsonl"
+        valid.write_bytes(_event(event))
+        os.utime(valid, (NOW, NOW))
+    assert ai_activity.read_activity({"codex": previous})["codex"] is expected
+
+
 @pytest.mark.parametrize(("padding", "expected"), [(300 * 1024, True), (0, False)])
 def test_codex_long_task_without_events_in_tail(padding: int, expected: bool) -> None:
     # task_complete is always the last line, so a big tail with no task event is mid-task.

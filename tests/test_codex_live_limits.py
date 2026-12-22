@@ -162,6 +162,32 @@ def test_assign_slots_using_window_length(
     )
 
 
+@pytest.mark.parametrize(
+    ("pool", "offset", "expected"), [("codex", -30, 100), ("other", -30, 88), ("codex", -90, 88)]
+)
+def test_local_rejection_without_local_percentages(
+    pool: str,
+    offset: int,
+    expected: int,
+    observations: tuple[int, codex_loader.CodexRateLimits, Any],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now, _, snapshot = observations
+    monkeypatch.setattr(codex_loader, "_load_sqlite_rate_limits", lambda: None)
+    rejection = datetime.fromtimestamp(now + offset, UTC)
+    monkeypatch.setattr(
+        codex_loader,
+        "_load_jsonl_rate_limits_with_rejection",
+        lambda **_: (None, {pool: (rejection, rejection.isoformat())}),
+    )
+    _write_reading(snapshot, now - 60, monkeypatch)
+
+    limits = codex_loader.load_rate_limits()
+    assert limits is not None
+    assert limits.five_hour_pct == expected
+    assert limits.limit_reached_at == (rejection.isoformat() if expected == 100 else "")
+
+
 def test_live_reading_supersedes_only_older_local_rejection(
     observations: tuple[int, codex_loader.CodexRateLimits, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
