@@ -605,7 +605,7 @@ def test_reset_block_last_and_never_has_other() -> None:
     ("group", "short"),
     [
         ("GEMINI MODELS", "Gemini"),
-        ("CLAUDE AND GPT MODELS", "Claude/GPT"),
+        ("CLAUDE AND GPT MODELS", "Antigravity Claude/GPT"),
         ("GEMINI 4 ARGON", "Argon"),
         ("<model & group>", "&lt;model &amp; group&gt;"),
     ],

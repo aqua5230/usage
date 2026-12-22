@@ -96,7 +96,7 @@ class LedgerData(TypedDict):
 # Antigravity's quota groups arrive as shouty names that wrap the cell onto four lines.
 AGY_GROUP_SHORT = {
     "GEMINI MODELS": "Gemini",
-    "CLAUDE AND GPT MODELS": "Claude/GPT",
+    "CLAUDE AND GPT MODELS": "Antigravity Claude/GPT",
     "GEMINI 4 ARGON": "Argon",
 }
 

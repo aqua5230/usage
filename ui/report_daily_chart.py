@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import date, timedelta
 from html import escape
 from typing import Any, Callable, Mapping
 
@@ -27,16 +28,62 @@ def _row_tokens(row: list[Any]) -> int:
     return sum(int(value or 0) for value in row[4:8])
 
 
-def daily_usage(cube: Mapping[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
+def first_token_date(cube: Mapping[str, Any]) -> str | None:
+    """Return the earliest date with positive token usage in ``cube``."""
+    dates = cube.get("dates", [])
+    earliest: str | None = None
+    for row in cube.get("rows", []):
+        if not isinstance(row, list) or len(row) < 8 or _row_tokens(row) <= 0:
+            continue
+        day_index = int(row[0])
+        if 0 <= day_index < len(dates):
+            day = str(dates[day_index])
+            if earliest is None or day < earliest:
+                earliest = day
+    return earliest
+
+
+def daily_chart_days(
+    cube: Mapping[str, Any], date_from: str, date_to: str
+) -> tuple[list[str], str]:
+    """Return chart dates (with up to 14 context days when range < 7d) and selected start."""
+    start = date.fromisoformat(date_from)
+    end = date.fromisoformat(date_to)
+    total_days = (end - start).days + 1
+    if total_days >= 7:
+        days = [str(value) for value in cube.get("dates", []) if date_from <= str(value) <= date_to]
+        return days, date_from
+
+    earliest = first_token_date(cube)
+    context_from = date_from
+    if earliest and earliest < date_from:
+        fourteen_back = (start - timedelta(days=14)).isoformat()
+        context_from = max(fourteen_back, earliest)
+    days = []
+    cursor = date.fromisoformat(context_from)
+    while cursor <= end:
+        days.append(cursor.isoformat())
+        cursor += timedelta(days=1)
+    return days, date_from
+
+
+def daily_usage(
+    cube: Mapping[str, Any], days_override: list[str] | None = None
+) -> tuple[list[str], list[dict[str, Any]]]:
     """Return cube usage by day and tool, including zero-use dates."""
-    dates = [str(value) for value in cube.get("dates", [])]
+    raw_dates = [str(value) for value in cube.get("dates", [])]
+    days = days_override if days_override is not None else raw_dates
+    day_lookup = {day: index for index, day in enumerate(days)}
     agents = list(cube.get("agents", []))
     values: dict[tuple[int, int], list[float]] = defaultdict(lambda: [0, 0.0])
     for row in cube.get("rows", []):
         if not isinstance(row, list) or len(row) < 9:
             continue
-        day_index, agent_index = int(row[0]), int(row[1])
-        if not 0 <= day_index < len(dates) or not 0 <= agent_index < len(agents):
+        raw_index, agent_index = int(row[0]), int(row[1])
+        if not 0 <= raw_index < len(raw_dates) or not 0 <= agent_index < len(agents):
+            continue
+        day_index = day_lookup.get(raw_dates[raw_index])
+        if day_index is None:
             continue
         bucket = values[day_index, agent_index]
         bucket[0] += _row_tokens(row)
@@ -48,11 +95,11 @@ def daily_usage(cube: Mapping[str, Any]) -> tuple[list[str], list[dict[str, Any]
                 "id": str(agent.get("id", "")),
                 "name": str(agent.get("name", agent.get("id", ""))),
                 "color": AGENT_COLORS.get(str(agent.get("id", "")), _FALLBACK_COLOR),
-                "tokens": [int(values[day, index][0]) for day in range(len(dates))],
-                "cost": [float(values[day, index][1]) for day in range(len(dates))],
+                "tokens": [int(values[day, index][0]) for day in range(len(days))],
+                "cost": [float(values[day, index][1]) for day in range(len(days))],
             }
         )
-    return dates, result
+    return days, result
 
 
 def pricing_usage(cube: Mapping[str, Any]) -> tuple[int, int, list[str]]:
@@ -115,9 +162,18 @@ def render_daily_chart(
     t: Callable[[str], str],
     fmt_tokens: Callable[[int], str],
     fmt_cost: Callable[[float], str],
+    *,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    usual_tokens: float | None = None,
 ) -> str:
     """Render the initial inline-SVG daily chart; the browser redraws it on filters."""
-    dates, agents = daily_usage(cube)
+    if date_from and date_to:
+        days_override, selected_from = daily_chart_days(cube, date_from, date_to)
+        dates, agents = daily_usage(cube, days_override)
+    else:
+        dates, agents = daily_usage(cube)
+        selected_from = dates[0] if dates else ""
     totals = [sum(agent["tokens"][index] for agent in agents) for index in range(len(dates))]
     heading = f'<p class="cache-heading daily-heading">{escape(t("daily_chart_title"))}</p>'
     if not dates or max(totals, default=0) <= 0:
@@ -153,10 +209,17 @@ def render_daily_chart(
             f'<span class="daily-chart-label daily-y-label" style="left:{(left - 7) / width * 100:.2f}%;'
             f'top:{y / height * 100:.2f}%">{escape(label)}</span>'
         )
-    peak = totals.index(maximum)
+    selected_indices = [index for index, day in enumerate(dates) if day >= selected_from]
+    selected_max = max((totals[index] for index in selected_indices), default=0)
+    peak = (
+        next((index for index in selected_indices if totals[index] == selected_max), -1)
+        if selected_max > 0
+        else -1
+    )
     for index, total in enumerate(totals):
         x = left + index * step + bar_offset
         cursor = top + plot_height
+        context_cls = " is-context" if dates[index] < selected_from else ""
         for agent_index, agent in enumerate(agents):
             value = agent["tokens"][index]
             if not value:
@@ -169,14 +232,24 @@ def render_daily_chart(
                 else ""
             )
             svg.append(
-                f'<rect class="daily-segment" x="{x:.2f}" y="{cursor:.2f}" width="{bar_width:.2f}" '
+                f'<rect class="daily-segment{context_cls}" x="{x:.2f}" y="{cursor:.2f}" width="{bar_width:.2f}" '
                 f'height="{bar_height:.2f}" fill="{escape(agent["color"], quote=True)}"{rounded}/>'
             )
         if index == peak:
+            center = x + bar_width / 2
+            # Centered on the last bars, the label runs off a phone screen.
+            at_end = center / width > 0.9
+            anchor = x + bar_width if at_end else center
             labels.append(
-                f'<span class="daily-chart-label daily-peak-label" style="left:{(x + bar_width / 2) / width * 100:.2f}%;'
+                f'<span class="daily-chart-label daily-peak-label{" is-end" if at_end else ""}" style="left:{anchor / width * 100:.2f}%;'
                 f'top:{max(12, cursor - 5) / height * 100:.2f}%">{escape(dates[index][5:] + " · " + fmt_tokens(total))}</span>'
             )
+    if usual_tokens is not None and scale_max > 0:
+        avg_y = top + plot_height * (1 - usual_tokens / scale_max)
+        svg.append(
+            f'<line class="daily-avg-line" x1="{left}" y1="{avg_y:.1f}" '
+            f'x2="{width - right}" y2="{avg_y:.1f}" vector-effect="non-scaling-stroke"/>'
+        )
     for index in date_label_indices(dates, plot_width):
         x = left + index * step + step / 2
         labels.append(
@@ -186,9 +259,10 @@ def render_daily_chart(
     svg.append("</svg>")
     legend = "".join(
         f'<span class="daily-legend-item"><i style="background:{escape(agent["color"], quote=True)}"></i>'
-        f"{escape(t('unattributed_tools') if is_unattributed(agent['id']) else agent['name'])} <b>{escape(fmt_tokens(sum(agent['tokens'])))}</b></span>"
+        f"{escape(t('unattributed_tools') if is_unattributed(agent['id']) else agent['name'])} "
+        f"<b>{escape(fmt_tokens(sum(agent['tokens'][i] for i in selected_indices)))}</b></span>"
         for agent in agents
-        if sum(agent["tokens"]) > 0
+        if sum(agent["tokens"][i] for i in selected_indices) > 0
     )
     return (
         f'<div class="daily-chart-wrap">{heading}<div class="daily-chart-canvas">'
@@ -302,21 +376,32 @@ REPORT_DAILY_CHART_JS = r"""(() => {
     return (!text || text === 'unknown') ? (shareConfig.unknown || 'unknown') : text;
   }
   function rangeDays(summary) {
-    return cube.dates.filter((day) => day >= summary.bounds.from && day <= summary.bounds.to);
+    if (summary.totalDays >= 7) {
+      return cube.dates.filter((day) => day >= summary.bounds.from && day <= summary.bounds.to);
+    }
+    // Short ranges keep days without usage, so the faded background days stay evenly spaced.
+    const days = [];
+    const end = new Date(`${summary.bounds.to}T00:00:00Z`);
+    const cursor = new Date(`${summary.contextFrom}T00:00:00Z`);
+    while (cursor <= end) {
+      days.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return days;
   }
   function dailyData(summary) {
     const days = rangeDays(summary);
-    const positions = Object.fromEntries(cube.dates.map((day, index) => [day, index]));
+    const positions = Object.fromEntries(days.map((day, index) => [day, index]));
     const agents = (cube.agents || []).map((agent, index) => ({
       id: String(agent.id || ''), name: displayName(agent.name || agent.id || ''),
       color: agentColors[String(agent.id || '')] || '#8b8577',
       tokens: Array(days.length).fill(0), cost: Array(days.length).fill(0), index,
     }));
-    summary.rows.forEach((row) => {
+    cube.rows.forEach((row) => {
       const day = cube.dates[Number(row[0])];
-      const dayIndex = days.indexOf(day);
+      const dayIndex = positions[day];
       const agent = agents[Number(row[1])];
-      if (dayIndex < 0 || !agent) return;
+      if (dayIndex === undefined || !agent) return;
       agent.tokens[dayIndex] += tokens(row);
       agent.cost[dayIndex] += Number(row[8]) || 0;
     });
@@ -382,11 +467,14 @@ REPORT_DAILY_CHART_JS = r"""(() => {
       svg.append(svgNode('line', 'daily-grid', {x1: left, y1: y, x2: width - right, y2: y, 'vector-effect': 'non-scaling-stroke'}));
       canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatAxisTokens(tick), left - 7, y));
     });
-    const peak = totals.indexOf(maximum);
-    data.days.forEach((_day, dayIndex) => {
+    const selectedIndices = data.days.map((_day, index) => index).filter((index) => data.days[index] >= summary.bounds.from);
+    const selectedMax = selectedIndices.reduce((best, index) => Math.max(best, totals[index]), 0);
+    const peak = selectedMax > 0 ? selectedIndices.find((index) => totals[index] === selectedMax) : -1;
+    data.days.forEach((day, dayIndex) => {
       const x = left + dayIndex * step + barOffset;
       let cursor = top + plotHeight;
-      const group = svgNode('g', 'daily-bar', {'data-day-index': dayIndex});
+      const isContext = day < summary.bounds.from;
+      const group = svgNode('g', isContext ? 'daily-bar is-context' : 'daily-bar', {'data-day-index': dayIndex});
       data.agents.forEach((agent, agentIndex) => {
         const value = modeValue(agent, dayIndex);
         if (!value) return;
@@ -401,17 +489,26 @@ REPORT_DAILY_CHART_JS = r"""(() => {
       group.addEventListener('blur', () => clearHover(svg, tooltip));
       group.setAttribute('tabindex', '0');
       svg.append(group);
-      if (dayIndex === peak) canvas.append(label('daily-peak-label', `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, x + barWidth / 2, Math.max(12, cursor - 5)));
+      if (dayIndex === peak) {
+        const center = x + barWidth / 2;
+        const atEnd = center / width > .9;
+        canvas.append(label(`daily-peak-label${atEnd ? ' is-end' : ''}`, `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, atEnd ? x + barWidth : center, Math.max(12, cursor - 5)));
+      }
     });
+    if (summary.isSingleDay && summary.hasUsualDay && scaleMax > 0) {
+      const avgValue = mode === 'cost' ? summary.usualCost : summary.usualTokens;
+      const avgY = top + plotHeight * (1 - avgValue / scaleMax);
+      svg.append(svgNode('line', 'daily-avg-line', {x1: left, y1: avgY.toFixed(1), x2: width - right, y2: avgY.toFixed(1), 'vector-effect': 'non-scaling-stroke'}));
+    }
     dateLabelIndices(data.days, plotWidth).forEach((index) => {
       canvas.append(label('daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
     });
     canvas.append(tooltip); wrap.append(canvas);
     const legend = textNode('div', 'daily-chart-legend', '');
-    data.agents.filter((agent) => agent.tokens.some((value) => value > 0)).forEach((agent) => {
+    data.agents.filter((agent) => selectedIndices.some((index) => agent.tokens[index] > 0)).forEach((agent) => {
       const item = textNode('span', 'daily-legend-item', '');
       const dot = textNode('i', '', ''); dot.style.background = agent.color;
-      const total = agent[mode === 'cost' ? 'cost' : 'tokens'].reduce((sum, value) => sum + value, 0);
+      const total = selectedIndices.reduce((sum, index) => sum + modeValue(agent, index), 0);
       const name = !agent.id || agent.id === 'unknown' ? shareConfig.unattributedTools : agent.name;
       item.append(dot, textNode('span', '', name), textNode('b', '', mode === 'cost' ? formatCost(total) : formatTokens(total)));
       legend.append(item);

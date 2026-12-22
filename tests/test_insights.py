@@ -115,6 +115,7 @@ def test_build_insights_golden_output_is_deterministic() -> None:
             "date": "2026-05-15",
             "tokens": 3000,
             "mean_multiplier": 11.05,
+            "share": 167,
         },
         {
             "type": "shift",
@@ -239,18 +240,45 @@ def test_calm_period_yields_no_insights() -> None:
     assert build_insights(payload) == []
 
 
-def test_action_spike_share_is_used_when_quota_watch_does_not_apply() -> None:
+def test_spike_includes_share_and_skips_action_without_quota_surge() -> None:
     payload = _payload()
     payload["summary"]["total_tokens"] = 3500
     payload["comparison"]["prev_tokens"] = 3200
 
-    action = next(
-        component for component in build_insights(payload) if component["type"] == "action"
-    )
+    components = build_insights(payload)
+    spike = next(component for component in components if component["type"] == "spike")
 
-    assert action == {
-        "type": "action",
-        "key": "insights_action_spike_share",
-        "date": "2026-05-15",
-        "share": 86,
-    }
+    assert spike["share"] == 86
+    assert not any(component["type"] == "action" for component in components)
+
+
+def test_single_day_insights_suppress_change_and_use_day_shift_keys() -> None:
+    payload = _payload()
+    payload["date_from"] = "2026-05-21"
+    payload["date_to"] = "2026-05-21"
+    payload["summary"]["total_days"] = 1
+    payload["daily_trend"] = [{"date": "2026-05-21", "tokens": 1800, "cost": 9.25}]
+
+    components = build_insights(payload)
+    assert components == [
+        {
+            "type": "shift",
+            "key": "insights_shift_new_project_day",
+            "project": "new-work",
+            "pct": 25.0,
+        }
+    ]
+
+    payload["by_project"] = [
+        {"project": "usage", "tokens": 1800, "cost": 9.25, "sessions": 39, "pct": 100.0}
+    ]
+    assert build_insights(payload) == [
+        {
+            "type": "shift",
+            "key": "insights_shift_model_up_day",
+            "model": "gpt-5-codex",
+            "prev_pct": 40.0,
+            "pct": 70.0,
+            "project": "usage",
+        }
+    ]

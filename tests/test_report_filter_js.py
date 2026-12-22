@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -94,6 +95,9 @@ class Element {
     this.attributes[name] = String(value);
     if (name === 'class') this.className = String(value);
   }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
   getAttribute(name) { return this.attributes[name] ?? null; }
   addEventListener(type, callback) { this.listeners[type] = callback; }
   fire(type, key = '') {
@@ -103,7 +107,9 @@ class Element {
   }
   matches(selector) {
     if (/^[a-z]+$/.test(selector)) return this.tagName === selector;
-    if (/^\.[\w-]+$/.test(selector)) return this.classList.contains(selector.slice(1));
+    if (/^(?:\.[\w-]+)+$/.test(selector)) {
+      return selector.slice(1).split('.').every((name) => this.classList.contains(name));
+    }
     if (selector === '[data-range]') return this.dataset.range !== undefined;
     if (selector === '[data-date-from]') return this.dataset.dateFrom !== undefined;
     if (selector === '[data-date-to]') return this.dataset.dateTo !== undefined;
@@ -193,6 +199,8 @@ function makeEnvironment(
   const tools = groupList;
   const toolRows = groups;
 
+  const insightsSection = new Element('section', 'insights-section');
+  insightsSection.append(new Element('div', 'prompt'), new Element('div', 'rule'));
   const trendSection = new Element('section', 'trend-section');
   trendSection.append(
     new Element('div', 'prompt'),
@@ -234,11 +242,20 @@ function makeEnvironment(
       }
     });
   toolsSection.append(new Element('p', 'report-pricing'));
+  const narrativeNode = new Element('p', 'narrative');
+  const cardsSection = new Element('section', 'cards');
   const cards = {};
-  ['tokens', 'cost', 'sessions', 'messages', 'active', 'peak'].forEach((key) => {
+  ['tokens', 'cost', 'active', 'peak'].forEach((key) => {
     const card = new Element('div', 'card');
     card.dataset.card = key;
-    card.append(new Element('b'), new Element('i'));
+    card.append(new Element('span'), new Element('b'), new Element('i'));
+    cards[key] = card;
+    cardsSection.append(card);
+  });
+  ['sessions', 'messages'].forEach((key) => {
+    const card = new Element('div', 'card');
+    card.dataset.card = key;
+    card.append(new Element('span'), new Element('b'), new Element('i'));
     cards[key] = card;
   });
   const period = new Element('span');
@@ -276,6 +293,45 @@ function makeEnvironment(
     sourceSeparator: ', ',
     kpiActiveValue: '{active} / {total} days',
     kpiActiveHint: 'A day counts if any tool records usage',
+    kpiUsualDay: 'Usual Day',
+    kpiUsualHint: 'average of the active days in the previous 14',
+    kpiUsualCost: 'usual day: about {cost}',
+    kpiSoFar: 'so far',
+    kpiReread: '{pct}% is AI rereading earlier content',
+    kpiTokens: 'Burned Tokens',
+    kpiCost: 'API equivalent',
+    kpiActive: 'Active Days',
+    kpiPeakDay: 'Peak Day',
+    narrative: 'You averaged {avg} tokens a day. Your most-used model was {top_model}.',
+    narrativeNone: 'No usage in this period.',
+    narrativeDayOver: '{day} is {ratio}× a usual day. Most-used model: {top_model}.',
+    narrativeDayNear: '{day} is about a usual day. Most-used model: {top_model}.',
+    narrativeDayUnder: '{day} is {pct}% of a usual day. Most-used model: {top_model}.',
+    narrativeDayPlain: '{day}, your most-used model is {top_model}.',
+    dayToday: 'Today so far',
+    dayDate: '{date}',
+    insightsQuiet: 'Nothing unusual this period.',
+    insightsChangeUp:
+      'This period burned {tokens} tokens and {cost_usd} — up {pct}% vs last period.',
+    insightsSpikeV2:
+      'Heaviest single day was {date} at {tokens} tokens — ' +
+      '{mean_multiplier}× a normal day and {share}% of this period.',
+    insightsShiftNewProject: '{project} is new this period and already {pct}% of usage.',
+    insightsShiftNewProjectDay:
+      '{project} did not appear in the previous 14 days and is {pct}% of this day’s usage.',
+    insightsShiftModelUp:
+      '{model} climbed from {prev_pct}% to {pct}% of usage, mostly on {project}.',
+    insightsShiftModelUpPlain: '{model} climbed from {prev_pct}% to {pct}% of usage.',
+    insightsShiftModelUpDay:
+      '{model} climbed from {prev_pct}% over the previous 14 days to {pct}% ' +
+      'of usage, mostly on {project}.',
+    insightsShiftModelUpDayPlain:
+      '{model} climbed from {prev_pct}% over the previous 14 days to {pct}% of usage.',
+    insightsActionWatchQuota: 'Usage jumped hard vs last period; watch quota headroom.',
+    title_trend_context: 'Compared with the previous 14 days',
+    sub_trend_context: 'Faded bars are the previous 14 days',
+    sub_trend_context_avg: 'Faded bars are the previous 14 days; the dashed line is their average',
+    sub_trend_daily: 'Daily token usage',
     emptyModels: 'No models',
     emptyProjects: 'No projects',
     projectSection: 'Projects',
@@ -327,6 +383,9 @@ function makeEnvironment(
       if (selector === '.tools-section') return toolsSection;
       if (selector === '.tools-section .tools') return tools;
       if (selector === '[data-report-period]') return period;
+      if (selector === '.insights-section') return insightsSection;
+      if (selector === '.narrative') return narrativeNode;
+      if (selector === '.cards') return cardsSection;
       if (selector === '.trend-section') return trendSection;
       if (selector === '.composition-section') return compositionSection;
       if (selector === '.pricing-section') return pricingSection;
@@ -334,10 +393,17 @@ function makeEnvironment(
       if (selector === '.session-section') return sessionSection;
       if (selector === '[data-date-filter]') return withDateFilter ? dateFilter : null;
       const cardMatch = /^\.card\[data-card="([^"]+)"\]$/.exec(selector);
-      if (cardMatch) return cards[cardMatch[1]] || null;
+      if (cardMatch) {
+        return cardsSection.children.find((node) => node.dataset.card === cardMatch[1])
+          || cards[cardMatch[1]]
+          || null;
+      }
       return null;
     },
     querySelectorAll(selector) {
+      if (selector === '.cards .card[data-card], .card[data-card]') {
+        return cardsSection.children.filter((node) => node.dataset.card !== undefined);
+      }
       if (selector === '.tools-section .tool-row.model-group[data-agent-id]') {
         return groupList.children.filter((row) => row.classList.contains('model-group'));
       }
@@ -355,12 +421,14 @@ function makeEnvironment(
       return [];
     },
     createElement(tagName) { return new Element(tagName); },
+    createTextNode(text) { return new Element('#text', '', String(text)); },
     createElementNS(_namespace, tagName) { return new Element(tagName); },
     body: {dataset: {}},
   };
   return {
     groups, groupChildren, groupList, projectHead, projectList, projectRows,
-    tools, cards, period, dateFilter, fromInput, toInput,
+    tools, cards, cardsSection, narrativeNode, insightsSection,
+    period, dateFilter, fromInput, toInput,
     shortcutButtons, storageData, trendSection, compositionSection, pricingSection,
     appendix, sessionSection, toolsSection, projectSection,
   };
@@ -562,7 +630,7 @@ for (const groupIndex of [1, 2, 3]) {
 rangeEnv.groups[0].fire('click');
 window.usageReportFilter.applyBounds(rangeSummary.bounds);
 assert.equal(rangeEnv.cards.tokens.querySelector('b').textContent, '≈ 50');
-assert.equal(rangeEnv.cards.tokens.querySelector('i').textContent.split('\n')[0], '50');
+assert.equal(rangeEnv.cards.tokens.querySelector('b').getAttribute('title'), '50');
 assert.equal(rangeEnv.cards.cost.querySelector('b').textContent, '$5.00');
 assert.equal(
   rangeEnv.cards.active.querySelector('i').textContent,
@@ -657,24 +725,14 @@ function applyFilter(from, to) {
 
 function trendRows() {
   const trend = filterEnv.trendSection.querySelector('.trend');
-  return trend.querySelectorAll('.weekly-column');
+  return trend ? trend.querySelectorAll('.weekly-column') : [];
 }
 
-// Cross-year ISO week 2025-12-29..2026-01-04 is 2026-W1; tokens 100, cost $1.
+// Cross-year ISO week 2025-12-29..2026-01-04 is 2026-W1 (< 2 complete weeks -> hidden).
 const crossYear = applyFilter('2025-12-29', '2026-01-04');
 assert.equal(crossYear.tokens, 100);
 assert.equal(crossYear.cost, 1);
-const crossRows = trendRows();
-assert.equal(crossRows.length, 1);
-assert.equal(crossRows[0].querySelector('.week').textContent, '12/29–01/04');
-assert.equal(crossRows[0].querySelector('em').textContent, '100');
-assert.equal(crossRows[0].getAttribute('title'),
-  '2025-12-29 – 2026-01-04 · 100 · $1.00');
-assert.equal(crossRows[0].querySelector('.delta').textContent, '');
-assert.equal(
-  filterEnv.trendSection.querySelector('.trend-summary').textContent,
-  '→ Fewer than two complete weeks to compare.'
-);
+assert.equal(trendRows().length, 0);
 const crossLists = filterEnv.compositionSection.querySelectorAll('.rank-list');
 assert.equal(filterEnv.compositionSection.hidden, false);
 assert.equal(filterEnv.appendix.getAttribute('open'), null);
@@ -717,27 +775,24 @@ assert.equal(
   'type,name,share_pct,tokens,cost_usd\r\nproject,secret-client,100.0,100,1.00\r\nmodel,claude-test,100.0,100,1.00\r\n'
 );
 
-// Empty range: no rows, hide composition, empty sessions, zero-token week, no NaN.
+// Empty range: no rows, hide composition, empty sessions, no weekly chart, no NaN.
 const emptyRange = applyFilter('2025-12-30', '2025-12-31');
 assert.deepEqual([emptyRange.tokens, emptyRange.cost], [0, 0]);
 assert.equal(filterEnv.compositionSection.hidden, true);
 assert.equal(filterEnv.appendix.getAttribute('open'), null);
 assert.equal(sectionBody(filterEnv.sessionSection)[0].className, 'empty');
-assert.equal(trendRows()[0].querySelector('em').textContent, '0');
+assert.equal(trendRows().length, 0);
 const emptyDump = JSON.stringify({
   summary: emptyRange,
   csv: window.usageReportFilter.buildCsv(false),
-  title: trendRows()[0].getAttribute('title'),
 });
 assert.equal(emptyDump.includes('NaN'), false);
 assert.equal(emptyDump.includes('Infinity'), false);
 
-// Single day with data.
+// Single day with data (no weekly chart).
 const oneDay = applyFilter('2026-01-05', '2026-01-05');
 assert.equal(oneDay.tokens, 400);
-assert.equal(trendRows().length, 1);
-assert.equal(trendRows()[0].querySelector('.week').textContent, '01/05–01/05 · only 1 days');
-assert.equal(trendRows()[0].querySelector('.delta').textContent, 'in progress');
+assert.equal(trendRows().length, 0);
 assert.equal(filterEnv.compositionSection.hidden, false);
 const oneDaySessions = filterEnv.sessionSection.querySelectorAll('tr').slice(1);
 assert.equal(oneDaySessions.length, 1);
@@ -750,23 +805,9 @@ assert.equal(
 assert.equal(oneDaySessions[0].children[2].textContent, '400');
 assert.equal(oneDaySessions[0].children[3].textContent, '$9.00');
 
-// Full range: cost ranking (not tokens), in-progress last week, masked CSV still clean.
+// Full range (< 2 complete weeks -> weekly chart hidden), cost ranking, masked CSV still clean.
 applyFilter('2025-12-28', '2026-01-05');
-const fullRows = trendRows();
-assert.deepEqual(
-  fullRows.map((row) => row.querySelector('.week').textContent),
-  ['12/28–12/28 · only 1 days', '12/29–01/04', '01/05–01/05']
-);
-assert.deepEqual(
-  fullRows.map((row) => row.querySelector('em').textContent),
-  ['200', '100', '400']
-);
-assert.equal(fullRows[1].querySelector('.delta').textContent, '');
-assert.equal(fullRows[2].querySelector('.delta').textContent, 'in progress');
-assert.equal(
-  filterEnv.trendSection.querySelector('.trend-summary').textContent,
-  '→ Fewer than two complete weeks to compare.'
-);
+assert.equal(trendRows().length, 0);
 const ranked = filterEnv.sessionSection.querySelectorAll('tr').slice(1);
 assert.deepEqual(ranked.map((row) => row.children[2].textContent), ['400', '100', '50']);
 assert.deepEqual(ranked.map((row) => row.children[3].textContent), ['$9.00', '$1.25', '$8.00']);
@@ -778,7 +819,6 @@ assert.equal(
 assert.equal(window.usageReportFilter.buildCsv(true).includes('secret-client'), false);
 assert.equal(window.usageReportFilter.buildCsv(true).includes('Project 1'), true);
 const fullDump = JSON.stringify({
-  weeks: fullRows.map((row) => row.getAttribute('title')),
   csv: window.usageReportFilter.buildCsv(false),
 });
 assert.equal(fullDump.includes('NaN'), false);
@@ -852,7 +892,12 @@ assert.equal(pricingModels.textContent, '未知');
 assert.equal(pricingModels.parentNode.className, 'name');
 chart = chartEnv.trendSection.querySelector('.daily-chart-wrap');
 assert.equal(chart.querySelector('.daily-peak-label').textContent, '03-02 · 30');
-assert.equal(chart.querySelectorAll('.daily-x-label').length, 1);
+assert.equal(chart.querySelectorAll('.daily-x-label').length, 2);
+assert.equal(chart.querySelectorAll('.daily-bar.is-context').length, 1);
+assert.deepEqual(
+  chart.querySelector('.daily-chart-legend').children.map((el) => el.textContent),
+  ['Grok30']
+);
 const manyProjects = {
   dates: ['2026-05-21'], agents: [{id: 'codex', name: 'Codex'}],
   models: [{name: 'test', cost_known: true}],
@@ -1058,7 +1103,10 @@ assert.equal(all.claudeMissingDays, 2);
 assert.equal(all.tokens, 1000);
 assert.equal(all.cost, 10);
 assert.equal(env.cards.active.querySelector('b').textContent, '6 / 6 days');
-assert.equal(env.cards.tokens.querySelector('i').textContent.includes('Claude Code'), false);
+assert.equal(
+  env.cards.tokens.querySelector('i')?.textContent.includes('Claude Code') || false,
+  false
+);
 assert.deepEqual(all.claudeMissingDates, ['2026-05-02', '2026-05-06']);
 assert.equal(
   env.appendix.querySelector('.missing-usage-section').querySelector('p').textContent,
@@ -1069,7 +1117,10 @@ assert.equal(onlyActivity.activeDays, 1);
 assert.equal(onlyActivity.claudeMissingDays, 1);
 assert.equal(onlyActivity.tokens, 0);
 assert.equal(onlyActivity.cost, 0);
-assert.equal(env.cards.tokens.querySelector('i').textContent.includes('Claude Code'), false);
+assert.equal(
+  env.cards.tokens.querySelector('i')?.textContent.includes('Claude Code') || false,
+  false
+);
 assert.equal(
   env.appendix.querySelector('.missing-usage-section').querySelector('p').textContent,
   '1 days missing: 2026-05-02'
@@ -1079,7 +1130,10 @@ for (const day of ['2026-05-01', '2026-05-03', '2026-05-04', '2026-05-05']) {
   assert.equal(covered.activeDays, 1);
   assert.equal(covered.claudeMissingDays, 0);
   assert.equal(env.appendix.querySelector('.missing-usage-section'), null);
-  assert.equal(env.cards.tokens.querySelector('i').textContent.includes('records deleted'), false);
+  assert.equal(
+    env.cards.tokens.querySelector('i')?.textContent.includes('records deleted') || false,
+    false
+  );
 }
 const zeroClaude = api.applyBounds({from: '2026-05-06', to: '2026-05-06'});
 assert.equal(zeroClaude.activeDays, 1);
@@ -1194,7 +1248,10 @@ for (let attempt = 0; attempt < 2; attempt++) {
     env.appendix.children.indexOf(section), env.appendix.children.indexOf(env.pricingSection) + 1
   );
   assert.equal(env.appendix.querySelectorAll('.missing-usage-section').length, 1);
-  assert.equal(env.cards.tokens.querySelector('i').textContent.includes('Claude Code'), false);
+  assert.equal(
+    env.cards.tokens.querySelector('i')?.textContent.includes('Claude Code') || false,
+    false
+  );
   assert.equal(all.tokens, 0);
   assert.equal(all.cost, 0);
   assert.equal(api.applyBounds({from: '2027-02-03', to: '2027-02-03'}).claudeMissingDays, 0);
@@ -1232,7 +1289,7 @@ const api = window.usageReportFilter;
 const partial = api.applyBounds({from: '2026-10-08', to: '2026-10-14'});
 assert.equal(partial.previousTokens, 100);
 assert.equal(partial.hasPrevious, false);
-const tokenHint = () => env.cards.tokens.querySelector('i').textContent;
+const tokenHint = () => env.cards.tokens.querySelector('i')?.textContent || '';
 assert.equal(tokenHint().includes(shareConfig.vsPrevious), false);
 const complete = api.applyBounds({from: '2026-10-14', to: '2026-10-20'});
 assert.equal(complete.hasPrevious, true);
@@ -1521,7 +1578,8 @@ assert.equal(initial.tokens, 200);
 assert.equal(initial.hasPrevious, true);
 assert.equal(initial.previousTokens, 100);
 assert.equal(initial.previousCost, 1.0);
-const expectedTokensSub = `200\\n↑100% ${{shareConfig.vsPrevious}}`;
+const expectedTokensSub = `↑100% ${{shareConfig.vsPrevious}}`;
+assert.equal(env.cards.tokens.querySelector('b').getAttribute('title'), '200');
 assert.equal(env.cards.tokens.querySelector('i').textContent, expectedTokensSub);
 assert.equal(env.cards.cost.querySelector('i').textContent, `↑100% ${{shareConfig.vsPrevious}}`);
 assert.equal(shareConfig.vsPrevious, {json.dumps(expected_vs_prev)});
@@ -1595,7 +1653,8 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
   Object.assign(shareConfig, {config});
   run(freshEnv);
   freshEnv.shortcutButtons.find((button) => button.dataset.range === 'today').fire('click');
-  assert.equal(freshEnv.cards.tokens.querySelector('i').textContent, '150');
+  assert.equal(freshEnv.cards.tokens.querySelector('b').getAttribute('title'), '150');
+  assert.equal(freshEnv.cards.tokens.querySelector('i').textContent, shareConfig.kpiSoFar);
   assert.equal(freshEnv.cards.cost.querySelector('i'), null);
 
   // Single-day bounded cube must not leak the 7-day comparison onto 'today'.
@@ -1608,10 +1667,10 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
   run(singleEnv);
   assert.equal(
     singleEnv.cards.tokens.querySelector('i').textContent,
-    `150\\n↑50% ${{shareConfig.vsPrevious}}`,
+    `↑50% ${{shareConfig.vsPrevious}}`,
   );
   singleEnv.shortcutButtons.find((button) => button.dataset.range === 'today').fire('click');
-  assert.equal(singleEnv.cards.tokens.querySelector('i').textContent, '150');
+  assert.equal(singleEnv.cards.tokens.querySelector('i').textContent, shareConfig.kpiSoFar);
 }})().catch((err) => {{ console.error(err); process.exit(1); }});
 """
     path = tmp_path / f"bounded-comparison-{language}.cjs"
@@ -1958,18 +2017,18 @@ assert.equal(
   serialize(env.sessionSection.querySelector('.table-wrap')),
   {json.dumps(py_table.group(0))}
 );
-assert.ok(env.sessionSection.querySelector('.session-quota'));
+assert.equal(env.sessionSection.querySelector('.session-quota').hidden, false);
 // Filter to 2026-12-20 where only the no-quota row exists: quota column must disappear.
 window.usageReportFilter.applyBounds({{from: '2026-12-20', to: '2026-12-20'}});
 assert.equal(
   serialize(env.sessionSection.querySelector('.table-wrap')),
   {json.dumps(py_no_quota_table.group(0))}
 );
-assert.ok(env.sessionSection.querySelector('.session-quota'));
-// Empty date range still keeps .session-quota.
+assert.equal(env.sessionSection.querySelector('.session-quota').hidden, true);
+// Empty date range still keeps .session-quota, hidden.
 window.usageReportFilter.applyBounds({{from: '2026-12-21', to: '2026-12-21'}});
 assert.ok(env.sessionSection.querySelector('.empty'));
-assert.ok(env.sessionSection.querySelector('.session-quota'));
+assert.equal(env.sessionSection.querySelector('.session-quota').hidden, true);
 // Composition inside .report-appendix updates on date filter change.
 const comp = env.appendix.querySelector('.composition-section');
 assert.equal(comp.hidden, true);
@@ -1980,3 +2039,520 @@ assert.equal(comp.querySelectorAll('.composition-item').length, 2);
     path = tmp_path / f"session-parity-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
     subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_usual_day_ratios_boundaries_cutoff_and_today_cards(tmp_path: Path) -> None:
+    from ui import html_report
+
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const dates = Array.from({{length: 16}}, (_, i) =>
+  new Date(Date.UTC(2026, 4, 1 + i)).toISOString().slice(0, 10)
+);
+// Active days in prior 14 (05-02..05-15): 3 days * 100 tokens, $1.00 => usual = 100, $1.00.
+function makeCube(todayTokens, cacheRead = 0, extraPriorDays = [1, 5, 10]) {{
+  const rows = extraPriorDays.map((idx) => [idx, 0, 0, 0, 100, 0, 0, 0, 1.0, 1]);
+  if (todayTokens > 0) {{
+    rows.push([15, 0, 0, 0, todayTokens - cacheRead, 0, 0, cacheRead, 2.0, 1]);
+  }}
+  return {{
+    today: '2026-05-16',
+    dates,
+    agents: [{{id: 'claude-code', name: 'Claude Code'}}],
+    models: [{{name: 'claude-sonnet', cost_known: true}}],
+    projects: ['demo'],
+    rows,
+  }};
+}}
+
+function setupEnv(cube) {{
+  const env = makeEnvironment(cube, {{}}, false, [], true);
+  Object.assign(shareConfig, {json.dumps(config)});
+  const prompt = env.trendSection.querySelector('.prompt');
+  const tokBtn = document.createElement('button');
+  tokBtn.dataset.dailyMode = 'tokens';
+  const costBtn = document.createElement('button');
+  costBtn.dataset.dailyMode = 'cost';
+  prompt.append(tokBtn, costBtn);
+  return run(env);
+}}
+
+// 1. Ratio >= 1.15 (exact boundary 1.15 -> rounds to 1.2x over)
+let env = setupEnv(makeCube(115, 23));
+window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+assert.equal(
+  env.narrativeNode.textContent,
+  'Today so far is 1.2× a usual day. Most-used model: claude-sonnet.'
+);
+assert.equal(env.cardsSection.children.length, 3);
+assert.deepEqual(env.cardsSection.children.map((c) => c.dataset.card), ['tokens', 'cost', 'usual']);
+assert.equal(env.cardsSection.children[0].querySelector('b').getAttribute('title'), '115');
+assert.equal(
+  env.cardsSection.children[0].querySelector('i').textContent,
+  'so far\\n20% is AI rereading earlier content'
+);
+assert.equal(env.cardsSection.children[1].querySelector('i').textContent, 'usual day: about $1.00');
+assert.equal(env.cardsSection.children[2].querySelector('b').textContent, '≈ 100');
+assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 1);
+env.trendSection.querySelectorAll('[data-daily-mode]')
+  .find((b) => b.dataset.dailyMode === 'cost').fire('click');
+assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 1);
+
+// 2. Ratio just below 1.15 (1.14) and exact 0.85 -> near usual day
+for (const tok of [114, 85]) {{
+  env = setupEnv(makeCube(tok));
+  window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+  assert.equal(
+    env.narrativeNode.textContent,
+    'Today so far is about a usual day. Most-used model: claude-sonnet.'
+  );
+}}
+
+// 3. Ratio below 0.85 (0.84) -> under usual day (84%)
+env = setupEnv(makeCube(84));
+window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+assert.equal(
+  env.narrativeNode.textContent,
+  'Today so far is 84% of a usual day. Most-used model: claude-sonnet.'
+);
+
+// 4. Non-today single day uses MM/DD date label and omits "so far"
+env = setupEnv({{...makeCube(84), today: '2026-05-20'}});
+window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+assert.equal(
+  env.narrativeNode.textContent,
+  '05/16 is 84% of a usual day. Most-used model: claude-sonnet.'
+);
+assert.equal(env.cardsSection.children[0].querySelector('i'), null);
+
+// 5. Fewer than 3 active days in prior 14 -> no usual day, 2 cards, no avg line
+env = setupEnv(makeCube(200, 0, [1, 10]));
+window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+assert.equal(env.narrativeNode.textContent, 'Today so far, your most-used model is claude-sonnet.');
+assert.equal(env.cardsSection.children.length, 2);
+assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 0);
+assert.equal(
+  env.trendSection.querySelector('.report-subtitle').textContent,
+  'Faded bars are the previous 14 days'
+);
+
+// 6. Prior 14 days extending before firstTokenDate: no comparison period, background clamped
+const shortCube = {{
+  today: '2026-05-16',
+  dates,
+  agents: [{{id: 'claude-code', name: 'Claude Code'}}],
+  models: [{{name: 'claude-sonnet', cost_known: true}}],
+  projects: ['old-proj', 'brand-new'],
+  rows: [
+    [12, 0, 0, 0, 100, 0, 0, 0, 1, 1],
+    [13, 0, 0, 0, 100, 0, 0, 0, 1, 1],
+    [14, 0, 0, 0, 100, 0, 0, 0, 1, 1],
+    [15, 0, 0, 1, 200, 0, 0, 0, 2, 1],
+  ],
+}};
+env = setupEnv(shortCube);
+const shortSummary = window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+assert.equal(shortSummary.hasPrevious, false);
+assert.equal(
+  env.insightsSection.querySelector('.insight-note').textContent,
+  shareConfig.insightsQuiet
+);
+assert.equal(env.trendSection.querySelectorAll('.daily-bar.is-context').length, 3);
+assert.equal(env.trendSection.querySelectorAll('.daily-bar').length, 4);
+"""
+    path = tmp_path / "usual-day.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+@pytest.mark.parametrize("lang", ["zh-TW", "en", "zh-CN", "ja", "ko"])
+def test_insights_four_rules_and_day_copy_match_python_and_js(tmp_path: Path, lang: str) -> None:
+    from html.parser import HTMLParser
+
+    from ui import html_report
+
+    config = json.loads(html_report._share_config_json(lang, interactive=True))
+    dates = [(date(2026, 5, 1) + timedelta(days=i)).isoformat() for i in range(28)]
+    cube = {
+        "today": dates[27],
+        "dates": dates,
+        "agents": [{"id": "claude-code", "name": "Claude Code"}],
+        "models": [
+            {"name": "claude-opus", "cost_known": True},
+            {"name": "gpt-mini", "cost_known": True},
+        ],
+        "projects": ["legacy", "client<alpha>&1"],
+        "rows": [
+            *[[i, 0, 1, 0, 100, 0, 0, 0, 1.0, 1] for i in range(14)],
+            *[[i, 0, 0, 0, 100, 0, 0, 0, 1.0, 1] for i in range(14, 27) if i != 20],
+            [20, 0, 0, 1, 2000, 0, 0, 0, 20.0, 1],
+            [27, 0, 0, 1, 300, 0, 0, 0, 3.0, 1],
+        ],
+    }
+    model_up_cube = json.loads(json.dumps(cube))
+    model_up_cube["rows"] = [
+        *[[i, 0, 1, 0, 100, 0, 0, 0, 1.0, 1] for i in range(14)],
+        [27, 0, 0, 0, 100, 0, 0, 0, 1.0, 1],
+    ]
+    quiet_cube = json.loads(json.dumps(cube))
+    quiet_cube["rows"] = [[i, 0, 0, 0, 100, 0, 0, 0, 1.0, 1] for i in range(28)]
+
+    py_multi = html_report._render_insight_surface(
+        {
+            "date_from": dates[14],
+            "date_to": dates[27],
+            "summary": {"total_tokens": 3500, "cost_usd": 35.0, "total_days": 14},
+            "by_project": [
+                {"project": "client<alpha>&1", "tokens": 2300, "pct": 65.7},
+                {"project": "legacy", "tokens": 1200, "pct": 34.3},
+            ],
+            "by_model": [
+                {
+                    "model": "claude-opus",
+                    "tokens": 3500,
+                    "pct": 100.0,
+                    "top_project": "client<alpha>&1",
+                }
+            ],
+            "daily_trend": [
+                {
+                    "date": dates[i],
+                    "tokens": 2000 if i == 20 else 300 if i == 27 else 100,
+                    "cost": 0.0,
+                }
+                for i in range(14, 28)
+            ],
+            "comparison": {
+                "period": "custom",
+                "has_prev": True,
+                "prev_tokens": 1400,
+                "prev_cost": 14.0,
+                "prev_projects": ["legacy"],
+                "prev_model_share": {"gpt-mini": 100.0},
+            },
+        },
+        lang,
+    )
+    py_day_new = html_report._render_insight_surface(
+        {
+            "date_from": dates[20],
+            "date_to": dates[20],
+            "summary": {"total_tokens": 2000, "cost_usd": 20.0, "total_days": 1},
+            "by_project": [{"project": "client<alpha>&1", "tokens": 2000, "pct": 100.0}],
+            "by_model": [
+                {
+                    "model": "claude-opus",
+                    "tokens": 2000,
+                    "pct": 100.0,
+                    "top_project": "client<alpha>&1",
+                }
+            ],
+            "daily_trend": [{"date": dates[20], "tokens": 2000, "cost": 20.0}],
+            "comparison": {
+                "period": "custom",
+                "has_prev": True,
+                "prev_tokens": 1400,
+                "prev_cost": 14.0,
+                "prev_projects": ["legacy"],
+                "prev_model_share": {"gpt-mini": 57.1, "claude-opus": 42.9},
+            },
+        },
+        lang,
+    )
+    py_day_model = html_report._render_insight_surface(
+        {
+            "date_from": dates[27],
+            "date_to": dates[27],
+            "summary": {"total_tokens": 100, "cost_usd": 1.0, "total_days": 1},
+            "by_project": [{"project": "legacy", "tokens": 100, "pct": 100.0}],
+            "by_model": [
+                {"model": "claude-opus", "tokens": 100, "pct": 100.0, "top_project": "legacy"}
+            ],
+            "daily_trend": [{"date": dates[27], "tokens": 100, "cost": 1.0}],
+            "comparison": {
+                "period": "custom",
+                "has_prev": True,
+                "prev_tokens": 1400,
+                "prev_cost": 14.0,
+                "prev_projects": ["legacy"],
+                "prev_model_share": {"gpt-mini": 100.0},
+            },
+        },
+        lang,
+    )
+    py_quiet = html_report._render_insight_surface(
+        {
+            "date_from": dates[14],
+            "date_to": dates[27],
+            "summary": {"total_tokens": 1400, "cost_usd": 14.0, "total_days": 14},
+            "by_project": [{"project": "legacy", "tokens": 1400, "pct": 100.0}],
+            "by_model": [
+                {"model": "claude-opus", "tokens": 1400, "pct": 100.0, "top_project": "legacy"}
+            ],
+            "daily_trend": [{"date": dates[i], "tokens": 100, "cost": 1.0} for i in range(14, 28)],
+            "comparison": {
+                "period": "custom",
+                "has_prev": True,
+                "prev_tokens": 1400,
+                "prev_cost": 14.0,
+                "prev_projects": ["legacy"],
+                "prev_model_share": {"claude-opus": 100.0},
+            },
+        },
+        lang,
+    )
+
+    class InsightExtractor(HTMLParser):
+        def __init__(self, source: str) -> None:
+            super().__init__()
+            self.items: list[tuple[str, str, list[tuple[str, str]]]] = []
+            self.cur_cls = ""
+            self.cur_text = ""
+            self.cur_spans: list[tuple[str, str]] = []
+            self.in_span = False
+            self.span_mask = ""
+            self.span_text = ""
+            self.feed(source)
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            d = dict(attrs)
+            cls = d.get("class") or ""
+            if tag == "div" and cls in ("insight-note", "insight-action"):
+                self.cur_cls = cls
+                self.cur_text = ""
+                self.cur_spans = []
+            elif tag == "span" and cls == "insight-project" and self.cur_cls:
+                self.in_span = True
+                self.span_mask = d.get("data-mask-as") or ""
+                self.span_text = ""
+
+        def handle_endtag(self, tag: str) -> None:
+            if tag == "span" and self.in_span:
+                self.cur_spans.append((self.span_mask, self.span_text))
+                self.cur_text += self.span_text
+                self.in_span = False
+            elif tag == "div" and self.cur_cls:
+                self.items.append((self.cur_cls, self.cur_text, self.cur_spans))
+                self.cur_cls = ""
+
+        def handle_data(self, data: str) -> None:
+            if self.in_span:
+                self.span_text += data
+            elif self.cur_cls:
+                self.cur_text += data
+
+    exp_multi = InsightExtractor(py_multi).items
+    exp_day_new = InsightExtractor(py_day_new).items
+    exp_day_model = InsightExtractor(py_day_model).items
+    exp_quiet = InsightExtractor(py_quiet).items
+    assert "<script" not in py_multi
+    assert "client&lt;alpha&gt;&amp;1" in py_multi
+
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+function readInsights(env) {{
+  return env.insightsSection.children
+    .filter((n) => n.className === 'insight-note' || n.className === 'insight-action')
+    .map((n) => [
+      n.className,
+      n.textContent,
+      n.querySelectorAll('.insight-project')
+        .map((s) => [s.getAttribute('data-mask-as'), s.textContent]),
+    ]);
+}}
+
+const cube = {json.dumps(cube)};
+let env = makeEnvironment(cube, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+window.usageReportFilter.applyBounds(
+  {{from: {json.dumps(dates[14])}, to: {json.dumps(dates[27])}}}
+);
+assert.deepEqual(readInsights(env), {json.dumps(exp_multi)});
+
+window.usageReportFilter.applyBounds(
+  {{from: {json.dumps(dates[20])}, to: {json.dumps(dates[20])}}}
+);
+assert.deepEqual(readInsights(env), {json.dumps(exp_day_new)});
+
+// Bounded week/month cube uses cube.prev.projects and cube.prev.model_share via storedPrev
+const boundedCube = {{
+  today: {json.dumps(dates[27])},
+  date_from: {json.dumps(dates[14])},
+  dates: {json.dumps(dates[14:])},
+  agents: cube.agents,
+  models: cube.models,
+  projects: cube.projects,
+  prev: {{
+    period: 'custom',
+    tokens: 1400,
+    cost: 14.0,
+    projects: ['legacy'],
+    model_share: {{'gpt-mini': 100.0}},
+  }},
+  rows: cube.rows.filter((r) => r[0] >= 14).map((r) => [r[0] - 14, ...r.slice(1)]),
+}};
+env = makeEnvironment(boundedCube, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+assert.deepEqual(readInsights(env), {json.dumps(exp_multi)});
+
+env = makeEnvironment({json.dumps(model_up_cube)}, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+window.usageReportFilter.applyBounds(
+  {{from: {json.dumps(dates[27])}, to: {json.dumps(dates[27])}}}
+);
+assert.deepEqual(readInsights(env), {json.dumps(exp_day_model)});
+
+env = makeEnvironment({json.dumps(quiet_cube)}, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+run(env);
+window.usageReportFilter.applyBounds(
+  {{from: {json.dumps(dates[14])}, to: {json.dumps(dates[27])}}}
+);
+assert.deepEqual(readInsights(env), {json.dumps(exp_quiet)});
+"""
+    path = tmp_path / f"insights-parity-{lang}.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_switch_today_and_back_to_all_weekly_threshold_and_blank_tools(tmp_path: Path) -> None:
+    from ui import html_report
+
+    config = json.loads(html_report._share_config_json("en", interactive=True))
+    # 15 days starting Monday 2026-06-01 -> 2 complete weeks + 1 day in progress (06-15)
+    dates = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(15)]
+    cube = {
+        "today": dates[14],
+        "dates": dates,
+        "agents": [
+            {"id": "claude-code", "name": "Claude Code"},
+            {"id": "codex", "name": "Codex"},
+            {"id": "antigravity", "name": "Antigravity"},
+        ],
+        "models": [{"name": "m1", "cost_known": True}],
+        "projects": ["p1"],
+        "rows": [
+            *[[i, 0, 0, 0, 100, 0, 0, 0, 1.0, 1] for i in range(14)],
+            [13, 2, 0, 0, 50, 0, 0, 0, 0.5, 1],
+            [14, 1, 0, 0, 200, 0, 0, 0, 2.0, 1],
+        ],
+    }
+    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const cube = {json.dumps(cube)};
+const env = makeEnvironment(cube, {{}}, false, [], true);
+Object.assign(shareConfig, {json.dumps(config)});
+const claudeRow = env.tools.querySelectorAll('.tool-row')
+  .find((r) => r.dataset.agentId === 'claude-code');
+const plan = document.createElement('span');
+plan.className = 'sub-plan';
+plan.textContent = 'Claude Max';
+claudeRow.append(plan);
+run(env);
+
+const snapshotState = () => JSON.stringify({{
+  period: env.period.textContent,
+  narrative: env.narrativeNode.textContent,
+  cards: env.cardsSection.children.map((c) => [
+    c.dataset.card,
+    c.querySelector('b')?.textContent,
+    c.querySelector('b')?.getAttribute('title'),
+    c.querySelector('i')?.textContent,
+  ]),
+  insights: env.insightsSection.children.map((n) => n.textContent),
+  tools: env.tools.querySelectorAll('.tool-row').map((r) => [
+    r.dataset.agentId || '',
+    r.querySelector('.sub-agent')?.textContent,
+    r.querySelector('.sub-plan')?.textContent || '',
+    r.querySelector('.tokens')?.textContent || '',
+  ]),
+  weeklyCount: env.trendSection.querySelectorAll('.weekly-column').length,
+}});
+
+const initial = snapshotState();
+assert.equal(env.trendSection.querySelectorAll('.weekly-column').length, 3);
+
+// 1 complete week (06-01..06-10) -> weekly chart hidden
+window.usageReportFilter.applyBounds({{from: '2026-06-01', to: '2026-06-10'}});
+assert.equal(env.trendSection.querySelectorAll('.weekly-column').length, 0);
+assert.equal(env.trendSection.querySelector('.report-subtitle').textContent, 'Daily token usage');
+
+// Switch to today -> 3 cards, no weekly chart, blank tools omitted
+env.shortcutButtons.find((b) => b.dataset.range === 'today').fire('click');
+assert.equal(env.cardsSection.children.length, 3);
+assert.equal(env.trendSection.querySelectorAll('.weekly-column').length, 0);
+assert.deepEqual(
+  env.tools.querySelectorAll('.tool-row').map((r) => r.querySelector('.sub-agent').textContent),
+  ['Codex', 'Claude Code']
+);
+
+// Switch back to all -> identical to initial state
+env.shortcutButtons.find((b) => b.dataset.range === 'all').fire('click');
+assert.equal(snapshotState(), initial);
+"""
+    path = tmp_path / "roundtrip-and-blank-tools.cjs"
+    path.write_text(script, encoding="utf-8")
+    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+def test_python_tools_body_omits_unused_tools_without_subscription() -> None:
+    from analyzer.reporter import AgentReportRow
+    from ui import html_report
+
+    agents: list[AgentReportRow] = [
+        {
+            "id": "codex",
+            "name": "Codex",
+            "tokens": 200,
+            "input_tokens": 200,
+            "output_tokens": 0,
+            "cache_creation_tokens": 0,
+            "cache_read_tokens": 0,
+            "cost": 2.0,
+            "sessions": 1,
+            "messages": 1,
+            "pct": 100.0,
+        },
+        {
+            "id": "antigravity",
+            "name": "Antigravity",
+            "tokens": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "cache_creation_tokens": 0,
+            "cache_read_tokens": 0,
+            "cost": 0.0,
+            "sessions": 0,
+            "messages": 0,
+            "pct": 0.0,
+        },
+    ]
+    rendered = html_report._tools_body(
+        subs=[
+            {"agent": "Claude Code", "plan": "Claude Max", "since": None},
+            {"agent": "EmptySub", "plan": None, "since": None},
+        ],
+        agents=agents,
+        grouped_models=[],
+        lang="en",
+    )
+    assert "Codex" in rendered
+    assert "Claude Code" in rendered
+    assert "Antigravity" not in rendered
+    assert "EmptySub" not in rendered

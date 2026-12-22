@@ -161,6 +161,8 @@ class CubePrevData(TypedDict):
     period: str
     tokens: int
     cost: float
+    projects: NotRequired[list[str]]
+    model_share: NotRequired[dict[str, float]]
 
 
 class CubeReportData(TypedDict):
@@ -1512,6 +1514,8 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             "period": comparison["period"],
             "tokens": comparison["prev_tokens"],
             "cost": comparison["prev_cost"],
+            "projects": comparison["prev_projects"],
+            "model_share": comparison["prev_model_share"],
         }
 
     daily_trend: list[DailyTrendPoint] = []

@@ -163,13 +163,21 @@ REPORT_FILTER_JS = r"""(() => {
       1,
       Math.round((endDate - startDate) / 86400000) + 1
     );
+    const isSingleDay = bounds.from === bounds.to;
+    const isToday = Boolean(isSingleDay && cube.today && bounds.from === cube.today);
     const previousTo = shiftDate(startDate, -1);
-    const previousFrom = shiftDate(previousTo, -(totalDays - 1));
+    const previousFrom = isSingleDay
+      ? shiftDate(startDate, -14)
+      : shiftDate(previousTo, -(totalDays - 1));
     const previousBounds = {from: formatDate(previousFrom), to: formatDate(previousTo)};
     const previousRows = cube.rows.filter(rowMatches(previousBounds));
     const byDay = {};
     const claudeTokenDates = new Set();
     let unpricedTokens = 0;
+    let compInput = 0;
+    let compOutput = 0;
+    let compCacheWrite = 0;
+    let compCacheRead = 0;
     rows.forEach((row) => {
       const tokens = rowTokens(row);
       const day = cube.dates[Number(row[0])];
@@ -178,7 +186,54 @@ REPORT_FILTER_JS = r"""(() => {
       if (tokens > 0 && agent && agent.id === 'claude-code') claudeTokenDates.add(day);
       const model = cube.models[Number(row[2])];
       if (!model || !model.cost_known || (row[10] === 1 && !Number(row[8]))) unpricedTokens += tokens;
+      if (!row[10]) {
+        compInput += Number(row[4]);
+        compOutput += Number(row[5]);
+        compCacheWrite += Number(row[6]);
+        compCacheRead += Number(row[7]);
+      }
     });
+    const compTotal = compInput + compOutput + compCacheWrite + compCacheRead;
+    const rereadShare = compTotal > 0 ? formatPercent(compCacheRead / compTotal * 100, 0).slice(0, -1) : '0';
+    const rereadPct = rereadShare === '0' ? '' : rereadShare;
+    let hasUsualDay = false;
+    let usualTokens = 0;
+    let usualCost = 0;
+    if (isSingleDay) {
+      const usualFrom = formatDate(shiftDate(startDate, -14));
+      const usualTo = formatDate(shiftDate(startDate, -1));
+      const usualByDay = {};
+      cube.rows.forEach((row) => {
+        const day = cube.dates[Number(row[0])];
+        if (!day || day < usualFrom || day > usualTo) return;
+        if (!Object.prototype.hasOwnProperty.call(usualByDay, day)) {
+          usualByDay[day] = {tokens: 0, cost: 0};
+        }
+        usualByDay[day].tokens += rowTokens(row);
+        usualByDay[day].cost += Number(row[8]) || 0;
+      });
+      const activeUsual = Object.values(usualByDay).filter((item) => item.tokens > 0);
+      if (activeUsual.length >= 3) {
+        hasUsualDay = true;
+        usualTokens = activeUsual.reduce((sum, item) => sum + item.tokens, 0) / activeUsual.length;
+        usualCost = activeUsual.reduce((sum, item) => sum + item.cost, 0) / activeUsual.length;
+      }
+    }
+    let hasContextBars = false;
+    let hasContextAvg = false;
+    let contextFrom = bounds.from;
+    if (totalDays < 7) {
+      if (firstTokenDate && firstTokenDate < bounds.from) {
+        const fourteenBack = formatDate(shiftDate(startDate, -14));
+        contextFrom = fourteenBack > firstTokenDate ? fourteenBack : firstTokenDate;
+      }
+      const hasChartTokens = cube.rows.some((row) => {
+        const day = cube.dates[Number(row[0])];
+        return Boolean(day && day >= contextFrom && day <= bounds.to && rowTokens(row) > 0);
+      });
+      hasContextBars = Boolean(hasChartTokens && contextFrom < bounds.from);
+      hasContextAvg = Boolean(hasChartTokens && isSingleDay && hasUsualDay);
+    }
     let peakDate = bounds.from;
     let peakTokens = -1;
     cube.dates.forEach((day) => {
@@ -220,11 +275,51 @@ REPORT_FILTER_JS = r"""(() => {
         return Boolean(allBounds && bounds.from === allBounds.from && bounds.to === allBounds.to);
       })()
     );
+    let previousProjects = null;
+    let previousModelShare = null;
+    if (storedPrev) {
+      previousProjects = Array.isArray(cube.prev.projects)
+        ? cube.prev.projects.map(String)
+        : null;
+      previousModelShare = (cube.prev.model_share && typeof cube.prev.model_share === 'object')
+        ? cube.prev.model_share
+        : null;
+    } else if (hasCubePrevious) {
+      const prevProjSet = new Set();
+      const prevModelTok = {};
+      let prevTok = 0;
+      previousRows.forEach((row) => {
+        const value = rowTokens(row);
+        prevTok += value;
+        const proj = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
+        prevProjSet.add(proj);
+        const mod = cube.models[Number(row[2])];
+        const modName = String((mod && mod.name) || 'unknown') || 'unknown';
+        prevModelTok[modName] = (prevModelTok[modName] || 0) + value;
+      });
+      previousProjects = Array.from(prevProjSet);
+      previousModelShare = {};
+      Object.entries(prevModelTok).forEach(([modelName, value]) => {
+        previousModelShare[modelName] = prevTok > 0
+          ? Math.floor((value / prevTok * 100) * 10 + 0.5) / 10
+          : 0;
+      });
+    }
     return {
+      contextFrom,
       topModel,
       byDay,
       bounds,
       rows,
+      isSingleDay,
+      isToday,
+      hasUsualDay,
+      usualTokens,
+      usualCost,
+      hasContextBars,
+      hasContextAvg,
+      rereadPct,
+      hasWeeklyChart: false,
       tokens: tokenTotal,
       cost: costTotal,
       messages: rows.reduce((total, row) => total + Number(row[9]), 0),
@@ -241,6 +336,8 @@ REPORT_FILTER_JS = r"""(() => {
       unpricedTokens,
       // 前期只要有一天早於資料的第一天，那段本來就沒資料，拿來當基準會算出假成長。
       hasPrevious: hasCubePrevious || storedPrev,
+      previousProjects,
+      previousModelShare,
       previousTokens: storedPrev
         ? (Number(cube.prev.tokens) || 0)
         : previousRows.reduce((total, row) => total + rowTokens(row), 0),
@@ -350,8 +447,12 @@ REPORT_FILTER_JS = r"""(() => {
   if (!cube || !Array.isArray(cube.dates) || !Array.isArray(cube.rows)) return;
   // A fixed period keeps its own first day, even when that day has no records.
   const firstDay = cube.date_from && cube.date_from < cube.dates[0] ? cube.date_from : cube.dates[0];
-  const firstTokenRow = cube.rows.find((row) => rowTokens(row) > 0);
-  const firstTokenDate = firstTokenRow ? cube.dates[Number(firstTokenRow[0])] : null;
+  let firstTokenDate = null;
+  cube.rows.forEach((row) => {
+    if (rowTokens(row) <= 0) return;
+    const day = cube.dates[Number(row[0])];
+    if (day && (firstTokenDate === null || day < firstTokenDate)) firstTokenDate = day;
+  });
 
   function formatTokens(value) {
     if (value >= 999950000) return `${(value / 1000000000).toFixed(2)}B`;
@@ -620,6 +721,7 @@ REPORT_FILTER_JS = r"""(() => {
     const byAgent = aggregateRows(summary.rows, 1);
     const entries = Object.entries(byAgent)
       .map(([agentIndex, item]) => ({agentIndex: Number(agentIndex), ...item}))
+      .filter((item) => item.tokens > 0 || item.cost > 0)
       .sort((left, right) => Number(isUnattributed(cube.agents[left.agentIndex]?.id)) - Number(isUnattributed(cube.agents[right.agentIndex]?.id)) || right.tokens - left.tokens || left.agentIndex - right.agentIndex);
     const usedIds = new Set();
     entries.forEach((item, index) => {
@@ -649,6 +751,7 @@ REPORT_FILTER_JS = r"""(() => {
       bindModelGroup(groupRow, expanded.has(String(agent.id)));
     });
     toolMetadata.forEach((metadata, key) => {
+      if (!metadata.plan && !metadata.since) return;
       const matchedAgent = cube.agents.find((agent) => (
         String(agent.id) === key || `name:${agent.name}` === key
       ));
@@ -708,21 +811,51 @@ REPORT_FILTER_JS = r"""(() => {
     return `${pct >= 0 ? '↑' : '↓'}${Math.abs(pct)}% ${shareConfig.vsPrevious}`;
   }
 
-  function updateCard(key, value, subtitle) {
-    const card = document.querySelector(`.card[data-card="${key}"]`);
-    if (!card) return;
+  const cardCache = new Map();
+  document.querySelectorAll('.cards .card[data-card], .card[data-card]').forEach((card) => {
+    if (card.dataset.card) cardCache.set(card.dataset.card, card);
+  });
+
+  function ensureCard(key) {
+    let card = cardCache.get(key) || document.querySelector(`.card[data-card="${key}"]`);
+    if (!card) {
+      card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.card = key;
+      card.append(document.createElement('span'), document.createElement('b'));
+    }
+    cardCache.set(key, card);
+    return card;
+  }
+
+  function updateCard(key, value, subtitle, label = null, title = '') {
+    const card = ensureCard(key);
+    if (!card) return null;
+    if (label !== null) {
+      let heading = card.querySelector('span');
+      if (!heading) {
+        heading = document.createElement('span');
+        card.insertBefore(heading, card.firstChild);
+      }
+      heading.textContent = label;
+    }
     const main = card.querySelector('b');
-    if (main) main.textContent = value;
+    if (main) {
+      main.textContent = value;
+      if (title) main.setAttribute('title', title);
+      else main.removeAttribute('title');
+    }
     let sub = card.querySelector('i');
     if (!subtitle) {
       if (sub) sub.remove();
-      return;
+      return card;
     }
     if (!sub) {
       sub = document.createElement('i');
       card.append(sub);
     }
     sub.textContent = subtitle;
+    return card;
   }
 
   // Same precision as Python's _round_cost, so summing noise cannot flip a .5.
@@ -731,18 +864,66 @@ REPORT_FILTER_JS = r"""(() => {
   }
 
   function updateSummary(summary) {
-    const tokenDelta = deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
-    const tokenSub = [formatInteger(summary.tokens), tokenDelta].filter(Boolean).join('\n');
-    const costDelta = deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
+    const tokenDelta = summary.isSingleDay
+      ? ''
+      : deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious);
+    const rereadLine = summary.rereadPct
+      ? String(shareConfig.kpiReread || '').replace('{pct}', summary.rereadPct)
+      : '';
+    const tokenSub = [
+      summary.isToday ? String(shareConfig.kpiSoFar || '') : '',
+      rereadLine,
+      tokenDelta,
+    ].filter(Boolean).join('\n');
+    const costCompare = summary.isSingleDay
+      ? (summary.hasUsualDay
+        ? String(shareConfig.kpiUsualCost || '').replace('{cost}', formatCost(summary.usualCost, true))
+        : '')
+      : deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious);
     const unpriced = summary.unpricedTokens
       ? shareConfig.costUnpriced.replace('{tokens}', formatTokens(summary.unpricedTokens))
       : '';
-    updateCard('tokens', `≈ ${formatTokens(summary.tokens)}`, tokenSub);
-    updateCard('cost', formatCost(summary.cost, true), [costDelta, unpriced].filter(Boolean).join('\n'));
-    updateCard('active', shareConfig.kpiActiveValue
-      .replace('{active}', summary.activeDays)
-      .replace('{total}', summary.totalDays), shareConfig.kpiActiveHint);
-    updateCard('peak', summary.peakDate, `${formatTokens(summary.peakTokens)} ${shareConfig.tokens}`);
+    const tokensCard = updateCard(
+      'tokens',
+      `≈ ${formatTokens(summary.tokens)}`,
+      tokenSub,
+      shareConfig.kpiTokens || null,
+      formatInteger(summary.tokens),
+    );
+    const costCard = updateCard(
+      'cost',
+      formatCost(summary.cost, true),
+      [costCompare, unpriced].filter(Boolean).join('\n'),
+      shareConfig.kpiCost || null,
+    );
+    const visibleCards = [tokensCard, costCard];
+    if (summary.isSingleDay) {
+      if (summary.hasUsualDay) {
+        visibleCards.push(updateCard(
+          'usual',
+          `≈ ${formatTokens(roundHalfAway(summary.usualTokens))}`,
+          shareConfig.kpiUsualHint || '',
+          shareConfig.kpiUsualDay || null,
+        ));
+      }
+    } else {
+      visibleCards.push(updateCard(
+        'active',
+        shareConfig.kpiActiveValue
+          .replace('{active}', summary.activeDays)
+          .replace('{total}', summary.totalDays),
+        shareConfig.kpiActiveHint,
+        shareConfig.kpiActive || null,
+      ));
+      visibleCards.push(updateCard(
+        'peak',
+        summary.peakDate,
+        `${formatTokens(summary.peakTokens)} ${shareConfig.tokens}`,
+        shareConfig.kpiPeakDay || null,
+      ));
+    }
+    const cardsContainer = document.querySelector('.cards');
+    if (cardsContainer) cardsContainer.replaceChildren(...visibleCards.filter(Boolean));
   }
 
   function rebuildMissingUsage(summary) {
@@ -779,14 +960,46 @@ REPORT_FILTER_JS = r"""(() => {
   function updateNarrative(summary) {
     const node = document.querySelector('.narrative');
     if (!node || !shareConfig.narrative) return;
-    const text = shareConfig.narrative
-      .replace('{tokens}', formatTokens(summary.tokens))
-      .replace('{peak_date}', summary.peakDate)
-      .replace('{peak_tokens}', formatTokens(summary.peakTokens))
-      .replace('{top_model}', summary.topModel || shareConfig.unknown);
+    let text;
+    if (summary.tokens <= 0) {
+      text = String(shareConfig.narrativeNone || '');
+    } else if (!summary.isSingleDay) {
+      const avg = roundHalfAway(summary.tokens / Math.max(1, summary.totalDays));
+      text = shareConfig.narrative
+        .replace('{avg}', formatTokens(avg))
+        .replace('{top_model}', displayName(summary.topModel));
+    } else {
+      const mmdd = summary.bounds.from.slice(5).replace('-', '/');
+      const dayLabel = summary.isToday
+        ? String(shareConfig.dayToday || '')
+        : String(shareConfig.dayDate || '').replace('{date}', mmdd);
+      const modelLabel = displayName(summary.topModel);
+      if (!summary.hasUsualDay) {
+        text = String(shareConfig.narrativeDayPlain || '')
+          .replace('{day}', dayLabel)
+          .replace('{top_model}', modelLabel);
+      } else {
+        const ratio = summary.tokens / summary.usualTokens;
+        if (ratio >= 1.15) {
+          text = String(shareConfig.narrativeDayOver || '')
+            .replace('{day}', dayLabel)
+            .replace('{ratio}', formatPercent(ratio, 1).slice(0, -1))
+            .replace('{top_model}', modelLabel);
+        } else if (ratio >= 0.85) {
+          text = String(shareConfig.narrativeDayNear || '')
+            .replace('{day}', dayLabel)
+            .replace('{top_model}', modelLabel);
+        } else {
+          text = String(shareConfig.narrativeDayUnder || '')
+            .replace('{day}', dayLabel)
+            .replace('{pct}', formatPercent(ratio * 100, 0).slice(0, -1))
+            .replace('{top_model}', modelLabel);
+        }
+      }
+    }
     // 跟 html_report._nowrap_html 同一套規則：帶連字號的字不准折行。
     node.replaceChildren(...text.split(/([\w.]+(?:-[\w.]+)+)/).map((part, index) => {
-      if (index % 2 === 0) return part;
+      if (index % 2 === 0) return document.createTextNode(part);
       const span = document.createElement('span');
       span.className = 'nowrap';
       span.textContent = part;
@@ -889,6 +1102,14 @@ REPORT_FILTER_JS = r"""(() => {
     const complete = weekly.map((week, index) => index).filter((index) => (
       !(index === 0 && firstPartial) && !weekIsInProgress(weekly[index], dateTo)
     ));
+    summary.hasWeeklyChart = complete.length >= 2;
+    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
+      ? window.usageReportDaily.buildDailyChart(summary)
+      : null;
+    if (complete.length < 2) {
+      replaceSectionBody(section, ...(dailyChart ? [dailyChart] : []));
+      return;
+    }
     let peak = complete.reduce((best, index) => best < 0 || weekly[index].tokens > weekly[best].tokens ? index : best, -1);
     let latest = complete.length ? complete[complete.length - 1] : -1;
     if (peak >= 0 && !weekly[peak].tokens) peak = latest = -1;
@@ -917,9 +1138,6 @@ REPORT_FILTER_JS = r"""(() => {
     xlabels.setAttribute('style', `--weeks:${weekly.length}`);
     xlabels.setAttribute('aria-hidden', 'true');
     chart.append(grid, columns, xlabels);
-    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
-      ? window.usageReportDaily.buildDailyChart(summary)
-      : null;
     weekly.forEach((week, idx) => {
       const isoStart = isoWeekDate(week.year, week.week, 1);
       const isoEnd = isoWeekDate(week.year, week.week, 7);
@@ -1118,6 +1336,10 @@ REPORT_FILTER_JS = r"""(() => {
       })
       .sort((left, right) => Number(right.tokens) - Number(left.tokens) || Number(right.cost) - Number(left.cost))
       .slice(0, 5);
+    const hasQuota = matched.some(sessionHasQuota);
+    // Without the quota column, this week's totals have nothing to explain.
+    const quotaLine = section.querySelector('.session-quota');
+    if (quotaLine) quotaLine.hidden = !hasQuota;
     if (!matched.length) {
       const empty = document.createElement('div');
       empty.className = 'empty';
@@ -1126,7 +1348,6 @@ REPORT_FILTER_JS = r"""(() => {
       return;
     }
     const maxTokens = matched.reduce((max, session) => Math.max(max, Number(session.tokens) || 0), 0);
-    const hasQuota = matched.some(sessionHasQuota);
     const wrap = document.createElement('div');
     wrap.className = 'table-wrap';
     const table = document.createElement('table');
@@ -1254,6 +1475,165 @@ REPORT_FILTER_JS = r"""(() => {
     return `${lines.join('\r\n')}\r\n`;
   }
 
+  function insightElement(className, template, values = {}) {
+    const div = document.createElement('div');
+    div.className = className;
+    String(template || '').split(/(\{\w+\})/).forEach((part) => {
+      if (!part) return;
+      const match = /^\{(\w+)\}$/.exec(part);
+      if (match && Object.prototype.hasOwnProperty.call(values, match[1])) {
+        const value = values[match[1]];
+        if (value && typeof value === 'object') div.append(value);
+        else div.append(document.createTextNode(String(value)));
+      } else {
+        div.append(document.createTextNode(part));
+      }
+    });
+    return div;
+  }
+
+  function rebuildInsights(summary) {
+    const section = document.querySelector('.insights-section');
+    if (!section) return;
+    const components = [];
+    let changeTriggered = false;
+
+    if (!summary.isSingleDay && summary.hasPrevious && summary.previousTokens > 0) {
+      const deltaPct = roundHalfAway((summary.tokens - summary.previousTokens) / summary.previousTokens * 100);
+      if (deltaPct >= 50) {
+        changeTriggered = true;
+        components.push(insightElement('insight-note', shareConfig.insightsChangeUp, {
+          tokens: formatTokens(summary.tokens),
+          cost_usd: formatCost(summary.cost, true),
+          pct: String(Math.abs(deltaPct)),
+        }));
+      }
+    }
+
+    const dailyPoints = [];
+    eachDate(summary.bounds.from, summary.bounds.to, (_date, key) => {
+      dailyPoints.push({date: key, tokens: summary.byDay[key] || 0});
+    });
+    if (dailyPoints.length >= 2) {
+      const mean = dailyPoints.reduce((sum, point) => sum + point.tokens, 0) / dailyPoints.length;
+      if (mean > 0) {
+        const variance = dailyPoints.reduce((sum, point) => sum + (point.tokens - mean) ** 2, 0) / dailyPoints.length;
+        const threshold = mean + Math.sqrt(variance);
+        const candidates = dailyPoints.filter((point) => point.tokens > threshold && point.tokens >= mean * 3.0);
+        if (candidates.length) {
+          candidates.sort((left, right) => (
+            right.tokens - left.tokens
+            || (left.date < right.date ? -1 : left.date > right.date ? 1 : 0)
+          ));
+          const spike = candidates[0];
+          const multiplier = Math.floor((spike.tokens / mean) * 100 + 0.5) / 100;
+          const share = summary.tokens > 0
+            ? Math.floor(spike.tokens / summary.tokens * 100 + 0.5)
+            : 0;
+          components.push(insightElement('insight-note', shareConfig.insightsSpikeV2, {
+            date: spike.date,
+            tokens: formatTokens(spike.tokens),
+            mean_multiplier: formatPercent(multiplier, 2).slice(0, -1),
+            share: formatPercent(share, 0).slice(0, -1),
+          }));
+        }
+      }
+    }
+
+    if (summary.hasPrevious) {
+      const {ranked} = projectSummaryRows(summary.rows);
+      const projectRank = new Map(ranked.map((project, index) => [project.name, index + 1]));
+      const makeProjectSpan = (name) => {
+        const span = document.createElement('span');
+        span.className = 'insight-project';
+        const rank = projectRank.get(name);
+        span.setAttribute('data-mask-as', rank ? `Project ${rank}` : 'Project');
+        span.textContent = name;
+        return span;
+      };
+      let shiftEmitted = false;
+      if (summary.previousProjects !== null) {
+        const prevProjects = new Set(summary.previousProjects);
+        for (const project of ranked.slice(0, 10)) {
+          const pctVal = summary.tokens > 0
+            ? Math.floor((project.tokens / summary.tokens * 100) * 10 + 0.5) / 10
+            : 0;
+          if (pctVal >= 15.0 && project.name && project.name !== 'unknown' && !prevProjects.has(project.name)) {
+            const key = summary.isSingleDay
+              ? 'insightsShiftNewProjectDay'
+              : 'insightsShiftNewProject';
+            components.push(insightElement('insight-note', shareConfig[key], {
+              project: makeProjectSpan(project.name),
+              pct: formatPercent(pctVal, 1).slice(0, -1),
+            }));
+            shiftEmitted = true;
+            break;
+          }
+        }
+      }
+      if (!shiftEmitted && summary.previousModelShare !== null) {
+        const models = Object.entries(aggregateRows(summary.rows, 2))
+          .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
+          .filter((item) => item.tokens > 0 || item.cost > 0)
+          .sort((left, right) => right.tokens - left.tokens || left.modelIndex - right.modelIndex);
+        if (models.length) {
+          const topModel = models[0];
+          const modelObj = cube.models[topModel.modelIndex];
+          const modelName = String((modelObj && modelObj.name) || 'unknown') || 'unknown';
+          const pctVal = summary.tokens > 0
+            ? Math.floor((topModel.tokens / summary.tokens * 100) * 10 + 0.5) / 10
+            : 0;
+          const prevPctVal = Number(summary.previousModelShare[modelName] || 0);
+          if (pctVal - prevPctVal >= 10.0) {
+            const byProj = {};
+            summary.rows.forEach((row) => {
+              if (Number(row[2]) !== topModel.modelIndex) return;
+              const projName = String(cube.projects[Number(row[3])] || 'unknown') || 'unknown';
+              if (isUnattributed(projName)) return;
+              byProj[projName] = (byProj[projName] || 0) + rowTokens(row);
+            });
+            let topProject = '';
+            let topProjectTokens = -1;
+            Object.entries(byProj).forEach(([projName, value]) => {
+              if (value > topProjectTokens) {
+                topProjectTokens = value;
+                topProject = projName;
+              }
+            });
+            const pctStr = formatPercent(pctVal, 1).slice(0, -1);
+            const prevPctStr = formatPercent(prevPctVal, 1).slice(0, -1);
+            if (topProject && topProject !== 'unknown') {
+              const key = summary.isSingleDay ? 'insightsShiftModelUpDay' : 'insightsShiftModelUp';
+              components.push(insightElement('insight-note', shareConfig[key], {
+                model: modelName,
+                prev_pct: prevPctStr,
+                pct: pctStr,
+                project: makeProjectSpan(topProject),
+              }));
+            } else {
+              const key = summary.isSingleDay
+                ? 'insightsShiftModelUpDayPlain'
+                : 'insightsShiftModelUpPlain';
+              components.push(insightElement('insight-note', shareConfig[key], {
+                model: modelName,
+                prev_pct: prevPctStr,
+                pct: pctStr,
+              }));
+            }
+          }
+        }
+      }
+    }
+
+    if (changeTriggered) {
+      components.push(insightElement('insight-action', shareConfig.insightsActionWatchQuota));
+    }
+    if (!components.length) {
+      components.push(insightElement('insight-note', shareConfig.insightsQuiet));
+    }
+    replaceSectionBody(section, ...components.slice(0, 5));
+  }
+
   function updateSectionHeadings(summary) {
     const text = (key, values = {}) => String(shareConfig[key] || '').replace(/\{(\w+)\}/g, (match, name) => Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
     const pct = (value, total) => total ? Math.floor(value / total * 100 + 0.5) : 0;
@@ -1273,7 +1653,9 @@ REPORT_FILTER_JS = r"""(() => {
     if (projects.length >= 3) titles.projects = text('title_projects_top3', {
       pct: pct(projects.slice(0, 3).reduce((sum, p) => sum + p.tokens, 0), summary.tokens),
     });
-    if (summary.totalDays >= 2 && summary.peakTokens > 0) {
+    if (summary.isSingleDay && summary.hasContextBars) {
+      titles.trend = text('title_trend_context');
+    } else if (summary.totalDays >= 2 && summary.peakTokens > 0) {
       titles.trend = text('title_trend_peak_day', {date: summary.peakDate.slice(5).replace('-', '/')});
     }
     const parts = [0, 0, 0, 0];
@@ -1291,13 +1673,24 @@ REPORT_FILTER_JS = r"""(() => {
     }).sort((a, b) => Number(b.tokens) - Number(a.tokens) || Number(b.cost) - Number(a.cost));
     if (matched.length) titles.sessions = text('title_sessions_top', {tokens: formatTokens(Number(matched[0].tokens))});
     const source = text('source_note', {tools: agents.map((a) => displayName(cube.agents[a.index].name)).join(shareConfig.sourceSeparator), from: summary.bounds.from, to: summary.bounds.to});
+    const trendSubtitle = summary.hasContextAvg
+      ? text('sub_trend_context_avg')
+      : summary.hasContextBars
+        ? text('sub_trend_context')
+        : !summary.hasWeeklyChart
+          ? text('sub_trend_daily')
+          : text('sub_trend', {total: formatTokens(summary.tokens)});
     for (const [kind, selector] of Object.entries({tools: 'tools', projects: 'project', trend: 'trend', composition: 'composition', sessions: 'session'})) {
       const section = document.querySelector(`.${selector}-section`);
       if (!section) continue;
       const title = section.querySelector('.prompt-title');
       if (title) title.textContent = titles[kind];
       const subtitle = section.querySelector('.report-subtitle');
-      if (subtitle) subtitle.textContent = text(`sub_${kind}`, {total: formatTokens(summary.tokens)});
+      if (subtitle) {
+        subtitle.textContent = kind === 'trend'
+          ? trendSubtitle
+          : text(`sub_${kind}`, {total: formatTokens(summary.tokens)});
+      }
       const footer = section.querySelector('.report-source');
       if (footer) footer.textContent = source;
       const pricing = section.querySelector('.report-pricing');
@@ -1312,6 +1705,7 @@ REPORT_FILTER_JS = r"""(() => {
     activeShortcut = shortcut;
     updateSummary(summary);
     updateNarrative(summary);
+    rebuildInsights(summary);
     rebuildTools(summary);
     rebuildProjects(summary);
     rebuildTrend(summary);

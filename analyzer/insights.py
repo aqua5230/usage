@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from math import sqrt
+from math import floor, ceil, sqrt
 from typing import Any, cast
 
 INSIGHT_CHANGE_HEADLINE = "change_headline"
@@ -23,13 +23,17 @@ _CHANGE_SURGE_PCT = 50
 
 def build_insights(data: dict[str, Any]) -> list[dict[str, Any]]:
     components: list[dict[str, Any]] = []
+    single_day = _is_single_day(data)
 
-    change = _build_change_headline(data)
+    change = None if single_day else _build_change_headline(data)
     if change is not None:
         components.append(change)
 
     spike = _find_spike(data.get("daily_trend"))
     if spike is not None:
+        summary = _mapping_value(data.get("summary"))
+        total_tokens = _int_value(summary.get("total_tokens")) if summary else 0
+        share = floor(spike["tokens"] / total_tokens * 100 + 0.5) if total_tokens > 0 else 0
         components.append(
             {
                 "type": INSIGHT_SPIKE,
@@ -37,18 +41,28 @@ def build_insights(data: dict[str, Any]) -> list[dict[str, Any]]:
                 "date": spike["date"],
                 "tokens": spike["tokens"],
                 "mean_multiplier": spike["mean_multiplier"],
+                "share": share,
             }
         )
 
-    shift = _build_shift(data)
+    shift = _build_shift(data, single_day=single_day)
     if shift is not None:
         components.append(shift)
 
-    action = _build_action(change, spike, data)
+    action = _build_action(change)
     if action is not None:
         components.append(action)
 
     return components[:5]
+
+
+def _is_single_day(data: dict[str, Any]) -> bool:
+    date_from = _str_value(data.get("date_from"), "")
+    date_to = _str_value(data.get("date_to"), "")
+    if date_from and date_to:
+        return date_from == date_to
+    summary = _mapping_value(data.get("summary"))
+    return summary is not None and _int_value(summary.get("total_days")) == 1
 
 
 def _build_change_headline(data: dict[str, Any]) -> dict[str, Any] | None:
@@ -65,7 +79,8 @@ def _build_change_headline(data: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
     cur_tokens = _int_value(summary.get("total_tokens"))
-    delta_pct = round((cur_tokens - prev_tokens) / prev_tokens * 100)
+    raw_delta = (cur_tokens - prev_tokens) / prev_tokens * 100
+    delta_pct = floor(raw_delta + 0.5) if raw_delta >= 0 else ceil(raw_delta - 0.5)
     if delta_pct < _CHANGE_SURGE_PCT:
         return None
 
@@ -80,11 +95,15 @@ def _build_change_headline(data: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def _build_shift(data: dict[str, Any]) -> dict[str, Any] | None:
-    return _build_new_project_shift(data) or _build_model_shift(data)
+def _build_shift(data: dict[str, Any], *, single_day: bool = False) -> dict[str, Any] | None:
+    return _build_new_project_shift(data, single_day=single_day) or _build_model_shift(
+        data, single_day=single_day
+    )
 
 
-def _build_new_project_shift(data: dict[str, Any]) -> dict[str, Any] | None:
+def _build_new_project_shift(
+    data: dict[str, Any], *, single_day: bool = False
+) -> dict[str, Any] | None:
     comparison = _mapping_value(data.get("comparison"))
     if comparison is None or not bool(comparison.get("has_prev")):
         return None
@@ -101,14 +120,16 @@ def _build_new_project_shift(data: dict[str, Any]) -> dict[str, Any] | None:
         if pct >= 15.0 and name != "unknown" and name not in prev_projects:
             return {
                 "type": INSIGHT_SHIFT,
-                "key": "insights_shift_new_project",
+                "key": "insights_shift_new_project_day"
+                if single_day
+                else "insights_shift_new_project",
                 "project": name,
                 "pct": _round_pct(pct),
             }
     return None
 
 
-def _build_model_shift(data: dict[str, Any]) -> dict[str, Any] | None:
+def _build_model_shift(data: dict[str, Any], *, single_day: bool = False) -> dict[str, Any] | None:
     comparison = _mapping_value(data.get("comparison"))
     if comparison is None or not bool(comparison.get("has_prev")):
         return None
@@ -128,7 +149,7 @@ def _build_model_shift(data: dict[str, Any]) -> dict[str, Any] | None:
     if top_project and top_project != "unknown":
         return {
             "type": INSIGHT_SHIFT,
-            "key": "insights_shift_model_up",
+            "key": "insights_shift_model_up_day" if single_day else "insights_shift_model_up",
             "model": model,
             "prev_pct": _round_pct(prev_pct),
             "pct": _round_pct(pct),
@@ -136,37 +157,22 @@ def _build_model_shift(data: dict[str, Any]) -> dict[str, Any] | None:
         }
     return {
         "type": INSIGHT_SHIFT,
-        "key": "insights_shift_model_up_plain",
+        "key": "insights_shift_model_up_day_plain"
+        if single_day
+        else "insights_shift_model_up_plain",
         "model": model,
         "prev_pct": _round_pct(prev_pct),
         "pct": _round_pct(pct),
     }
 
 
-def _build_action(
-    change: dict[str, Any] | None,
-    spike: dict[str, Any] | None,
-    data: dict[str, Any],
-) -> dict[str, Any] | None:
+def _build_action(change: dict[str, Any] | None) -> dict[str, Any] | None:
     if (
         change is not None
         and change.get("direction") == "up"
         and _int_value(change.get("delta_pct")) >= 50
     ):
         return {"type": INSIGHT_ACTION, "key": "insights_action_watch_quota"}
-
-    if spike is not None:
-        summary = _mapping_value(data.get("summary"))
-        total_tokens = _int_value(summary.get("total_tokens")) if summary else 0
-        spike_tokens = _int_value(spike.get("tokens"))
-        if total_tokens <= 0:
-            return None
-        return {
-            "type": INSIGHT_ACTION,
-            "key": "insights_action_spike_share",
-            "date": spike["date"],
-            "share": round(spike_tokens / total_tokens * 100),
-        }
     return None
 
 
@@ -197,9 +203,9 @@ def _find_spike(raw_daily: object) -> dict[str, Any] | None:
         "date": spike["date"],
         "tokens": spike["tokens"],
         "cost_usd": _round_cost(spike["cost"]),
-        "mean_tokens": round(mean, 1),
-        "stdev_tokens": round(stdev, 1),
-        "mean_multiplier": round(spike["tokens"] / mean, 2),
+        "mean_tokens": floor(mean * 10 + 0.5) / 10,
+        "stdev_tokens": floor(stdev * 10 + 0.5) / 10,
+        "mean_multiplier": floor((spike["tokens"] / mean) * 100 + 0.5) / 100,
     }
 
 
@@ -272,4 +278,4 @@ def _round_cost(value: float) -> float:
 
 
 def _round_pct(value: float) -> float:
-    return round(value, 1)
+    return floor(value * 10 + 0.5) / 10

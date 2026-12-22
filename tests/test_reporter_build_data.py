@@ -2248,7 +2248,7 @@ def test_build_report_data_session_titles_dispatch_and_largest_quota(
     assert agy_row["dispatched"] is True
     # Larger of the two Antigravity quota groups wins, with short group name.
     assert agy_row["quota_pct"] == 18.77
-    assert agy_row["quota_name"] == "Claude/GPT"
+    assert agy_row["quota_name"] == "Antigravity Claude/GPT"
 
     c0_row = next(row for row in data["sessions"] if row["tokens"] == 500 and row["cost"] == 1.0)
     assert "quota_pct" not in c0_row
