@@ -109,7 +109,7 @@ test('只顯示剩餘時間、跨日、過期、相對重置與寬度', () => {
   expect(dockQuotaLine('5h',window,now).countdown).toBe('  3h56m left')
 })
 test('舊資料只在超過十分鐘顯示，包含讀取後經過時間', () => {
-  configure({strings:{claude_pane_minutes_ago:'{count}分前',claude_pane_hours_ago:'{count}時前'}})
+  configure({strings:{claude_pane_minutes_ago:'{count}分前',claude_pane_hours_ago:'{count}時前',claude_pane_updated_ago:'{ago}更新'}})
   expect(staleAge(599,0,0)).toBe('')
   expect(staleAge(600,0,0)).toBe('')
   expect(staleAge(599,2000,0)).toBe(' · 10分前')
