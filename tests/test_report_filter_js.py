@@ -1694,13 +1694,15 @@ def test_weekly_trend_threshold_and_half_away_rounding_match_python_and_js(
 
     cube = {
         "today": "2026-01-11",
-        "dates": ["2025-12-29", "2026-01-05", "2026-01-11"],
+        "dates": ["2025-10-27", "2025-12-29", "2026-01-05", "2026-01-11"],
         "agents": [{"id": "codex", "name": "Codex"}],
         "models": [{"name": "gpt", "cost_known": True}],
         "projects": ["studio"],
         "rows": [
-            [0, 0, 0, 0, previous, 0, 0, 0, 1.0, 1],
-            [1, 0, 0, 0, current, 0, 0, 0, 1.0, 1],
+            # Older usage makes the range long enough for the weekly chart.
+            [0, 0, 0, 0, 1, 0, 0, 0, 1.0, 1],
+            [1, 0, 0, 0, previous, 0, 0, 0, 1.0, 1],
+            [2, 0, 0, 0, current, 0, 0, 0, 1.0, 1],
         ],
     }
     config = json.loads(html_report._share_config_json("en", interactive=True))
@@ -1710,7 +1712,7 @@ def test_weekly_trend_threshold_and_half_away_rounding_match_python_and_js(
     )
     script += f"\nconst env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);\n"
     script += f"Object.assign(shareConfig, {json.dumps(config)});\nrun(env);\n"
-    script += "window.usageReportFilter.applyBounds({from: '2025-12-29', to: '2026-01-11'});\n"
+    script += "window.usageReportFilter.applyBounds({from: '2025-10-27', to: '2026-01-11'});\n"
     script += f"""
 const cols = env.trendSection.querySelector('.trend').querySelectorAll('.weekly-column');
 const lastDelta = cols[cols.length - 1].querySelector('.delta');
@@ -2158,10 +2160,10 @@ def test_switch_today_and_back_to_all_weekly_threshold_and_blank_tools(tmp_path:
     from ui import html_report
 
     config = json.loads(html_report._share_config_json("en", interactive=True))
-    # 15 days starting Monday 2026-06-01 -> 2 complete weeks + 1 day in progress (06-15)
-    dates = [(date(2026, 6, 1) + timedelta(days=i)).isoformat() for i in range(15)]
+    # 71 days starting Monday 2026-04-06 -> 10 complete weeks + 1 day in progress (06-15)
+    dates = [(date(2026, 4, 6) + timedelta(days=i)).isoformat() for i in range(71)]
     cube = {
-        "today": dates[14],
+        "today": dates[70],
         "dates": dates,
         "agents": [
             {"id": "claude-code", "name": "Claude Code"},
@@ -2171,9 +2173,9 @@ def test_switch_today_and_back_to_all_weekly_threshold_and_blank_tools(tmp_path:
         "models": [{"name": "m1", "cost_known": True}],
         "projects": ["p1"],
         "rows": [
-            *[[i, 0, 0, 0, 100, 0, 0, 0, 1.0, 1] for i in range(14)],
-            [13, 2, 0, 0, 50, 0, 0, 0, 0.5, 1],
-            [14, 1, 0, 0, 200, 0, 0, 0, 2.0, 1],
+            *[[i, 0, 0, 0, 100, 0, 0, 0, 1.0, 1] for i in range(70)],
+            [69, 2, 0, 0, 50, 0, 0, 0, 0.5, 1],
+            [70, 1, 0, 0, 200, 0, 0, 0, 2.0, 1],
         ],
     }
     prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
@@ -2211,9 +2213,9 @@ const snapshotState = () => JSON.stringify({{
 }});
 
 const initial = snapshotState();
-assert.equal(env.trendSection.querySelectorAll('.weekly-column').length, 3);
+assert.equal(env.trendSection.querySelectorAll('.weekly-column').length, 11);
 
-// 1 complete week (06-01..06-10) -> weekly chart hidden
+// A short range shows days, not weeks
 window.usageReportFilter.applyBounds({{from: '2026-06-01', to: '2026-06-10'}});
 assert.equal(env.trendSection.querySelectorAll('.weekly-column').length, 0);
 assert.equal(env.trendSection.querySelector('.report-subtitle').textContent, 'Daily token usage');

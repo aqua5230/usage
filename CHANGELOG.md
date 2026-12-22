@@ -8,16 +8,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
-- **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage, and dispatch quota bars share one scale across tools.
+- **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
 - **See which conversations used your weekly quota.** The biggest-conversations table now shows each conversation's name and roughly how much of the weekly quota it used. Work that Claude handed to Codex or Antigravity is tagged and shows which conversation it came from.
 - **Today is compared with your usual day.** The report used to set an unfinished day against all of yesterday. It now uses the average of the previous 14 days, and the chart shows those days faded.
 - **See which projects used this week's quota.** A new section splits each weekly quota by project. The shares are estimates and cover the time since each tool's last reset.
+- **Dispatched work sits next to the quota it used.** Each tool shows its top three conversations, and the rest open on click. A full bar now means the whole weekly quota, so 19% no longer looks full.
+- **One usage chart instead of two.** The report shows days for up to 62 days and weeks for longer ranges.
+- **New colors in the report.** Each tool and each of your main projects keeps one color in every chart and date range. The palette is adapted from [Flexoki](https://github.com/kepano/flexoki), with a warm dark mode. Antigravity is now blue in the report.
+- **Text sizes are consistent.** About forty slightly different sizes are down to a handful.
 - **7 days are compared with the previous four weeks.** A single earlier week goes up and down too much to compare with.
 - **The notes under the top numbers are more useful.** They show your daily average, the days you did not use AI, and when the quota resets.
 - **The insights section is gone.** The new quota section and the cards cover what it said.
 - **Your weekly quota is at the top.** The cards that repeated the chart are gone.
-- **Less repetition.** Token composition moves into "How the numbers are calculated". The "What you worked on" list is gone now that the table has names. The weekly chart appears once there are two full weeks, and projects under 1% are grouped as "Other projects".
+- **Less repetition.** Token composition moves into "How the numbers are calculated". The "What you worked on" list is gone now that the table has names. Projects under 1% are grouped as "Other projects".
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed

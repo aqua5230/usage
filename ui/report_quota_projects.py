@@ -13,15 +13,10 @@ from typing import Any
 from usage_common.i18n import _t
 
 from .report_charts import format_percent, is_unattributed
+from .report_colors import OTHER_COLOR, REST_COLOR, project_color, project_slots
 from .report_ledger import format_pct
 
 _TOP = 3
-_REST_COLORS = (
-    "color-mix(in srgb,var(--text) 42%,transparent)",
-    "color-mix(in srgb,var(--text) 30%,transparent)",
-    "color-mix(in srgb,var(--text) 22%,transparent)",
-)
-_OTHER_COLOR = "color-mix(in srgb,var(--text) 14%,transparent)"
 
 
 def _label(lang: str, key: str, **kwargs: object) -> str:
@@ -41,22 +36,21 @@ def _leader(quotas: Sequence[Mapping[str, Any]]) -> tuple[str, int] | None:
 
 
 def _parts(
-    projects: Sequence[Mapping[str, Any]], leader: str | None, lang: str
+    projects: Sequence[Mapping[str, Any]], slots: Mapping[str, int], lang: str
 ) -> list[tuple[str, float, str]]:
     """Return (name markup, share, color) for the top projects and the merged rest."""
-    grays = iter(_REST_COLORS)
     parts = []
     for item in projects[:_TOP]:
         name = str(item["project"])
         if is_unattributed(name):
-            markup = html.escape(_label(lang, "unattributed_projects"))
+            markup, color = html.escape(_label(lang, "unattributed_projects")), OTHER_COLOR
         else:
             markup = f"<span data-mask>{html.escape(name)}</span>"
-        color = "var(--chart-accent)" if name == leader else next(grays)
+            color = project_color(name, slots)
         parts.append((markup, float(item["pct"]), color))
     rest = sum(float(item["pct"]) for item in projects[_TOP:])
     if rest > 0:
-        parts.append((html.escape(_label(lang, "chart_other")), rest, _OTHER_COLOR))
+        parts.append((html.escape(_label(lang, "chart_other")), rest, REST_COLOR))
     return parts
 
 
@@ -64,6 +58,7 @@ def render_quota_projects(data: Mapping[str, Any], lang: str) -> str:
     quotas = data.get("quota_projects")
     if not isinstance(quotas, list) or not quotas:
         return ""
+    slots = project_slots(data)
     leader = _leader(quotas)
     lead = ""
     if leader is not None:
@@ -74,7 +69,7 @@ def render_quota_projects(data: Mapping[str, Any], lang: str) -> str:
         lead = f"<p>{text}</p>"
     blocks = []
     for quota in quotas:
-        parts = _parts(quota["projects"], leader[0] if leader else None, lang)
+        parts = _parts(quota["projects"], slots, lang)
         used = format_percent(float(quota["used_pct"]), 0).removesuffix("%")
         bar = "".join(
             f'<i style="width:{min(pct, 100):.2f}%;background:{color}"></i>'

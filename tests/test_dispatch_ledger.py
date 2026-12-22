@@ -569,9 +569,22 @@ def test_blocks_sort_and_roll_up_each_quota_independently() -> None:
     assert rendered.index("Argon") < rendered.index("Codex ·")
     assert rendered.count('class="rank-line"') == 13
     assert rendered.count('class="trend-bar"') == 13
-    assert "width:100.00%;background:var(--chart-purple)" in rendered
-    assert "width:50.00%;background:var(--chart-orange)" in rendered
-    assert "width:25.00%;background:var(--muted)" in rendered
+    # Bars are shares of the whole weekly quota, not of the largest row.
+    assert "width:16.00%;background:var(--tool-antigravity)" in rendered
+    assert "width:8.00%;background:var(--tool-codex)" in rendered
+    assert "width:4.00%;background:var(--color-rest)" in rendered
+    argon, codex = rendered.split('<h3 class="ledger-quota">')[1:]
+    for block, rest in ((argon, "about 30%"), (codex, "about 19%")):
+        shown, folded = block.split('<details class="ledger-rest">')
+        assert shown.count('class="rank-line"') == 3
+        assert f'<span class="pct">{rest}</span></summary>' in folded
+
+
+def test_a_single_extra_line_is_not_folded() -> None:
+    rows = [_row(i, 10.0) for i in range(1, 5)]
+    rendered = render_ledger({"dispatch_ledger": {"rows": rows, "used_pct": {"codex": 40}}}, "en")
+    assert rendered.count('class="rank-line"') == 4
+    assert "<details" not in rendered
 
 
 @pytest.mark.parametrize(

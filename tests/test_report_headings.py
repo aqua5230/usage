@@ -10,12 +10,11 @@ from typing import Any
 import pytest
 
 from analyzer.reporter import DailyTrendPoint
-from analyzer.usual_day import usual_day
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from ui import html_report
 from ui.report_charts import format_axis_tokens
-from ui.report_daily_chart import REPORT_DAILY_CHART_JS, render_daily_chart
+from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 from ui.report_scripts import REPORT_JS_TEMPLATE
 from ui.report_styles import REPORT_CSS
@@ -118,7 +117,7 @@ def test_unattributed_tools_do_not_lead_title_or_source(known_count: int) -> Non
 
 
 @pytest.mark.parametrize("days", [0, 1, 7, 14])
-def test_trend_title_daily_peak_and_weekly_heading_threshold(days: int) -> None:
+def test_trend_title_names_the_day_until_two_weeks_are_complete(days: int) -> None:
     start = date(2026, 8, 3)
     daily: list[DailyTrendPoint] = [
         {"date": (start + timedelta(days=i)).isoformat(), "tokens": 1 if i < 7 else 2, "cost": 0}
@@ -130,13 +129,11 @@ def test_trend_title_daily_peak_and_weekly_heading_threshold(days: int) -> None:
     )
     assert actual == {
         7: "08/03 用量最高",
-        14: "08/10 用量最高",
+        14: "08/10 那週用量最高",
     }.get(days, html_report._t("zh-TW", "trend_section"))
-    chart = html_report._trend_ascii(daily, "zh-TW", end)
-    assert Texts(chart, "weekly-heading").values == (["08/10 那週用量最高"] if days == 14 else [])
 
 
-def test_trend_partial_week_can_win_day_title_but_not_weekly_heading() -> None:
+def test_partial_weeks_cannot_win_the_weekly_title() -> None:
     daily: list[DailyTrendPoint] = [
         {
             "date": (date(2026, 8, 1) + timedelta(days=i)).isoformat(),
@@ -147,10 +144,20 @@ def test_trend_partial_week_can_win_day_title_but_not_weekly_heading() -> None:
     ]
     assert (
         heading("trend", daily_trend=daily, date_from="2026-08-01", date_to="2026-08-19")
-        == "08/01 用量最高"
+        == "08/03 那週用量最高"
     )
-    chart = html_report._trend_ascii(daily, "zh-TW", date(2026, 8, 19))
-    assert Texts(chart, "weekly-heading").values == ["08/03 那週用量最高"]
+
+
+@pytest.mark.parametrize(("end", "weekly"), [("2026-10-01", False), ("2026-10-02", True)])
+def test_trend_shows_days_up_to_62_days_and_weeks_after_that(end: str, weekly: bool) -> None:
+    data = range_data(sample_cube(), "2026-08-01", end)
+    rendered = html_report._render_trend_section(data, "zh-TW", date.fromisoformat(end))
+    assert ('class="weekly-chart"' in rendered) is weekly
+    assert ('class="daily-chart-wrap"' in rendered) is not weekly
+    assert Texts(rendered, "report-subtitle").values == [
+        "每週 token 用量" if weekly else "每日 token 用量"
+    ]
+    assert ("那週用量最高" in Texts(rendered, "prompt-title").values[0]) is weekly
 
 
 @pytest.mark.parametrize(
@@ -244,7 +251,6 @@ def test_axis_and_legend_emitted_text() -> None:
     ]
     chart = html_report._trend_ascii(daily, "en", date(2026, 8, 16))
     assert Texts(chart, "weekly-grid").values == ["0", "1B", "2B", "3B", "4B"]
-    assert Texts(chart, "weekly-heading").values == ["The week of 08/03 was the busiest"]
     rendered = html_report._render_composition_section(
         {"summary": {"total_tokens": 200, "input_tokens": 129, "cache_read_tokens": 71}}, "zh-TW"
     )
@@ -260,7 +266,7 @@ def test_axis_and_legend_emitted_text() -> None:
 
 def sample_cube() -> dict[str, Any]:
     return {
-        "dates": [(date(2026, 8, 1) + timedelta(days=i)).isoformat() for i in range(23)],
+        "dates": [(date(2026, 8, 1) + timedelta(days=i)).isoformat() for i in range(83)],
         "agents": [{"id": "codex", "name": "Codex"}, {"id": "claude-code", "name": "Claude Code"}],
         "models": [{"name": "test", "cost_known": True}],
         "projects": ["secret-alpha", "secret-beta", "secret-gamma"],
@@ -269,7 +275,8 @@ def sample_cube() -> dict[str, Any]:
             for i in range(19)
             for agent in range(2)
         ]
-        + [[19, 0, 0, 0, 30, 0, 0, 200, 1, 1]],
+        + [[19, 0, 0, 0, 30, 0, 0, 200, 1, 1]]
+        + [[i, 0, 0, 0, i, 0, 0, 0, 1, 1] for i in range(23, 83)],
     }
 
 
@@ -337,6 +344,8 @@ def test_date_rebuild_headings_match_python_and_masked_export(tmp_path: Path, la
         ("2026-08-20", "2026-08-20"),
         ("2026-08-21", "2026-08-23"),
         ("2026-08-03", "2026-08-09"),
+        ("2026-08-01", "2026-10-01"),
+        ("2026-08-01", "2026-10-02"),
     ]
     for start, end in cases:
         data = range_data(cube, start, end)
@@ -372,25 +381,8 @@ var sections = [env.toolsSection, env.projectSection, env.trendSection,
             "assert.equal(env.compositionSection.querySelectorAll('.composition-item')"
             ".some((row) => /% |（ | ）/.test(row.textContent)), false);\n"
         )
-        weekly = html_report._trend_ascii(data["daily_trend"], lang, date.fromisoformat(end))
-        usual = usual_day(data)
-        daily = render_daily_chart(
-            cube,
-            lambda key: html_report._t(lang, key),
-            html_report._fmt_tokens,
-            html_report._fmt_cost,
-            date_from=start,
-            date_to=end,
-            usual_tokens=usual.tokens if usual is not None else None,
-        )
-        for css_class, rendered in (
-            ("weekly-heading", weekly),
-            ("trend-summary", weekly),
-            ("weekly-grid", weekly),
-            ("daily-heading", daily),
-            ("daily-y-label", daily),
-            ("daily-peak-label", daily),
-        ):
+        rendered = html_report._render_trend_section(data, lang, date.fromisoformat(end))
+        for css_class in ("trend-summary", "weekly-grid", "daily-y-label", "daily-peak-label"):
             script += (
                 "assert.deepEqual(env.trendSection.querySelectorAll("
                 + json.dumps(f".{css_class}")

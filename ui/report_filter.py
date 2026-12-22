@@ -8,10 +8,12 @@
 
 from __future__ import annotations
 
-from .report_charts import CHART_SCALE_JS
+from .report_charts import CHART_SCALE_JS, WEEKLY_CHART_MIN_DAYS
+from .report_colors import TOOL_COLORS_JS
 
 
-REPORT_FILTER_JS = r"""(() => {
+REPORT_FILTER_JS = (
+    r"""(() => {
   const cubeNode = document.querySelector('#usage-cube-data');
   let cube = null;
   if (cubeNode) {
@@ -34,13 +36,7 @@ REPORT_FILTER_JS = r"""(() => {
   }
 
 /* CHART_SCALE */
-  const agentColors = {
-    'claude-code': '#5abfa0',
-    codex: '#e0885a',
-    antigravity: '#8f86c9',
-    grok: '#c7839f',
-    muse: '#d7ba62',
-  };
+  const agentColors = /* TOOL_COLORS */;
   let activeBounds = null;
   let activeShortcut = null;
 
@@ -495,12 +491,9 @@ REPORT_FILTER_JS = r"""(() => {
     };
   }
 
-  function modelColor(name) {
-    const normalized = name.toLowerCase();
-    if (normalized.startsWith('claude')) return '#5abfa0';
-    if (normalized.startsWith('gemini')) return '#8f86c9';
-    if (normalized.startsWith('gpt')) return '#e0885a';
-    return '#8b8577';
+  function projectColor(projectIndex) {
+    const slot = (cube.project_slots || [])[Number(projectIndex)];
+    return slot ? `var(--project-${slot})` : 'var(--color-other)';
   }
 
   function appendTextSpan(row, className, text, label = null) {
@@ -691,13 +684,14 @@ REPORT_FILTER_JS = r"""(() => {
       .filter((item) => item.tokens > 0 || item.cost > 0)
       .sort((left, right) => Number(isUnattributed(cube.agents[left.agentIndex]?.id)) - Number(isUnattributed(cube.agents[right.agentIndex]?.id)) || right.tokens - left.tokens || left.agentIndex - right.agentIndex);
     const usedIds = new Set();
-    entries.forEach((item, index) => {
+    entries.forEach((item) => {
       const agent = cube.agents[item.agentIndex];
       if (!agent) return;
       usedIds.add(String(agent.id));
       const groupRow = createToolRow(agent, item, summary.tokens);
-      if (isUnattributed(agent.id)) groupRow.querySelector('.hbar').style.background = 'var(--chart-neutral)';
-      else if (index === 0) groupRow.querySelector('.hbar').style.background = 'var(--chart-accent)';
+      groupRow.querySelector('.hbar').style.background = isUnattributed(agent.id)
+        ? 'var(--color-rest)'
+        : agentColors[String(agent.id)] || 'var(--color-other)';
       tools.append(groupRow);
       const byModel = aggregateRows(
         summary.rows,
@@ -737,12 +731,12 @@ REPORT_FILTER_JS = r"""(() => {
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
     const displayed = ranked.slice(0, 10)
       .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
-    displayed.forEach((project, index) => {
+    displayed.forEach((project) => {
       const row = createRankRow(
         displayName(project.name),
         project,
         summary.tokens,
-        index === 0 ? 'var(--chart-accent)' : null,
+        projectColor(project.projectIndex),
         {projectIndex: project.projectIndex, showShare: true}
       );
       list.append(row);
@@ -753,7 +747,7 @@ REPORT_FILTER_JS = r"""(() => {
       const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
       const others = ranked.slice(displayed.length);
       const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
-      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--chart-neutral)', {costKnown: otherCostKnown, showShare: true});
+      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--color-rest)', {costKnown: otherCostKnown, showShare: true});
       other.dataset.projectOther = 'true';
       list.append(other);
     }
@@ -763,7 +757,7 @@ REPORT_FILTER_JS = r"""(() => {
         cost: unattributed.reduce((sum, project) => sum + project.cost, 0),
         costKnown: unattributed.some((project) => project.costKnown),
       };
-      list.append(createRankRow(shareConfig.unattributedProjects, item, summary.tokens, 'var(--chart-neutral)', {costKnown: item.costKnown, showShare: true}));
+      list.append(createRankRow(shareConfig.unattributedProjects, item, summary.tokens, 'var(--color-rest)', {costKnown: item.costKnown, showShare: true}));
     }
     if (!ranked.length && !unattributed.length && remaining <= 0) {
       const empty = document.createElement('div');
@@ -1063,11 +1057,12 @@ REPORT_FILTER_JS = r"""(() => {
     const complete = weekly.map((week, index) => index).filter((index) => (
       !(index === 0 && firstPartial) && !weekIsInProgress(weekly[index], dateTo)
     ));
-    summary.hasWeeklyChart = complete.length >= 2;
-    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
-      ? window.usageReportDaily.buildDailyChart(summary)
-      : null;
-    if (complete.length < 2) {
+    summary.hasWeeklyChart = complete.length >= 2
+      && daysBetween(summary.recordedFrom, summary.bounds.to) > __WEEKLY_CHART_MIN_DAYS__;
+    if (!summary.hasWeeklyChart) {
+      const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
+        ? window.usageReportDaily.buildDailyChart(summary)
+        : null;
       replaceSectionBody(section, ...(dailyChart ? [dailyChart] : []));
       return;
     }
@@ -1139,15 +1134,11 @@ REPORT_FILTER_JS = r"""(() => {
       columns.append(row);
       appendTextSpan(xlabels, '', tickIndices.has(idx) ? formatDate(weekStart).slice(5).replace('-', '/') : '');
     });
-    const heading = document.createElement('p');
-    heading.className = 'cache-heading weekly-heading';
-    heading.textContent = shareConfig.weekly_chart_title;
-    if (complete.length >= 2 && peak >= 0) {
+    if (peak >= 0) {
       const week = weekly[peak];
-      const monday = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
-      heading.textContent = String(shareConfig.title_trend_peak_week || heading.textContent || '').replace('{date}', monday);
+      summary.peakWeek = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
     }
-    wrap.append(heading, chart);
+    wrap.append(chart);
     const note = document.createElement('div');
     note.className = 'weekly-note';
     note.textContent = `● ${shareConfig.trendIncompleteWeek}`;
@@ -1156,7 +1147,7 @@ REPORT_FILTER_JS = r"""(() => {
     summaryNode.className = 'trend-summary';
     summaryNode.textContent = trendSummaryText(firstPartial ? weekly.slice(1) : weekly, dateTo);
     wrap.append(summaryNode);
-    replaceSectionBody(section, ...(dailyChart ? [dailyChart, wrap] : [wrap]));
+    replaceSectionBody(section, wrap);
   }
 
   function cacheHitRate(item) {
@@ -1366,7 +1357,7 @@ REPORT_FILTER_JS = r"""(() => {
       row.append(mainCell);
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
-      appendShareBar(tokenCell, share, modelColor(modelName));
+      appendShareBar(tokenCell, share, projectColor(session.project_idx));
       if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
@@ -1456,7 +1447,9 @@ REPORT_FILTER_JS = r"""(() => {
     if (projects.length >= 3) titles.projects = text('title_projects_top3', {
       pct: pct(projects.slice(0, 3).reduce((sum, p) => sum + p.tokens, 0), summary.tokens),
     });
-    if (summary.isSingleDay && summary.hasContextBars) {
+    if (summary.hasWeeklyChart) {
+      if (summary.peakWeek) titles.trend = text('title_trend_peak_week', {date: summary.peakWeek});
+    } else if (summary.isSingleDay && summary.hasContextBars) {
       titles.trend = text('title_trend_context');
     } else if (summary.totalDays >= 2 && summary.peakTokens > 0) {
       titles.trend = text('title_trend_peak_day', {date: summary.peakDate.slice(5).replace('-', '/')});
@@ -1482,7 +1475,7 @@ REPORT_FILTER_JS = r"""(() => {
         ? text('sub_trend_context')
         : !summary.hasWeeklyChart
           ? text('sub_trend_daily')
-          : text('sub_trend', {total: formatTokens(summary.tokens)});
+          : text('sub_trend');
     for (const [kind, selector] of Object.entries({tools: 'tools', projects: 'project', trend: 'trend', composition: 'composition', sessions: 'session'})) {
       const section = document.querySelector(`.${selector}-section`);
       if (!section) continue;
@@ -1582,3 +1575,6 @@ REPORT_FILTER_JS = r"""(() => {
   }
 })();
 """.replace("/* CHART_SCALE */", CHART_SCALE_JS)
+    .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
+    .replace("__WEEKLY_CHART_MIN_DAYS__", str(WEEKLY_CHART_MIN_DAYS))
+)

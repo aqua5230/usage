@@ -16,7 +16,14 @@ from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from tests.test_report_headings import Texts
 from ui import html_report
-from ui.report_charts import CHART_SCALE_JS, format_axis_tokens, nice_ticks, weekly_scale
+from ui.report_charts import (
+    CHART_SCALE_JS,
+    WEEKLY_CHART_MIN_DAYS,
+    format_axis_tokens,
+    nice_ticks,
+    weekly_scale,
+)
+from ui.report_colors import project_slots
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 
@@ -24,15 +31,15 @@ from ui.report_filter import REPORT_FILTER_JS
 @pytest.mark.parametrize(
     ("lang", "digest"),
     [
-        ("zh-TW", "b406572680b56487b28bf0b6aefac594551baa71bc32c70e76e9c1f0104c3f29"),
-        ("en", "36108cc75186e5fce188cf9ed81698e9e037d0cf11bb6ea7b7e1cc37585c5df9"),
-        ("zh-CN", "2128298532b24b509e9d6b194ca9ebc9367ffdc7672375365b0790f075539daa"),
-        ("ja", "8238e255a10722bec0bfb0e24b7f0764193ec6fbd6c3f3b9fa3fa7bc8cf05c11"),
-        ("ko", "30237ebf08201316198dbc28f875811e495ea70bf2f19d91708a7dd12d8dd126"),
+        ("zh-TW", "c446fbc7fe56a1dfc4a1f4a455537335497ad254576683fb66053a57b3262a3a"),
+        ("en", "74144af0715d52c683bed66f1063567c1f62ecd41a5dbee70663d781fba6549a"),
+        ("zh-CN", "609fd1e629a13cb66fcc07fcd49f0758de936a8933c2cafd2855b75af185d4d5"),
+        ("ja", "8e3ac77910da7b7002d03ead4eeae81c214cc397833b7ecc06786722de29dcfb"),
+        ("ko", "ad228df0fe147139b037526a386506fa23804725819a4f447becf49865db60a7"),
     ],
 )
 def test_known_rankings_keep_existing_markup(lang: str, digest: str) -> None:
-    # Byte-for-byte baselines captured from the pre-change renderers, in all five languages.
+    # Byte-for-byte baselines, in all five languages.
     data = _full_report_data()
     data["by_project"][-1]["project"] = "third-private"
     rendered = html_report._render_project_section(data, lang) + html_report._render_tools_section(
@@ -60,6 +67,8 @@ def test_unattributed_rankings_match_python_after_date_changes(
         "rows": [[0, 0, 1, 0, unknown_tokens, 0, 0, 0, 5, 0, 1], [0, 1, 0, 1, 1, 0, 0, 0, 1, 1]]
         + [[1, 1 + i % 2, 0, i + 1, 200 - max(0, i - 1) * 10, 0, 0, 0, 1, 1] for i in range(12)],
     }
+    slots = project_slots({"cube": cube})
+    cube["project_slots"] = [slots.get(name, 0) for name in cube["projects"]]
     config = json.loads(html_report._share_config_json(lang, interactive=True))
     script = (
         NODE_HARNESS.split("const cube = {", 1)[0]
@@ -135,7 +144,7 @@ def test_unattributed_rankings_match_python_after_date_changes(
             assert Texts(tools, "cost").values[-1] == "—"
             assert Texts(projects, "cost").values[-1] == "—"
             assert (
-                "background:var(--chart-neutral)"
+                "background:var(--color-rest)"
                 in ChartTree(projects).nodes("hbar")[-1]["attrs"]["style"]
             )
             if end == "2026-08-01":
@@ -155,11 +164,11 @@ def test_unattributed_rankings_match_python_after_date_changes(
                     html_report._t(lang, "unattributed_projects"),
                 ]
                 assert (
-                    "background:var(--chart-accent)"
+                    "background:var(--project-1)"
                     in ChartTree(projects).nodes("hbar")[0]["attrs"]["style"]
                 )
                 assert (
-                    "background:var(--chart-accent)"
+                    "background:var(--tool-codex)"
                     in ChartTree(tools).nodes("hbar")[0]["attrs"]["style"]
                 )
         script += (
@@ -188,16 +197,16 @@ def test_unattributed_rankings_match_python_after_date_changes(
         if matching and start == "2026-08-01":
             script += """
 assert.equal(env.projectList.children.at(-1).querySelector('.hbar').style.background,
-  'var(--chart-neutral)');
+  'var(--color-rest)');
 assert.equal(env.tools.querySelectorAll('.tool-row').at(-1).querySelector('.hbar').style.background,
-  'var(--chart-neutral)');
+  'var(--color-rest)');
 """
             if end == "2026-08-03":
                 script += """
 assert.equal(env.tools.querySelector('.tool-row').querySelector('.hbar').style.background,
-  'var(--chart-accent)');
+  'var(--tool-codex)');
 assert.equal(env.projectList.children[0].querySelector('.hbar').style.background,
-  'var(--chart-accent)');
+  'var(--project-1)');
 """
     path = tmp_path / "unattributed-rankings.cjs"
     path.write_text(script, encoding="utf-8")
@@ -410,7 +419,9 @@ def test_js_rebuild_matches_python_chart_class_structure(tmp_path: Path) -> None
     ]
     prefix = NODE_HARNESS.split("const cube = {", 1)[0]
     script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
-        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+        "__REPORT_FILTER_JS__",
+        # Compare the weekly chart on this short range; the day limit has its own test.
+        json.dumps(REPORT_FILTER_JS.replace(f"> {WEEKLY_CHART_MIN_DAYS};", "> 0;")),
     )
     script += "\nconst cube = " + json.dumps(cube) + ";\n"
     script += """
@@ -429,7 +440,7 @@ const actual = [shape(env.tools.querySelector('.tool-row')),
 """
     script += "assert.deepEqual(actual, " + json.dumps(expected) + ");\n"
     script += """
-assert.equal(env.tools.querySelector('.hbar').style.background, 'var(--chart-accent)');
+assert.equal(env.tools.querySelector('.hbar').style.background, 'var(--tool-codex)');
 assert.equal(env.trendSection.querySelector('.peak').querySelector('strong').textContent, '1.4K');
 const columns = env.trendSection.querySelectorAll('.weekly-column');
 assert.equal(columns.filter((node) => node.classList.contains('partial')).length, 2);

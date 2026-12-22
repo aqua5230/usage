@@ -160,7 +160,7 @@ def test_history_scope_requires_earlier_nonzero_totals() -> None:
     assert "data-history-note" not in html_report._date_filter(data, "en")
 
 
-def test_dispatch_ledger_follows_fixed_group_note() -> None:
+def test_dispatch_ledger_sits_above_the_trend() -> None:
     from tests.test_html_report_snapshot import _full_report_data
 
     data: Any = _full_report_data()
@@ -179,7 +179,9 @@ def test_dispatch_ledger_follows_fixed_group_note() -> None:
         ]
     }
     result = html_report.generate_html(data, language="en")
-    assert result.index('class="fixed-group-note"') < result.index("dispatch-ledger-section")
+    assert result.index('class="section dispatch-ledger-section"') < result.index(
+        'class="section trend-section"'
+    )
     assert "&lt;0.1%" in result
 
 
