@@ -827,7 +827,7 @@ def test_render_outputs_multiline_colored_statusline(
         ("medium", "標準"),
         ("high", "深思"),
         ("xhigh", "深思熟慮"),
-        ("max", "全力思考"),
+        ("max", "全力以赴"),
     ],
 )
 def test_render_translates_every_claude_effort_level(

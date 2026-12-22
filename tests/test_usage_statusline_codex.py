@@ -203,9 +203,9 @@ def test_effort_and_language_follow_the_claude_labels() -> None:
         ("medium", "標準"),
         ("high", "深思"),
         ("xhigh", "深思熟慮"),
-        ("max", "全力思考"),
-        ("ultra", "全力分工"),
-        ("persistent", "持續作業"),
+        ("max", "全力以赴"),
+        ("ultra", "群策群力"),
+        ("persistent", "堅持到底"),
     ],
 )
 def test_every_codex_effort_level_is_translated(level: str, label: str) -> None:
