@@ -183,6 +183,9 @@
       .row-title[data-note-warning="true"] {
         color: var(--warning, #ff9500);
       }
+      .reset-clock {
+        margin-left: 0.5em;
+      }
       html.compact-cards .card:is([data-card="claude"], [data-card="codex"], [data-card="agy"], [data-card="grok"], [data-card="muse"]) {
         padding: 9px 13px 10px;
         min-height: 0;
@@ -950,11 +953,41 @@
       }
     }
 
+    // "13:40" today, "12/25 05:00" on another day: the same form as the status line.
+    function resetClockText(resetsAt) {
+      const at = new Date(resetsAt * 1000);
+      const two = (value) => String(value).padStart(2, "0");
+      const time = `${two(at.getHours())}:${two(at.getMinutes())}`;
+      return at.toDateString() === new Date().toDateString()
+        ? time
+        : `${at.getMonth() + 1}/${at.getDate()} ${time}`;
+    }
+
+    // Clocks show on every row or on none, so one narrow row never looks different.
+    function fitResetClocks() {
+      const clocks = [...document.querySelectorAll(".reset-clock")]
+        .filter((clock) => clock.closest(".row")?.getClientRects().length);
+      const height = (clock) => clock.parentElement.getBoundingClientRect().height;
+      for (const clock of clocks) clock.hidden = true;
+      const before = clocks.map(height);
+      for (const clock of clocks) clock.hidden = false;
+      const fits = clocks.every((clock, index) => {
+        const row = clock.closest(".row").getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(clock.parentElement);
+        const box = text.getBoundingClientRect();
+        return box.left >= row.left - 1 && box.right <= row.right + 1
+          && height(clock) <= before[index] + 1;
+      });
+      if (!fits) for (const clock of clocks) clock.hidden = true;
+    }
+
     function queueTitleFit() {
-      if (titleNotes.size === 0 || titleFitFrame !== null) return;
+      if (titleFitFrame !== null) return;
       titleFitFrame = requestAnimationFrame(() => {
         titleFitFrame = null;
         fitTitleNotes();
+        fitResetClocks();
       });
     }
 
@@ -1050,6 +1083,13 @@
         reset.replaceChildren(note, ` · ${rest}`);
       } else {
         reset.textContent = resetText;
+        if (available && data.warning !== true && data.resetsAt * 1000 > Date.now()
+          && data.resetText !== t("agy_quota_full")) {
+          const clock = document.createElement("span");
+          clock.className = "reset-clock";
+          clock.textContent = ` ${resetClockText(data.resetsAt)}`;
+          reset.append(clock);
+        }
       }
       reset.dataset.warning = data.warning === true ? "true" : "false";
       percent.style.color = available
@@ -1318,6 +1358,7 @@
       renderMuse(state.muse);
       markSingleRowCards();
       fitTitleNotes();
+      fitResetClocks();
       renderHistoryLoadError(state.historyError);
       latestState = state;
       renderProjects(

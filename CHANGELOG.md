@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Quota bars pulse while that AI is working.** With the panel open, the bars on the Claude Code, Codex or Antigravity card gently fade in and out until the task ends.
 
 ### Changed
+- **The panel shows the time a quota resets.** Next to "Resets in 2h 15m" it now says 13:40, or 12/25 05:00 on another day, like the status line. When a narrow layout has no room, such as with four or more cards, the panel leaves it out.
 - **The long-chat reminder comes at a sensible time.** On 1M models Claude Code compacts near 400K tokens by default, and the status line showed a red warning at about 280K while the figure said 28%. It now shows a yellow "Auto-compact soon (320k / 400k)" at about 320K. If you set compaction to 1M, the reminder comes at 500K instead of 700K.
 - **The Rate label follows what you are doing now.** It compares your last 15 minutes with your own past 30 days: Normal is your lighter half, Active is above that, and Heavy is your busiest 10%. After 15 minutes without usage it says Idle. It now counts every tool instead of only Claude Code, and no longer jumps to Heavy when you start working.
 - **The Sun Moon Lake panel shows more of the lake.** The island and pagoda sit lower, below the Claude Code card, and the cards are see-through, so the text no longer covers the scenery.
