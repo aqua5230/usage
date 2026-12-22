@@ -2871,7 +2871,7 @@ def test_refresh_success_builds_popover_state_and_pings_window_keeper(
         mock = False
         language = "en"
         latest_state = menubar_state._empty_state(language="en")
-        tracker = SimpleNamespace(group=lambda: 2)
+        tracker = SimpleNamespace(group=lambda history: 2)
         burn_rate_trackers = {
             "claude_session": BurnRateTracker(),
             "claude_weekly": BurnRateTracker(),
@@ -3760,7 +3760,7 @@ def test_refresh_preserves_muse_on_success_and_fetch_error(
         _project_rows=lambda **_kwargs: [],
         _fetch=fetch,
         _statusline_setup_available=lambda: False,
-        tracker=SimpleNamespace(group=lambda: 0),
+        tracker=SimpleNamespace(group=lambda history: 0),
         burn_rate_trackers={},
         _history_load_error_key=None,
     )

@@ -120,7 +120,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 <details>
 <summary>Thresholds, versions, and fine print</summary>
 
-- **Context colors:** The context figure turns yellow at 50% or 200K tokens and red at 80% or 400K tokens, whichever comes first. The nudge appears at 70%, or earlier when the context is filling fast. When the color changes, the status line shows the image count and the estimated share of files and command output.
+- **Context colors:** The context figure turns yellow at 50% or 200K tokens and red at 80% or 400K tokens, whichever comes first. The nudge appears at 70%, or earlier when the context is filling fast; on a 1M window it appears at 500K tokens. If Claude Code is set to auto-compact before the window is full (400K by default on 1M models), the figure stays yellow until 400K and a yellow reminder appears at 80% of that point. When the color changes, the status line shows the image count and the estimated share of files and command output.
 - **Prompt cache:** The hit rate needs Claude Code 2.1.251 or newer. For 10 minutes after a miss, the status line says why — the model changed, the tools changed, you sat idle past the 5-minute TTL, and so on; that needs 2.1.260 or newer. On older versions those parts don't appear.
 - **Notifications:** Opt in to system notifications for quota limits and recoveries. Pick the alert levels under **Usage Alert Notifications → Alert thresholds**: 50%, 70%, 80%, 90%, or 95% (90% by default). You are also told once when a weekly quota resets early, and three days before an unused Codex usage reset expires.
 - **Antigravity card:** Refreshed every few minutes. It appears in every theme except World Cup 2026, which stays a two-team HUD.

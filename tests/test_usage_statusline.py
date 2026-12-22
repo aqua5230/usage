@@ -1543,11 +1543,60 @@ def test_render_context_color_and_warning_follow_compaction_percentage(
     assert "Files & commands 50%" in amber
     assert "/clear" not in amber
 
-    red = usage_statusline.render({"context_window": {**context, "used_percentage": 80}}, now)
-    bar, warning = red.splitlines()
-    assert "\033[38;5;160m16%" in bar
-    assert "Context 16%" in warning
+    soon = usage_statusline.render({"context_window": {**context, "used_percentage": 80}}, now)
+    bar, warning = soon.splitlines()
+    assert "\033[38;5;214m16%" in bar
+    assert "\033[38;5;214m⚠ Auto-compact soon (160k / 200k)" in warning
     assert "/clear" in warning
+
+
+@pytest.mark.parametrize(
+    ("tokens", "used_percentage", "expected"),
+    [
+        # Default: compacts near 400K.
+        (280_000, 70, None),
+        (316_000, 79, None),
+        (320_000, 80, "Auto-compact soon (320k / 400k)"),
+        (366_000, 92, "Auto-compact soon (366k / 400k)"),
+        # Set to compact at 1M, or a resumed chat already past 400K.
+        (499_000, 50, None),
+        (500_000, 50, "Context 50%"),
+        # Set to compact at 800K: the long-chat reminder first, then compaction.
+        (500_000, 63, "Context 50%"),
+        (640_000, 80, "Auto-compact soon (640k / 800k)"),
+        # Capped, so the compaction point is unknown.
+        (410_000, 100, None),
+        (640_000, 100, "Context 64%"),
+        # No used_percentage from Claude Code.
+        (500_000, None, "Context 50%"),
+    ],
+)
+def test_reminder_timing_on_a_1m_window(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    tokens: int,
+    used_percentage: int | None,
+    expected: str | None,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    # A fast fill lowers the threshold on small windows only.
+    burn_file = tmp_path / "usage-context-burn.json"
+    monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(burn_file))
+    burn_file.write_text(json.dumps({"percent": 40.0, "ts": now.timestamp() - 60.0}))
+    context = {
+        "context_window_size": 1_000_000,
+        "used_percentage": used_percentage,
+        "current_usage": {"input_tokens": tokens},
+    }
+
+    output = usage_statusline.render({"context_window": context}, now)
+
+    if expected is None:
+        assert "⚠" not in output
+    else:
+        assert f"⚠ {expected}" in output.splitlines()[-1]
 
 
 def _mix_record(*blocks: dict[str, Any], **fields: Any) -> bytes:

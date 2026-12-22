@@ -236,8 +236,6 @@ class AppDelegate(NSObject):
     mock = objc.ivar()
     interval = objc.ivar()
     tracker = objc.ivar()
-    codex_tracker = objc.ivar()
-    agy_tracker = objc.ivar()
     latest_state = objc.ivar()
     active_panel = objc.ivar()
     picker_state = objc.ivar()
@@ -269,8 +267,6 @@ class AppDelegate(NSObject):
         self.timer = None
         self.timer_interval = 0.0
         self.tracker = UsageRateTracker(mock=mock)
-        self.codex_tracker = UsageRateTracker(mock=mock, load=codex_loader.load_entries)
-        self.agy_tracker = UsageRateTracker(mock=mock, load=cast(Any, agy_loader.load_entries))
         self.language = _detect_language()
         self.codex_5h_pct = None
         self.codex_model = "unknown"
