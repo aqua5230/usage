@@ -820,6 +820,28 @@ def test_render_outputs_multiline_colored_statusline(
     assert "$" not in output  # cost line removed in v0.10.0
 
 
+@pytest.mark.parametrize(
+    ("level", "label"),
+    [
+        ("low", "速答"),
+        ("medium", "標準"),
+        ("high", "深思"),
+        ("xhigh", "深思熟慮"),
+        ("max", "全力以赴"),
+    ],
+)
+def test_render_translates_every_claude_effort_level(
+    monkeypatch: pytest.MonkeyPatch, level: str, label: str
+) -> None:
+    monkeypatch.setenv("TT_LANG", "zh_TW")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    payload = {"model": {"display_name": "Opus 5.6"}, "effort": {"level": level}}
+
+    output = usage_statusline.render(payload, datetime(2026, 1, 1, tzinfo=UTC))
+
+    assert f"Opus 5.6/{label}\033[" in output
+
+
 def test_render_shows_prompt_cache_hit_without_countdown(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
