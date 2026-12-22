@@ -436,7 +436,8 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
         paint=lambda *args: paints.append(args),
         widget_rects=lambda _: widgets,
     )
-    label.obstacles = SimpleNamespace(target=(0, 0.0), snapshot=(12, 1.0, ()))  # type: ignore[assignment]
+    watched: list[TaskbarLayout | None] = []
+    label.obstacles = SimpleNamespace(watch=watched.append, snapshot=(12, 1.0, ()))  # type: ignore[assignment]
     label._last = None
     label._image = None
     label._text = "Codex: 92%"
@@ -446,12 +447,14 @@ def test_label_hides_for_fullscreen_and_auto_hide_then_restores(
     assert len(shown) == len(paints) == 1
     fullscreen = True
     label._refresh()
+    assert watched == [layout, None]
     assert hidden == [25]
     assert len(shown) == 1
     fullscreen = False
     layout = replace(layout, visible=False)
     label._refresh()
     assert hidden == [25, 25]
+    assert watched == [replace(layout, visible=True), None, None]
     layout = replace(layout, visible=True, scale=1.5)
     label.obstacles.snapshot = (12, 1.5, ())
     label._refresh()
@@ -496,7 +499,7 @@ def test_label_ignores_obstacles_measured_at_another_dpi(monkeypatch: pytest.Mon
         widget_rects=lambda _: (),
     )
     label.obstacles = SimpleNamespace(  # type: ignore[assignment]
-        target=(0, 0.0), snapshot=(12, 1.0, ((1609, 1040, 1633, 1080),))
+        watch=lambda _: None, snapshot=(12, 1.0, ((1609, 1040, 1633, 1080),))
     )
     label._last = None
     label._image = None

@@ -228,9 +228,10 @@ class TaskbarQuotaLabel:
     def _refresh(self) -> None:
         layout = self.native.layout()
         if layout is None or not layout.visible or self.native.fullscreen(layout):
+            self.obstacles.watch(None)
             self.native.hide(self.hwnd)
             return
-        self.obstacles.target = (layout.hwnd, layout.scale)
+        self.obstacles.watch(layout)
         owner, scale, occupied = self.obstacles.snapshot
         # Another taskbar or DPI makes the snapshot stale; bounds move with scale.
         if (owner, scale) != (layout.hwnd, layout.scale):

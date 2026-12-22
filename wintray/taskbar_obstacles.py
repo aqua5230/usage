@@ -12,9 +12,14 @@ import threading
 from functools import cache
 from pathlib import Path
 
-from wintray.taskbar_overlay import Rect
+from wintray.taskbar_overlay import Rect, TaskbarLayout
 
 logger = logging.getLogger(__name__)
+
+# A scan costs CPU here and in Explorer, so wait longer while the buttons stay put.
+# The label can cover a new button for up to _MAX_WAIT seconds.
+_MIN_WAIT = 2
+_MAX_WAIT = 8
 
 
 class _WTSINFOEX_LEVEL1_W(C.Structure):
@@ -89,10 +94,17 @@ def _session_locked() -> bool:
 
 class TaskbarObstacles:
     def __init__(self) -> None:
-        self.target: tuple[int, float] = (0, 0.0)
+        self.target: TaskbarLayout | None = None
         self.snapshot: tuple[int, float, tuple[Rect, ...]] = (0, 0.0, ())
         self._stop = threading.Event()
+        self._wake = threading.Event()
         threading.Thread(target=self._watch, name="usage-taskbar-layout", daemon=True).start()
+
+    def watch(self, layout: TaskbarLayout | None) -> None:
+        """Scan this taskbar, at once if it is new or changed. ``None`` pauses scanning."""
+        if layout != self.target:
+            self.target = layout
+            self._wake.set()
 
     def _watch(self) -> None:
         try:
@@ -112,11 +124,20 @@ class TaskbarObstacles:
                     element.ControlTypeProperty, automation.ControlType.ListItem
                 ),
             )
-            while not self._stop.is_set():
-                hwnd, scale = self.target
-                if hwnd and not _session_locked():
+            wait = _MIN_WAIT
+            while True:
+                # Clear before reading, so a new target or a close during the scan is not lost.
+                self._wake.clear()
+                if self._stop.is_set():
+                    return
+                layout = self.target
+                if layout is None:
+                    self._wake.wait()
+                    continue
+                previous, unchanged = self.snapshot, False
+                if not _session_locked():
                     try:
-                        root = element.FromHandle(system.IntPtr(hwnd))
+                        root = element.FromHandle(system.IntPtr(layout.hwnd))
                         buttons = root.FindAll(automation.TreeScope.Descendants, condition)
                         rects: list[Rect] = []
                         for button in buttons:
@@ -131,13 +152,17 @@ class TaskbarObstacles:
                                         round(bounds.Bottom),
                                     )
                                 )
-                        self.snapshot = (hwnd, scale, tuple(rects))
+                        self.snapshot = (layout.hwnd, layout.scale, tuple(rects))
+                        unchanged = self.snapshot == previous
                     except Exception:
                         # Explorer may be rebuilding its accessibility tree.
                         self.snapshot = (0, 0.0, ())
-                self._stop.wait(2)
+                wait = min(wait * 2, _MAX_WAIT) if unchanged else _MIN_WAIT
+                if self._wake.wait(wait):
+                    wait = _MIN_WAIT
         except Exception:
             logger.warning("Taskbar button bounds unavailable", exc_info=True)
 
     def close(self) -> None:
         self._stop.set()
+        self._wake.set()

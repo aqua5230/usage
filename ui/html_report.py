@@ -17,6 +17,7 @@ import subprocess
 import sys
 import webbrowser
 from datetime import date, datetime
+from decimal import Decimal
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
 from io import StringIO
@@ -34,6 +35,7 @@ from usage_common.usage_lang import detect_lang
 from usage_common.subprocess_utils import hidden_console_kwargs
 from ui.report_charts import (
     format_axis_tokens,
+    half_up,
     is_unattributed,
     is_unattributed_project,
     other_projects_cost_known,
@@ -62,18 +64,19 @@ def _t(lang: str, key: str, **kwargs: object) -> str:
 
 def _fmt_tokens(value: int) -> str:
     if value >= 999_950_000:
-        return f"{value / 1_000_000_000:.2f}B"
+        return f"{half_up(value / 1_000_000_000, 2)}B"
     if value >= 999_950:
-        return f"{value / 1_000_000:.1f}M"
+        return f"{half_up(value / 1_000_000, 1)}M"
     if value >= 1_000:
-        return f"{value / 1_000:.1f}K"
+        return f"{half_up(value / 1_000, 1)}K"
     return str(value)
 
 
 def _fmt_cost(value: float | None) -> str:
     if value is None:
         return "—"
-    return f"${value:,.4f}" if 0 < value < 1 else f"${value:,.2f}"
+    # toLocaleString rounds the printed digits, toFixed (the CSV) the exact binary value.
+    return f"${half_up(Decimal(str(value)), 4 if 0 < value < 1 else 2):,}"
 
 
 def _fmt_duration(minutes: float) -> str:
@@ -1516,7 +1519,7 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
 def _csv_cost(value: float | None) -> str:
     if value is None:
         return "—"
-    return f"{value:.4f}" if 0 < value < 1 else f"{value:.2f}"
+    return str(half_up(value, 4 if 0 < value < 1 else 2))
 
 
 def _build_csv_data(data: Mapping[str, Any], lang: str, *, mask_projects: bool = False) -> str:

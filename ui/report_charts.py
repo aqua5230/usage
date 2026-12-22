@@ -8,7 +8,13 @@ from __future__ import annotations
 
 import html
 from collections.abc import Mapping, Sequence
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
+
+
+def half_up(value: float | Decimal, digits: int) -> Decimal:
+    """Round an exact half up like the browser, so numbers stay put once the page script runs."""
+    return Decimal(value).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
 
 
 def is_unattributed(value: object) -> bool:

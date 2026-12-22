@@ -1685,6 +1685,51 @@ def test_previous_period_change_rounds_the_same_in_python_and_js() -> None:
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_tokens_and_costs_round_the_same_in_python_and_js() -> None:
+    from ui import html_report
+
+    tokens = [
+        999,
+        1050,
+        1150,
+        2250,
+        999_949,
+        999_950,
+        1_250_000,
+        1_350_000,
+        2_250_000,
+        1_125_000_000,
+    ]
+    costs = [0, 0.00005, 0.0625, 0.99999, 1.005, 1.125, 2.675, 1234.565, 1.23496]
+
+    def functions(source: str, names: str) -> str:
+        return "".join(re.findall(rf"  function (?:{names})\(.*?\n  }}\n", source, re.S))
+
+    filter_js = functions(REPORT_FILTER_JS, "formatTokens|formatCost|csvCost|roundCost")
+    chart_js = functions(REPORT_DAILY_CHART_JS, "formatTokens")
+    script = (
+        f"const tokens = {json.dumps(tokens)}, costs = {json.dumps(costs)};\n"
+        f"const chart = (() => {{\n{chart_js}return tokens.map(formatTokens); }})();\n{filter_js}"
+        "console.log(JSON.stringify([chart, tokens.map(formatTokens),"
+        " costs.map((c) => formatCost(c, true)), costs.map((c) => csvCost(c, true))]));"
+    )
+    result = subprocess.run(
+        [NODE or "node", "-e", script], check=True, capture_output=True, encoding="utf-8"
+    )
+
+    # Report data arrives with costs already rounded to four decimals.
+    rounded = [round(cost, 4) for cost in costs]
+    python_tokens = [html_report._fmt_tokens(value) for value in tokens]
+    assert python_tokens[6] == "1.3M"
+    assert json.loads(result.stdout) == [
+        python_tokens,
+        python_tokens,
+        [html_report._fmt_cost(cost) for cost in rounded],
+        [html_report._csv_cost(cost) for cost in rounded],
+    ]
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
 def test_cost_card_change_ignores_summing_noise(tmp_path: Path) -> None:
     from ui import html_report
 
