@@ -42,7 +42,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **An empty reply no longer hides a good quota reading.** This affected Claude Desktop, and Antigravity when two desktop services were running.
 - **A broken price no longer ruins the yearly cost.** usage skips that price and uses its offline one.
 - **The Rate label ignores entries dated in the future.** Setting the computer's clock back could leave it on Heavy.
-- **"Resume work" only lists steps that surely finished.** A tag or push that was skipped or failed in the middle of a longer command could be listed as done.
+- **"Resume work" only lists steps that surely finished.** A commit, tag or push that was skipped or failed in the middle of a longer command could be listed as done.
 - **usage leaves your own Codex server alone.** Turning the status line on and off could delete one with the same name and script name. If the Codex status line script goes missing, usage now puts it back, and an interrupted setup no longer leaves a setting behind.
 - **Beginner Mode keeps terms from two conversations.** When both saved at the same moment, one could be lost. This is now much less likely.
 - **Reports agree with themselves.** "Other projects" briefly showed $0.00, and a 5.5% weekly drop turned into "flat" once the page loaded.
