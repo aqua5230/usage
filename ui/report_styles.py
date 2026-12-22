@@ -275,7 +275,7 @@ h1{
 .daily-chart-label{position:absolute;z-index:1;font-family:var(--font-mono);font-size:12px;line-height:1;pointer-events:none;white-space:nowrap}
 .daily-y-label{color:var(--muted);transform:translate(-100%,-50%)}.daily-x-label{color:var(--muted);transform:translate(-50%,-50%)}
 .daily-peak-label{color:var(--text);font-size:12.5px;font-weight:700;transform:translate(-50%,-50%)}
-.trend-section:not(:has(.weekly-chart)) .daily-heading{display:none}
+.trend-section:has(.weekly-chart) .daily-chart-toggle{display:none}
 .daily-bar{cursor:crosshair;outline:none;transition:opacity 120ms ease}
 .daily-bar.is-context,.daily-segment.is-context{opacity:.28}
 .daily-chart-svg.is-hovering .daily-bar{opacity:.4}.daily-chart-svg.is-hovering .daily-bar.is-context{opacity:.2}.daily-chart-svg.is-hovering .daily-bar:hover,.daily-chart-svg.is-hovering .daily-bar:focus{opacity:1}
@@ -525,7 +525,16 @@ td:first-child{color:var(--muted)}
 .ledger-quota{margin:20px 0 8px;color:var(--text);font-size:.98rem;font-weight:700}
 .rank-list.ledger-list>.rank-line{grid-template-columns:minmax(0,1fr) auto}
 .rank-list.ledger-list>.rank-line:first-child{margin-top:0}
-.ledger-list .rank-line>.trend-bar{z-index:0}
+.rank-list.ledger-list>.rank-line{padding:8px 0 16px;border-radius:0;background:transparent}
+.rank-list.ledger-list>.rank-line>.trend-bar{top:auto;bottom:4px;height:6px;border-radius:3px;background:var(--faint)}
+.rank-list.ledger-list .trend-bar div{opacity:1;border-radius:3px}
+.ledger-rest>summary{display:flex;font-size:.86rem;justify-content:space-between;gap:16px;padding:8px 0;cursor:pointer;list-style:none;color:var(--text-soft)}
+.ledger-rest>summary::-webkit-details-marker{display:none}
+.ledger-rest>summary>span:first-child::before{content:"▸";display:inline-block;margin-right:8px;color:var(--muted)}
+.ledger-rest[open]>summary>span:first-child::before{transform:rotate(90deg)}
+.ledger-rest>summary:hover{color:var(--text)}
+.ledger-rest>summary:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
+.ledger-rest .pct{white-space:nowrap;color:var(--text)}
 .ledger-list .rank-line>.name{position:relative;min-width:0;overflow-wrap:anywhere;color:var(--text)}
 .ledger-list .rank-line>.pct{white-space:nowrap;color:var(--text)}
 .ledger-meta{color:var(--muted)}
@@ -710,8 +719,6 @@ REPORT_CSS += """
 .report-subtitle{font-size:14px;color:var(--text-soft);margin:8px 0 20px}
 .report-source,.report-pricing{font-size:12px;color:var(--muted);margin:20px 0 0}
 .report-pricing{margin-top:4px}
-.trend-section .trend{margin-top:32px}
-.daily-heading,.weekly-heading{margin:0 0 6px}
 .weekly-chart{position:relative;height:280px;margin:38px 0 0;padding:0 1.05% 30px 6.32%;min-width:0}
 .weekly-ygrid{position:absolute;left:6.32%;right:1.05%;top:0;bottom:30px;pointer-events:none}
 .weekly-grid{position:absolute;left:0;right:0;border-top:1px solid var(--chart-grid)}

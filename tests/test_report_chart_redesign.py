@@ -16,7 +16,13 @@ from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from tests.test_report_headings import Texts
 from ui import html_report
-from ui.report_charts import CHART_SCALE_JS, format_axis_tokens, nice_ticks, weekly_scale
+from ui.report_charts import (
+    CHART_SCALE_JS,
+    WEEKLY_CHART_MIN_DAYS,
+    format_axis_tokens,
+    nice_ticks,
+    weekly_scale,
+)
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 
@@ -410,7 +416,9 @@ def test_js_rebuild_matches_python_chart_class_structure(tmp_path: Path) -> None
     ]
     prefix = NODE_HARNESS.split("const cube = {", 1)[0]
     script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
-        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+        "__REPORT_FILTER_JS__",
+        # Compare the weekly chart on this short range; the day limit has its own test.
+        json.dumps(REPORT_FILTER_JS.replace(f"> {WEEKLY_CHART_MIN_DAYS};", "> 0;")),
     )
     script += "\nconst cube = " + json.dumps(cube) + ";\n"
     script += """

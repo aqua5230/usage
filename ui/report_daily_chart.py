@@ -193,9 +193,8 @@ def render_daily_chart(
         dates, agents = daily_usage(cube)
         selected_from = dates[0] if dates else ""
     totals = [sum(agent["tokens"][index] for agent in agents) for index in range(len(dates))]
-    heading = f'<p class="cache-heading daily-heading">{escape(t("daily_chart_title"))}</p>'
     if not dates or max(totals, default=0) <= 0:
-        return f'<div class="daily-chart-wrap">{heading}{_empty(t("empty_daily"))}</div>'
+        return f'<div class="daily-chart-wrap">{_empty(t("empty_daily"))}</div>'
 
     width, height, left, right, top, bottom = 760, 180, 48, 8, 18, 32
     plot_width = width - left - right
@@ -281,7 +280,7 @@ def render_daily_chart(
         if sum(agent["tokens"][i] for i in selected_indices) > 0
     )
     return (
-        f'<div class="daily-chart-wrap">{heading}<div class="daily-chart-canvas">'
+        f'<div class="daily-chart-wrap"><div class="daily-chart-canvas">'
         f'{"".join(svg)}{"".join(labels)}</div><div class="daily-chart-legend">{legend}</div></div>'
     )
 
@@ -455,7 +454,6 @@ REPORT_DAILY_CHART_JS = (
     const data = dailyData(summary);
     const totals = data.days.map((_day, index) => data.agents.reduce((sum, agent) => sum + modeValue(agent, index), 0));
     const wrap = textNode('div', 'daily-chart-wrap', '');
-    wrap.append(textNode('p', 'cache-heading daily-heading', shareConfig.dailyChartTitle));
     if (!data.days.length || Math.max(...totals, 0) <= 0) {
       wrap.append(textNode('div', 'empty', `→ ${shareConfig.emptyDaily}`));
       return wrap;

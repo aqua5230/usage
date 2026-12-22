@@ -12,6 +12,9 @@ from collections.abc import Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
+# Longer ranges show one bar per week; daily bars get too thin to read.
+WEEKLY_CHART_MIN_DAYS = 62
+
 
 def half_up(value: float | Decimal, digits: int) -> Decimal:
     """Round an exact half up like the browser, so numbers stay put once the page script runs."""

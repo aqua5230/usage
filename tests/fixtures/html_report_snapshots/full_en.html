@@ -292,7 +292,7 @@ h1{
 .daily-chart-label{position:absolute;z-index:1;font-family:var(--font-mono);font-size:12px;line-height:1;pointer-events:none;white-space:nowrap}
 .daily-y-label{color:var(--muted);transform:translate(-100%,-50%)}.daily-x-label{color:var(--muted);transform:translate(-50%,-50%)}
 .daily-peak-label{color:var(--text);font-size:12.5px;font-weight:700;transform:translate(-50%,-50%)}
-.trend-section:not(:has(.weekly-chart)) .daily-heading{display:none}
+.trend-section:has(.weekly-chart) .daily-chart-toggle{display:none}
 .daily-bar{cursor:crosshair;outline:none;transition:opacity 120ms ease}
 .daily-bar.is-context,.daily-segment.is-context{opacity:.28}
 .daily-chart-svg.is-hovering .daily-bar{opacity:.4}.daily-chart-svg.is-hovering .daily-bar.is-context{opacity:.2}.daily-chart-svg.is-hovering .daily-bar:hover,.daily-chart-svg.is-hovering .daily-bar:focus{opacity:1}
@@ -538,7 +538,16 @@ td:first-child{color:var(--muted)}
 .ledger-quota{margin:20px 0 8px;color:var(--text);font-size:.98rem;font-weight:700}
 .rank-list.ledger-list>.rank-line{grid-template-columns:minmax(0,1fr) auto}
 .rank-list.ledger-list>.rank-line:first-child{margin-top:0}
-.ledger-list .rank-line>.trend-bar{z-index:0}
+.rank-list.ledger-list>.rank-line{padding:8px 0 16px;border-radius:0;background:transparent}
+.rank-list.ledger-list>.rank-line>.trend-bar{top:auto;bottom:4px;height:6px;border-radius:3px;background:var(--faint)}
+.rank-list.ledger-list .trend-bar div{opacity:1;border-radius:3px}
+.ledger-rest>summary{display:flex;font-size:.86rem;justify-content:space-between;gap:16px;padding:8px 0;cursor:pointer;list-style:none;color:var(--text-soft)}
+.ledger-rest>summary::-webkit-details-marker{display:none}
+.ledger-rest>summary>span:first-child::before{content:"▸";display:inline-block;margin-right:8px;color:var(--muted)}
+.ledger-rest[open]>summary>span:first-child::before{transform:rotate(90deg)}
+.ledger-rest>summary:hover{color:var(--text)}
+.ledger-rest>summary:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
+.ledger-rest .pct{white-space:nowrap;color:var(--text)}
 .ledger-list .rank-line>.name{position:relative;min-width:0;overflow-wrap:anywhere;color:var(--text)}
 .ledger-list .rank-line>.pct{white-space:nowrap;color:var(--text)}
 .ledger-meta{color:var(--muted)}
@@ -720,8 +729,6 @@ td:first-child{color:var(--muted)}
 .report-subtitle{font-size:14px;color:var(--text-soft);margin:8px 0 20px}
 .report-source,.report-pricing{font-size:12px;color:var(--muted);margin:20px 0 0}
 .report-pricing{margin-top:4px}
-.trend-section .trend{margin-top:32px}
-.daily-heading,.weekly-heading{margin:0 0 6px}
 .weekly-chart{position:relative;height:280px;margin:38px 0 0;padding:0 1.05% 30px 6.32%;min-width:0}
 .weekly-ygrid{position:absolute;left:6.32%;right:1.05%;top:0;bottom:30px;pointer-events:none}
 .weekly-grid{position:absolute;left:0;right:0;border-top:1px solid var(--chart-grid)}
@@ -846,7 +853,7 @@ td:first-child{color:var(--muted)}
     <section class="section trend-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">05/13 was the busiest day</span><div class="daily-chart-toggle"><button type="button" data-daily-mode="tokens" aria-pressed="true">Tokens</button><button type="button" data-daily-mode="cost" aria-pressed="false">API equivalent</button></div></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">Daily and weekly token usage</p><div class="daily-chart-wrap"><p class="cache-heading daily-heading">Daily usage</p><div class="daily-chart-canvas"><svg class="daily-chart-svg" viewBox="0 0 760 180" role="img" preserveAspectRatio="none" aria-label="Daily usage"><line class="daily-grid" x1="48" y1="18.0" x2="752" y2="18.0" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="61.3" x2="752" y2="61.3" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="104.7" x2="752" y2="104.7" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="148.0" x2="752" y2="148.0" vector-effect="non-scaling-stroke"/><rect class="daily-segment" x="55.54" y="104.67" width="18.44" height="43.33" fill="#5abfa0"/><rect class="daily-segment" x="55.54" y="91.67" width="18.44" height="13.00" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="89.07" y="87.33" width="18.44" height="60.67" fill="#5abfa0"/><rect class="daily-segment" x="89.07" y="70.00" width="18.44" height="17.33" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="323.73" y="61.33" width="18.44" height="86.67" fill="#e0885a"/><rect class="daily-segment" x="323.73" y="48.33" width="18.44" height="13.00" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="357.26" y="39.67" width="18.44" height="108.33" fill="#5abfa0"/><rect class="daily-segment" x="357.26" y="18.00" width="18.44" height="21.67" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="591.92" y="87.33" width="18.44" height="60.67" fill="#e0885a" rx="2" ry="2"/></svg><span class="daily-chart-label daily-y-label" style="left:5.39%;top:10.00%">300K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:34.07%">200K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:58.15%">100K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:82.22%">0</span><span class="daily-chart-label daily-peak-label" style="left:clamp(calc(6.32% + 4.7em),48.22%,calc(100% - 4.7em));top:7.22%">05-13 · 300.0K</span><span class="daily-chart-label daily-x-label" style="left:8.52%;top:96.11%">05-04</span><span class="daily-chart-label daily-x-label" style="left:96.74%;top:96.11%">05-24</span></div><div class="daily-chart-legend"><span class="daily-legend-item"><i style="background:#5abfa0"></i>Claude Code <b>490.0K</b></span><span class="daily-legend-item"><i style="background:#e0885a"></i>Codex <b>410.0K</b></span><span class="daily-legend-item"><i style="background:#c7839f"></i>Grok <b>80.0K</b></span></div></div><div class="trend"><p class="cache-heading weekly-heading">The week of 05/11 was the busiest</p><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true"><div class="weekly-grid zero" style="bottom:0.00%"><span>0</span></div><div class="weekly-grid" style="bottom:33.33%"><span>200K</span></div><div class="weekly-grid" style="bottom:66.67%"><span>400K</span></div><div class="weekly-grid" style="bottom:100.00%"><span>600K</span></div></div><div class="weekly-columns" style="--weeks:3"><div class="trend-row weekly-column" title="2026-05-04 – 2026-05-10 · 300.0K · $5.79" style="height:50.00%" tabindex="0"><span class="week">05/04–05/10</span><em>300.0K</em><span class="delta flat"></span></div><div class="trend-row weekly-column peak" title="2026-05-11 – 2026-05-17 · 560.0K · $11.13 · ↗ +87%" style="height:93.33%" tabindex="0"><span class="week">05/11–05/17</span><em>560.0K</em><span class="delta up">↗ +87%</span><strong>560.0K</strong></div><div class="trend-row weekly-column" title="2026-05-18 – 2026-05-24 · 140.0K · $2.87 · ↘ -75%" style="height:23.33%" tabindex="0"><span class="week">05/18–05/24</span><em>140.0K</em><span class="delta down">↘ -75%</span><strong>140.0K</strong></div></div><div class="weekly-xlabels" style="--weeks:3" aria-hidden="true"><span>05/04</span><span>05/11</span><span>05/18</span></div></div><div class="weekly-note">● Incomplete week</div><div class="trend-summary">→ Usage in the week of 05/18 was down 75% from the previous week.</div></div><p class="report-source">Source: local Claude, Codex usage logs · 2026-05-01 – 2026-05-24</p>
+      <p class="report-subtitle">Daily token usage</p><div class="daily-chart-wrap"><div class="daily-chart-canvas"><svg class="daily-chart-svg" viewBox="0 0 760 180" role="img" preserveAspectRatio="none" aria-label="Daily usage"><line class="daily-grid" x1="48" y1="18.0" x2="752" y2="18.0" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="61.3" x2="752" y2="61.3" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="104.7" x2="752" y2="104.7" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="148.0" x2="752" y2="148.0" vector-effect="non-scaling-stroke"/><rect class="daily-segment" x="55.54" y="104.67" width="18.44" height="43.33" fill="#5abfa0"/><rect class="daily-segment" x="55.54" y="91.67" width="18.44" height="13.00" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="89.07" y="87.33" width="18.44" height="60.67" fill="#5abfa0"/><rect class="daily-segment" x="89.07" y="70.00" width="18.44" height="17.33" fill="#e0885a" rx="2" ry="2"/><rect class="daily-segment" x="323.73" y="61.33" width="18.44" height="86.67" fill="#e0885a"/><rect class="daily-segment" x="323.73" y="48.33" width="18.44" height="13.00" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="357.26" y="39.67" width="18.44" height="108.33" fill="#5abfa0"/><rect class="daily-segment" x="357.26" y="18.00" width="18.44" height="21.67" fill="#c7839f" rx="2" ry="2"/><rect class="daily-segment" x="591.92" y="87.33" width="18.44" height="60.67" fill="#e0885a" rx="2" ry="2"/></svg><span class="daily-chart-label daily-y-label" style="left:5.39%;top:10.00%">300K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:34.07%">200K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:58.15%">100K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:82.22%">0</span><span class="daily-chart-label daily-peak-label" style="left:clamp(calc(6.32% + 4.7em),48.22%,calc(100% - 4.7em));top:7.22%">05-13 · 300.0K</span><span class="daily-chart-label daily-x-label" style="left:8.52%;top:96.11%">05-04</span><span class="daily-chart-label daily-x-label" style="left:96.74%;top:96.11%">05-24</span></div><div class="daily-chart-legend"><span class="daily-legend-item"><i style="background:#5abfa0"></i>Claude Code <b>490.0K</b></span><span class="daily-legend-item"><i style="background:#e0885a"></i>Codex <b>410.0K</b></span><span class="daily-legend-item"><i style="background:#c7839f"></i>Grok <b>80.0K</b></span></div></div><p class="report-source">Source: local Claude, Codex usage logs · 2026-05-01 – 2026-05-24</p>
     </section>
     
   
@@ -936,7 +943,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Daily and weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "weekly_chart_title": "Weekly usage", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your most-used model was {top_model}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Most-used model: {top_model}.", "narrativeDayNear": "{day} is about a usual day. Most-used model: {top_model}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Most-used model: {top_model}.", "narrativeDayPlain": "{day}, your most-used model is {top_model}.", "dayToday": "Today so far", "dayDate": "{date}", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "projectSection": "Project hot zones", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "quotaApprox": "about {value}%", "quotaShare": "Approx. weekly quota", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
+const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your most-used model was {top_model}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Most-used model: {top_model}.", "narrativeDayNear": "{day} is about a usual day. Most-used model: {top_model}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Most-used model: {top_model}.", "narrativeDayPlain": "{day}, your most-used model is {top_model}.", "dayToday": "Today so far", "dayDate": "{date}", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "projectSection": "Project hot zones", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "quotaApprox": "about {value}%", "quotaShare": "Approx. weekly quota", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1374,7 +1381,6 @@ document.addEventListener('click', async (e) => {
     const data = dailyData(summary);
     const totals = data.days.map((_day, index) => data.agents.reduce((sum, agent) => sum + modeValue(agent, index), 0));
     const wrap = textNode('div', 'daily-chart-wrap', '');
-    wrap.append(textNode('p', 'cache-heading daily-heading', shareConfig.dailyChartTitle));
     if (!data.days.length || Math.max(...totals, 0) <= 0) {
       wrap.append(textNode('div', 'empty', `→ ${shareConfig.emptyDaily}`));
       return wrap;
@@ -2592,11 +2598,12 @@ document.addEventListener('click', async (e) => {
     const complete = weekly.map((week, index) => index).filter((index) => (
       !(index === 0 && firstPartial) && !weekIsInProgress(weekly[index], dateTo)
     ));
-    summary.hasWeeklyChart = complete.length >= 2;
-    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
-      ? window.usageReportDaily.buildDailyChart(summary)
-      : null;
-    if (complete.length < 2) {
+    summary.hasWeeklyChart = complete.length >= 2
+      && daysBetween(summary.recordedFrom, summary.bounds.to) > 62;
+    if (!summary.hasWeeklyChart) {
+      const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
+        ? window.usageReportDaily.buildDailyChart(summary)
+        : null;
       replaceSectionBody(section, ...(dailyChart ? [dailyChart] : []));
       return;
     }
@@ -2668,15 +2675,11 @@ document.addEventListener('click', async (e) => {
       columns.append(row);
       appendTextSpan(xlabels, '', tickIndices.has(idx) ? formatDate(weekStart).slice(5).replace('-', '/') : '');
     });
-    const heading = document.createElement('p');
-    heading.className = 'cache-heading weekly-heading';
-    heading.textContent = shareConfig.weekly_chart_title;
-    if (complete.length >= 2 && peak >= 0) {
+    if (peak >= 0) {
       const week = weekly[peak];
-      const monday = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
-      heading.textContent = String(shareConfig.title_trend_peak_week || heading.textContent || '').replace('{date}', monday);
+      summary.peakWeek = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
     }
-    wrap.append(heading, chart);
+    wrap.append(chart);
     const note = document.createElement('div');
     note.className = 'weekly-note';
     note.textContent = `● ${shareConfig.trendIncompleteWeek}`;
@@ -2685,7 +2688,7 @@ document.addEventListener('click', async (e) => {
     summaryNode.className = 'trend-summary';
     summaryNode.textContent = trendSummaryText(firstPartial ? weekly.slice(1) : weekly, dateTo);
     wrap.append(summaryNode);
-    replaceSectionBody(section, ...(dailyChart ? [dailyChart, wrap] : [wrap]));
+    replaceSectionBody(section, wrap);
   }
 
   function cacheHitRate(item) {
@@ -2985,7 +2988,9 @@ document.addEventListener('click', async (e) => {
     if (projects.length >= 3) titles.projects = text('title_projects_top3', {
       pct: pct(projects.slice(0, 3).reduce((sum, p) => sum + p.tokens, 0), summary.tokens),
     });
-    if (summary.isSingleDay && summary.hasContextBars) {
+    if (summary.hasWeeklyChart) {
+      if (summary.peakWeek) titles.trend = text('title_trend_peak_week', {date: summary.peakWeek});
+    } else if (summary.isSingleDay && summary.hasContextBars) {
       titles.trend = text('title_trend_context');
     } else if (summary.totalDays >= 2 && summary.peakTokens > 0) {
       titles.trend = text('title_trend_peak_day', {date: summary.peakDate.slice(5).replace('-', '/')});
@@ -3011,7 +3016,7 @@ document.addEventListener('click', async (e) => {
         ? text('sub_trend_context')
         : !summary.hasWeeklyChart
           ? text('sub_trend_daily')
-          : text('sub_trend', {total: formatTokens(summary.tokens)});
+          : text('sub_trend');
     for (const [kind, selector] of Object.entries({tools: 'tools', projects: 'project', trend: 'trend', composition: 'composition', sessions: 'session'})) {
       const section = document.querySelector(`.${selector}-section`);
       if (!section) continue;

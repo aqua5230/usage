@@ -35,6 +35,7 @@ from usage_common.i18n import _t as _i18n_t, packaged_resource_path
 from usage_common.usage_lang import detect_lang
 from usage_common.subprocess_utils import hidden_console_kwargs
 from ui.report_charts import (
+    WEEKLY_CHART_MIN_DAYS,
     format_axis_tokens,
     format_percent,
     half_up,
@@ -202,10 +203,13 @@ def _report_heading(data: Mapping[str, Any], lang: str, kind: str) -> tuple[str,
         peak = _peak_day(daily)
         start = data.get("date_from", daily[0]["date"] if daily else "")
         end = data.get("date_to", daily[-1]["date"] if daily else "")
-        has_background, _has_avg_line, _has_weekly = _trend_context(
-            data, _parse_daily_date(end) if end else None
-        )
-        if start and start == end and has_background:
+        end_date = _parse_daily_date(end) if end else None
+        has_background, _has_avg_line, has_weekly = _trend_context(data, end_date)
+        if has_weekly and end_date is not None:
+            week = _peak_week(_recorded_daily(data, end_date), end_date)
+            if week is not None:
+                title = _t(lang, "title_trend_peak_week", date=week.strftime("%m/%d"))
+        elif start and start == end and has_background:
             title = _t(lang, "title_trend_context")
         elif start != end and peak is not None and peak[1] > 0:
             title = _t(
@@ -246,7 +250,7 @@ def _report_heading(data: Mapping[str, Any], lang: str, kind: str) -> tuple[str,
         elif not has_weekly:
             subtitle = _t(lang, "sub_trend_daily")
         else:
-            subtitle = _t(lang, "sub_trend", total=_fmt_tokens(total))
+            subtitle = _t(lang, "sub_trend")
     else:
         subtitle = _t(lang, "sub_" + kind, total=_fmt_tokens(total))
     separator = "、" if lang in {"zh-TW", "zh-CN", "ja"} else ", "
@@ -446,18 +450,34 @@ def _trend_delta(current: int, previous: int, lang: str) -> tuple[str, str]:
     return "down", f"↘ {pct}%"
 
 
-def _has_weekly_chart(daily: list[DailyTrendPoint], date_to: date | None) -> bool:
-    if not daily or date_to is None:
-        return False
-    weekly = _weekly_trend(daily)
+def _complete_weeks(daily: list[DailyTrendPoint], date_to: date) -> list[int]:
     data_start = min((_parse_daily_date(day["date"]) for day in daily), default=None)
     first_partial = data_start is not None and data_start.weekday() != 0
-    complete = [
+    return [
         i
-        for i, week in enumerate(weekly)
+        for i, week in enumerate(_weekly_trend(daily))
         if not (i == 0 and first_partial) and not _week_is_in_progress(week, date_to)
     ]
-    return len(complete) >= 2
+
+
+def _recorded_daily(data: Mapping[str, Any], date_to: date) -> list[DailyTrendPoint]:
+    """Return the daily trend without the empty stretch before usage was recorded."""
+    daily: list[DailyTrendPoint] = data.get("daily_trend", [])
+    cube = data.get("cube")
+    first = first_token_date(cube) if isinstance(cube, Mapping) else None
+    if first is not None and first <= date_to.isoformat():
+        daily = [point for point in daily if point["date"] >= first]
+    return daily
+
+
+def _peak_week(daily: list[DailyTrendPoint], date_to: date) -> date | None:
+    weekly = _weekly_trend(daily)
+    peak = max(
+        (weekly[i] for i in _complete_weeks(daily, date_to)),
+        key=lambda week: int(week["tokens"]),
+        default=None,
+    )
+    return _week_start(peak) if peak is not None and peak["tokens"] else None
 
 
 def _is_today(data: Mapping[str, Any]) -> bool:
@@ -469,8 +489,9 @@ def _is_today(data: Mapping[str, Any]) -> bool:
 
 
 def _trend_context(data: Mapping[str, Any], date_to: date | None) -> tuple[bool, bool, bool]:
-    daily = data.get("daily_trend", [])
-    has_weekly = _has_weekly_chart(daily, date_to)
+    """Return whether the trend shows context bars, an average line, and weeks instead of days."""
+    daily = _recorded_daily(data, date_to) if date_to is not None else []
+    has_weekly = date_to is not None and len(_complete_weeks(daily, date_to)) >= 2
     cube = data.get("cube")
     if isinstance(cube, Mapping):
         start = str(data.get("date_from", daily[0]["date"] if daily else ""))
@@ -482,7 +503,7 @@ def _trend_context(data: Mapping[str, Any], date_to: date | None) -> tuple[bool,
             has_chart = bool(days and max(totals, default=0) > 0)
             has_background = has_chart and any(day < selected_from for day in days)
             has_avg_line = has_chart and start == end and usual_day(data) is not None
-            return has_background, has_avg_line, has_weekly
+            return has_background, has_avg_line, has_weekly and len(days) > WEEKLY_CHART_MIN_DAYS
     return False, False, has_weekly
 
 
@@ -491,11 +512,7 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
     step, ceiling = weekly_scale(max((int(week["tokens"]) for week in weekly), default=0))
     data_start = min((_parse_daily_date(day["date"]) for day in daily), default=None)
     first_partial = data_start is not None and data_start.weekday() != 0
-    complete = [
-        i
-        for i, week in enumerate(weekly)
-        if not (i == 0 and first_partial) and not _week_is_in_progress(week, date_to)
-    ]
+    complete = _complete_weeks(daily, date_to)
     if len(complete) < 2:
         return ""
     peak = max(complete, key=lambda i: int(weekly[i]["tokens"]), default=-1)
@@ -551,18 +568,13 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
         return _empty_line(_t(lang, "empty_daily"))
 
     intervals = ceiling // step
-    heading = (
-        _t(lang, "title_trend_peak_week", date=_week_start(weekly[peak]).strftime("%m/%d"))
-        if len(complete) >= 2 and peak >= 0
-        else _t(lang, "weekly_chart_title")
-    )
     grid = "".join(
         f'<div class="weekly-grid{(" zero" if i == 0 else "")}" style="bottom:{format_percent(i / intervals * 100, 2)}"><span>{format_axis_tokens(step * i)}</span></div>'
         for i in range(intervals + 1)
     )
     comparable = weekly[1:] if first_partial else weekly
     return (
-        f'<div class="trend"><p class="cache-heading weekly-heading">{_escape(heading)}</p><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true">{grid}</div>'
+        f'<div class="trend"><div class="weekly-chart"><div class="weekly-ygrid" aria-hidden="true">{grid}</div>'
         f'<div class="weekly-columns" style="--weeks:{len(weekly)}">{"".join(rows)}</div>'
         f'<div class="weekly-xlabels" style="--weeks:{len(weekly)}" aria-hidden="true">{"".join(xlabels)}</div></div>'
         f'<div class="weekly-note">● {_escape(_t(lang, "trend_incomplete_week"))}</div>'
@@ -1156,13 +1168,10 @@ def _render_composition_section(data: Mapping[str, Any], lang: str) -> str:
 
 
 def _render_trend_section(data: Mapping[str, Any], lang: str, date_to: date) -> str:
-    daily = data.get("daily_trend", [])
-    chart = ""
     cube = data.get("cube")
-    if isinstance(cube, Mapping):
-        first = first_token_date(cube)
-        if first is not None and first <= date_to.isoformat():
-            daily = [point for point in daily if point["date"] >= first]
+    if _trend_context(data, date_to)[2] or not isinstance(cube, Mapping):
+        chart = _trend_ascii(_recorded_daily(data, date_to), lang, date_to)
+    else:
         usual = usual_day(data)
         chart = render_daily_chart(
             cube,
@@ -1177,7 +1186,7 @@ def _render_trend_section(data: Mapping[str, Any], lang: str, date_to: date) -> 
         data,
         lang,
         "trend",
-        f"{chart}{_trend_ascii(daily, lang, date_to)}",
+        chart,
         "trend-section",
         title_action=(
             render_daily_chart_toggle(lambda key: _t(lang, key))
@@ -1520,7 +1529,6 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
             "title_sessions_top",
             "source_note",
             "source_pricing",
-            "weekly_chart_title",
             "tools_section",
             "project_section",
             "trend_section",
@@ -1759,6 +1767,7 @@ def generate_html(
         quota_section = render_quota_projects(report_data, lang)
         detail_sections = (
             f"{('  ' + quota_section + chr(10)) if quota_section else ''}"
+            f"{('  ' + ledger_section + chr(10)) if ledger_section else ''}"
             f"  {_render_trend_section(report_data, lang, date_to)}\n"
             f"  {_render_tools_section(report_data, lang)}\n"
             f"  {_render_project_section(report_data, lang)}\n"
@@ -1767,7 +1776,6 @@ def generate_html(
         )
         fixed_sections = (
             f"  {_render_contribution_section(report_data, lang)}\n"
-            f"{('  ' + ledger_section + chr(10)) if ledger_section else ''}"
             f"  {_render_persona_section(report_data, lang)}\n"
             f"  {_render_wrapped_section(report_data, lang)}\n"
         )

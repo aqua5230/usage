@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from .report_charts import CHART_SCALE_JS
+from .report_charts import CHART_SCALE_JS, WEEKLY_CHART_MIN_DAYS
 
 
 REPORT_FILTER_JS = r"""(() => {
@@ -1063,11 +1063,12 @@ REPORT_FILTER_JS = r"""(() => {
     const complete = weekly.map((week, index) => index).filter((index) => (
       !(index === 0 && firstPartial) && !weekIsInProgress(weekly[index], dateTo)
     ));
-    summary.hasWeeklyChart = complete.length >= 2;
-    const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
-      ? window.usageReportDaily.buildDailyChart(summary)
-      : null;
-    if (complete.length < 2) {
+    summary.hasWeeklyChart = complete.length >= 2
+      && daysBetween(summary.recordedFrom, summary.bounds.to) > __WEEKLY_CHART_MIN_DAYS__;
+    if (!summary.hasWeeklyChart) {
+      const dailyChart = window.usageReportDaily && window.usageReportDaily.buildDailyChart
+        ? window.usageReportDaily.buildDailyChart(summary)
+        : null;
       replaceSectionBody(section, ...(dailyChart ? [dailyChart] : []));
       return;
     }
@@ -1139,15 +1140,11 @@ REPORT_FILTER_JS = r"""(() => {
       columns.append(row);
       appendTextSpan(xlabels, '', tickIndices.has(idx) ? formatDate(weekStart).slice(5).replace('-', '/') : '');
     });
-    const heading = document.createElement('p');
-    heading.className = 'cache-heading weekly-heading';
-    heading.textContent = shareConfig.weekly_chart_title;
-    if (complete.length >= 2 && peak >= 0) {
+    if (peak >= 0) {
       const week = weekly[peak];
-      const monday = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
-      heading.textContent = String(shareConfig.title_trend_peak_week || heading.textContent || '').replace('{date}', monday);
+      summary.peakWeek = formatDate(isoWeekDate(week.year, week.week, 1)).slice(5).replace('-', '/');
     }
-    wrap.append(heading, chart);
+    wrap.append(chart);
     const note = document.createElement('div');
     note.className = 'weekly-note';
     note.textContent = `● ${shareConfig.trendIncompleteWeek}`;
@@ -1156,7 +1153,7 @@ REPORT_FILTER_JS = r"""(() => {
     summaryNode.className = 'trend-summary';
     summaryNode.textContent = trendSummaryText(firstPartial ? weekly.slice(1) : weekly, dateTo);
     wrap.append(summaryNode);
-    replaceSectionBody(section, ...(dailyChart ? [dailyChart, wrap] : [wrap]));
+    replaceSectionBody(section, wrap);
   }
 
   function cacheHitRate(item) {
@@ -1456,7 +1453,9 @@ REPORT_FILTER_JS = r"""(() => {
     if (projects.length >= 3) titles.projects = text('title_projects_top3', {
       pct: pct(projects.slice(0, 3).reduce((sum, p) => sum + p.tokens, 0), summary.tokens),
     });
-    if (summary.isSingleDay && summary.hasContextBars) {
+    if (summary.hasWeeklyChart) {
+      if (summary.peakWeek) titles.trend = text('title_trend_peak_week', {date: summary.peakWeek});
+    } else if (summary.isSingleDay && summary.hasContextBars) {
       titles.trend = text('title_trend_context');
     } else if (summary.totalDays >= 2 && summary.peakTokens > 0) {
       titles.trend = text('title_trend_peak_day', {date: summary.peakDate.slice(5).replace('-', '/')});
@@ -1482,7 +1481,7 @@ REPORT_FILTER_JS = r"""(() => {
         ? text('sub_trend_context')
         : !summary.hasWeeklyChart
           ? text('sub_trend_daily')
-          : text('sub_trend', {total: formatTokens(summary.tokens)});
+          : text('sub_trend');
     for (const [kind, selector] of Object.entries({tools: 'tools', projects: 'project', trend: 'trend', composition: 'composition', sessions: 'session'})) {
       const section = document.querySelector(`.${selector}-section`);
       if (!section) continue;
@@ -1581,4 +1580,6 @@ REPORT_FILTER_JS = r"""(() => {
       : 'all');
   }
 })();
-""".replace("/* CHART_SCALE */", CHART_SCALE_JS)
+""".replace("/* CHART_SCALE */", CHART_SCALE_JS).replace(
+    "__WEEKLY_CHART_MIN_DAYS__", str(WEEKLY_CHART_MIN_DAYS)
+)
