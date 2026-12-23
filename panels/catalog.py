@@ -377,4 +377,20 @@ PANEL_SPECS: tuple[PanelSpec, ...] = (
         status_wrap_extra_height=30.0,
         service_alert_height=32.0,
     ),
+    # Classic's card layout over a full-panel WebGL paper door; reuse
+    # sun_moon_lake/classic card measurements and dynamic height.
+    PanelSpec(
+        "shoji",
+        "panel_shoji",
+        "shoji.html",
+        recent=True,
+        height=1324.0,
+        claude_card_height=192.0,
+        codex_card_height=192.0,
+        agy_card_height=192.0,
+        muse_card_height=192.0,
+        grok_card_height=128.0,
+        status_wrap_extra_height=30.0,
+        service_alert_height=32.0,
+    ),
 )
