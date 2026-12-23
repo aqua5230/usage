@@ -1329,6 +1329,7 @@ function documentElement(body) {
   return {
     cloneNode: () => documentElement({dataset: {...body.dataset}}),
     querySelector: (selector) => selector === 'body' ? body : null,
+    querySelectorAll: () => [],
     get outerHTML() {
       const attrs = Object.entries(body.dataset).map(([key, value]) =>
         `data-${key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())}="${value}"`
@@ -1339,6 +1340,7 @@ function documentElement(body) {
 }
 document.documentElement = documentElement(document.body);
 const reportRoot = new Element('div');
+const shareDialog = null;
 function closeShareModal() {}
 function stopSnakeAndRestore() {}
 let download;
@@ -1570,6 +1572,7 @@ function documentElement(body) {{
   return {{
     cloneNode: () => documentElement({{dataset: {{...body.dataset}}}}),
     querySelector: (selector) => selector === 'body' ? body : null,
+    querySelectorAll: () => [],
     get outerHTML() {{
       const attrs = Object.entries(body.dataset).map(([key, value]) =>
         `data-${{key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())}}="${{value}}"`
@@ -1580,6 +1583,7 @@ function documentElement(body) {{
 }}
 document.documentElement = documentElement(document.body);
 const reportRoot = new Element('div');
+const shareDialog = null;
 function closeShareModal() {{}}
 function stopSnakeAndRestore() {{}}
 let download;

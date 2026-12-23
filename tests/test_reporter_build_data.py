@@ -43,7 +43,8 @@ def test_project_cost_known_requires_a_priced_model(
 ) -> None:
     from ui import html_report
 
-    now = datetime.now(UTC)
+    now = datetime(2026, 5, 21, 12, tzinfo=UTC)
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(now))
     entries = [
         _entry(
             when=now,

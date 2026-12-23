@@ -744,7 +744,7 @@ td:first-child{color:var(--muted)}
 }
 :root:where([data-theme="light"]){--chart-main:color-mix(in srgb,var(--project-1) 50%,var(--card-bg));--chart-accent:var(--project-1);--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3)}
 /* Type: seven sizes under the title, three weights the system fonts really have. */
-:root{--fs-0:.76rem;--fs-1:.8rem;--fs-2:.9rem;--fs-3:1rem;--fs-4:1.06rem;--fs-5:1.25rem;--fs-6:1.5rem;--fs-7:2rem;--label-col:228px;--col-gap:24px;--num-col:96px;--box-pad:32px;--box-gap:16px;--card-bg:#1b1a19;--bg:#111010}
+:root{--fs-0:.76rem;--fs-1:.8rem;--fs-2:.9rem;--fs-3:1rem;--fs-4:1.06rem;--fs-5:1.25rem;--fs-6:1.5rem;--fs-7:2rem;--label-col:228px;--col-gap:24px;--num-col:96px;--num-cols:228px;--box-pad:32px;--box-gap:16px;--card-bg:#1b1a19;--bg:#111010}
 @media (prefers-color-scheme:light){:root:where(:not([data-theme])){--card-bg:#fff;--bg:#f5f4f1}}
 :root:where([data-theme="light"]){--card-bg:#fff;--bg:#f5f4f1}
 .wrap{max-width:1136px;padding:40px 28px 56px}
@@ -780,8 +780,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .table-note{margin:14px 0 0;color:var(--muted);font-size:var(--fs-2)}
 
 .quota-table,.work-table{margin-top:18px}
-.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-col) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
-.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-col)*2)}
+.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-cols) - var(--num-col)) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
+.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-cols)}
 .quota-table>.table-head,.work-table>.table-head{padding:0 0 8px;border:0}
 .quota-lane{align-self:start;margin-top:9px}
 .quota-name{padding-right:var(--col-gap)}
@@ -853,7 +853,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .hchart .sub-since{display:none}
 .composition-section .hchart .hlabel{padding-left:0}
 @media (min-width:701px){
-  .hchart{--label:calc(var(--label-col) - var(--col-gap));--hgap:var(--col-gap);--reserve:calc(var(--num-col)*2)}
+  .hchart{--label:calc(var(--label-col) - var(--col-gap));--hgap:var(--col-gap);--reserve:var(--num-cols)}
   .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{min-height:36px;padding:8px 0}
   .hchart .hlane,.hchart .hbar{height:14px}
   .hchart .htail{line-height:14px}
@@ -1125,7 +1125,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "maskProject": "專案 {n}", "sharePicture": {"share_saved": "圖片已存到下載項目", "share_save_failed": "圖片沒有做成，請再試一次", "share_copied": "已複製到剪貼簿 ✓", "share_copy_failed": "這個瀏覽器不能複製圖片，請改用「存成圖片」", "image_title": "我的 AI 用量回顧", "image_quota": "本週額度", "image_quota_today": "本週額度，彩色是今天用的", "image_quota_range": "本週額度，彩色是這段時間用的", "image_projects": "用最多的專案", "mask_project": "專案 {n}", "quota_col_week": "本週已用", "quota_col_spent": "用掉", "tokens": "Tokens"}, "title_tools_top": "{tool} 用得最多，佔 {pct}%", "title_tools_single": "全部用量來自 {tool}", "sub_tools": "各工具 token 佔比 · 共 {total} tokens", "title_projects_top3": "前 3 個專案佔了 {pct}% 的用量", "sub_projects": "各專案 token 佔比", "title_trend_peak_day": "{date} 用量最高", "title_trend_peak_week": "{date} 那週用量最高", "title_trend_context": "跟前 14 天比", "sub_trend": "每週 token 用量", "sub_trend_context": "淡色是前 14 天", "sub_trend_context_avg": "淡色是前 14 天，虛線是它們的平均", "sub_trend_daily": "每日 token 用量", "title_composition_top": "{pct}% 的 token 是{kind}", "title_composition_reread": "{pct}% 的 token，是 AI 在重看舊內容", "sub_composition": "各類 token 佔比", "title_sessions_top": "最大的一段對話用了 {tokens} tokens", "source_note": "資料來源：本機 {tools} 使用紀錄 · {dates}", "source_pricing": "API 等值依公開 API 價目換算", "tools_section": "你的工具", "project_section": "專案熱區", "trend_section": "用量趨勢", "composition_section": "Token 組成", "session_section": "用最多 token 的 5 段對話", "quota": {"quota_week_section": "本週額度花在哪些專案", "quota_range_section": "本週額度用了多少，{when}花在哪", "quota_used_section": "本週額度用了多少", "quota_conv_section": "{when}做了哪些工作", "quota_when_week": "本週", "quota_when_today": "今天", "quota_when_dates": " {dates} ", "quota_week_note": "額度每週重置，只看得到本週", "quota_past_note": "這段時間在本週重置之前，沒有額度紀錄", "quota_before_today": "今天以前", "quota_other_days": "其他日子", "quota_before_reset": "{quota} 在 {time} 重置過，更早的額度查不到。", "quota_projects_note": "專案佔比是估算值。", "quota_conv_note": "派給其他工具的工作，算在派工的那段對話裡", "quota_conv_more": "再看 {count} 件", "quota_resets": "{time} 重置", "quota_col_today": "今天", "quota_col_range": "這段時間", "quota_col_week": "本週已用", "quota_col_work": "工作", "quota_col_project": "專案", "quota_col_date": "日期", "quota_col_sent": "派出工作", "quota_col_also": "另外也用", "quota_col_main": "主要用的額度", "quota_col_spent": "用掉", "quota_sent": "{count} 段", "quota_join": "、", "chart_other": "其他", "mask_work": "工作 {n}", "unattributed_projects": "沒有專案紀錄"}, "sourceSeparator": "、", "chartOther": "其他", "cost": "API 等值", "costUnpriced": "另有 {pct}% 的用量查不到價格", "missingUsageTitle": "沒算到的用量", "missingUsageBody": "有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。", "emptyProjects": "這段期間還沒有專案用量", "kpiEveryDay": "每天都有用", "kpiIdleDays": "{days} 天沒用", "kpiAverage": "平均一天 {value}", "kpiActiveValue": "{active} / {total} 天", "kpiUsual": "平常一天約 {value}", "kpiSameAsPrev": "跟前期差不多", "kpiTokens": "燒掉 Tokens", "kpiCost": "API 等值", "kpiActive": "活躍日", "narrative": "主要花在 {project}，佔 {pct}%。", "narrativeNone": "這段時間沒有用量。", "narrativeDayOver": "{day}是平常一天的 {ratio} 倍，主要花在 {project}。", "narrativeDayNear": "{day}跟平常一天差不多，主要花在 {project}。", "narrativeDayUnder": "{day}是平常一天的 {pct}%，主要花在 {project}。", "narrativeDayPlain": "{day}主要花在 {project}。", "dayToday": "今天到目前", "dayDate": "{date} 這天", "kpiSameAsUsualWeek": "跟前 4 週平均差不多", "vsUsualWeek": "較前 4 週平均", "projectSection": "專案熱區", "projectsMore": "再看 {count} 個專案（共 {pct}%）", "share": "Token 佔比", "tokens": "Tokens", "unknown": "未知", "vsPrevious": "較前期", "compositionCacheRead": "快取讀取", "compositionCacheWrite": "快取寫入", "compositionHitRate": "快取命中率", "compositionInput": "輸入", "compositionMissing": "另有 {tokens} tokens 沒有輸入／輸出拆解", "trendPartialWeek": "僅 {days} 天", "trendIncompleteWeek": "不完整週", "compositionOutput": "輸出", "conversation": "對話", "dailyChartTitle": "每日用量", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API 等值", "dailyChartTotal": "合計", "emptyDaily": "這段期間還沒有每日用量", "emptySessions": "這段期間還沒有可列出的會話", "pricingAllPriced": "全部用量都有公開價格。", "pricingHint": "API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。", "pricingModelSeparator": "、", "pricingPriced": "可換算 API 等值", "pricingUnpriced": "沒有價格資料", "rank": "排名", "sessionDispatched": "派工", "trendCompareDown": "{week} 那週比前一週少 {pct}%。", "trendCompareFirst": "尚不足兩個完整週可比較。", "trendCompareFlat": "{week} 那週跟前一週差不多。", "trendCompareNew": "{week} 那週有用量，前一週沒有。", "trendCompareUp": "{week} 那週是前一週的 {ratio} 倍。", "trendMarkerNew": "new", "trendWeekInProgress": "進行中"};
+const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "maskProject": "專案 {n}", "sharePicture": {"share_file_saved": "檔案已存到下載項目", "share_file_failed": "檔案沒有存成，請再試一次", "share_saved": "圖片已存到下載項目", "share_save_failed": "圖片沒有做成，請再試一次", "share_copied": "已複製到剪貼簿 ✓", "share_copy_failed": "這個瀏覽器不能複製圖片，請改用「存成圖片」", "image_title": "我的 AI 用量回顧", "image_quota": "本週額度", "image_quota_today": "本週額度，彩色是今天用的", "image_quota_range": "本週額度，彩色是這段時間用的", "image_projects": "用最多的專案", "mask_project": "專案 {n}", "quota_col_week": "本週已用", "quota_col_spent": "用掉", "tokens": "Tokens"}, "title_tools_top": "{tool} 用得最多，佔 {pct}%", "title_tools_single": "全部用量來自 {tool}", "sub_tools": "各工具 token 佔比 · 共 {total} tokens", "title_projects_top3": "前 3 個專案佔了 {pct}% 的用量", "sub_projects": "各專案 token 佔比", "title_trend_peak_day": "{date} 用量最高", "title_trend_peak_week": "{date} 那週用量最高", "title_trend_context": "跟前 14 天比", "sub_trend": "每週 token 用量", "sub_trend_context": "淡色是前 14 天", "sub_trend_context_avg": "淡色是前 14 天，虛線是它們的平均", "sub_trend_daily": "每日 token 用量", "title_composition_top": "{pct}% 的 token 是{kind}", "title_composition_reread": "{pct}% 的 token，是 AI 在重看舊內容", "sub_composition": "各類 token 佔比", "title_sessions_top": "最大的一段對話用了 {tokens} tokens", "source_note": "資料來源：本機 {tools} 使用紀錄 · {dates}", "source_pricing": "API 等值依公開 API 價目換算", "tools_section": "你的工具", "project_section": "專案熱區", "trend_section": "用量趨勢", "composition_section": "Token 組成", "session_section": "用最多 token 的 5 段對話", "quota": {"quota_week_section": "本週額度花在哪些專案", "quota_range_section": "本週額度用了多少，{when}花在哪", "quota_used_section": "本週額度用了多少", "quota_conv_section": "{when}做了哪些工作", "quota_when_week": "本週", "quota_when_today": "今天", "quota_when_dates": " {dates} ", "quota_week_note": "額度每週重置，只看得到本週", "quota_past_note": "這段時間在本週重置之前，沒有額度紀錄", "quota_before_today": "今天以前", "quota_other_days": "其他日子", "quota_before_reset": "{quota} 在 {time} 重置過，更早的額度查不到。", "quota_projects_note": "專案佔比是估算值。", "quota_conv_note": "派給其他工具的工作，算在派工的那段對話裡", "quota_conv_more": "再看 {count} 件", "quota_resets": "{time} 重置", "quota_col_today": "今天", "quota_col_range": "這段時間", "quota_col_week": "本週已用", "quota_col_work": "工作", "quota_col_project": "專案", "quota_col_date": "日期", "quota_col_sent": "派出工作", "quota_col_also": "另外也用", "quota_col_main": "主要用的額度", "quota_col_spent": "用掉", "quota_sent": "{count} 段", "quota_join": "、", "chart_other": "其他", "mask_work": "工作 {n}", "unattributed_projects": "沒有專案紀錄"}, "sourceSeparator": "、", "chartOther": "其他", "cost": "API 等值", "costUnpriced": "另有 {pct}% 的用量查不到價格", "missingUsageTitle": "沒算到的用量", "missingUsageBody": "有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。", "emptyProjects": "這段期間還沒有專案用量", "kpiEveryDay": "每天都有用", "kpiIdleDays": "{days} 天沒用", "kpiAverage": "平均一天 {value}", "kpiActiveValue": "{active} / {total} 天", "kpiUsual": "平常一天約 {value}", "kpiSameAsPrev": "跟前期差不多", "kpiTokens": "燒掉 Tokens", "kpiCost": "API 等值", "kpiActive": "活躍日", "narrative": "主要花在 {project}，佔 {pct}%。", "narrativeNone": "這段時間沒有用量。", "narrativeDayOver": "{day}是平常一天的 {ratio} 倍，主要花在 {project}。", "narrativeDayNear": "{day}跟平常一天差不多，主要花在 {project}。", "narrativeDayUnder": "{day}是平常一天的 {pct}%，主要花在 {project}。", "narrativeDayPlain": "{day}主要花在 {project}。", "dayToday": "今天到目前", "dayDate": "{date} 這天", "kpiSameAsUsualWeek": "跟前 4 週平均差不多", "vsUsualWeek": "較前 4 週平均", "projectSection": "專案熱區", "projectsMore": "再看 {count} 個專案（共 {pct}%）", "share": "Token 佔比", "tokens": "Tokens", "unknown": "未知", "vsPrevious": "較前期", "compositionCacheRead": "快取讀取", "compositionCacheWrite": "快取寫入", "compositionHitRate": "快取命中率", "compositionInput": "輸入", "compositionMissing": "另有 {tokens} tokens 沒有輸入／輸出拆解", "trendPartialWeek": "僅 {days} 天", "trendIncompleteWeek": "不完整週", "compositionOutput": "輸出", "conversation": "對話", "dailyChartTitle": "每日用量", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API 等值", "dailyChartTotal": "合計", "emptyDaily": "這段期間還沒有每日用量", "emptySessions": "這段期間還沒有可列出的會話", "pricingAllPriced": "全部用量都有公開價格。", "pricingHint": "API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。", "pricingModelSeparator": "、", "pricingPriced": "可換算 API 等值", "pricingUnpriced": "沒有價格資料", "rank": "排名", "sessionDispatched": "派工", "trendCompareDown": "{week} 那週比前一週少 {pct}%。", "trendCompareFirst": "尚不足兩個完整週可比較。", "trendCompareFlat": "{week} 那週跟前一週差不多。", "trendCompareNew": "{week} 那週有用量，前一週沒有。", "trendCompareUp": "{week} 那週是前一週的 {ratio} 倍。", "trendMarkerNew": "new", "trendWeekInProgress": "進行中"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1258,6 +1258,7 @@ document.querySelector('.contribution-section .prompt')?.addEventListener('click
 });
 
 async function withShareableReport(maskProjects, callback) {
+  const wasOpen = Boolean(shareDialog?.open);
   closeShareModal();
   stopSnakeAndRestore();
   const restores = [];
@@ -1268,6 +1269,9 @@ async function withShareableReport(maskProjects, callback) {
       if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
       return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
     };
+    // Count in the order the share picture does, so both copies use the same numbers.
+    document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+      .forEach((el) => number(el.textContent.trim()));
     Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
       restores.push({el, original: el.textContent});
       el.textContent = number(el.textContent.trim());
@@ -1330,6 +1334,8 @@ async function withShareableReport(maskProjects, callback) {
       if (item.attribute) item.el.setAttribute(item.attribute, item.original);
       else item.el.textContent = item.original;
     });
+    // The window had to leave the page for the copy; bring it back as it was.
+    if (wasOpen && typeof shareDialog.showModal === 'function') shareDialog.showModal();
   }
 }
 
@@ -1345,6 +1351,8 @@ async function downloadHtml(maskProjects) {
       if (shortcut) dataset.exportShortcut = shortcut;
       else delete dataset.exportShortcut;
     }
+    // Without the data behind them these buttons would do nothing.
+    if (maskProjects) root.querySelectorAll('.date-filter').forEach((el) => { el.style.display = 'none'; });
     return '<!doctype html>\n' + root.outerHTML;
   });
   const blob = new Blob([html], {type: 'text/html'});
@@ -1357,7 +1365,8 @@ async function downloadCsv(maskProjects) {
   const csvText = rangeCsv
     ? rangeCsv(Boolean(maskProjects))
     : (maskProjects ? maskedCsvData : csvData);
-  const blob = new Blob([csvText], {type: 'text/csv;charset=utf-8'});
+  // Excel reads the file as UTF-8 only when it starts with this mark.
+  const blob = new Blob(['\ufeff', csvText], {type: 'text/csv;charset=utf-8'});
   downloadBlob(blob, buildShareFilename('csv'));
 }
 
@@ -1388,16 +1397,19 @@ document.addEventListener('click', async (e) => {
   try {
     if (action === 'html') {
       await downloadHtml(maskProjects);
+      showShareToast(shareConfig.sharePicture.share_file_saved);
       return;
     }
     if (action === 'csv') {
       await downloadCsv(maskProjects);
+      showShareToast(shareConfig.sharePicture.share_file_saved);
       return;
     }
     if (action === 'png') await window.usageReportShare.save();
     if (action === 'copy') await window.usageReportShare.copy();
   } catch (error) {
     console.error(error);
+    showShareToast(shareConfig.sharePicture.share_file_failed);
   }
 });
 

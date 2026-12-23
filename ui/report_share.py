@@ -13,6 +13,8 @@ import html
 from usage_common.i18n import _t
 
 _CONFIG_KEYS = (
+    "share_file_saved",
+    "share_file_failed",
     "share_saved",
     "share_save_failed",
     "share_copied",

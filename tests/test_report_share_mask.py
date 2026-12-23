@@ -53,7 +53,8 @@ const document = {
 };
 const reportRoot = {querySelectorAll: () => [toggle, untouched]};
 const shareConfig = {maskProject: 'Project {n}'};
-function closeShareModal() {}
+const shareDialog = {open: true, shown: 0, showModal() { this.open = true; this.shown += 1; }};
+function closeShareModal() { shareDialog.open = false; }
 function stopSnakeAndRestore() {}
 eval(__FUNCTION__);
 (async () => {
@@ -74,6 +75,11 @@ eval(__FUNCTION__);
   }), /export failed/);
   assert.deepEqual(legend.map((el) => el.textContent), ['alpha', 'Other projects', 'beta[.]']);
   assert.deepEqual(toggle.attributes, originalAttributes);
+  // The window comes back after every export, and stays closed if it was closed.
+  assert.equal(shareDialog.shown, 3);
+  shareDialog.open = false;
+  await withShareableReport(true, async () => {});
+  assert.equal(shareDialog.shown, 3);
 })();
 """.replace("__FUNCTION__", json.dumps(REPORT_JS_TEMPLATE[start:end]))
     script_path = tmp_path / "mask.cjs"
@@ -137,7 +143,8 @@ const document = {
 };
 const reportRoot = {querySelectorAll: () => [titledEl, untitledProj, metaProj]};
 const shareConfig = {maskProject: 'Project {n}'};
-function closeShareModal() {}
+const shareDialog = {open: true, shown: 0, showModal() { this.open = true; this.shown += 1; }};
+function closeShareModal() { shareDialog.open = false; }
 function stopSnakeAndRestore() {}
 eval(__FUNCTION__);
 (async () => {

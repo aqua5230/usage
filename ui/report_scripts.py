@@ -177,6 +177,7 @@ document.querySelector('.contribution-section .prompt')?.addEventListener('click
 });
 
 async function withShareableReport(maskProjects, callback) {
+  const wasOpen = Boolean(shareDialog?.open);
   closeShareModal();
   stopSnakeAndRestore();
   const restores = [];
@@ -187,6 +188,9 @@ async function withShareableReport(maskProjects, callback) {
       if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
       return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
     };
+    // Count in the order the share picture does, so both copies use the same numbers.
+    document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+      .forEach((el) => number(el.textContent.trim()));
     Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
       restores.push({el, original: el.textContent});
       el.textContent = number(el.textContent.trim());
@@ -249,6 +253,8 @@ async function withShareableReport(maskProjects, callback) {
       if (item.attribute) item.el.setAttribute(item.attribute, item.original);
       else item.el.textContent = item.original;
     });
+    // The window had to leave the page for the copy; bring it back as it was.
+    if (wasOpen && typeof shareDialog.showModal === 'function') shareDialog.showModal();
   }
 }
 
@@ -264,6 +270,8 @@ async function downloadHtml(maskProjects) {
       if (shortcut) dataset.exportShortcut = shortcut;
       else delete dataset.exportShortcut;
     }
+    // Without the data behind them these buttons would do nothing.
+    if (maskProjects) root.querySelectorAll('.date-filter').forEach((el) => { el.style.display = 'none'; });
     return '<!doctype html>\\n' + root.outerHTML;
   });
   const blob = new Blob([html], {type: 'text/html'});
@@ -276,7 +284,8 @@ async function downloadCsv(maskProjects) {
   const csvText = rangeCsv
     ? rangeCsv(Boolean(maskProjects))
     : (maskProjects ? maskedCsvData : csvData);
-  const blob = new Blob([csvText], {type: 'text/csv;charset=utf-8'});
+  // Excel reads the file as UTF-8 only when it starts with this mark.
+  const blob = new Blob(['\\ufeff', csvText], {type: 'text/csv;charset=utf-8'});
   downloadBlob(blob, buildShareFilename('csv'));
 }
 
@@ -307,16 +316,19 @@ document.addEventListener('click', async (e) => {
   try {
     if (action === 'html') {
       await downloadHtml(maskProjects);
+      showShareToast(shareConfig.sharePicture.share_file_saved);
       return;
     }
     if (action === 'csv') {
       await downloadCsv(maskProjects);
+      showShareToast(shareConfig.sharePicture.share_file_saved);
       return;
     }
     if (action === 'png') await window.usageReportShare.save();
     if (action === 'copy') await window.usageReportShare.copy();
   } catch (error) {
     console.error(error);
+    showShareToast(shareConfig.sharePicture.share_file_failed);
   }
 });
 """

@@ -11,7 +11,7 @@ Every chart hangs on one ruler: a label column, a 0-100% lane, then the numbers.
 
 REPORT_LAYOUT_CSS = """
 /* Type: seven sizes under the title, three weights the system fonts really have. */
-:root{--fs-0:.76rem;--fs-1:.8rem;--fs-2:.9rem;--fs-3:1rem;--fs-4:1.06rem;--fs-5:1.25rem;--fs-6:1.5rem;--fs-7:2rem;--label-col:228px;--col-gap:24px;--num-col:96px;--box-pad:32px;--box-gap:16px;--card-bg:#1b1a19;--bg:#111010}
+:root{--fs-0:.76rem;--fs-1:.8rem;--fs-2:.9rem;--fs-3:1rem;--fs-4:1.06rem;--fs-5:1.25rem;--fs-6:1.5rem;--fs-7:2rem;--label-col:228px;--col-gap:24px;--num-col:96px;--num-cols:228px;--box-pad:32px;--box-gap:16px;--card-bg:#1b1a19;--bg:#111010}
 @media (prefers-color-scheme:light){:root:where(:not([data-theme])){--card-bg:#fff;--bg:#f5f4f1}}
 :root:where([data-theme="light"]){--card-bg:#fff;--bg:#f5f4f1}
 .wrap{max-width:1136px;padding:40px 28px 56px}
@@ -47,8 +47,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .table-note{margin:14px 0 0;color:var(--muted);font-size:var(--fs-2)}
 
 .quota-table,.work-table{margin-top:18px}
-.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-col) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
-.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-col)*2)}
+.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-cols) - var(--num-col)) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
+.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-cols)}
 .quota-table>.table-head,.work-table>.table-head{padding:0 0 8px;border:0}
 .quota-lane{align-self:start;margin-top:9px}
 .quota-name{padding-right:var(--col-gap)}
@@ -120,7 +120,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .hchart .sub-since{display:none}
 .composition-section .hchart .hlabel{padding-left:0}
 @media (min-width:701px){
-  .hchart{--label:calc(var(--label-col) - var(--col-gap));--hgap:var(--col-gap);--reserve:calc(var(--num-col)*2)}
+  .hchart{--label:calc(var(--label-col) - var(--col-gap));--hgap:var(--col-gap);--reserve:var(--num-cols)}
   .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{min-height:36px;padding:8px 0}
   .hchart .hlane,.hchart .hbar{height:14px}
   .hchart .htail{line-height:14px}

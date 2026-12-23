@@ -400,6 +400,7 @@ var sections = [env.toolsSection, env.projectSection, env.trendSection,
     export_start = REPORT_JS_TEMPLATE.index("async function withShareableReport(")
     export_end = REPORT_JS_TEMPLATE.index("\nasync function downloadHtml", export_start)
     script += """
+const shareDialog = null;
 function closeShareModal() {}
 function stopSnakeAndRestore() {}
 const reportRoot = {querySelectorAll: () => []};

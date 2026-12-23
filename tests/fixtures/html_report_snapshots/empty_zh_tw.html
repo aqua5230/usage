@@ -744,7 +744,7 @@ td:first-child{color:var(--muted)}
 }
 :root:where([data-theme="light"]){--chart-main:color-mix(in srgb,var(--project-1) 50%,var(--card-bg));--chart-accent:var(--project-1);--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3)}
 /* Type: seven sizes under the title, three weights the system fonts really have. */
-:root{--fs-0:.76rem;--fs-1:.8rem;--fs-2:.9rem;--fs-3:1rem;--fs-4:1.06rem;--fs-5:1.25rem;--fs-6:1.5rem;--fs-7:2rem;--label-col:228px;--col-gap:24px;--num-col:96px;--box-pad:32px;--box-gap:16px;--card-bg:#1b1a19;--bg:#111010}
+:root{--fs-0:.76rem;--fs-1:.8rem;--fs-2:.9rem;--fs-3:1rem;--fs-4:1.06rem;--fs-5:1.25rem;--fs-6:1.5rem;--fs-7:2rem;--label-col:228px;--col-gap:24px;--num-col:96px;--num-cols:228px;--box-pad:32px;--box-gap:16px;--card-bg:#1b1a19;--bg:#111010}
 @media (prefers-color-scheme:light){:root:where(:not([data-theme])){--card-bg:#fff;--bg:#f5f4f1}}
 :root:where([data-theme="light"]){--card-bg:#fff;--bg:#f5f4f1}
 .wrap{max-width:1136px;padding:40px 28px 56px}
@@ -780,8 +780,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .table-note{margin:14px 0 0;color:var(--muted);font-size:var(--fs-2)}
 
 .quota-table,.work-table{margin-top:18px}
-.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-col) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
-.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-col)*2)}
+.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-cols) - var(--num-col)) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
+.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-cols)}
 .quota-table>.table-head,.work-table>.table-head{padding:0 0 8px;border:0}
 .quota-lane{align-self:start;margin-top:9px}
 .quota-name{padding-right:var(--col-gap)}
@@ -853,7 +853,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .hchart .sub-since{display:none}
 .composition-section .hchart .hlabel{padding-left:0}
 @media (min-width:701px){
-  .hchart{--label:calc(var(--label-col) - var(--col-gap));--hgap:var(--col-gap);--reserve:calc(var(--num-col)*2)}
+  .hchart{--label:calc(var(--label-col) - var(--col-gap));--hgap:var(--col-gap);--reserve:var(--num-cols)}
   .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{min-height:36px;padding:8px 0}
   .hchart .hlane,.hchart .hbar{height:14px}
   .hchart .htail{line-height:14px}
@@ -1067,7 +1067,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "maskProject": "專案 {n}", "sharePicture": {"share_saved": "圖片已存到下載項目", "share_save_failed": "圖片沒有做成，請再試一次", "share_copied": "已複製到剪貼簿 ✓", "share_copy_failed": "這個瀏覽器不能複製圖片，請改用「存成圖片」", "image_title": "我的 AI 用量回顧", "image_quota": "本週額度", "image_quota_today": "本週額度，彩色是今天用的", "image_quota_range": "本週額度，彩色是這段時間用的", "image_projects": "用最多的專案", "mask_project": "專案 {n}", "quota_col_week": "本週已用", "quota_col_spent": "用掉", "tokens": "Tokens"}};
+const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "maskProject": "專案 {n}", "sharePicture": {"share_file_saved": "檔案已存到下載項目", "share_file_failed": "檔案沒有存成，請再試一次", "share_saved": "圖片已存到下載項目", "share_save_failed": "圖片沒有做成，請再試一次", "share_copied": "已複製到剪貼簿 ✓", "share_copy_failed": "這個瀏覽器不能複製圖片，請改用「存成圖片」", "image_title": "我的 AI 用量回顧", "image_quota": "本週額度", "image_quota_today": "本週額度，彩色是今天用的", "image_quota_range": "本週額度，彩色是這段時間用的", "image_projects": "用最多的專案", "mask_project": "專案 {n}", "quota_col_week": "本週已用", "quota_col_spent": "用掉", "tokens": "Tokens"}};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1200,6 +1200,7 @@ document.querySelector('.contribution-section .prompt')?.addEventListener('click
 });
 
 async function withShareableReport(maskProjects, callback) {
+  const wasOpen = Boolean(shareDialog?.open);
   closeShareModal();
   stopSnakeAndRestore();
   const restores = [];
@@ -1210,6 +1211,9 @@ async function withShareableReport(maskProjects, callback) {
       if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
       return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
     };
+    // Count in the order the share picture does, so both copies use the same numbers.
+    document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+      .forEach((el) => number(el.textContent.trim()));
     Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
       restores.push({el, original: el.textContent});
       el.textContent = number(el.textContent.trim());
@@ -1272,6 +1276,8 @@ async function withShareableReport(maskProjects, callback) {
       if (item.attribute) item.el.setAttribute(item.attribute, item.original);
       else item.el.textContent = item.original;
     });
+    // The window had to leave the page for the copy; bring it back as it was.
+    if (wasOpen && typeof shareDialog.showModal === 'function') shareDialog.showModal();
   }
 }
 
@@ -1287,6 +1293,8 @@ async function downloadHtml(maskProjects) {
       if (shortcut) dataset.exportShortcut = shortcut;
       else delete dataset.exportShortcut;
     }
+    // Without the data behind them these buttons would do nothing.
+    if (maskProjects) root.querySelectorAll('.date-filter').forEach((el) => { el.style.display = 'none'; });
     return '<!doctype html>\n' + root.outerHTML;
   });
   const blob = new Blob([html], {type: 'text/html'});
@@ -1299,7 +1307,8 @@ async function downloadCsv(maskProjects) {
   const csvText = rangeCsv
     ? rangeCsv(Boolean(maskProjects))
     : (maskProjects ? maskedCsvData : csvData);
-  const blob = new Blob([csvText], {type: 'text/csv;charset=utf-8'});
+  // Excel reads the file as UTF-8 only when it starts with this mark.
+  const blob = new Blob(['\ufeff', csvText], {type: 'text/csv;charset=utf-8'});
   downloadBlob(blob, buildShareFilename('csv'));
 }
 
@@ -1330,16 +1339,19 @@ document.addEventListener('click', async (e) => {
   try {
     if (action === 'html') {
       await downloadHtml(maskProjects);
+      showShareToast(shareConfig.sharePicture.share_file_saved);
       return;
     }
     if (action === 'csv') {
       await downloadCsv(maskProjects);
+      showShareToast(shareConfig.sharePicture.share_file_saved);
       return;
     }
     if (action === 'png') await window.usageReportShare.save();
     if (action === 'copy') await window.usageReportShare.copy();
   } catch (error) {
     console.error(error);
+    showShareToast(shareConfig.sharePicture.share_file_failed);
   }
 });
 
