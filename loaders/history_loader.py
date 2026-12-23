@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import sys
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Iterable
@@ -67,6 +68,7 @@ _disk_cache_dirty = False
 _dirty_cache_shards: set[int] = set()
 _last_disk_cache_flush_at: float | None = None
 _monotonic = time.monotonic
+_load_lock = threading.Lock()
 
 
 def _claude_projects_dirs() -> list[Path]:
@@ -107,6 +109,14 @@ def load_entries(
     *,
     jsonl_paths: Iterable[Path] | None = None,
     read_failures: list[Path] | None = None,
+) -> list[UsageEntry]:
+    # The panel refresh and history_persist's background thread share these caches.
+    with _load_lock:
+        return _load_entries_locked(hours_back, jsonl_paths, read_failures)
+
+
+def _load_entries_locked(
+    hours_back: int, jsonl_paths: Iterable[Path] | None, read_failures: list[Path] | None
 ) -> list[UsageEntry]:
     global _disk_cache_dirty, _file_cache_maxsize
 
@@ -212,7 +222,12 @@ def _flush_dirty_cache_shards() -> bool:
 
 def flush_caches_on_terminate() -> None:
     """Best-effort persistence of cache changes still waiting for the throttle."""
-    _flush_caches_on_terminate(lambda: _flush_caches_to_disk(force=True))
+    # Quitting must not wait for a long parse; the next launch re-reads what is missing.
+    if _load_lock.acquire(timeout=1.0):
+        try:
+            _flush_caches_on_terminate(lambda: _flush_caches_to_disk(force=True))
+        finally:
+            _load_lock.release()
 
 
 def _load_file(

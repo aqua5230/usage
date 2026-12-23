@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from collections.abc import Iterator
@@ -17,6 +18,7 @@ from typing import Any, Self
 
 import pytest
 
+from adapters import claude
 from adapters.types import AgentInfo, UsageEntry
 from analyzer import (
     claude_activity,
@@ -2328,3 +2330,58 @@ def test_build_report_data_session_titles_dispatch_and_largest_quota(
     assert "quota_pct" not in c0_row
     assert "quota_name" not in c0_row
     assert "dispatched" not in c0_row
+
+
+@pytest.mark.parametrize("hours_back", [0, 48])
+def test_claude_entries_match_a_full_parse_and_skip_unchanged_files(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, hours_back: int
+) -> None:
+    config = tmp_path / "custom"
+    default = tmp_path / "default" / "projects"
+    now = datetime.now(UTC)
+
+    def write(path: Path, rows: list[tuple[str, datetime]]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = [
+            {
+                "type": "assistant",
+                "timestamp": timestamp.isoformat(),
+                "sessionId": path.stem,
+                "requestId": f"request-{message_id}",
+                "cwd": str(tmp_path / "demo"),
+                "message": {
+                    "id": message_id,
+                    "model": "claude-opus-4-6",
+                    "usage": {
+                        "input_tokens": 10,
+                        "output_tokens": 3,
+                        "cache_creation_input_tokens": 7,
+                        "cache_creation": {"ephemeral_1h_input_tokens": 5},
+                    },
+                },
+            }
+            for message_id, timestamp in rows
+        ]
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+    write(config / "projects" / "a" / "a.jsonl", [("m1", now), ("m2", now - timedelta(days=9))])
+    write(default / "b" / "b.jsonl", [("m1", now), ("m3", now)])
+    monkeypatch.setattr(reporter, "claude_config_dirs", lambda: [config])
+    monkeypatch.setattr(history_loader, "_claude_projects_dirs", lambda: [config / "projects"])
+    # Windows spells the same folder with either slash; it must not count as an extra one.
+    same_folder = (config / "projects").as_posix()
+    monkeypatch.setattr(claude, "get_claude_dirs", lambda: [same_folder, str(default)])
+    agent = AgentInfo("claude-code", "Claude Code", str(config), True)
+
+    entries: list[Any] = reporter._load_agent_entries(agent, hours_back)
+
+    assert entries == claude.load_entries(hours_back)
+    assert len(entries) == (3 if hours_back == 0 else 2)
+    assert {entry.cache_creation_1h_tokens for entry in entries} == {5}
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("unchanged Claude logs must come from the cache")
+
+    monkeypatch.setattr(history_loader, "_parse_line", fail)
+    monkeypatch.setattr(claude, "_parse_assistant_entry", fail)
+    assert reporter._load_agent_entries(agent, hours_back) == entries

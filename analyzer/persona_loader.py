@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from analyzer import report_habits_cache
 from loaders.claude_paths import claude_config_dirs
 from loaders.jsonl_utils import iter_jsonl_dicts
 from usage_common.project_resolver import (
@@ -132,23 +133,69 @@ def _load_report_profile_uncached(days_back: int) -> ReportProfile:
     cutoff = datetime.now(UTC) - timedelta(days=max(0, days_back))
 
     if any(path.is_dir() for path in _claude_projects_dirs()):
+        cached = report_habits_cache.load()
+        changed = False
         for jsonl_path in _recent_jsonl_paths(cutoff.timestamp()):
             try:
-                for data in iter_jsonl_dicts(jsonl_path, errors="replace"):
-                    parsed = _parse_metadata_line(data)
-                    if parsed is None:
-                        continue
-                    _record_session_title(parsed, titles_by_session)
-                    if _record_message_hour(parsed, cutoff, histogram):
-                        _record_session_message_time(parsed, session_last_message_at)
+                stat = jsonl_path.stat()
+                habits = cached.get(str(jsonl_path))
+                if habits is None or (habits.mtime, habits.size) != (stat.st_mtime, stat.st_size):
+                    habits = _read_file_habits(jsonl_path, stat.st_mtime, stat.st_size)
+                    cached[str(jsonl_path)] = habits
+                    changed = True
+                if not _add_cached_hours(habits, cutoff, histogram):
+                    _add_exact_hours(jsonl_path, cutoff, histogram)
             except OSError as exc:
                 logger.warning("failed to read Claude project log %s: %s", jsonl_path, exc)
+                continue
+            titles_by_session.update(habits.titles)
+            for session_id, text in habits.last_message_at.items():
+                last = datetime.fromisoformat(text)
+                current = session_last_message_at.get(session_id)
+                if last >= cutoff and (current is None or last > current):
+                    session_last_message_at[session_id] = last
+        kept = {path: habits for path, habits in cached.items() if Path(path).exists()}
+        if changed or len(kept) != len(cached):
+            report_habits_cache.save(kept)
 
     return ReportProfile(
         hour_histogram=histogram,
         recent_titles=_recent_unique_titles(titles_by_session, session_last_message_at),
         titles_by_session=titles_by_session,
     )
+
+
+def _read_file_habits(jsonl_path: Path, mtime: float, size: int) -> report_habits_cache.FileHabits:
+    habits = report_habits_cache.FileHabits(mtime=mtime, size=size)
+    for data in iter_jsonl_dicts(jsonl_path, errors="replace"):
+        parsed = _parse_metadata_line(data)
+        if parsed is None:
+            continue
+        _record_session_title(parsed, habits.titles)
+        if parsed.timestamp is not None and parsed.type in {"user", "assistant"}:
+            habits.add_message(parsed.timestamp, parsed.session_id)
+    return habits
+
+
+def _add_cached_hours(
+    habits: report_habits_cache.FileHabits, cutoff: datetime, histogram: list[int]
+) -> bool:
+    """Add the file's messages; return False when the cutoff falls inside one of its slots."""
+    cutoff_slot, past_slot_start = divmod(cutoff.timestamp(), report_habits_cache.SLOT_SECONDS)
+    if past_slot_start and str(int(cutoff_slot)) in habits.slots:
+        return False
+    for slot, count in habits.slots.items():
+        if int(slot) >= cutoff_slot:
+            start = datetime.fromtimestamp(int(slot) * report_habits_cache.SLOT_SECONDS, UTC)
+            histogram[start.astimezone().hour] += count
+    return True
+
+
+def _add_exact_hours(jsonl_path: Path, cutoff: datetime, histogram: list[int]) -> None:
+    for data in iter_jsonl_dicts(jsonl_path, errors="replace"):
+        parsed = _parse_metadata_line(data)
+        if parsed is not None:
+            _record_message_hour(parsed, cutoff, histogram)
 
 
 def _record_session_title(parsed: _MetadataLine, titles_by_session: dict[str, str]) -> None:

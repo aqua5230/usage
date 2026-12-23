@@ -10,7 +10,6 @@ import contextlib
 from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 import json
@@ -23,7 +22,8 @@ import threading
 import time
 from typing import Any, NotRequired, TypedDict, cast
 
-from loaders import agy_loader, cache_quarantine, codex_loader
+from loaders import agy_loader, cache_quarantine, codex_loader, history_loader
+from loaders.claude_paths import claude_config_dirs
 from analyzer import claude_activity, persona_loader
 from analyzer import subscription
 from adapters import agy, claude, codex, grok, muse
@@ -348,8 +348,8 @@ def _load_agent_entries(
     agent: AgentInfo,
     hours_back: int = 0,
 ) -> list[UsageEntry]:
-    if hours_back > 0 and agent.id == "claude-code":
-        return _load_recent_claude_entries(hours_back)
+    if agent.id == "claude-code":
+        return _load_claude_entries(hours_back)
     if agent.id == "codex":
         return _load_codex_entries(hours_back)
     loader = AGENT_LOADERS.get(agent.id)
@@ -373,41 +373,39 @@ def load_history_entries(
     ]
 
 
-def _load_recent_claude_entries(hours_back: int) -> list[UsageEntry]:
-    entries: list[UsageEntry] = []
-    seen: set[str] = set()
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back)
-    cutoff_ts = cutoff.timestamp()
-    jobs: list[tuple[Path, Path]] = []
-    for base_dir in claude.get_claude_dirs():
-        base = Path(base_dir)
-        if not base.is_dir():
-            continue
-        for jsonl_path in base.rglob("*.jsonl"):
-            try:
-                if jsonl_path.stat().st_mtime < cutoff_ts:
-                    continue
-            except OSError:
-                continue
-            jobs.append((jsonl_path, base))
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        results = executor.map(lambda job: _parse_claude_file(job[0], job[1], cutoff), jobs)
-        for parsed in results:
-            for entry in parsed:
-                if entry.dedup_key in seen:
-                    continue
-                seen.add(entry.dedup_key)
-                entries.append(entry)
+def _load_claude_entries(hours_back: int) -> list[UsageEntry]:
+    """Read through history_loader's disk cache; a full parse takes 20+ seconds on big logs."""
+    entries: list[Any] = [
+        claude.UsageEntry(
+            timestamp=entry.timestamp,
+            session_id=entry.session_id,
+            message_id=entry.message_id,
+            request_id=entry.request_id,
+            model=entry.model,
+            input_tokens=entry.input_tokens,
+            output_tokens=entry.output_tokens,
+            cache_creation_tokens=entry.cache_creation_tokens,
+            cache_read_tokens=entry.cache_read_tokens,
+            cost_usd=entry.cost_usd,
+            project=entry.project,
+            agent_id="claude-code",
+            cache_creation_1h_tokens=entry.cache_creation_1h_tokens,
+        )
+        for entry in history_loader.load_entries(hours_back=hours_back)
+    ]
+    # With CLAUDE_CONFIG_DIR set, history_loader skips the default folders the report also covers.
+    cached_dirs = {path / "projects" for path in claude_config_dirs()}
+    extra_dirs = {Path(path) for path in claude.get_claude_dirs()} - cached_dirs
+    seen = {entry.dedup_key for entry in entries}
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=hours_back) if hours_back > 0 else None
+    for base in extra_dirs:
+        for path in base.rglob("*.jsonl"):
+            with contextlib.suppress(OSError):
+                if cutoff is None or path.stat().st_mtime >= cutoff.timestamp():
+                    project = claude.extract_project_from_dir(path, base)
+                    claude.parse_jsonl(path, project, entries, seen, cutoff, projects_dir=base)
     entries.sort(key=lambda entry: entry.timestamp)
     return entries
-
-
-def _parse_claude_file(path: Path, base: Path, cutoff: datetime) -> list[UsageEntry]:
-    parsed: list[UsageEntry] = []
-    local_seen: set[str] = set()
-    fallback_project = claude.extract_project_from_dir(path, base)
-    claude.parse_jsonl(path, fallback_project, parsed, local_seen, cutoff)
-    return parsed
 
 
 def _load_codex_entries(hours_back: int) -> list[UsageEntry]:
