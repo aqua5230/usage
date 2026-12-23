@@ -27,6 +27,7 @@ class QuotaInfo(TypedDict):
     agent: str
     used_pct: float
     started: str
+    resets: str
 
 
 class QuotaConversation(TypedDict):
@@ -145,6 +146,7 @@ def build_quota_usage(
                 "agent": group.partition(":")[0],
                 "used_pct": windows[group].used_pct,
                 "started": f"{(windows[group].resets_at - windows[group].length).astimezone():%Y-%m-%d %H:%M}",
+                "resets": f"{windows[group].resets_at.astimezone():%Y-%m-%d %H:%M}",
             }
             for group in groups
         ],

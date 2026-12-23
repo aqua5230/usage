@@ -117,20 +117,21 @@ def test_daily_ticks_are_nice_and_cover_zero_and_large_values() -> None:
     assert nice_ticks(900_000_000) == [i * 250_000_000 for i in range(5)]
 
 
-def test_daily_date_labels_keep_endpoints_and_skip_nearby_month_starts() -> None:
+def test_daily_date_labels_stay_even_and_always_name_the_last_day() -> None:
     from datetime import date, timedelta
 
     assert date_label_indices([]) == []
     assert date_label_indices(["2026-01-01"]) == [0]
     days = [(date(2026, 1, 31) + timedelta(days=i)).isoformat() for i in range(62)]
     assert date_label_indices(days) == [0, 29, 61]
-    # First and last labels remain even when consecutive dates cross a month.
     assert date_label_indices(["2026-01-31", "2026-02-01"]) == [0, 1]
     week = [f"2026-01-{day:02}" for day in range(1, 9)]
     assert date_label_indices(week[:7]) == list(range(7))
-    assert date_label_indices(week) == [0, 7]
+    # Up to a month, labels step back evenly from the last day and never crowd each other.
+    assert date_label_indices(days[:15]) == list(range(0, 15, 2))
+    assert date_label_indices(days[:30]) == list(range(2, 30, 3))
     rendered = render_daily_chart(_cube([[0, 0, 0, 0, 42, 0, 0, 0, 0, 1]]), _t, _tokens, str)
-    assert "05-01 · 42" in rendered
+    assert '">42</span>' in rendered and "05/01</span>" in rendered
     assert rendered.count("daily-x-label") == 1
 
 
@@ -189,11 +190,11 @@ def test_daily_chart_context_days_fade_background_and_limit_peak_and_legend() ->
     assert 'class="daily-segment is-context"' in html
     assert 'class="daily-avg-line"' in html
     # Peak label must mark the selected day (05-16: 300), not the higher background day.
-    assert "05-16 · 300" in html
-    assert "05-02 · 900" not in html
-    # The last bar sits at 96% of the chart; the label stays inside the page instead.
+    assert ">300</span>" in html
+    assert ">900</span>" not in html
+    # The number sits over its bar unless that would push it off the page.
     assert (
-        'daily-peak-label" style="left:clamp(calc(6.32% + 4.7em),95.86%,calc(100% - 4.7em));'
+        'daily-peak-label" style="left:clamp(calc(6.32% + 2.6em),95.86%,calc(100% - 2.6em));'
         in html
     )
     # Legend sums only the selected range, so Codex (active only in background) is omitted.

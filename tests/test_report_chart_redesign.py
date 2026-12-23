@@ -3,8 +3,10 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import subprocess
 from datetime import date, timedelta
+from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -177,7 +179,7 @@ def test_unattributed_rankings_match_python_after_date_changes(
             + ");\n"
         )
         script += (
-            "assert.deepEqual([[env.projectList.children, 'name'], "
+            "assert.deepEqual([[env.projectList.querySelectorAll('.rank-line'), 'name'], "
             "[env.tools.querySelectorAll('.tool-row'), 'sub-agent']].map(([rows,n]) => "
             "[n,'tokens','cost','pct'].map(c => rows.filter(r => r.querySelector('.pct'))"
             ".map(r => r.querySelector('.'+c).textContent))), " + json.dumps(expected) + ");\n"
@@ -194,6 +196,14 @@ def test_unattributed_rankings_match_python_after_date_changes(
             "['prompt-title','report-subtitle','report-source'].map(c => "
             "s.querySelector('.'+c)?.textContent || '')), " + json.dumps(metadata) + ");\n"
         )
+        folds = [unescape(text) for text in re.findall("<summary>(.*?)</summary>", projects)]
+        script += (
+            "assert.deepEqual(env.projectList.querySelectorAll('summary')"
+            ".map(n => n.textContent), " + json.dumps(folds) + ");\n"
+        )
+        if end == "2026-08-03" and matching:
+            # Five of the ten projects stay open; the fold says how much it holds.
+            assert len(folds) == 1 and "5" in folds[0]
         if matching and start == "2026-08-01":
             script += """
 assert.equal(env.projectList.children.at(-1).querySelector('.hbar').style.background,

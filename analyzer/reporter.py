@@ -1234,6 +1234,34 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         raw_entries, entry_dates, ledger_days, span_from, span_to
     )
 
+    now = datetime.now().astimezone(timezone.utc)
+    weekly_entries = raw_entries if weekly_preloaded is None else weekly_preloaded
+    weekly_entries = [
+        entry for entry in weekly_entries if not ledger_backfill.is_ledger_entry(entry)
+    ]
+    windows = dispatch_ledger.load_windows() if weekly_entries else {}
+    group_estimates, reset_sessions = dispatch_ledger.estimate_sessions(
+        weekly_entries, windows, now
+    )
+    # A reading from before the last reset describes a week that is already over.
+    used_pct = {key: window.used_pct for key, window in windows.items() if window.resets_at > now}
+    ledger_data = dispatch_ledger.build_ledger(group_estimates, now, reset_sessions, used_pct)
+    ledger_owners = ledger_data.get("owners", {})
+    ledger_titles = ledger_data.get("owner_titles", {})
+    claude_projects = {entry.project for entry in raw_entries if entry.agent_id == "claude-code"}
+    quota_entries = quota_usage.credit_scratch_projects(
+        weekly_entries, ledger_owners, claude_projects
+    )
+    # The snapshot keeps the folder names as recorded; only this report credits the sender.
+    recorded_entries = raw_entries
+    raw_entries = quota_usage.credit_scratch_projects(
+        recorded_entries, ledger_owners, claude_projects
+    )
+    entry_dates |= {
+        id(credited): entry_dates[id(recorded)]
+        for recorded, credited in zip(recorded_entries, raw_entries, strict=True)
+    }
+
     entries = [entry for entry in raw_entries if date_from <= entry_dates[id(entry)] <= date_to]
 
     real_entries = [entry for entry in entries if not ledger_backfill.is_ledger_entry(entry)]
@@ -1545,25 +1573,6 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         cursor += timedelta(days=1)
 
     top_sessions: list[TopSessionReportRow] = []
-    now = datetime.now().astimezone(timezone.utc)
-    weekly_entries = raw_entries if weekly_preloaded is None else weekly_preloaded
-    weekly_entries = [
-        entry for entry in weekly_entries if not ledger_backfill.is_ledger_entry(entry)
-    ]
-    windows = dispatch_ledger.load_windows() if weekly_entries else {}
-    group_estimates, reset_sessions = dispatch_ledger.estimate_sessions(
-        weekly_entries, windows, now
-    )
-    # A reading from before the last reset describes a week that is already over.
-    used_pct = {key: window.used_pct for key, window in windows.items() if window.resets_at > now}
-    ledger_data = dispatch_ledger.build_ledger(group_estimates, now, reset_sessions, used_pct)
-    ledger_owners = ledger_data.get("owners", {})
-    ledger_titles = ledger_data.get("owner_titles", {})
-    quota_entries = quota_usage.credit_scratch_projects(
-        weekly_entries,
-        ledger_owners,
-        {entry.project for entry in raw_entries if entry.agent_id == "claude-code"},
-    )
     persona_data, titles_by_session = _load_persona_for_period(period)
 
     sessions_by_cost = sorted(
@@ -1632,10 +1641,18 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         _attach_session_extras(row_data, session, include_title=id(session) in top5_per_day)
         session_rows.append(row_data)
 
-    snapshot = usage_snapshot.record_entries(real_entries, entry_dates=entry_dates)
+    recorded_entries = [
+        entry
+        for entry in recorded_entries
+        if date_from <= entry_dates[id(entry)] <= date_to
+        and not ledger_backfill.is_ledger_entry(entry)
+    ]
+    snapshot = usage_snapshot.record_entries(recorded_entries, entry_dates=entry_dates)
     year_data = _load_year_data_cached(
         agents,
-        refresh=_has_verified_year_recount(snapshot, ledger_days, real_entries, entry_dates, today),
+        refresh=_has_verified_year_recount(
+            snapshot, ledger_days, recorded_entries, entry_dates, today
+        ),
     )
     if period == "all":
         # This report already holds every day, so its yearly part must add up to the totals

@@ -680,9 +680,9 @@ def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() ->
     ] == ["tokens", "cost", "active"]
     assert html.count('class="fixed-group-note"') == 1
     contribution = re.search(
-        r'<section class="section contribution-section">\s*'
         r'<p class="fixed-group-note">The sections below don&#x27;t follow '
         r"the date filter above</p>\s*"
+        r'<section class="section contribution-section">\s*'
         r'<div class="prompt">',
         html,
     )
@@ -1206,7 +1206,7 @@ def test_contribution_streak_stats_deduplicate_with_heading_and_wrapped(
     contrib = html_report._render_contribution_section(data, "zh-TW")
     assert ("目前連續活躍" in contrib) is expect_current
     assert ("最長連續活躍" in contrib) is expect_longest
-    assert "<span>活躍天數</span><b>42</b>" in contrib
+    assert "<span>近一年活躍天數</span><b>42</b>" in contrib
     assert "<span>用量最高的一天</span>" in contrib
 
     wrapped = html_report._render_wrapped_section(data, "zh-TW")

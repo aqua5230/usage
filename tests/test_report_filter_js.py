@@ -868,7 +868,7 @@ assert.equal(pricingModels.tagName, 'span');
 assert.equal(pricingModels.textContent, '未知');
 assert.equal(pricingModels.parentNode.className, 'name');
 chart = chartEnv.trendSection.querySelector('.daily-chart-wrap');
-assert.equal(chart.querySelector('.daily-peak-label').textContent, '03-02 · 30');
+assert.equal(chart.querySelector('.daily-peak-label').textContent, '30');
 assert.equal(chart.querySelectorAll('.daily-x-label').length, 2);
 assert.equal(chart.querySelectorAll('.daily-bar.is-context').length, 1);
 assert.deepEqual(
@@ -889,12 +889,15 @@ assert.equal(other.querySelector('.name').textContent, 'Other projects');
 assert.equal(other.querySelector('.pct').textContent, '16.7%');
 assert.equal(other.querySelector('.tokens').textContent, '20');
 assert.equal(other.querySelector('.cost').textContent, '$2.00');
-assert.equal(manyEnv.projectList.children.length, 11);
+assert.equal(manyEnv.projectList.querySelectorAll('.rank-line').length, 11);
 manyProjects.rows = manyProjects.rows.slice(0, 10);
 const exactEnv = run(makeEnvironment(manyProjects, {}, true));
 window.usageReportFilter.applyBounds({from: '2026-05-21', to: '2026-05-21'});
-assert.equal(exactEnv.projectList.children.length, 10);
-assert.equal(exactEnv.projectList.children.some((row) => row.dataset.projectOther), false);
+assert.equal(exactEnv.projectList.querySelectorAll('.rank-line').length, 10);
+assert.equal(
+  exactEnv.projectList.querySelectorAll('.rank-line').some((row) => row.dataset.projectOther),
+  false,
+);
 const monthDays = Array.from({length: 62}, (_, i) =>
   new Date(Date.UTC(2026, 0, 31 + i)).toISOString().slice(0, 10));
 const monthCube = {
@@ -905,7 +908,7 @@ const monthEnv = run(makeEnvironment(monthCube, {}, true, [], true));
 window.usageReportFilter.applyBounds({from: monthDays[0], to: monthDays.at(-1)});
 const monthChart = monthEnv.trendSection.querySelector('.daily-chart-wrap');
 assert.deepEqual(monthChart.querySelectorAll('.daily-x-label').map((el) => el.textContent),
-  ['01-31', '03-01', '04-02']);
+  ['01/31', '03/01', '04/02']);
 assert.deepEqual(monthChart.querySelectorAll('.daily-y-label').map((el) => el.textContent),
   ['1', '0']);
 monthCube.rows = monthCube.rows.map((row) => [...row.slice(0, 4), 0, 0, 0, 0, 0, 1]);
@@ -1326,6 +1329,7 @@ function documentElement(body) {
   return {
     cloneNode: () => documentElement({dataset: {...body.dataset}}),
     querySelector: (selector) => selector === 'body' ? body : null,
+    querySelectorAll: () => [],
     get outerHTML() {
       const attrs = Object.entries(body.dataset).map(([key, value]) =>
         `data-${key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())}="${value}"`
@@ -1336,6 +1340,7 @@ function documentElement(body) {
 }
 document.documentElement = documentElement(document.body);
 const reportRoot = new Element('div');
+const shareDialog = null;
 function closeShareModal() {}
 function stopSnakeAndRestore() {}
 let download;
@@ -1567,6 +1572,7 @@ function documentElement(body) {{
   return {{
     cloneNode: () => documentElement({{dataset: {{...body.dataset}}}}),
     querySelector: (selector) => selector === 'body' ? body : null,
+    querySelectorAll: () => [],
     get outerHTML() {{
       const attrs = Object.entries(body.dataset).map(([key, value]) =>
         `data-${{key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())}}="${{value}}"`
@@ -1577,6 +1583,7 @@ function documentElement(body) {{
 }}
 document.documentElement = documentElement(document.body);
 const reportRoot = new Element('div');
+const shareDialog = null;
 function closeShareModal() {{}}
 function stopSnakeAndRestore() {{}}
 let download;
@@ -2670,8 +2677,8 @@ def test_averages_start_at_the_first_recorded_day_in_python_and_js(tmp_path: Pat
     data["summary"] |= {"cost_usd": 11.0, "active_days": 20}
     assert html_report._summary_cards(data, "en")[0][3] == average
     trend = html_report._render_trend_section(data, "en", date.fromisoformat(dates[-1]))
-    assert 'top:96.11%">05-11</span>' in trend
-    assert '">05-01</span>' not in trend
+    assert 'top:96.11%">05/20</span>' in trend
+    assert '">05/01</span>' not in trend and '">05/10</span>' not in trend
 
     config = json.loads(html_report._share_config_json("en", interactive=True))
     prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
@@ -2686,7 +2693,7 @@ window.usageReportFilter.applyBounds({{from: {json.dumps(dates[0])}, to: {json.d
 assert.equal(env.narrativeNode.textContent, {json.dumps(narrative)});
 assert.equal(env.cardsSection.children[0].querySelector('i').textContent, {json.dumps(average)});
 const days = env.trendSection.querySelectorAll('.daily-x-label').map((n) => n.textContent);
-assert.deepEqual(days, ['05-11', '05-20']);
+assert.deepEqual([days[0], days[days.length - 1]], ['05/11', '05/20']);
 """
     path = tmp_path / "recorded-days.cjs"
     path.write_text(script, encoding="utf-8")
