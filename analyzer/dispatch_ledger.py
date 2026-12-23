@@ -17,6 +17,7 @@ from typing import Any, NotRequired, TypedDict
 
 from adapters import rate_limits
 from adapters.types import UsageEntry
+from analyzer import session_titles
 from loaders import agy_loader, agy_quota_probe, codex_loader, muse_quota_probe
 from loaders.codex_session_logs import open_session_log, preferred_session_logs, session_log_paths
 from loaders.jsonl_limits import read_bounded_jsonl_line
@@ -29,19 +30,6 @@ _DISPATCH = {
 }
 _UUID = re.compile(r"\b[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\b")
 _CWD = re.compile(rb'"Cwd":"((?:[^"\\]|\\.)*)"')
-# Turns Claude Code writes as user messages that are not the user's request; mirrors the
-# prefixes `usage_hooks/usage_session_resume.py` skips (hooks cannot be imported here).
-_NON_REQUEST_PREFIXES = (
-    "<task-notification>",
-    "<bash-input>",
-    "<bash-stdout>",
-    "<bash-stderr>",
-    "<local-command-stdout>",
-    "<local-command-stderr>",
-    "<local-command-caveat>",
-    "<command-name>",
-    "<command-message>",
-)
 _file_cache: dict[tuple[Path, int, float], list[Dispatch]] = {}
 _codex_cache: dict[Path, tuple[tuple[int, float], Candidate | None]] = {}
 
@@ -439,39 +427,6 @@ def estimate_sessions(
     return estimates, before_window - sessions.keys()
 
 
-def _session_title(path: Path) -> str:
-    """Return Claude Code's own ai-title, falling back to the first user text."""
-    title = first_text = ""
-    try:
-        with path.open(encoding="utf-8", errors="replace") as stream:
-            for line in stream:
-                if '"ai-title"' not in line and (first_text or '"user"' not in line):
-                    continue
-                try:
-                    item = _dict(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
-                if item.get("type") == "ai-title" and isinstance(item.get("aiTitle"), str):
-                    title = item["aiTitle"].strip()
-                elif (
-                    item.get("type") == "user" and not first_text and item.get("isMeta") is not True
-                ):
-                    content = _dict(item.get("message")).get("content")
-                    blocks = [{"text": content}] if isinstance(content, str) else content
-                    for block in blocks if isinstance(blocks, list) else []:
-                        text = _dict(block).get("text")
-                        if (
-                            isinstance(text, str)
-                            and text.strip()
-                            and not text.strip().startswith(_NON_REQUEST_PREFIXES)
-                        ):
-                            first_text = text.strip()[:40]
-                            break
-    except OSError:
-        return ""
-    return title or first_text
-
-
 def build_ledger(
     estimates: dict[SessionGroup, float],
     now: datetime,
@@ -569,7 +524,7 @@ def build_ledger(
     owner_titles: dict[str, str] = {}
     # Reading a title scans the whole log, so only do it for conversations the report can list.
     for owner, row in rows[:_TITLED]:
-        row["title"] = _session_title(path_by_session[owner])
+        row["title"] = session_titles.session_title(path_by_session[owner])
         if row["title"]:
             owner_titles[owner] = row["title"]
     empty["owner_titles"] = owner_titles

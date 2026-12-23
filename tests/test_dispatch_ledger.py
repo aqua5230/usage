@@ -13,6 +13,7 @@ import zstandard
 from adapters import agy, rate_limits
 from adapters.types import UsageEntry
 from analyzer import dispatch_ledger as ledger
+from analyzer import session_titles
 from loaders import agy_loader, agy_quota_probe, cache_quarantine, codex_loader
 
 NOW = datetime(2026, 9, 26, 12, tzinfo=UTC)
@@ -349,8 +350,8 @@ def test_session_title_falls_back_to_first_user_text(tmp_path: Path) -> None:
     path.write_text(
         json.dumps({"type": "user", "message": {"content": "  幫我整理派工帳本  "}}) + "\n"
     )
-    assert ledger._session_title(path) == "幫我整理派工帳本"
-    assert ledger._session_title(tmp_path / "missing.jsonl") == ""
+    assert session_titles.session_title(path) == "幫我整理派工帳本"
+    assert session_titles.session_title(tmp_path / "missing.jsonl") == ""
 
 
 def test_session_title_skips_command_wrappers(tmp_path: Path) -> None:
@@ -365,9 +366,9 @@ def test_session_title_skips_command_wrappers(tmp_path: Path) -> None:
         {"type": "user", "message": {"content": [{"type": "text", "text": "<Task> 修報表"}]}},
     ]
     path.write_text("".join(json.dumps(line) + "\n" for line in lines))
-    assert ledger._session_title(path) == "<Task> 修報表"
+    assert session_titles.session_title(path) == "<Task> 修報表"
     path.write_text("".join(json.dumps(line) + "\n" for line in lines[:3]))
-    assert ledger._session_title(path) == ""
+    assert session_titles.session_title(path) == ""
 
 
 def test_muse_weekly_session_estimate_reads_only_snapshot(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -529,7 +530,7 @@ def test_titles_are_read_only_for_the_largest_conversations(
         calls.append(path.stem)
         return path.stem
 
-    monkeypatch.setattr(ledger, "_session_title", title)
+    monkeypatch.setattr(session_titles, "session_title", title)
     data = ledger.build_ledger(estimates, NOW)
     assert len(data["rows"]) == 20
     assert calls == ["owner-19", *(f"owner-{i}" for i in range(14))]

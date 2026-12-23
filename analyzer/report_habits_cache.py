@@ -20,7 +20,7 @@ from loaders.disk_cache_common import _encoded_payload, _load_payload, _write_if
 logger = logging.getLogger(__name__)
 
 HABITS_CACHE_PATH = Path(os.path.expanduser("~/.usage/report_habits_cache.json"))
-_HABITS_CACHE_SCHEMA = 1
+_HABITS_CACHE_SCHEMA = 2
 # Every UTC offset in use is a multiple of 15 minutes, so a slot never spans two local hours.
 SLOT_SECONDS = 900
 
