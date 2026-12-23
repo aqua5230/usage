@@ -15,17 +15,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The Black Hole panel has a realistic black hole and a space battle.** Light now bends into a ring around the hole, and a mothership circles it. While an AI is working, its fighter takes off and chases an enemy ship across the whole panel: orange for Claude, blue for Codex, gold for Antigravity. Text and buttons always stay in front of the ships.
 - **The Cloud Observation panel has real clouds and clearer text.** The flat cloud shapes are now soft, lit clouds that show through clear glass cards. Titles were showing through a white sheen and are now their full color, and reset times and other small text are darker. The thin rings behind the cards are gone.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
-- **See which conversations used your weekly quota.** The biggest-conversations table now shows each conversation's name and roughly how much of the weekly quota it used. Work that Claude handed to Codex or Antigravity is tagged and shows which conversation it came from.
+- **See what you worked on and what it cost.** A new section lists the conversations that used the most weekly quota, with the share of each tool's quota. Work that Claude handed to Codex or Antigravity counts toward the conversation that sent it.
 - **Today is compared with your usual day.** The report used to set an unfinished day against all of yesterday. It now uses the average of the previous 14 days, and the chart shows those days faded.
-- **See which projects used this week's quota.** A new section splits each weekly quota by project. The shares are estimates and cover the time since each tool's last reset.
-- **Dispatched work sits next to the quota it used.** Each tool shows its top three conversations, and the rest open on click. A full bar now means the whole weekly quota, so 19% no longer looks full.
+- **See which projects used your weekly quota.** A new section splits each weekly quota by project. The shares are estimates and go back to each tool's last reset.
+- **One set of date buttons controls the report.** Pick today, 7 days, 30 days, all, or any dates, and the quota sections change with the charts. Only the yearly sections at the bottom stay fixed. Earlier weeks' quotas are not on record, so longer ranges show this week's quota.
 - **One usage chart instead of two.** The report shows days for up to 62 days and weeks for longer ranges.
 - **New colors in the report.** Each tool and each of your main projects keeps one color in every chart and date range. The palette is adapted from [Flexoki](https://github.com/kepano/flexoki), with a warm dark mode. Antigravity is now blue in the report.
 - **Text sizes are consistent.** About forty slightly different sizes are down to a handful.
 - **7 days are compared with the previous four weeks.** A single earlier week goes up and down too much to compare with.
-- **The notes under the top numbers are more useful.** They show your daily average, the days you did not use AI, and when the quota resets.
+- **The notes under the top numbers are more useful.** They show your daily average and the days you did not use AI.
 - **The insights section is gone.** The new quota section and the cards cover what it said.
-- **Your weekly quota is at the top.** The cards that repeated the chart are gone.
+- **The report opens with your weekly quota.** The first line says how much is used, when it resets, and which project used the most. The line under the dates names your biggest project instead of your most-used model.
 - **Less repetition.** Token composition moves into "How the numbers are calculated". The "What you worked on" list is gone now that the table has names. Projects under 1% are grouped as "Other projects".
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
@@ -37,6 +37,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The Felt panel's project card no longer flashes.** The project card and footer used to flash each time an AI started or stopped working and the quota bars began or stopped breathing.
 - **Antigravity usage goes to the right project.** Most of it was listed under a project called "Antigravity", because newer versions store the folder somewhere else. Usage with no project on record is now one gray row at the bottom, outside the ranking.
 - **Temp folders and subfolders no longer show up as projects.** Work that Claude hands to Codex or Antigravity in a temp folder, conversations that move into a subfolder, and git worktrees you have since deleted all count toward the original project. This also covers past days that are restored from saved totals.
+- **Opening the report from Yesterday shows yesterday.** On macOS it used to open on this month.
 - **The totals in the report agree.** The yearly recap could be a few hours behind and still included old Antigravity counts that the rest of the report leaves out.
 - **The report no longer shows last week's quota after a reset.**
 - **The date buttons are translated into Japanese, Korean and Simplified Chinese.** They were in English.

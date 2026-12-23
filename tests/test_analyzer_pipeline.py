@@ -461,6 +461,7 @@ def test_app_analyze_uses_project_range_period(
 
 def test_analysis_period_from_project_range() -> None:
     assert menubar._analysis_period_from_project_range("1d") == "today"
+    assert menubar._analysis_period_from_project_range("yesterday") == "yesterday"
     assert menubar._analysis_period_from_project_range("7d") == "last7"
     assert menubar._analysis_period_from_project_range("30d") == "last30"
     assert menubar._analysis_period_from_project_range("all") == "all"

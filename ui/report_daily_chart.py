@@ -149,9 +149,9 @@ def render_daily_chart_toggle(t: Callable[[str], str]) -> str:
 
 
 def date_label_indices(dates: list[str], plot_width: float = 704) -> list[int]:
-    """Keep endpoints; skip month starts within 120 SVG units of a label."""
-    if not dates:
-        return []
+    """Label up to a week in full; beyond that, the endpoints and well-spaced month starts."""
+    if len(dates) <= 7:
+        return list(range(len(dates)))
     result = [0]
     last = len(dates) - 1
     step = plot_width / len(dates)
@@ -260,7 +260,7 @@ def render_daily_chart(
     for index in date_label_indices(dates, plot_width):
         x = left + index * step + step / 2
         labels.append(
-            f'<span class="daily-chart-label daily-x-label" style="left:{x / width * 100:.2f}%;'
+            f'<span class="daily-chart-label daily-x-label{" daily-x-minor" if (len(dates) - 1 - index) % 2 and len(dates) <= 7 else ""}" style="left:{x / width * 100:.2f}%;'
             f'top:{(height - 7) / height * 100:.2f}%">{escape(dates[index][5:])}</span>'
         )
     svg.append("</svg>")
@@ -368,7 +368,7 @@ REPORT_DAILY_CHART_JS = (
     return `$${value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function dateLabelIndices(days, plotWidth) {
-    if (!days.length) return [];
+    if (days.length <= 7) return days.map((_, index) => index);
     const result = [0]; const last = days.length - 1; const step = plotWidth / days.length;
     for (let index = 1; index < last; index += 1) {
       if (days[index].endsWith('-01') && (index - result[result.length - 1]) * step >= 120 && (last - index) * step >= 120) result.push(index);
@@ -507,7 +507,7 @@ REPORT_DAILY_CHART_JS = (
       svg.append(svgNode('line', 'daily-avg-line', {x1: left, y1: avgY.toFixed(1), x2: width - right, y2: avgY.toFixed(1), 'vector-effect': 'non-scaling-stroke'}));
     }
     dateLabelIndices(data.days, plotWidth).forEach((index) => {
-      canvas.append(label('daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
+      canvas.append(label(data.days.length <= 7 && (data.days.length - 1 - index) % 2 ? 'daily-x-label daily-x-minor' : 'daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
     });
     canvas.append(tooltip); wrap.append(canvas);
     const legend = textNode('div', 'daily-chart-legend', '');

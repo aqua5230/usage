@@ -133,6 +133,10 @@ REPORT_FILTER_JS = (
     let first = last;
     if (key === 'last7') first = shiftDate(last, -6);
     else if (key === 'last30') first = shiftDate(last, -29);
+    else if (key === 'yesterday') {
+      const yesterday = formatDate(shiftDate(last, -1));
+      return normalizeBounds(yesterday, yesterday);
+    }
     else if (key === 'month') {
       first = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), 1));
     } else if (key === 'all') {
@@ -237,15 +241,7 @@ REPORT_FILTER_JS = (
     });
     const tokenTotal = rows.reduce((total, row) => total + rowTokens(row), 0);
     const costTotal = rows.reduce((total, row) => total + Number(row[8]), 0);
-    const modelTotals = aggregateRows(rows, 2);
-    let topModel = '';
-    let topModelTokens = -1;
-    Object.entries(modelTotals).forEach(([modelIndex, item]) => {
-      if (item.tokens <= topModelTokens) return;
-      topModelTokens = item.tokens;
-      const model = cube.models[Number(modelIndex)];
-      topModel = model ? String(model.name) : '';
-    });
+    const [topProject] = projectSummaryRows(rows).ranked;
     const activeDates = new Set(Object.keys(byDay).filter((day) => byDay[day] > 0));
     const claudeDates = new Set((cube.claude_activity_dates || [])
       .filter((day) => day >= bounds.from && day <= bounds.to));
@@ -270,8 +266,7 @@ REPORT_FILTER_JS = (
     const weeks = cubeUsualWeek && !storedPrev ? 4 : 1;
     return {
       contextFrom,
-      topModel,
-      topModelTokens,
+      topProject,
       byDay,
       bounds,
       rows,
@@ -873,7 +868,6 @@ REPORT_FILTER_JS = (
         shareConfig.kpiActive || null,
       ));
     }
-    if (summary.bounds.to === cube.today) visibleCards.push(cardCache.get('quota'));
     const cardsContainer = document.querySelector('.cards');
     if (cardsContainer) cardsContainer.replaceChildren(...visibleCards.filter(Boolean));
   }
@@ -921,41 +915,40 @@ REPORT_FILTER_JS = (
       text = String(shareConfig.narrativeNone || '');
     } else if (!summary.isSingleDay) {
       text = shareConfig.narrative
-        .replace('{top_model}', displayName(summary.topModel))
-        .replace('{pct}', formatPercent(summary.topModelTokens / summary.tokens * 100, 0).slice(0, -1));
+        .replace('{pct}', formatPercent((summary.topProject ? summary.topProject.tokens : 0) / summary.tokens * 100, 0).slice(0, -1));
     } else {
       const mmdd = summary.bounds.from.slice(5).replace('-', '/');
       const dayLabel = summary.isToday
         ? String(shareConfig.dayToday || '')
         : String(shareConfig.dayDate || '').replace('{date}', mmdd);
-      const modelLabel = displayName(summary.topModel);
       if (!summary.hasUsualDay) {
         text = String(shareConfig.narrativeDayPlain || '')
-          .replace('{day}', dayLabel)
-          .replace('{top_model}', modelLabel);
+          .replace('{day}', dayLabel);
       } else {
         const ratio = summary.tokens / summary.usualTokens;
         if (ratio >= 1.15) {
           text = String(shareConfig.narrativeDayOver || '')
             .replace('{day}', dayLabel)
-            .replace('{ratio}', formatPercent(ratio, 1).slice(0, -1))
-            .replace('{top_model}', modelLabel);
+            .replace('{ratio}', formatPercent(ratio, 1).slice(0, -1));
         } else if (ratio >= 0.85) {
           text = String(shareConfig.narrativeDayNear || '')
-            .replace('{day}', dayLabel)
-            .replace('{top_model}', modelLabel);
+            .replace('{day}', dayLabel);
         } else {
           text = String(shareConfig.narrativeDayUnder || '')
             .replace('{day}', dayLabel)
-            .replace('{pct}', formatPercent(ratio * 100, 0).slice(0, -1))
-            .replace('{top_model}', modelLabel);
+            .replace('{pct}', formatPercent(ratio * 100, 0).slice(0, -1));
         }
       }
     }
     // 跟 html_report._nowrap_html 同一套規則：帶連字號的字不准折行。
-    node.replaceChildren(...text.split(/([\w.]+(?:-[\w.]+)+)/).map((part, index) => {
+    node.replaceChildren(...text.split(/(\{project\}|[\w.]+(?:-[\w.]+)+)/).map((part, index) => {
       if (index % 2 === 0) return document.createTextNode(part);
       const span = document.createElement('span');
+      if (part === '{project}') {
+        span.setAttribute('data-mask', '');
+        span.textContent = summary.topProject ? summary.topProject.name : shareConfig.unattributedProjects;
+        return span;
+      }
       span.className = 'nowrap';
       span.textContent = part;
       return span;
@@ -1263,25 +1256,6 @@ REPORT_FILTER_JS = (
     return cell;
   }
 
-  function formatQuotaPct(value) {
-    if (value === null || value === undefined || !(Number(value) > 0)) return '—';
-    const numeric = Number(value);
-    if (numeric > 0 && numeric < 0.1) return '<0.1%';
-    const number = formatPercent(numeric, numeric < 0.95 ? 1 : 0).slice(0, -1);
-    return String(shareConfig.quotaApprox || '').replace('{value}', number);
-  }
-
-  function sessionHasQuota(session) {
-    return session.quota_pct !== null && session.quota_pct !== undefined && Number(session.quota_pct) > 0;
-  }
-
-  function sessionQuotaText(session) {
-    if (!sessionHasQuota(session)) return '—';
-    const pctText = formatQuotaPct(session.quota_pct);
-    const name = String(session.quota_name || '').trim();
-    return name ? `${pctText} · ${name}` : pctText;
-  }
-
   function rebuildSessions(summary) {
     const section = document.querySelector('.session-section');
     if (!section) return;
@@ -1292,7 +1266,6 @@ REPORT_FILTER_JS = (
       })
       .sort((left, right) => Number(right.tokens) - Number(left.tokens) || Number(right.cost) - Number(left.cost))
       .slice(0, 5);
-    const hasQuota = matched.some(sessionHasQuota);
     if (!matched.length) {
       const empty = document.createElement('div');
       empty.className = 'empty';
@@ -1307,7 +1280,6 @@ REPORT_FILTER_JS = (
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
     const headers = [shareConfig.rank, shareConfig.conversation, shareConfig.tokens];
-    if (hasQuota) headers.push(shareConfig.quotaShare);
     headers.push(shareConfig.cost);
     headers.forEach((label) => {
       const cell = document.createElement('th');
@@ -1358,7 +1330,6 @@ REPORT_FILTER_JS = (
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
       appendShareBar(tokenCell, share, projectColor(session.project_idx));
-      if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
     });
@@ -1513,6 +1484,7 @@ REPORT_FILTER_JS = (
       window.usageReportDaily.rebuildPricing(summary);
     }
     rebuildMissingUsage(summary);
+    if (window.usageReportQuota) window.usageReportQuota.rebuild(summary);
     rebuildSessions(summary);
     updateSectionHeadings(summary);
     updatePeriod(summary.bounds);
@@ -1569,7 +1541,7 @@ REPORT_FILTER_JS = (
       applyManualRange();
     }
   } else {
-    selectShortcut(['today', 'last7', 'last30', 'month', 'all'].includes(defaultRange)
+    selectShortcut(['today', 'yesterday', 'last7', 'last30', 'month', 'all'].includes(defaultRange)
       ? defaultRange
       : 'all');
   }

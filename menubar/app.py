@@ -970,6 +970,8 @@ def run_app(
 def _analysis_period_from_project_range(project_range: str) -> str:
     if project_range == "1d":
         return "today"
+    if project_range == "yesterday":
+        return "yesterday"
     if project_range == "7d":
         return "last7"
     if project_range == "30d":
