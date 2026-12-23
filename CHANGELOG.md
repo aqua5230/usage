@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-24
+
 ### Added
 - **There's a new Shoji panel.** The panel is a paper door, and the lacquered part of each wooden bar is the quota you've used. The sky behind it follows the time of day. While an AI is working, a lamp lights up and a crane flies past. The paper turns red when a quota is nearly gone.
 
