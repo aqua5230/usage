@@ -122,6 +122,26 @@ def test_report_main_passes_arguments_and_prints_path(
     assert captured.err == ""
 
 
+def test_report_main_saves_parsed_logs_after_opening(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(report, "detect_agents", lambda: [])
+    monkeypatch.setattr(report, "build_report_data", lambda *_args: {})
+
+    def opened(*_args: Any, **_kwargs: Any) -> str:
+        calls.append("opened")
+        return "report.html"
+
+    monkeypatch.setattr(report, "save_and_open", opened)
+    for name in ("history_loader", "codex_loader", "agy_loader"):
+        monkeypatch.setattr(
+            getattr(report, name),
+            "flush_caches_on_terminate",
+            lambda name=name: calls.append(name),
+        )
+    assert report.main(["--period", "all"]) == 0
+    assert calls == ["opened", "history_loader", "codex_loader", "agy_loader"]
+
+
 @pytest.mark.parametrize("stage", ["detect_agents", "build_report_data", "save_and_open"])
 def test_report_main_reports_failure(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], stage: str

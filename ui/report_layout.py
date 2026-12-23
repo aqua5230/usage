@@ -131,7 +131,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 }
 .daily-chart-toggle,.daily-chart-label,.daily-chart-legend,.daily-tooltip,.weekly-grid span,.weekly-xlabels{font-family:inherit;font-variant-numeric:tabular-nums}
 .daily-chart-toggle button{padding:6px 10px;font-size:var(--fs-2);font-weight:400}
-.daily-peak-label{font-weight:600}
+/* Its own background keeps the dashed average line from crossing the number. */
+.daily-peak-label{padding:0 4px;background:var(--card-bg);font-weight:600;transform:translate(-50%,-72%)}
 .daily-chart-wrap{margin:0;padding:24px 0 0}
 .daily-tooltip{background:var(--panel)}
 .weekly-columns .weekly-column{background:var(--tool-antigravity)}

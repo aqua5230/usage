@@ -14,6 +14,7 @@ from typing import Any, cast
 
 from adapters.registry import detect_agents
 from analyzer.reporter import build_report_data
+from loaders import agy_loader, codex_loader, history_loader
 from ui.html_report import save_and_open
 
 
@@ -34,6 +35,10 @@ def main(argv: list[str]) -> int:
             options["default_range"] = args.default_range
         saved = save_and_open(data, **options)
         print(saved)
+        # The loaders save at most every few minutes, so this process would exit with most
+        # of what it just parsed unsaved, and the next report would parse it all again.
+        for loader in (history_loader, codex_loader, agy_loader):
+            loader.flush_caches_on_terminate()
     except Exception as exc:
         print(f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return 1

@@ -38,6 +38,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Fixed
 - **Switching Claude accounts no longer shows "Reset early".** Conversations left open from before the switch kept sending the old account's numbers, and usage counted them as the new account's. Those numbers are now ignored until the conversation gets its next reply.
 - **Saving the full report or the spreadsheet keeps the share window open.** It used to close without a word; now it says the file was saved. Excel also reads non-English names in the spreadsheet correctly.
+- **The second HTML report is fast on a new install.** The first report read every Claude and Codex log but saved only part of the result, so the next one read them all again. It now saves everything.
 - **The report's date buttons work on Windows.** A report opened from the panel only held the days the panel was showing, so the other ranges did nothing.
 - **Conversations that start with a screenshot get a real name in the report.** They were listed as "Image #22 screenshot"; the report now uses the first thing you asked for.
 - **The HTML report opens much faster.** It used to reread every Claude conversation each time. It now rereads only the ones that changed. On a computer with 11 GB of Claude logs, the wait went from about a minute to under 10 seconds. The first report after updating still takes longer.
