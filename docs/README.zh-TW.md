@@ -29,7 +29,7 @@
 - **讀你機器上本來就有的資料：** Claude Code、Codex、Grok CLI、Muse Code 的 token 與花費讀自本機紀錄檔。Antigravity 額度先問 CLI（命令列工具），查不到就問這台電腦上正在執行的桌面 App，最後才用 CLI 存下的登入身分向 Google 官方端點查。這些查詢都不呼叫模型。Muse 額度則先執行不呼叫模型的 `muse usage --json`（Muse 1.4.13 起支援），讀不到才退回在空資料夾用 `muse exec` 在背景送一次小模型呼叫。
 - **token 浪費前先提醒：** Claude Code 狀態列會在對話窗快膨脹、提示快取快冷掉時提醒你。Claude 或 Codex 故障時會跳警示橫幅。
 - **Claude Code 裡的小幫手：** 側邊面板、讀一次就懂的回覆、開新對話自動接回進度、看額度規劃任務。全部可選。
-- **報表與 25 款主題：** token 趨勢與花費的 HTML 報表，還有 25 款面板主題可以挑。
+- **報表與 26 款主題：** token 趨勢與花費的 HTML 報表，還有 26 款面板主題可以挑。
 
 ## 安裝
 
@@ -172,14 +172,14 @@ uvx usage-cli
 
 ## 主題展示
 
-內建 **25 款可切換的視覺主題**，可直接在 UI 中切換：
+內建 **26 款可切換的視覺主題**，可直接在 UI 中切換：
 
 <p align="center">
   <img src="gallery.png" alt="聖誕夜主題 · 鳳凰主題 · World Cup 2026 主題 · 手繪筆記主題" />
 </p>
 
 <details>
-<summary>看另外 21 款主題</summary>
+<summary>看另外 22 款主題</summary>
 
 <p align="center">
   <img src="classic.png" width="24%" align="top" alt="Classic 主題" />
@@ -203,6 +203,7 @@ uvx usage-cli
   <img src="firefly_forest.png" width="24%" align="top" alt="螢火森林主題" />
   <img src="sun_moon_lake.png" width="24%" align="top" alt="日月潭主題" />
   <img src="sky_lanterns.png" width="24%" align="top" alt="平溪天燈主題" />
+  <img src="shoji.png" width="24%" align="top" alt="和室紙門主題" />
 </p>
 
 </details>
@@ -230,7 +231,7 @@ uvx usage-cli
 
 ## Windows 支援
 
-Windows 可完整使用核心功能：系統匣 UI（與 macOS 相同的 25 款主題）、Claude Code 狀態列 hook 與 Codex 記錄解析都原生支援。系統匣 UI 需要 Microsoft Edge WebView2 Runtime；Windows 10 與 11 通常已內建。
+Windows 可完整使用核心功能：系統匣 UI（與 macOS 相同的 26 款主題）、Claude Code 狀態列 hook 與 Codex 記錄解析都原生支援。系統匣 UI 需要 Microsoft Edge WebView2 Runtime；Windows 10 與 11 通常已內建。
 
 <details>
 <summary>系統匣圖示、工作列標籤與其他差異</summary>

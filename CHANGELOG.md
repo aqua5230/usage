@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **New Shoji panel.** The whole panel is a paper door, and the lacquered part of each wooden crosspiece is the quota you have used. The sky behind it follows your computer's clock, from morning sun to moonlit night. While an AI is working, a lamp lights up behind its pane and a crane flies past. Near the limit, the pane turns red. Move the pointer over the paper to carry a light behind it.
+
 ### Changed
 - **The Vintage Newspaper panel looks more like print.** The paper has a fine grain, bars are drawn with hatched lines, and each heading sits under a thick-and-thin rule. The share button is square. The layout is unchanged.
 - **Snow Village shows your weekly quota in lit windows.** Each quota card now has its own row of 3D cottages, in addition to the scene at the bottom. Each of the four windows is a quarter of the weekly quota you have left, and while that AI is working, the chimney smokes and Snow White and the seven dwarfs walk past the cottages, with the wicked old apple seller sneaking along behind them. The snow is redrawn in 3D too.

@@ -788,7 +788,7 @@ def test_switch_panel_menu_contains_update_items(
     assert blog_item.action == "openBlog:"
 
     (picker_item,) = [item for item in main_menu.items if item.title.startswith("Switch Panel")]
-    assert picker_item.title == "Switch Panel…  4 new"
+    assert picker_item.title == "Switch Panel…  5 new"
     assert picker_item.action == "openPanelPicker:"
     assert picker_item.submenu is None
 
