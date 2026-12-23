@@ -1072,7 +1072,7 @@
         if (now - last >= FRAME_MS || stale) {
           const dt = Math.min(0.045, Math.max(0.004, (now - last) / 1000)); last = now;
           if (stale) measure();
-          for (const c of cards) { c.heat += ((c.busy ? 1 : 0) - c.heat) * Math.min(1, dt * 2.2); c.low += ((c.critical ? 1 : 0) - c.low) * Math.min(1, dt * 0.9); }
+          for (const c of cards) { c.heat = ease(c.heat, c.busy ? 1 : 0, Math.min(1, dt * 2.2)); c.low = ease(c.low, c.critical ? 1 : 0, Math.min(1, dt * 0.9)); }
           if (!reduced.matches) { time = (time + dt) % 36000; scene.step(dt, cards.filter((c) => c.id !== "projects" && c.id !== "footer")); }
           pack(); scene.paint();
         }
@@ -1110,7 +1110,7 @@
 
       // The panel is a paper door with one sky behind it, set by the clock. Cards are its panes, the quota bars its
       // lacquered crosspieces, the footer its kick board. A working maker has a lamp lit behind its pane, and a crane passing.
-      let P, T = {}, ink, pen, hand = [0, 0, 0], reach = 0, age = 0, upright = 0, sky, pool = null, poolAge = 0, inked = true; const bars = new Float32Array(64), meta = new Float32Array(64);
+      let P, LEAF, GRAIN, MIX, T = {}, ink, pen, still = "", kept = "", grainOf = "", hand = [0, 0, 0], reach = 0, age = 0, upright = 0, sky, pool = null, poolAge = 0, inked = true; const bars = new Float32Array(64), meta = new Float32Array(64);
       // hour, paper near the light, paper far from it, the disc itself
       const DAY = [[0, [.31, .42, .58], [.105, .155, .27], [1, .965, .86]], [5.2, [.34, .43, .59], [.13, .18, .30], [1, .95, .84]], [5.8, [.44, .47, .62], [.20, .24, .37], [1, .90, .78]], [6.3, [.98, .87, .82], [.70, .73, .82], [1, .74, .52]], [8.5, [1, .975, .92], [.83, .875, .90], [1, .95, .80]], [12.5, [1, .99, .955], [.885, .895, .88], [1, .985, .92]], [16, [1, .945, .82], [.90, .835, .74], [1, .89, .62]], [17.8, [1, .80, .58], [.78, .62, .62], [1, .47, .22]], [18.5, [.93, .66, .53], [.60, .49, .58], [1, .45, .22]], [19.3, [.42, .43, .60], [.16, .19, .34], [1, .92, .76]], [20.2, [.31, .42, .58], [.105, .155, .27], [1, .965, .86]], [24, [.31, .42, .58], [.105, .155, .27], [1, .965, .86]]];
       function skyAt(h) {
@@ -1134,15 +1134,7 @@
         if (far && age < 1) moon.on = 1; // already up when the panel opens
         moon.x = x; moon.y = y; return (moon.on = Math.min(1, moon.on + dt * 1.1));
       }
-      const DOOR = `
-        uniform vec4 uBars[16], uMeta[16], uDisc; uniform float uCount, uTop[8], uUpright; uniform vec2 uPool; uniform vec3 uHand, uNear, uFar, uOrb; uniform sampler2D uInk;
-        vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
-        vec3 lacquer(float k) { return lin(k < 0.5 ? vec3(0.74, 0.19, 0.09) : k < 1.5 ? vec3(0.08, 0.38, 0.30) : k < 2.5 ? vec3(0.10, 0.23, 0.52) : k < 3.5 ? vec3(0.14) : vec3(0.40, 0.23, 0.58)); }
-        // Quarter-sawn cypress: straight, fine, almost parallel grain. g.x runs along the stick.
-        vec3 cypress(vec2 g, float seed) {
-          float v = g.y + 1.6 * noise(vec2(g.x * 0.006, seed)) + seed * 13.0, year = noise(vec2(v * 0.62, g.x * 0.002)), line = noise(vec2(v * 1.9, g.x * 0.004 + seed)), pore = noise(vec2(g.x * 0.09, v * 3.4));
-          return lin(vec3(0.640, 0.495, 0.355)) * (0.66 + 0.38 * year + 0.24 * line + 0.10 * pore);
-        }
+      const SPRAY = `
         // Soft shadow of a bamboo spray: leaves fan out from nodes along a swaying stem.
         float spray(vec2 p, vec2 root, float dir, float size, float seed) {
           float shade = 0.0, sway = 0.05 * sin(uTime * 0.55 + seed) + 0.025 * sin(uTime * 1.27 + seed * 2.3);
@@ -1161,34 +1153,53 @@
           return shade;
         }
       `;
+      const DOOR = `
+        uniform vec4 uBars[16], uMeta[16], uDisc; uniform float uCount, uTop[8], uUpright; uniform vec2 uPool; uniform vec3 uHand, uNear, uFar, uOrb; uniform sampler2D uInk, uLeaves, uGrain; uniform float uLeaf, uFlick, uKeep;
+        float flicker(float y) { return 0.96 + 0.05 * noise(vec2(uTime * 3.1, y)) + 0.03 * sin(uTime * 7.3 + y); }
+        float shade(vec2 p, float s) { float a = 0.0; for (int i = 0; i < 9; i++) { float t = float(i) * 2.4, r = sqrt(float(i) / 9.0) * s; a += texture(uInk, (p + r * vec2(cos(t), sin(t))) / uSize).a; } return a / 9.0; }
+        vec4 develop(vec3 col) { col = col / (1.0 + max(col - 0.80, 0.0) * 0.55); return vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)) + dither(), 1.0); }
+        vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+        vec3 lacquer(float k) { return lin(k < 0.5 ? vec3(0.74, 0.19, 0.09) : k < 1.5 ? vec3(0.08, 0.38, 0.30) : k < 2.5 ? vec3(0.10, 0.23, 0.52) : k < 3.5 ? vec3(0.14) : vec3(0.40, 0.23, 0.58)); }
+        // Quarter-sawn cypress: straight, fine, almost parallel grain. g.x runs along the stick.
+        vec3 cypress(vec2 g, float seed) {
+          float v = g.y + 1.6 * noise(vec2(g.x * 0.006, seed)) + seed * 13.0, year = noise(vec2(v * 0.62, g.x * 0.002)), line = noise(vec2(v * 1.9, g.x * 0.004 + seed)), pore = noise(vec2(g.x * 0.09, v * 3.4));
+          return lin(vec3(0.640, 0.495, 0.355)) * (0.66 + 0.38 * year + 0.24 * line + 0.10 * pore);
+        }
+      `;
+      const LOW = 0.93, HIGH = 1.04, LIP = 14; // the lamp's range, and how far a lamp's flicker reaches onto the frame
+      function target(old, w, h, format) {
+        if (old) { gl.deleteTexture(old.tex); gl.deleteFramebuffer(old.fb); }
+        const tex = gl.createTexture(), fb = gl.createFramebuffer(); w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); return { tex, fb, w, h };
+      }
+      // Eases toward a goal and then stops there, so a settled door really is still.
+      const ease = (from, to, k) => (Math.abs(to - from) < 0.002 ? to : from + (to - from) * k);
       run({
         fine: 2,
         init() {
           T = {}; ink = ink || document.createElement("canvas"); pen = ink.getContext("2d", { willReadFrequently: true }); // kept in main memory: it is uploaded every frame a crane flies
           P = program(GLSL + DOOR + `
             in vec2 vUv;
-            float shade(vec2 p, float s) { float a = 0.0; for (int i = 0; i < 9; i++) { float t = float(i) * 2.4, r = sqrt(float(i) / 9.0) * s; a += texture(uInk, (p + r * vec2(cos(t), sin(t))) / uSize).a; } return a / 9.0; }
             // Light coming through the paper at p, before the sticks in front of it.
             vec3 paper(vec2 p, vec4 b, vec4 s, float detail) {
-              vec2 c = p - uDisc.xy; float r = length(c), wide = exp(-dot(p - uPool, p - uPool) / (uSize.x * uSize.x * 0.62)), pulp = detail > 0.5 ? fbm(p * 0.028) - 0.47 : 0.0;
+              vec2 c = p - uDisc.xy; float r = length(c), wide = exp(-dot(p - uPool, p - uPool) / (uSize.x * uSize.x * 0.62)), pulp = 0.0, grain = 1.0; if (detail > 0.5) { vec4 g = texelFetch(uGrain, ivec2(gl_FragCoord.xy), 0); pulp = g.r - 0.47; grain = 0.8 + 0.4 * g.g; }
               vec3 l = mix(lin(uFar), lin(uNear), clamp(wide * 1.15 + 0.10, 0.0, 1.0));
               l += lin(uOrb) * uDisc.z * (mix(0.30, 0.20, uDisc.w) * exp(-r * r / mix(5200.0, 9500.0, uDisc.w)) + 0.10 * exp(-max(r - 40.0, 0.0) / 9.0)); float maria = uDisc.w > 0.5 && r < 36.0 ? ramp(0.42, 0.68, fbm(c * 0.045 + vec2(3.7, 1.2))) : 0.0, R = mix(43.0, 33.0, uDisc.w);
               l = mix(l, lin(uOrb) * 1.12 * (1.0 - uDisc.w * (0.30 * maria + 0.16 * ramp(0.5, 1.0, r / R))), mix(0.86, 0.97, uDisc.w) * uDisc.z * ramp(R, R - mix(4.5, 2.2, uDisc.w), r + 1.2 * pulp));
-              if (detail > 0.5) { float leaves = max(spray(p, vec2(uSize.x + 58.0, uSize.y * 0.20), 2.62, 104.0, 1.3), spray(p, vec2(-64.0, uSize.y * 0.78), -0.52, 104.0, 4.1)); l *= mix(vec3(1.0), vec3(0.60, 0.63, 0.70), leaves * 0.62); }
-              vec2 q = (p - b.xy) / b.zw, k = (q - vec2(0.44, 0.74)) * vec2(b.z / b.w, 1.0); float flick = 0.96 + 0.05 * noise(vec2(uTime * 3.1, b.y)) + 0.03 * sin(uTime * 7.3 + b.y), lamp = exp(-dot(k, k) * 1.55);
+              if (detail > 0.5) { float leaves = uLeaf < 0.0 ? texture(uLeaves, gl_FragCoord.xy / vec2(textureSize(uGrain, 0))).r : uLeaf; l *= mix(vec3(1.0), vec3(0.60, 0.63, 0.70), leaves * 0.62); }
+              vec2 q = (p - b.xy) / b.zw, k = (q - vec2(0.44, 0.74)) * vec2(b.z / b.w, 1.0); float flick = uFlick < 0.0 ? flicker(b.y) : uFlick, lamp = exp(-dot(k, k) * 1.55);
               vec3 fire = mix(lin(vec3(0.900, 0.640, 0.375)), vec3(1.22, 0.96, 0.60), lamp) * flick; l = mix(l, fire, s.x * 0.96);
               vec3 ember = mix(lin(vec3(0.76, 0.42, 0.38)), lin(vec3(1.0, 0.66, 0.47)), exp(-dot(q - vec2(0.85, 0.5), q - vec2(0.85, 0.5)) * 3.0)); l = mix(l, ember, s.y * 0.92);
               l += vec3(0.42, 0.25, 0.09) * exp(-dot(p - uHand.xy, p - uHand.xy) / 2400.0) * uHand.z;
               if (detail > 0.5) {
-                if (s.x > 0.002) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(p, 1.1) * 0.86); // a crane only flies while its lamp burns
-                float fibre = 0.0;
-                for (int i = 0; i < 2; i++) { float a = 0.35 + float(i) * 1.35; vec2 f = mat2(cos(a), sin(a), -sin(a), cos(a)) * (p + b.y * 0.37); vec2 cell = vec2(47.0, 23.0), id = floor(f / cell), u = fract(f / cell); float h = hash(id + float(i) * 9.0); fibre += step(0.80, h) * ramp(0.050, 0.0, abs(u.y - 0.5 - 0.20 * sin(u.x * 3.0 + h * 40.0))) * ramp(0.0, 0.3, u.x) * ramp(1.0, 0.6, u.x); }
-                l *= 1.0 + 0.11 * pulp + 0.035 * (noise(p * 0.9) - 0.5) - 0.045 * fibre;
+                if (s.x > 0.002 && uKeep < 0.5) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(p, 1.1) * 0.86); // a crane only flies while its lamp burns
+                l *= grain;
               }
               return l;
             }
             void main() {
-              const float DEEP = 5.0; vec2 p = vUv * uSize; float d = 1e4; int ci = 0;
+              const float DEEP = 5.0; float sheet = 0.0; vec2 p = vUv * uSize; float d = 1e4; int ci = 0;
               for (int i = 0; i < 8; i++) if (uCards[i].z > 0.0) { float k = box(p, uCards[i], 1.5); if (k < d) { d = k; ci = i; } }
               vec4 b = uCards[ci], s = uState[ci]; vec2 q = p - b.xy, far = min(q, b.zw - q); bool board = s.w > 5.5; vec3 col, room = lin(uNear) * 0.60 + vec3(0.115, 0.110, 0.105);
               if (d > 0.0) {
@@ -1218,15 +1229,40 @@
                       float run = fract(uTime * 0.30 - (p.x - k.x) / 260.0); stick += vec3(1.0, 0.80, 0.50) * 0.55 * s.x * ramp(0.0, 0.16, run) * ramp(0.34, 0.16, run) * ramp(1.0, 0.1, abs(v)); }
                     if (k.w > 0.002 && abs(p.x - end) < 1.5) stick = lin(vec3(0.86, 0.68, 0.36)) * (1.10 - 0.65 * v);
                   }
-                  col = mix(col, stick, over);
+                  col = mix(col, stick, over); sheet = 1.0 - over;
                 }
               }
               if (d > -DEEP || board) {
                 vec3 spill = vec3(0.0); for (int i = 0; i < 8; i++) { if (uCards[i].z <= 0.0 || uState[i].w > 4.5) continue; float e = max(box(p, uCards[i], 1.5), 0.0); spill += mix(vec3(1.0, 0.62, 0.27) * uState[i].x, vec3(1.0, 0.30, 0.16), uState[i].y) * (0.50 * exp(-e / 8.0) + 0.24 * exp(-e / 60.0)) * max(uState[i].x, uState[i].y); }
                 col += cypress(p, 17.0) * spill * (1.0 - 0.75 * ramp(0.1, 0.8, uNear.g));
               }
-              col = col / (1.0 + max(col - 0.80, 0.0) * 0.55); o = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)) + dither(), 1.0);
+              o = uKeep > 0.5 ? vec4(sqrt(clamp(col * 0.5, 0.0, 1.0)), sheet) : develop(col);
             }`);
+          LEAF = program(GLSL + SPRAY + `
+            in vec2 vUv; void main() { vec2 p = vUv * uSize; o = vec4(max(spray(p, vec2(uSize.x + 58.0, uSize.y * 0.20), 2.62, 104.0, 1.3), spray(p, vec2(-64.0, uSize.y * 0.78), -0.52, 104.0, 4.1)), 0.0, 0.0, 1.0); }`);
+          GRAIN = program(GLSL + `
+            in vec2 vUv;
+            void main() {
+              vec2 p = vUv * uSize; float d = 1e4, pulp = fbm(p * 0.028) - 0.47; vec4 b = uCards[0];
+              for (int i = 0; i < 8; i++) if (uCards[i].z > 0.0) { float k = box(p, uCards[i], 1.5); if (k < d) { d = k; b = uCards[i]; } }
+              float fibre = 0.0;
+              for (int i = 0; i < 2; i++) { float a = 0.35 + float(i) * 1.35; vec2 f = mat2(cos(a), sin(a), -sin(a), cos(a)) * (p + b.y * 0.37); vec2 cell = vec2(47.0, 23.0), id = floor(f / cell), u = fract(f / cell); float h = hash(id + float(i) * 9.0); fibre += step(0.80, h) * ramp(0.050, 0.0, abs(u.y - 0.5 - 0.20 * sin(u.x * 3.0 + h * 40.0))) * ramp(0.0, 0.3, u.x) * ramp(1.0, 0.6, u.x); }
+              o = vec4(pulp + 0.47, (1.0 + 0.11 * pulp + 0.035 * (noise(p * 0.9) - 0.5) - 0.045 * fibre - 0.8) / 0.4, 0.0, 1.0);
+            }`);
+          // Up to the final tone curve the door is linear in the leaves' shadow and in the lamp's flicker, so three kept doors
+          // (bare, shaded, lamps high) mix into any moment. Their alpha marks bare paper, where a crane's shadow may fall.
+          MIX = program(GLSL + DOOR + `
+            in vec2 vUv; uniform sampler2D uBare, uShaded, uBright; uniform float uLit, uPane;
+            vec3 kept(sampler2D t) { vec3 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb; return c * c * 2.0; }
+            void main() {
+              vec3 bare = kept(uBare), col = mix(bare, kept(uShaded), texture(uLeaves, gl_FragCoord.xy / vec2(textureSize(uBare, 0))).r);
+              if (uLit > 0.5) {
+                col += (kept(uBright) - bare) * (flicker(uPane) - ${LOW}) / ${(HIGH - LOW).toFixed(2)};
+                float sheet = texelFetch(uBare, ivec2(gl_FragCoord.xy), 0).a; if (sheet > 0.0) col *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(vUv * uSize, 1.1) * 0.86 * sheet);
+              }
+              o = develop(col);
+            }`);
+          still = kept = grainOf = "";
           inked = true; T.ink = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T.ink); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         },
         // Reset times and expiry notes vary in length, so the upright and the moon go where the text leaves room.
@@ -1242,30 +1278,48 @@
           }
           upright = right - left > 14 ? (left > 0 ? Math.max(left + 7, Math.min(right - 7, W / 2)) : W / 2) : 0;
         },
-        resize() { ink.width = Math.round(W); ink.height = Math.round(H); inked = true; },
+        resize() {
+          ink.width = Math.round(W); ink.height = Math.round(H); inked = true; still = kept = grainOf = "";
+          T.leaves = target(T.leaves, W, H, gl.RGBA8); T.grain = target(T.grain, canvas.width, canvas.height, gl.RGBA8);
+          T.bare = target(T.bare, canvas.width, canvas.height, gl.RGB10_A2); T.shaded = target(T.shaded, canvas.width, canvas.height, gl.RGB10_A2); T.bright = target(T.bright, canvas.width, canvas.height, gl.RGB10_A2);
+        },
         step(dt, quota) {
           age += dt;
           quota.forEach((c, i) => {
             const m = c.mem.door || (c.mem.door = { shown: [], x: -0.35, beat: i * 2.1, rate: 3.1 + 0.35 * i, home: [0.40, 0.47, 0.43, 0.38, 0.46][i % 5] });
-            c.bars.forEach((b, j) => { m.shown[j] = m.shown[j] === undefined || age < 4 ? b.used : m.shown[j] + (b.used - m.shown[j]) * Math.min(1, dt * 2.6); });
+            c.bars.forEach((b, j) => { m.shown[j] = m.shown[j] === undefined || age < 4 ? b.used : ease(m.shown[j], b.used, Math.min(1, dt * 2.6)); });
             if (c.busy) { if (m.x > 1.25) m.x = -0.35; m.x += (m.home + 0.07 * Math.sin(time * 0.37 + i * 1.7) - m.x) * Math.min(1, dt * 1.1); } else if (m.x > -0.3 && m.x < 1.3) m.x += dt * 0.42;
             m.beat += dt * m.rate;
           });
-          reach += ((hand[2] > 0 ? 1 : 0) - reach) * Math.min(1, dt * 4); hand[2] -= dt;
+          reach = ease(reach, hand[2] > 0 ? 1 : 0, Math.min(1, dt * 4)); hand[2] -= dt;
         },
         pointer(x, y) { hand = [x, y, 1.6]; },
         paint() {
           let n = 0; bars.fill(0); meta.fill(-1); const top = new Float32Array(8).fill(1e5), now = new Date(), hour = now.getHours() + now.getMinutes() / 60; sky = skyAt(Math.max(0, Math.min(23.99, hour))); let birds = 0; if (inked) pen.clearRect(0, 0, W, H);
-          const ease = pool ? Math.min(1, Math.max(0, age - poolAge) * 1.4) : 1; pool = pool || [0, 0]; poolAge = age; for (const i of [0, 1]) pool[i] += (sky.at[i] - pool[i]) * ease; // the wash of light drifts after the moon instead of jumping
+          const drift = pool ? Math.min(1, Math.max(0, age - poolAge) * 1.4) : 1; pool = pool || [0, 0]; poolAge = age; for (const i of [0, 1]) pool[i] = Math.abs(sky.at[i] - pool[i]) < 0.05 ? sky.at[i] : pool[i] + (sky.at[i] - pool[i]) * drift; // the wash of light drifts after the moon instead of jumping
           for (const c of cards) c.el.classList.toggle("ink-light", sky.dark && c.id !== "footer" && c.heat < 0.45 && c.low < 0.45);
           cards.forEach((c, ci) => {
             if (c.id === "projects" || c.id === "footer") return; const m = c.mem.door;
             c.bars.forEach((b, i) => { if (n < 16) { bars.set([b.x, b.y + b.h / 2, b.w, m && m.shown[i] !== undefined ? m.shown[i] : b.used], n * 4); meta[n * 4] = ci; n += 1; } }); if (c.bars.length) top[ci] = c.bars[0].y;
             if (m && m.x > -0.3 && m.x < 1.25) { crane(c, m); birds += 1; }
           });
-          gl.useProgram(P.p); gl.uniform4fv(P.u.uBars, bars); gl.uniform4fv(P.u.uMeta, meta); gl.uniform1fv(P.u.uTop, top);
-          gl.bindTexture(gl.TEXTURE_2D, T.ink); if (birds || inked) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink); inked = birds > 0;
-          pass(P, null, { uInk: { tex: T.ink } }, { uCount: n, uUpright: upright, uHand: [hand[0], hand[1], reach], uNear: sky.near, uFar: sky.far, uOrb: sky.disc, uDisc: sky.at, uPool: pool });
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.ink); if (birds || inked) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink); inked = birds > 0;
+          if (grainOf !== (grainOf = box.join())) pass(GRAIN, T.grain);
+          pass(LEAF, T.leaves);
+          const look = { uCount: n, uUpright: upright, uHand: [hand[0], hand[1], reach], uNear: sky.near, uFar: sky.far, uOrb: sky.disc, uDisc: sky.at, uPool: pool };
+          const door = (out, leaf, flick) => { gl.useProgram(P.p); gl.uniform4fv(P.u.uBars, bars); gl.uniform4fv(P.u.uMeta, meta); gl.uniform1fv(P.u.uTop, top); pass(P, out, { uInk: { tex: T.ink }, uLeaves: T.leaves, uGrain: T.grain }, { ...look, uLeaf: leaf, uFlick: flick, uKeep: out ? 1 : 0 }); };
+          // A door at rest is drawn twice and kept; after that only the leaves and the lit panes cost anything.
+          const view = [box, state, bars, meta, top].map((a) => a.join()).join("|") + [n, upright, reach > 0 ? look.uHand : 0, sky.near, sky.far, sky.disc, sky.at, pool].join(), rest = view === still; still = view;
+          if (!rest) return door(null, -1, -1);
+          if (kept !== still) { door(T.bare, 0, LOW); door(T.shaded, 1, LOW); door(T.bright, 0, HIGH); kept = still; }
+          const only = (x, y, w, h) => { const l = Math.floor(x * dpr), t = Math.floor(y * dpr); gl.scissor(l, canvas.height - t - Math.ceil(h * dpr), Math.ceil(w * dpr), Math.ceil(h * dpr)); };
+          const mix = (lit, pane) => pass(MIX, null, { uInk: { tex: T.ink }, uBare: T.bare, uShaded: T.shaded, uBright: T.bright, uLeaves: T.leaves }, { uLit: lit, uPane: pane });
+          mix(0, 0); gl.enable(gl.SCISSOR_TEST);
+          for (const c of cards) if (c.heat > 0 && c.id !== "projects" && c.id !== "footer") {
+            only(c.x - LIP, c.y - LIP, c.w + LIP * 2, c.h + LIP * 2); mix(1, c.y);
+            for (const b of c.bars) { only(b.x - 2, b.y + b.h / 2 - 5, b.w + 4, 10); door(null, -1, -1); } // the gleam running along a bar
+          }
+          gl.disable(gl.SCISSOR_TEST);
         },
       });
       // A red-crowned crane in flight, flying right; only its shadow is ever seen.
