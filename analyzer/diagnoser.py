@@ -10,7 +10,6 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from statistics import median
 from typing import Any
 
 from adapters import claude
@@ -21,10 +20,6 @@ TOOLS = {"Read", "Edit", "Bash", "Grep", "Glob", "LS"}
 # Below this estimated waste a finding stays "info": cents must not outrank
 # dollar-sized findings when the session-start reminder picks what to mention.
 CRITICAL_WASTE_USD = 1.0
-# Long sessions are dominated by cache reads, which the API bills at a tenth
-# of the input rate — pricing them at $3/MTok would inflate anomaly findings
-# several-fold and cost the diagnosis its credibility.
-CACHE_READ_USD_PER_MTOK = 0.3
 POLLUTER_DIRS = (
     "node_modules",
     "dist",
@@ -90,8 +85,6 @@ class _SessionUsage:
     session_id: str
     project: str
     total_tokens: int
-    start_time: datetime
-    cache_read_tokens: int = 0
 
 
 def analyze(
@@ -126,13 +119,10 @@ def analyze_loaded_records(
 
     repeated = _find_repeated_reads(tool_calls)
     polluters, ignored_dirs = _find_polluter_dirs(tool_calls)
-    anomalies = _find_anomaly_sessions(sessions)
     noisy = _find_noisy_bash(tool_calls)
     repeated_bash = _find_repeated_bash(tool_calls)
     findings = [
-        finding
-        for finding in (repeated, polluters, anomalies, noisy, repeated_bash)
-        if finding is not None
+        finding for finding in (repeated, polluters, noisy, repeated_bash) if finding is not None
     ]
 
     total_waste = sum(finding.estimated_waste_usd for finding in findings)
@@ -294,14 +284,9 @@ def _aggregate_sessions(
                 session_id=entry.session_id,
                 project=entry.project,
                 total_tokens=entry.total_tokens,
-                start_time=entry.timestamp,
-                cache_read_tokens=entry.cache_read_tokens,
             )
             continue
         current.total_tokens += entry.total_tokens
-        current.cache_read_tokens += entry.cache_read_tokens
-        if entry.timestamp < current.start_time:
-            current.start_time = entry.timestamp
 
     return list(sessions.values())
 
@@ -488,63 +473,6 @@ def _polluter_dir(path: str) -> str | None:
     return None
 
 
-def _find_anomaly_sessions(sessions: list[_SessionUsage]) -> DiagnosisFinding | None:
-    by_project: dict[str, list[_SessionUsage]] = defaultdict(list)
-    for session in sessions:
-        by_project[session.project].append(session)
-
-    candidates: list[tuple[float, _SessionUsage, float]] = []
-    for project_sessions in by_project.values():
-        baseline = median(session.total_tokens for session in project_sessions)
-        if baseline <= 0:
-            continue
-        for session in project_sessions:
-            ratio = session.total_tokens / baseline
-            if session.total_tokens > 30_000 and ratio > 5:
-                candidates.append((ratio, session, baseline))
-
-    candidates.sort(key=lambda item: item[0], reverse=True)
-    items: list[dict[str, object]] = []
-    estimated_waste_usd = 0.0
-    estimated_waste_tokens = 0
-    for ratio, session, baseline in candidates[:3]:
-        # Only the excess over the project baseline is waste: the baseline-sized
-        # part of an anomalous session is the work the user came to do.
-        excess_tokens = int(session.total_tokens - baseline)
-        excess_share = excess_tokens / session.total_tokens
-        cost = round(_session_cost_usd(session) * excess_share, 4)
-        items.append(
-            {
-                "label": session.session_id[:8] or "unknown",
-                "cost": cost,
-                "tokens": session.total_tokens,
-                "estimated_waste_tokens": excess_tokens,
-                "baseline_tokens": int(baseline),
-                "ratio": round(ratio, 1),
-                "session_start_iso": (
-                    session.start_time.astimezone().isoformat()
-                    if session.start_time.tzinfo
-                    else session.start_time.isoformat()
-                ),
-                "project": session.project or "unknown",
-            }
-        )
-        estimated_waste_usd += cost
-        estimated_waste_tokens += excess_tokens
-    if not items:
-        return None
-
-    return DiagnosisFinding(
-        severity="warning",
-        kind="anomaly_session",
-        headline_plain="diag_kind_anomaly_session",
-        headline_detail="diag_kind_anomaly_session_d",
-        estimated_waste_usd=estimated_waste_usd,
-        estimated_waste_tokens=estimated_waste_tokens,
-        items=items,
-    )
-
-
 def _find_noisy_bash(tool_calls: list[ToolCall]) -> DiagnosisFinding | None:
     calls = [
         call for call in tool_calls if call.tool_name == "Bash" and call.result_size_chars > 20_000
@@ -621,10 +549,3 @@ def _find_repeated_bash(tool_calls: list[ToolCall]) -> DiagnosisFinding | None:
 
 def _tokens_to_usd(tokens: int) -> float:
     return tokens / 1_000_000 * 3
-
-
-def _session_cost_usd(session: _SessionUsage) -> float:
-    other_tokens = session.total_tokens - session.cache_read_tokens
-    return _tokens_to_usd(other_tokens) + (
-        session.cache_read_tokens / 1_000_000 * CACHE_READ_USD_PER_MTOK
-    )

@@ -25,6 +25,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed
+- **The health check no longer calls long conversations waste.** It compared conversation lengths, so normal work was flagged and the same line kept coming back. Each kind of problem is now mentioned at most once every 7 days.
 - **The daily average is no longer too low.** Days before the first usage record were counted as days with no usage.
 - **The usage charts are easier to read over long periods.** They start on the first day with data, thin bars no longer look like floating pills, and numbers do not cover the next bar.
 - **The Felt panel's project card no longer flashes.** The project card and footer used to flash each time an AI started or stopped working and the quota bars began or stopped breathing.

@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import json
 import os
 import tempfile
@@ -73,7 +72,6 @@ def refresh_snapshot(now: datetime | None = None) -> bool:
         total_corpus_tokens=total_corpus_tokens,
     )
     payload["generated_at"] = _format_timestamp(current_time)
-    payload["findings_fingerprint"] = _findings_fingerprint(payload.get("findings"))
     _atomic_write_json(SNAPSHOT_PATH, payload)
     return True
 
@@ -85,30 +83,6 @@ def _needs_refresh(snapshot: dict[str, Any] | None, *, now: datetime) -> bool:
     if generated_at is None:
         return True
     return now - generated_at >= _STALE_AFTER
-
-
-def _findings_fingerprint(findings: object) -> str:
-    if not isinstance(findings, list):
-        return ""
-
-    parts: list[str] = []
-    for finding in findings:
-        if not isinstance(finding, dict):
-            continue
-        kind = finding.get("kind")
-        items = finding.get("items")
-        if not isinstance(kind, str):
-            continue
-        item_hash = ""
-        if isinstance(items, list) and items:
-            first_item = items[0]
-            encoded = json.dumps(
-                first_item, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            )
-            item_hash = hashlib.sha256(encoded.encode("utf-8")).hexdigest()[:12]
-        parts.append(f"{kind}:{item_hash}")
-    parts.sort()
-    return "|".join(parts)
 
 
 def _read_snapshot() -> dict[str, Any] | None:

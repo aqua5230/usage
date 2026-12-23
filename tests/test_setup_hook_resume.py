@@ -186,8 +186,8 @@ def test_self_heal_upgrade_to_117_rewrites_existing_sidecar(
 
     session_hooks._self_heal_resume()
 
-    assert session_hooks.RESUME_HOOK_VERSION == usage_session_resume.__version__ == "1.20"
-    assert session_hooks._installed_resume_version() == "1.20"
+    assert session_hooks.RESUME_HOOK_VERSION == usage_session_resume.__version__ == "1.21"
+    assert session_hooks._installed_resume_version() == "1.21"
     bundle = json.loads(paths.sidecar.read_text(encoding="utf-8"))
     assert bundle["en"]["lead"] != "old version"
     assert bundle["en"]["summary"] == "Summary at the end of the last session: {text}"

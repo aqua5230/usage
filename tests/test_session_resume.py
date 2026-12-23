@@ -255,7 +255,6 @@ def _sidecar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
                     "diagnosis_causes": {
                         "repeated_reads": "re-reading the same files",
                         "polluter_dirs": "scanning generated folders",
-                        "anomaly_session": "one oversized session",
                         "noisy_bash": "oversized Bash output",
                         "repeated_bash": "re-running the same Bash command",
                     },
@@ -274,7 +273,6 @@ def _sidecar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
                     "diagnosis_causes": {
                         "repeated_reads": "重複讀同一批檔案",
                         "polluter_dirs": "掃進了產物/依賴資料夾",
-                        "anomaly_session": "單一工作階段異常膨脹",
                         "noisy_bash": "Bash 輸出過大",
                         "repeated_bash": "重複跑同一個 Bash 指令",
                     },
@@ -300,7 +298,6 @@ def _write_diagnosis_snapshot(
     generated_at: datetime,
     has_data: bool = True,
     waste_pct: float = 12.5,
-    fingerprint: str = "fp-1",
     severity: str = "info",
     kind: str = "polluter_dirs",
     estimated_waste_tokens: int = 100,
@@ -313,7 +310,6 @@ def _write_diagnosis_snapshot(
                 "has_data": has_data,
                 "waste_pct": waste_pct,
                 "fixable_waste_tokens": fixable_waste_tokens,
-                "findings_fingerprint": fingerprint,
                 "findings": [
                     {
                         "severity": severity,
@@ -328,14 +324,9 @@ def _write_diagnosis_snapshot(
     )
 
 
-def _write_diagnosis_state(path: Path, *, fingerprint: str, reminded_at: datetime) -> None:
+def _write_diagnosis_state(path: Path, **reminded_at: datetime) -> None:
     path.write_text(
-        json.dumps(
-            {
-                "last_fingerprint": fingerprint,
-                "last_reminded_at": reminded_at.astimezone().isoformat().replace("+00:00", "Z"),
-            }
-        ),
+        json.dumps({"reminded_at": {kind: when.isoformat() for kind, when in reminded_at.items()}}),
         encoding="utf-8",
     )
 
@@ -1462,8 +1453,8 @@ def test_build_prompt_skips_diagnosis_reminder_during_cooldown(
     _sidecar(tmp_path, monkeypatch)
     snapshot, state = _diagnosis_paths(tmp_path, monkeypatch)
     now = datetime.now().astimezone()
-    _write_diagnosis_snapshot(snapshot, generated_at=now, fingerprint="fp-same")
-    _write_diagnosis_state(state, fingerprint="fp-same", reminded_at=now - timedelta(days=1))
+    _write_diagnosis_snapshot(snapshot, generated_at=now)
+    _write_diagnosis_state(state, polluter_dirs=now - timedelta(days=6))
     project = _project_dir(tmp_path)
     _write_session(
         project / "prev.jsonl",
@@ -1480,7 +1471,7 @@ def test_build_prompt_skips_diagnosis_reminder_during_cooldown(
     assert "Health check:" not in prompt
 
 
-def test_build_prompt_injects_diagnosis_reminder_when_fingerprint_changes(
+def test_build_prompt_injects_diagnosis_reminder_for_another_kind(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("USAGE_LANG", "en")
@@ -1491,10 +1482,9 @@ def test_build_prompt_injects_diagnosis_reminder_when_fingerprint_changes(
         snapshot,
         generated_at=now,
         waste_pct=2.0,
-        fingerprint="fp-new",
         severity="critical",
     )
-    _write_diagnosis_state(state, fingerprint="fp-old", reminded_at=now - timedelta(days=1))
+    _write_diagnosis_state(state, noisy_bash=now - timedelta(days=1))
     project = _project_dir(tmp_path)
     _write_session(
         project / "prev.jsonl",
@@ -1512,6 +1502,53 @@ def test_build_prompt_injects_diagnosis_reminder_when_fingerprint_changes(
     assert "修" in prompt
 
 
+def _diagnosis_line(kind: str, snapshot: Path) -> str:
+    _write_diagnosis_snapshot(snapshot, generated_at=datetime.now().astimezone(), kind=kind)
+    return mod._build_diagnosis_instruction(
+        diagnosis_reminder="{cause}",
+        diagnosis_reminder_explain="{cause}",
+        diagnosis_default_cause="default",
+        diagnosis_causes={},
+    )
+
+
+def test_diagnosis_reminds_once_per_kind_within_the_cooldown(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    snapshot, state = _diagnosis_paths(tmp_path, monkeypatch)
+
+    assert _diagnosis_line("repeated_reads", snapshot)
+    assert _diagnosis_line("noisy_bash", snapshot)
+    # Coming back to the first kind must not count as news.
+    assert _diagnosis_line("repeated_reads", snapshot) == ""
+
+    now = datetime.now().astimezone()
+    _write_diagnosis_state(state, repeated_reads=now - timedelta(days=8), noisy_bash=now)
+    assert _diagnosis_line("repeated_reads", snapshot)
+
+
+@pytest.mark.parametrize(
+    "state_text",
+    ['{"last_fingerprint": "fp", "last_reminded_at": "2026-12-22T07:05:47Z"}', "[]", "{broken"],
+)
+def test_diagnosis_reminds_when_the_state_file_is_old_or_broken(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, state_text: str
+) -> None:
+    snapshot, state = _diagnosis_paths(tmp_path, monkeypatch)
+    state.write_text(state_text, encoding="utf-8")
+
+    assert _diagnosis_line("noisy_bash", snapshot)
+
+
+def test_diagnosis_ignores_retired_long_session_finding(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    snapshot, state = _diagnosis_paths(tmp_path, monkeypatch)
+
+    assert _diagnosis_line("anomaly_session", snapshot) == ""
+    assert not state.exists()
+
+
 def test_build_prompt_keeps_report_when_diagnosis_state_write_fails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -1523,7 +1560,6 @@ def test_build_prompt_keeps_report_when_diagnosis_state_write_fails(
         snapshot,
         generated_at=now,
         waste_pct=2.0,
-        fingerprint="fp-new",
         severity="critical",
     )
 
@@ -1560,11 +1596,10 @@ def test_build_prompt_uses_explain_reminder_when_nothing_fixable(
         snapshot,
         generated_at=now,
         waste_pct=2.0,
-        fingerprint="fp-new",
         severity="critical",
         fixable_waste_tokens=0,
     )
-    _write_diagnosis_state(state, fingerprint="fp-old", reminded_at=now - timedelta(days=1))
+    _write_diagnosis_state(state, noisy_bash=now - timedelta(days=1))
     project = _project_dir(tmp_path)
     _write_session(
         project / "prev.jsonl",
@@ -1585,7 +1620,7 @@ def test_build_prompt_uses_explain_reminder_when_nothing_fixable(
     # backslashes of a Windows snapshot path.
     assert json.dumps(str(snapshot), ensure_ascii=False)[1:-1] in prompt
     state_data = json.loads(state.read_text(encoding="utf-8"))
-    assert state_data["last_fingerprint"] == "fp-new"
+    assert set(state_data["reminded_at"]) == {"noisy_bash", "polluter_dirs"}
 
 
 def test_build_prompt_skips_diagnosis_reminder_when_snapshot_is_stale(
