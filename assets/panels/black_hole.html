@@ -100,6 +100,7 @@
       position: absolute;
       inset: 0;
       z-index: 0;
+      border-radius: inherit;
       pointer-events: none;
       background:
         radial-gradient(circle at top right, rgba(255, 160, 32, 0.12), transparent 34%),
@@ -126,6 +127,11 @@
       overflow: visible;
     }
 
+    .card[data-card="projects"] {
+      overflow: visible;
+      z-index: 1;
+    }
+
     .card[data-card="claude"] .header,
     .card[data-card="codex"] .header,
     .card[data-card="agy"] .header {
@@ -134,7 +140,7 @@
 
     .header {
       position: relative;
-      z-index: 2;
+      z-index: 3;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -277,6 +283,11 @@
     }
 
     .card[data-card="projects"] .range-chip:nth-of-type(2) {
+      justify-self: end;
+    }
+
+    .card[data-card="projects"] [data-history-error] {
+      grid-column: 1 / 3;
       justify-self: end;
     }
 
@@ -522,7 +533,7 @@
 
     [data-project-list] {
       position: relative;
-      z-index: 1;
+      z-index: 2;
     }
 
     .proj-row {
@@ -815,9 +826,11 @@
     /* The mothership's near pass is drawn here, above the frosted glass and below the text. */
     .ship-deck {
       position: absolute;
-      left: 0;
-      top: 0;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       z-index: 0;
+      border-radius: inherit;
       pointer-events: none;
     }
     html.compact-cards .ship-deck { display: none; }
@@ -1035,22 +1048,48 @@
     let lastMainTime = -Infinity;
     let lastDeckDrawnAt = -Infinity;
     let battleLayoutDirty = true;
+    let pendingIdleRedraw = false;
+    let currentZoom = 1;
+    let lastInnerW = 0;
+    let lastInnerH = 0;
+    let lastRawDpr = 0;
+
+    function getCurrentZoom() {
+      const z = parseFloat(getComputedStyle(document.documentElement).zoom);
+      return Number.isFinite(z) && z > 0 ? z : 1;
+    }
 
     function resizeCanvas() {
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.floor(width * pixelRatio);
-      canvas.height = Math.floor(height * pixelRatio);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      currentZoom = getCurrentZoom();
+      lastRawDpr = Math.min(window.devicePixelRatio || 1, 2);
+      lastInnerW = window.innerWidth;
+      lastInnerH = window.innerHeight;
+      pixelRatio = lastRawDpr * currentZoom;
+      width = lastInnerW / currentZoom;
+      height = lastInnerH / currentZoom;
+      canvas.width = Math.max(1, Math.round(width * pixelRatio));
+      canvas.height = Math.max(1, Math.round(height * pixelRatio));
+      canvas.style.width = "";
+      canvas.style.height = "";
       ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       createStars();
       if (particles.length === 0) createParticles();
       lastMainTime = -Infinity;
       lastDeckDrawnAt = -Infinity;
-      deckCheckedAt = -Infinity;
       battleLayoutDirty = true;
+      pendingIdleRedraw = true;
+    }
+
+    function syncViewportMetrics(force) {
+      const z = getCurrentZoom();
+      const rawDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const iw = window.innerWidth;
+      const ih = window.innerHeight;
+      if (force || z !== currentZoom || iw !== lastInnerW || ih !== lastInnerH || rawDpr !== lastRawDpr) {
+        resizeCanvas();
+        return true;
+      }
+      return false;
     }
 
     function drawStars(time) {
@@ -1277,37 +1316,60 @@
     }
 
     // Cards blur whatever sits behind them, so the near half of the orbit is repeated
-    // sharply inside the card that covers the hole; the far half stays soft and distant.
-    const deck = document.createElement("canvas");
-    deck.className = "ship-deck";
-    deck.setAttribute("aria-hidden", "true");
-    const deckCtx = deck.getContext("2d");
-    let deckRect = null;
-    let deckCheckedAt = -Infinity;
+    // sharply inside every card/window that intersects the mothership; gaps stay on main canvas.
+    function isCardVisible(el) {
+      if (!el) return false;
+      const box = el.getBoundingClientRect();
+      return box.width > 0 && box.height > 0 && el.clientWidth > 0 && el.clientHeight > 0;
+    }
 
-    function placeDeck(cy, time) {
-      if (time - deckCheckedAt < 500) return;
-      deckCheckedAt = time;
-      const card = [...document.querySelectorAll(".card")].find((el) => {
-        const box = el.getBoundingClientRect();
-        return box.height > 0 && box.top <= cy && box.bottom >= cy;
-      });
-      if (!card) {
-        deck.remove();
-        deckRect = null;
-        return;
+    function hasVisibleBusyCard() {
+      const busyCards = document.querySelectorAll('.card[data-activity="busy"]');
+      for (let i = 0; i < busyCards.length; i += 1) {
+        if (isCardVisible(busyCards[i])) return true;
       }
-      if (deck.parentElement !== card) card.prepend(deck);
-      const box = card.getBoundingClientRect();
-      const w = Math.round(card.clientWidth * pixelRatio);
-      const h = Math.round(card.clientHeight * pixelRatio);
-      if (deck.width !== w || deck.height !== h) {
-        deck.width = w;
-        deck.height = h;
-        deck.style.width = `${card.clientWidth}px`;
-        deck.style.height = `${card.clientHeight}px`;
+      return false;
+    }
+
+    function getMothershipBounds(ship, includeSalvo) {
+      const cosB = Math.abs(Math.cos(ship.bankAngle));
+      const sinB = Math.abs(Math.sin(ship.bankAngle));
+      const halfBodyX = 0.5 * ship.width + 44;
+      const halfBodyY = 0.5 * ship.height * ship.scaleY + 14;
+      const hw = halfBodyX * cosB + halfBodyY * sinB;
+      const hh = halfBodyX * sinB + halfBodyY * cosB;
+      let minX = ship.x - hw;
+      let maxX = ship.x + hw;
+      let minY = ship.y - hh;
+      let maxY = ship.y + hh;
+      if (includeSalvo) {
+        const cB = Math.cos(ship.bankAngle);
+        const sB = Math.sin(ship.bankAngle);
+        const ox = ship.x + (0.19 * ship.width) * cB - (-0.15 * ship.height) * sB;
+        const oy = ship.y + (0.19 * ship.width) * sB + (-0.15 * ship.height) * cB;
+        const ang = -0.90;
+        const fx = ox + Math.cos(ang) * 88;
+        const fy = oy + Math.sin(ang) * 88;
+        minX = Math.min(minX, ox - 12, fx - 14);
+        maxX = Math.max(maxX, ox + 12, fx + 14);
+        minY = Math.min(minY, oy - 12, fy - 14);
+        maxY = Math.max(maxY, oy + 12, fy + 14);
       }
-      deckRect = { left: box.left + card.clientLeft, top: box.top + card.clientTop };
+      return { minX, minY, maxX, maxY };
+    }
+
+    function clearAllDeckCanvases() {
+      for (let i = 0; i < battleWindows.length; i += 1) {
+        const win = battleWindows[i];
+        if (win.deckCanvas) {
+          if (win.deckHadContent) {
+            win.deckCtx.setTransform(1, 0, 0, 1, 0, 0);
+            win.deckCtx.clearRect(0, 0, win.deckPw, win.deckPh);
+            win.deckHadContent = false;
+          }
+          if (win.deckCanvas.parentElement) win.deckCanvas.remove();
+        }
+      }
     }
 
     function drawMothershipSalvo(target, ship, time) {
@@ -1399,16 +1461,58 @@
     function drawDeck(ship, cy, time) {
       if (lastDeckDrawnAt === time) return;
       lastDeckDrawnAt = time;
-      placeDeck(cy, time);
-      deckCtx.setTransform(1, 0, 0, 1, 0, 0);
-      deckCtx.clearRect(0, 0, deck.width, deck.height);
-      if (!deckRect || ship.presence === 0) return;
-      deckCtx.setTransform(pixelRatio, 0, 0, pixelRatio, -deckRect.left * pixelRatio, -deckRect.top * pixelRatio);
-      drawMothership(deckCtx, { ...ship, alpha: ship.presence }, time);
+      if (battleWindows.length === 0) refreshBattleWindows(time, true);
       const isReduced = Boolean(reduceMotionQuery && reduceMotionQuery.matches);
       const isCompact = document.documentElement.classList.contains("compact-cards");
-      if (!isReduced && !isCompact && ship.presence > 0.6 && document.querySelector('.card[data-activity="busy"]')) {
-        drawMothershipSalvo(deckCtx, ship, time);
+      if (isCompact || ship.presence === 0) {
+        clearAllDeckCanvases();
+        return;
+      }
+      const includeSalvo = !isReduced && ship.presence > 0.6 && hasVisibleBusyCard();
+      const shipBox = getMothershipBounds(ship, includeSalvo);
+      const pr = pixelRatio;
+
+      for (let i = 0; i < battleWindows.length; i += 1) {
+        const win = battleWindows[i];
+        if (!win.visible || !boxOverlapsWindow(shipBox, win)) {
+          if (win.deckCanvas) {
+            if (win.deckHadContent) {
+              win.deckCtx.setTransform(1, 0, 0, 1, 0, 0);
+              win.deckCtx.clearRect(0, 0, win.deckPw, win.deckPh);
+              win.deckHadContent = false;
+            }
+            if (win.deckCanvas.parentElement) win.deckCanvas.remove();
+          }
+          continue;
+        }
+        if (!win.deckCanvas) {
+          const c = document.createElement("canvas");
+          c.className = "ship-deck";
+          c.setAttribute("aria-hidden", "true");
+          win.deckCanvas = c;
+          win.deckCtx = c.getContext("2d");
+        }
+        if (win.deckCanvas.parentElement !== win.el) {
+          win.el.prepend(win.deckCanvas);
+        }
+        const pw = Math.max(1, Math.round(win.w * pr));
+        const ph = Math.max(1, Math.round(win.h * pr));
+        if (win.deckPw !== pw || win.deckPh !== ph || win.deckPr !== pr) {
+          win.deckCanvas.width = pw;
+          win.deckCanvas.height = ph;
+          win.deckPw = pw;
+          win.deckPh = ph;
+          win.deckPr = pr;
+        }
+        const dctx = win.deckCtx;
+        dctx.setTransform(1, 0, 0, 1, 0, 0);
+        dctx.clearRect(0, 0, pw, ph);
+        dctx.setTransform(pr, 0, 0, pr, -win.left * pr, -win.top * pr);
+        drawMothership(dctx, { ...ship, alpha: ship.presence }, time);
+        if (includeSalvo) {
+          drawMothershipSalvo(dctx, ship, time);
+        }
+        win.deckHadContent = true;
       }
     }
 
@@ -1959,15 +2063,33 @@
       global.createBlackHole = createBlackHole;
     })(typeof window !== "undefined" ? window : globalThis);
 
-    const hole = createBlackHole();
+    let hole = createBlackHole();
     const holeScale = 1.22;
     let holeUsable = Boolean(hole);
-    if (hole) {
+    function bindHoleLifecycle(target) {
+      if (!target) return;
       // Without a live WebGL context the flat 2D hole below takes over.
-      hole.back.addEventListener("webglcontextlost", () => { holeUsable = false; });
+      target.back.addEventListener("webglcontextlost", (event) => {
+        event.preventDefault();
+        holeUsable = false;
+        lastMainTime = -Infinity;
+      });
+      target.back.addEventListener("webglcontextrestored", () => {
+        const rebuilt = createBlackHole();
+        if (rebuilt) {
+          hole = rebuilt;
+          holeUsable = true;
+          bindHoleLifecycle(rebuilt);
+        } else {
+          holeUsable = false;
+        }
+        lastMainTime = -Infinity;
+      }, { once: true });
     }
+    bindHoleLifecycle(hole);
 
     function drawLensedHole(cx, cy, ship, time) {
+      if (!holeUsable || !hole) return;
       hole.render(time, pixelRatio * holeScale);
       const w = hole.width * holeScale;
       const h = hole.height * holeScale;
@@ -2215,12 +2337,19 @@
       out.vy = dh00 * p0y + dh10 * v0y + dh01 * p1y + dh11 * v1y;
     }
 
-    function scoreHermite(p0x, p0y, v0x, v0y, p1x, p1y, v1x, v1y, dur) {
+    function getPanelSizeScale(W, H) {
+      return Math.max(0.55, Math.min(1, W / 300, H / 420));
+    }
+
+    function scoreHermite(p0x, p0y, v0x, v0y, p1x, p1y, v1x, v1y, dur, sizeScale = 1) {
       const tmp = { x: 0, y: 0, vx: 0, vy: 0 };
       const tmpA = { x: 0, y: 0, vx: 0, vy: 0 };
       const tmpB = { x: 0, y: 0, vx: 0, vy: 0 };
       const steps = 24;
       const dt = 0.02;
+      const minSp = 126 * sizeScale;
+      const maxSp = 212;
+      const minR = 68 * sizeScale;
       let err = 0;
       for (let j = 1; j < steps; j += 1) {
         const u = j / steps;
@@ -2232,16 +2361,17 @@
         const sp = Math.hypot(tmp.vx, tmp.vy);
         const cr = Math.abs(tmp.vx * ay - tmp.vy * ax);
         const r = cr > 1e-5 ? (sp * sp * sp) / cr : 1e6;
-        if (sp < 126) err += 1200 + (126 - sp) * 28;
-        if (sp > 212) err += 1200 + (sp - 212) * 28;
-        if (r < 68) err += 1200 + (68 - r) * 45;
-        err += Math.abs(sp - 172) * 0.08;
+        if (sp < minSp) err += 1200 + (minSp - sp) * 28;
+        if (sp > maxSp) err += 1200 + (sp - maxSp) * 28;
+        if (r < minR) err += 1200 + (minR - r) * 45;
+        err += Math.abs(sp - 172 * sizeScale) * 0.08;
       }
       return err;
     }
 
     function pickCandidateCurve(seed, groupCfg, W, H, singleBusy) {
       const rng = createRng(seed);
+      const sizeScale = getPanelSizeScale(W, H);
       let best = null;
       let bestScore = -1e9;
       const baseCenter = singleBusy ? 0.46 : groupCfg.yCenter;
@@ -2272,8 +2402,8 @@
           p2,
           q1,
           q2,
-          vMean: 166 + rng() * 10,
-          vAmp: 16 + rng() * 6,
+          vMean: (166 + rng() * 10) * sizeScale,
+          vAmp: (16 + rng() * 6) * sizeScale,
           vW: 0.55 + rng() * 0.25,
           vPhi: rng() * Math.PI * 2,
           sTab: null,
@@ -2295,11 +2425,11 @@
           if (r < minR) minR = r;
         }
         const score = Math.min(minV * 0.62, minR);
-        if (minV > 118 && minR > 82) {
+        if (minV > 118 * sizeScale && minR > 82 * sizeScale) {
           best = c;
           break;
         }
-        if (score > bestScore) {
+        if (!best || score > bestScore) {
           bestScore = score;
           best = c;
         }
@@ -2309,17 +2439,18 @@
     }
 
     function getCardIconCenter(cardEl) {
+      const z = currentZoom;
       const icon = cardEl ? cardEl.querySelector(".header img, .header .agy-icon") : null;
       if (icon) {
         const box = icon.getBoundingClientRect();
         if (box.width > 0 && box.height > 0) {
-          return { x: box.left + box.width * 0.5, y: box.top + box.height * 0.5 };
+          return { x: (box.left + box.width * 0.5) / z, y: (box.top + box.height * 0.5) / z };
         }
       }
       if (cardEl) {
         const box = cardEl.getBoundingClientRect();
         if (box.width > 0 && box.height > 0) {
-          return { x: box.left + 28, y: box.top + 24 };
+          return { x: box.left / z + 28, y: box.top / z + 24 };
         }
       }
       return { x: 28, y: 100 };
@@ -2330,6 +2461,7 @@
     function createWave(groupCfg, waveIdx, startClock, prevWave, launchPos, W, H, singleBusy) {
       const waveSeed = groupCfg.seedBase + waveIdx * 9973;
       const rng = createRng(waveSeed);
+      const sizeScale = getPanelSizeScale(W, H);
       const isFirst = waveIdx === 0;
       const handoverStartRel = isFirst ? 0.0 : (prevWave.tRollHeroEnd - startClock);
 
@@ -2338,8 +2470,8 @@
         f0x = launchPos.x;
         f0y = launchPos.y;
         const dirX = f0x < W * 0.5 ? 1 : -1;
-        f0vx = dirX * 135;
-        f0vy = 32 * (f0y < H * 0.5 ? 1 : -1);
+        f0vx = dirX * 135 * sizeScale;
+        f0vy = 32 * sizeScale * (f0y < H * 0.5 ? 1 : -1);
       } else {
         const prevRel = prevWave.tRollHeroEnd - prevWave.startClock;
         evalWaveHeroCore(prevWave, prevRel, W, H, curveEvalScratch);
@@ -2351,15 +2483,19 @@
 
       // Try up to 8 candidate curves to guarantee smooth Hermite handover
       let chosenCurve = null;
+      let fallbackCurve = null;
       let chosenDur = isFirst ? 1.15 : 1.4;
       let bestHandoverErr = 1e9;
       const durs = isFirst ? [1.15] : [1.15, 1.45, 1.80, 2.15];
 
       for (let cTry = 0; cTry < 8; cTry += 1) {
         const c = pickCandidateCurve(waveSeed + cTry * 353, groupCfg, W, H, singleBusy);
+        if (!fallbackCurve) fallbackCurve = c;
         let localBestOff = 450;
         let localBestDur = durs[0];
         let localBestErr = 1e9;
+        const maxS = c.sTab[c.sTab.length - 1];
+        const tailReserve = Math.min(2600 * sizeScale, maxS * 0.45);
         for (let di = 0; di < durs.length; di += 1) {
           const durH = durs[di];
           const tJoinHeroRel = handoverStartRel + durH;
@@ -2368,14 +2504,14 @@
           const spdEnd = targetSpeed(c, tCurveEval);
           for (let k = 0; k < 140; k += 1) {
             const sOff = 480 + k * 28;
-            if (sOff + sRel + 2600 > c.sTab[c.sTab.length - 1]) break;
+            if (sOff + sRel + tailReserve > maxS) break;
             evalCurveByArc(c, sOff + sRel, W, H, curveEvalScratch);
             const dist = Math.hypot(curveEvalScratch.x - f0x, curveEvalScratch.y - f0y);
-            if (dist < 120 * durH || dist > 218 * durH) continue;
+            if (dist < 120 * sizeScale * durH || dist > 218 * durH) continue;
             const rawSpd = Math.hypot(curveEvalScratch.vx, curveEvalScratch.vy) || 1;
             const v1x = curveEvalScratch.vx * (spdEnd / rawSpd);
             const v1y = curveEvalScratch.vy * (spdEnd / rawSpd);
-            const err = scoreHermite(f0x, f0y, f0vx, f0vy, curveEvalScratch.x, curveEvalScratch.y, v1x, v1y, durH);
+            const err = scoreHermite(f0x, f0y, f0vx, f0vy, curveEvalScratch.x, curveEvalScratch.y, v1x, v1y, durH, sizeScale);
             if (err < localBestErr) {
               localBestErr = err;
               localBestOff = sOff;
@@ -2390,6 +2526,36 @@
           chosenDur = localBestDur;
           if (bestHandoverErr < 30) break;
         }
+      }
+
+      if (!chosenCurve) {
+        chosenCurve = fallbackCurve;
+        const maxS = chosenCurve.sTab[chosenCurve.sTab.length - 1];
+        let fbOff = Math.min(480, maxS * 0.15);
+        let fbDur = durs[0];
+        let fbErr = 1e9;
+        for (let di = 0; di < durs.length; di += 1) {
+          const durH = durs[di];
+          const tJoinHeroRel = handoverStartRel + durH;
+          const tCurveEval = tJoinHeroRel - CHASE_DELAY;
+          const sRel = targetArc(chosenCurve, tCurveEval);
+          const spdEnd = targetSpeed(chosenCurve, tCurveEval);
+          for (let k = 0; k < 60; k += 1) {
+            const sOff = (maxS * 0.45) * (k / 60);
+            evalCurveByArc(chosenCurve, sOff + sRel, W, H, curveEvalScratch);
+            const rawSpd = Math.hypot(curveEvalScratch.vx, curveEvalScratch.vy) || 1;
+            const v1x = curveEvalScratch.vx * (spdEnd / rawSpd);
+            const v1y = curveEvalScratch.vy * (spdEnd / rawSpd);
+            const err = scoreHermite(f0x, f0y, f0vx, f0vy, curveEvalScratch.x, curveEvalScratch.y, v1x, v1y, durH, sizeScale);
+            if (err < fbErr) {
+              fbErr = err;
+              fbOff = sOff;
+              fbDur = durH;
+            }
+          }
+        }
+        chosenCurve.sZero = fbOff;
+        chosenDur = fbDur;
       }
 
       const tHandoverStart = startClock + handoverStartRel;
@@ -2443,14 +2609,14 @@
           const cdx = tx - ec.x;
           const cdy = ty - ec.y;
           const cDist = Math.hypot(cdx, cdy);
-          if (cDist < 126 * durE || cDist > 210 * durE) continue;
-          const avgSpd = Math.max(134, Math.min(202, cDist / durE));
+          if (cDist < 126 * sizeScale * durE || cDist > 210 * durE) continue;
+          const avgSpd = Math.max(134 * sizeScale, Math.min(202, cDist / durE));
           const bx = (cdx / cDist) * 0.72 + (tvx / tvLen) * 0.28;
           const by = (cdy / cDist) * 0.72 + (tvy / tvLen) * 0.28;
           const bLen = Math.hypot(bx, by) || 1;
           const v0x = (bx / bLen) * avgSpd;
           const v0y = (by / bLen) * avgSpd;
-          let err = scoreHermite(ec.x, ec.y, v0x, v0y, tx, ty, tvx, tvy, durE);
+          let err = scoreHermite(ec.x, ec.y, v0x, v0y, tx, ty, tvx, tvy, durE, sizeScale);
           // Ensure newly entering enemy never passes within 78px of active hero/wingman
           if (err < 500 && prevWave) {
             for (let si = 0; si <= 6; si += 1) {
@@ -2483,8 +2649,9 @@
         const dx = e1x - ex;
         const dy = e1y - ey;
         const d = Math.hypot(dx, dy) || 1;
-        enemyJoinRel = Math.max(0.80, Math.min(1.05, d / 172));
-        bestEdge = { x: ex, y: ey, vx: (dx / d) * 172, vy: (dy / d) * 172 };
+        const eSpd = 172 * sizeScale;
+        enemyJoinRel = Math.max(0.80, Math.min(1.05, d / eSpd));
+        bestEdge = { x: ex, y: ey, vx: (dx / d) * eSpd, vy: (dy / d) * eSpd };
       }
 
       // Enemy hit time: 9.2s .. 12.8s after appearing (strictly 9-13s)
@@ -2760,6 +2927,37 @@
     const poseScratch0 = { x: 0, y: 0, vx: 0, vy: 0 };
     const poseScratch1 = { x: 0, y: 0, vx: 0, vy: 0 };
     const poseScratch2 = { x: 0, y: 0, vx: 0, vy: 0 };
+    const wingTargetScratch1 = { x: 0, y: 0, vx: 0, vy: 0 };
+    const wingTargetScratch2 = { x: 0, y: 0, vx: 0, vy: 0 };
+    const kinScratch = { vx: 0, vy: 0, ax: 0, ay: 0 };
+
+    function evalKinematics(evalFn, t, dtStep, p0, p1, p2, out) {
+      if (!evalFn(t, p0)) return false;
+      const ok1 = evalFn(t - dtStep, p1);
+      const ok2 = evalFn(t + dtStep, p2);
+      if (ok1 && ok2) {
+        out.vx = (p2.x - p1.x) / (2 * dtStep);
+        out.vy = (p2.y - p1.y) / (2 * dtStep);
+        out.ax = (p2.x - 2 * p0.x + p1.x) / (dtStep * dtStep);
+        out.ay = (p2.y - 2 * p0.y + p1.y) / (dtStep * dtStep);
+      } else if (ok2) {
+        out.vx = (p2.x - p0.x) / dtStep;
+        out.vy = (p2.y - p0.y) / dtStep;
+        out.ax = (p2.vx - p0.vx) / dtStep;
+        out.ay = (p2.vy - p0.vy) / dtStep;
+      } else if (ok1) {
+        out.vx = (p0.x - p1.x) / dtStep;
+        out.vy = (p0.y - p1.y) / dtStep;
+        out.ax = (p0.vx - p1.vx) / dtStep;
+        out.ay = (p0.vy - p1.vy) / dtStep;
+      } else {
+        out.vx = p0.vx;
+        out.vy = p0.vy;
+        out.ax = 0;
+        out.ay = 0;
+      }
+      return true;
+    }
 
     function computeBankAndSquash(vx, vy, ax, ay, rollInfo, isHit, hitAge, spinDir) {
       const spd2 = Math.max(2500, vx * vx + vy * vy);
@@ -2839,9 +3037,12 @@
     let lastWinCheckTime = -Infinity;
 
     function refreshBattleWindows(nowMs, force) {
-      if (!force && !battleLayoutDirty && nowMs - lastWinCheckTime < 250) return;
+      if (!force && !battleLayoutDirty && nowMs - lastWinCheckTime < 250) return false;
       lastWinCheckTime = nowMs;
       battleLayoutDirty = false;
+      const z = currentZoom;
+      const pr = pixelRatio;
+      let changed = false;
       const els = document.querySelectorAll(".card, .footer");
       // Keep map by element
       for (let i = 0; i < els.length; i += 1) {
@@ -2854,24 +3055,44 @@
           }
         }
         if (!win) {
-          win = { el, canvas: null, ctx: null, left: 0, top: 0, w: 0, h: 0, right: 0, bottom: 0, pw: 0, ph: 0, pr: 0, visible: false, hadContent: false };
+          win = {
+            el, canvas: null, ctx: null,
+            left: 0, top: 0, w: 0, h: 0, right: 0, bottom: 0,
+            pw: 0, ph: 0, pr: 0, visible: false, hadContent: false,
+            deckCanvas: null, deckCtx: null, deckPw: 0, deckPh: 0, deckPr: 0, deckHadContent: false,
+          };
           battleWindows.push(win);
         }
         const rect = el.getBoundingClientRect();
         const cw = el.clientWidth;
         const ch = el.clientHeight;
-        if (rect.width > 0 && rect.height > 0 && cw > 0 && ch > 0) {
-          win.left = rect.left + el.clientLeft;
-          win.top = rect.top + el.clientTop;
+        const nextVisible = rect.width > 0 && rect.height > 0 && cw > 0 && ch > 0;
+        if (nextVisible) {
+          const nextLeft = rect.left / z + el.clientLeft;
+          const nextTop = rect.top / z + el.clientTop;
+          if (
+            !win.visible ||
+            Math.abs(win.left - nextLeft) > 0.05 ||
+            Math.abs(win.top - nextTop) > 0.05 ||
+            win.w !== cw ||
+            win.h !== ch ||
+            (win.canvas && win.pr !== pr)
+          ) {
+            changed = true;
+          }
+          win.left = nextLeft;
+          win.top = nextTop;
           win.w = cw;
           win.h = ch;
-          win.right = win.left + cw;
-          win.bottom = win.top + ch;
+          win.right = nextLeft + cw;
+          win.bottom = nextTop + ch;
           win.visible = true;
         } else {
+          if (win.visible) changed = true;
           win.visible = false;
         }
       }
+      return changed;
     }
 
     function clearAllBattleCanvases() {
@@ -2894,13 +3115,11 @@
       for (let i = 0; i < TRAIL_POINTS; i += 1) {
         const tau = t - (i / (TRAIL_POINTS - 1)) * TRAIL_DURATION;
         if (tau < tMin) break;
-        if (!evalFn(tau, poseScratch0)) break;
-        evalFn(tau - dtStep, poseScratch1);
-        evalFn(tau + dtStep, poseScratch2);
-        const vx = (poseScratch2.x - poseScratch1.x) / (2 * dtStep);
-        const vy = (poseScratch2.y - poseScratch1.y) / (2 * dtStep);
-        const ax = (poseScratch2.x - 2 * poseScratch0.x + poseScratch1.x) / (dtStep * dtStep);
-        const ay = (poseScratch2.y - 2 * poseScratch0.y + poseScratch1.y) / (dtStep * dtStep);
+        if (!evalKinematics(evalFn, tau, dtStep, poseScratch0, poseScratch1, poseScratch2, kinScratch)) break;
+        const vx = kinScratch.vx;
+        const vy = kinScratch.vy;
+        const ax = kinScratch.ax;
+        const ay = kinScratch.ay;
         const z = 0.5 + 0.5 * Math.sin(0.32 * tau + zPhase);
         const zScale = 0.55 + 0.60 * z;
         const hit = tHit != null && tau >= tHit;
@@ -3179,16 +3398,14 @@
     }
 
     function makeShipRecord(evalFn, t, tMin, baseW, dualEngine, isEnemy, cardName, color, rgb, nozzleGlow, zPhase, spinDir, tHit, rollsFn, alpha, seed) {
-      if (!evalFn(t, poseScratch0)) return null;
+      const dtStep = 0.015;
+      if (!evalKinematics(evalFn, t, dtStep, poseScratch0, poseScratch1, poseScratch2, kinScratch)) return null;
       const sx = poseScratch0.x;
       const sy = poseScratch0.y;
-      const dtStep = 0.015;
-      evalFn(t - dtStep, poseScratch1);
-      evalFn(t + dtStep, poseScratch2);
-      const vx = (poseScratch2.x - poseScratch1.x) / (2 * dtStep);
-      const vy = (poseScratch2.y - poseScratch1.y) / (2 * dtStep);
-      const ax = (poseScratch2.x - 2 * sx + poseScratch1.x) / (dtStep * dtStep);
-      const ay = (poseScratch2.y - 2 * sy + poseScratch1.y) / (dtStep * dtStep);
+      const vx = kinScratch.vx;
+      const vy = kinScratch.vy;
+      const ax = kinScratch.ax;
+      const ay = kinScratch.ay;
 
       const z = 0.5 + 0.5 * Math.sin(0.32 * t + zPhase);
       const zScale = 0.55 + 0.60 * z;
@@ -3289,12 +3506,10 @@
     }
 
     function snapshotExitingShip(evalFn, t, tMin, dualEngine, isEnemy, cardName, color, rgb, zPhase, spinDir, tHit, rollsFn, seed) {
-      if (!evalFn(t, poseScratch0)) return null;
       const dt = 0.015;
-      evalFn(t - dt, poseScratch1);
-      evalFn(t + dt, poseScratch2);
-      const vx0 = (poseScratch2.x - poseScratch1.x) / (2 * dt);
-      const vy0 = (poseScratch2.y - poseScratch1.y) / (2 * dt);
+      if (!evalKinematics(evalFn, t, dt, poseScratch0, poseScratch1, poseScratch2, kinScratch)) return null;
+      const vx0 = kinScratch.vx;
+      const vy0 = kinScratch.vy;
       const spd = Math.hypot(vx0, vy0) || 1;
       return {
         startClock: t,
@@ -3316,6 +3531,25 @@
         tHit,
         rollsFn,
         seed,
+      };
+    }
+
+    function makeWingmanEval(groupData, launchStart, startPos, W, H) {
+      const wLaunchDur = 1.10;
+      const dirX = startPos.x < W * 0.5 ? 1 : -1;
+      return (tau, out) => {
+        const age = tau - launchStart;
+        if (age < 0) return false;
+        if (age < wLaunchDur) {
+          const targetTau = launchStart + wLaunchDur;
+          if (!evalGroupHeroAt(groupData, targetTau - WINGMAN_EXTRA_DELAY, -1, W, H, wingTargetScratch1)) return false;
+          evalGroupHeroAt(groupData, targetTau - WINGMAN_EXTRA_DELAY + 0.02, -1, W, H, wingTargetScratch2);
+          const tvx = (wingTargetScratch2.x - wingTargetScratch1.x) / 0.02;
+          const tvy = (wingTargetScratch2.y - wingTargetScratch1.y) / 0.02;
+          evalHermite(startPos.x, startPos.y, dirX * 130, 28, wingTargetScratch1.x, wingTargetScratch1.y, tvx, tvy, wLaunchDur, age / wLaunchDur, out);
+          return true;
+        }
+        return evalGroupHeroAt(groupData, tau - WINGMAN_EXTRA_DELAY, -1, W, H, out);
       };
     }
 
@@ -3359,17 +3593,17 @@
         }
       }
 
-      // Sync busy state & transitions
+      // Sync busy state & transitions (hidden cards do not count as busy)
       let busyCount = 0;
       for (let i = 0; i < battleGroups.length; i += 1) {
         const g = battleGroups[i];
-        const isBusy = Boolean(g.el && g.el.getAttribute("data-activity") === "busy");
+        const isBusy = Boolean(g.el && g.el.getAttribute("data-activity") === "busy" && isCardVisible(g.el));
         if (isBusy) busyCount += 1;
       }
 
       for (let i = 0; i < battleGroups.length; i += 1) {
         const g = battleGroups[i];
-        const isBusy = Boolean(g.el && g.el.getAttribute("data-activity") === "busy");
+        const isBusy = Boolean(g.el && g.el.getAttribute("data-activity") === "busy" && isCardVisible(g.el));
         if (isBusy && !g.busy) {
           g.busy = true;
           g.activeStartClock = t;
@@ -3381,23 +3615,24 @@
         } else if (!isBusy && g.busy) {
           // Snapshot active ships into exiting list (1.2s accelerate away)
           if (g.waves.length > 0) {
+            const frozenGroup = { waves: g.waves.slice(), activeStartClock: g.activeStartClock };
             const heroSnap = snapshotExitingShip(
-              (tau, out) => evalGroupHeroAt(g, tau, 1, W, H, out),
+              (tau, out) => evalGroupHeroAt(frozenGroup, tau, 1, W, H, out),
               t, g.activeStartClock, g.dualEngine, false, g.name, g.color, g.rgb,
-              g.zPhase, 1, null, (tau) => evalHeroRolls(g, tau), g.seedBase + 11
+              g.zPhase, 1, null, (tau) => evalHeroRolls(frozenGroup, tau), g.seedBase + 11
             );
             if (heroSnap) g.exiting.push(heroSnap);
 
-            if (g.wingmanActive && t >= (g.wingmanLaunchStart || 0)) {
+            if (g.wingmanActive && g.wingmanLaunchStart != null && t >= g.wingmanLaunchStart) {
+              const startPos = g.wingmanStartPos || getCardIconCenter(g.el);
               const wSnap = snapshotExitingShip(
-                (tau, out) => evalGroupHeroAt(g, tau - WINGMAN_EXTRA_DELAY, -1, W, H, out),
-                t, g.activeStartClock + WINGMAN_EXTRA_DELAY, g.dualEngine, false, g.name, g.color, g.rgb,
-                g.zPhase + 0.8, 1, null, (tau) => evalHeroRolls(g, tau - WINGMAN_EXTRA_DELAY), g.seedBase + 22
+                makeWingmanEval(frozenGroup, g.wingmanLaunchStart, startPos, W, H),
+                t, g.wingmanLaunchStart, g.dualEngine, false, g.name, g.color, g.rgb,
+                g.zPhase + 0.8, 1, null, (tau) => evalHeroRolls(frozenGroup, tau - WINGMAN_EXTRA_DELAY), g.seedBase + 22
               );
               if (wSnap) g.exiting.push(wSnap);
             }
 
-            const wEnemy = g.waves[g.waves.length - 1];
             for (let wi = g.waves.length - 1; wi >= 0; wi -= 1) {
               const cand = g.waves[wi];
               if (t >= cand.startClock && t <= cand.tExplode) {
@@ -3418,7 +3653,7 @@
           }
           g.busy = false;
           g.wingmanActive = false;
-          g.waves.length = 0;
+          g.waves = [];
         } else if (isBusy && g.busy) {
           const wantWingman = busyCount === 1;
           if (wantWingman && !g.wingmanActive) {
@@ -3426,11 +3661,13 @@
             g.wingmanLaunchStart = t;
             g.wingmanStartPos = getCardIconCenter(g.el);
           } else if (!wantWingman && g.wingmanActive) {
-            if (g.waves.length > 0 && t >= (g.wingmanLaunchStart || 0)) {
+            if (g.waves.length > 0 && g.wingmanLaunchStart != null && t >= g.wingmanLaunchStart) {
+              const frozenGroup = { waves: g.waves.slice(), activeStartClock: g.activeStartClock };
+              const startPos = g.wingmanStartPos || getCardIconCenter(g.el);
               const wSnap = snapshotExitingShip(
-                (tau, out) => evalGroupHeroAt(g, tau - WINGMAN_EXTRA_DELAY, -1, W, H, out),
-                t, g.activeStartClock + WINGMAN_EXTRA_DELAY, g.dualEngine, false, g.name, g.color, g.rgb,
-                g.zPhase + 0.8, 1, null, (tau) => evalHeroRolls(g, tau - WINGMAN_EXTRA_DELAY), g.seedBase + 22
+                makeWingmanEval(frozenGroup, g.wingmanLaunchStart, startPos, W, H),
+                t, g.wingmanLaunchStart, g.dualEngine, false, g.name, g.color, g.rgb,
+                g.zPhase + 0.8, 1, null, (tau) => evalHeroRolls(frozenGroup, tau - WINGMAN_EXTRA_DELAY), g.seedBase + 22
               );
               if (wSnap) g.exiting.push(wSnap);
             }
@@ -3545,25 +3782,8 @@
 
           // Wingman (only when 1 provider busy)
           if (g.wingmanActive && g.wingmanLaunchStart != null && t >= g.wingmanLaunchStart) {
-            const wLaunchAge = t - g.wingmanLaunchStart;
-            const wLaunchDur = 1.10;
             const startPos = g.wingmanStartPos || getCardIconCenter(g.el);
-            const wingEval = (tau, out) => {
-              const age = tau - g.wingmanLaunchStart;
-              if (age < 0) return false;
-              if (age < wLaunchDur) {
-                const targetTau = g.wingmanLaunchStart + wLaunchDur;
-                if (!evalGroupHeroAt(g, targetTau - WINGMAN_EXTRA_DELAY, -1, W, H, poseScratch2)) return false;
-                // approximate target velocity
-                evalGroupHeroAt(g, targetTau - WINGMAN_EXTRA_DELAY + 0.02, -1, W, H, out);
-                const tvx = (out.x - poseScratch2.x) / 0.02;
-                const tvy = (out.y - poseScratch2.y) / 0.02;
-                const dirX = startPos.x < W * 0.5 ? 1 : -1;
-                evalHermite(startPos.x, startPos.y, dirX * 130, 28, poseScratch2.x, poseScratch2.y, tvx, tvy, wLaunchDur, age / wLaunchDur, out);
-                return true;
-              }
-              return evalGroupHeroAt(g, tau - WINGMAN_EXTRA_DELAY, -1, W, H, out);
-            };
+            const wingEval = makeWingmanEval(g, g.wingmanLaunchStart, startPos, W, H);
             const wingItem = makeShipRecord(
               wingEval, t, g.wingmanLaunchStart, FIGHTER_BASE_W, g.dualEngine, false, g.name, g.color, g.rgb,
               glowHero, g.zPhase + 0.8, 1, null, (tau) => evalHeroRolls(g, tau - WINGMAN_EXTRA_DELAY), 1.0, g.seedBase + 22
@@ -3609,18 +3829,19 @@
       return !(item.maxX < win.left || item.minX > win.right || item.maxY < win.top || item.minY > win.bottom);
     }
 
-    function renderBattleWindows(snap, timeNow) {
+    function renderBattleWindows(snap, timeNow, forceIdleRedraw) {
       const root = document.documentElement;
       const isReduced = Boolean(reduceMotionQuery && reduceMotionQuery.matches);
       if (isReduced) {
         clearAllBattleCanvases();
+        pendingIdleRedraw = false;
         return;
       }
-      if (root.classList.contains("usage-idle")) {
+      if (root.classList.contains("usage-idle") && !forceIdleRedraw) {
         return;
       }
 
-      const pr = Math.min(window.devicePixelRatio || 1, 2);
+      const pr = pixelRatio;
       for (let wi = 0; wi < battleWindows.length; wi += 1) {
         const win = battleWindows[wi];
         if (!win.visible) {
@@ -3666,8 +3887,8 @@
           win.ctx = c.getContext("2d");
         }
 
-        const pw = Math.round(win.w * pr);
-        const ph = Math.round(win.h * pr);
+        const pw = Math.max(1, Math.round(win.w * pr));
+        const ph = Math.max(1, Math.round(win.h * pr));
         if (win.pw !== pw || win.ph !== ph || win.pr !== pr) {
           win.canvas.width = pw;
           win.canvas.height = ph;
@@ -3697,6 +3918,7 @@
         }
         win.hadContent = true;
       }
+      pendingIdleRedraw = false;
     }
 
     function traceRoundedRect(target, x, y, w, h, r) {
@@ -3752,33 +3974,75 @@
       return battleClock;
     }
 
+    let battleDisabled = false;
+
     function animate(time) {
+      if (syncViewportMetrics(false)) {
+        battleLayoutDirty = true;
+      }
+      if (refreshBattleWindows(time, false)) {
+        pendingIdleRedraw = true;
+        lastMainTime = -Infinity;
+      }
+
       const cx = width / 2;
       const cy = height * 0.32;
       const ship = getMothershipState(cx, cy, time);
       drawDeck(ship, cy, time);
 
-      refreshBattleWindows(time, false);
-      const tBattle = stepBattleClock(time);
-      const snap = buildWorldSnapshot(tBattle, width, height);
-      renderBattleWindows(snap, tBattle);
-
-      if (lastMainTime === -Infinity || time - lastMainTime >= MAIN_FPS_INTERVAL) {
+      const mainDue = lastMainTime === -Infinity || time - lastMainTime >= MAIN_FPS_INTERVAL;
+      if (mainDue) {
         if (lastMainTime === -Infinity || time - lastMainTime > 200) {
           lastMainTime = time;
         } else {
           lastMainTime += MAIN_FPS_INTERVAL;
         }
+        ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         ctx.clearRect(0, 0, width, height);
         drawStars(time);
         drawBlackHole(time);
-        drawBattleGaps(snap, tBattle);
+      }
+
+      if (!battleDisabled) {
+        try {
+          const tBattle = stepBattleClock(time);
+          const snap = buildWorldSnapshot(tBattle, width, height);
+          renderBattleWindows(snap, tBattle, pendingIdleRedraw);
+          if (mainDue) drawBattleGaps(snap, tBattle);
+        } catch (_err) {
+          battleDisabled = true;
+          clearAllBattleCanvases();
+          ctx.restore();
+        }
       }
 
       window.requestAnimationFrame(animate);
     }
 
-    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("resize", () => syncViewportMetrics(false));
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", () => syncViewportMetrics(false));
+    }
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(() => {
+        syncViewportMetrics(false);
+        battleLayoutDirty = true;
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
+      const wrapEl = document.querySelector(".wrap");
+      if (wrapEl) {
+        new MutationObserver(() => {
+          battleLayoutDirty = true;
+        }).observe(wrapEl, { childList: true });
+      }
+    }
+    if (typeof ResizeObserver === "function") {
+      const layoutObserver = new ResizeObserver(() => {
+        battleLayoutDirty = true;
+      });
+      const wrapEl = document.querySelector(".wrap");
+      if (wrapEl) layoutObserver.observe(wrapEl);
+      document.querySelectorAll(".card, .footer").forEach((el) => layoutObserver.observe(el));
+    }
     resizeCanvas();
     window.requestAnimationFrame(animate);
   </script>
