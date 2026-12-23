@@ -91,7 +91,14 @@ def _isolate_muse_sessions(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> N
 @pytest.fixture(autouse=True)
 def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[None]:
     """Keep shared startup workers out of the user's real config directories."""
-    from analyzer import diagnosis_snapshot, history_persist, reporter, subscription, usage_snapshot
+    from analyzer import (
+        diagnosis_snapshot,
+        history_persist,
+        report_habits_cache,
+        reporter,
+        subscription,
+        usage_snapshot,
+    )
     from installer import claude_pane, session_hooks, setup_hook
     from loaders import cache_quarantine, claude_scratchpads, codex_reset_credits, history_loader
     from menubar import reset_notifications
@@ -118,6 +125,9 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     monkeypatch.setattr(history_persist, "STATE_PATH", state_dir / "history_persist_state.json")
     monkeypatch.setattr(history_persist, "_schedule_next_locked", lambda _delay: None)
     monkeypatch.setattr(history_persist, "detect_agents", lambda: [])
+    monkeypatch.setattr(
+        report_habits_cache, "HABITS_CACHE_PATH", state_dir / "report_habits_cache.json"
+    )
     monkeypatch.setattr(reporter, "YEAR_LEDGER_PATH", state_dir / "year_ledger.json")
     monkeypatch.setattr(reporter, "YEAR_CACHE_PATH", state_dir / "year_cache.json")
     monkeypatch.setattr(cache_quarantine, "QUARANTINE_DIR", state_dir / "quarantine")
