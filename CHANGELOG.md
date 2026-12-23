@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Sharing a report shows you the picture first.** You can save it or copy it. If you hide project names, the picture says "Project 1", "Project 2" and so on.
 - **The Black Hole panel has a space battle.** While an AI is working, its fighter takes off after an enemy ship: orange for Claude, blue for Codex, gold for Antigravity. The black hole looks more realistic too.
 - **Snow Village shows your weekly quota as lit windows.** Each quota card has a row of cottages below it. Four lit windows mean plenty is left, and fewer lights mean less. While an AI is working, the chimney smokes and Snow White and the dwarfs walk by.
+- **Quota bars no longer pulse on the Shoji, Black Hole and Snow Village panels.** Their own animations already show which AI is working, and pulsing bars made them too busy. Bars still pulse on the other panels, and on Snow Village's compact cards, which have no walkers.
 - **The Windows 95, Vintage Newspaper and Cloud Observation panels look better and are easier to read.** Windows 95 has black numbers, Vintage Newspaper has a paper grain, and Cloud Observation has 3D clouds and darker text.
 
 ### Fixed

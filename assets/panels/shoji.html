@@ -839,7 +839,7 @@
     .card[data-critical="true"]::after { display: none; }
     .fill { box-shadow: none; }
     html:not(.scene-no-webgl) .card:not([data-card="projects"]) .track { background: transparent; box-shadow: none; }
-    html:not(.scene-no-webgl) .card:not([data-card="projects"]) .fill { visibility: hidden; }
+    html:not(.scene-no-webgl) .card:not([data-card="projects"]) .fill { visibility: hidden; animation: none; }
     h1 { font-family: "Hiragino Mincho ProN", "Songti TC", "Yu Mincho", "Noto Serif TC", serif; font-weight: 700; }
     .card .percent { font-weight: 750; }
     .reset[data-warning="true"] { color: #5e0505; font-weight: 650; }
@@ -1225,8 +1225,7 @@
                     col *= 1.0 - 0.30 * ramp(6.4, 2.4, abs(y - 0.8)); if (abs(y) > 3.1 || inked > 0.5) continue; over = ramp(3.1, 2.7, abs(y)); // compact cards put two bars on one crosspiece
                     stick = cypress(p, 41.0 + float(i)) * (front * (1.12 - 0.34 * v) + back * 0.30 * v * v);
                     if (p.x > k.x && p.x < end) { inked = 1.0; // urushi: near-black depth under a clear, sharp reflection
-                      float dusk = (1.0 - ramp(0.25, 0.80, uNear.g)) * (1.0 - s.x); vec3 base = lacquer(s.w) * (1.0 + 1.5 * dusk) + vec3(0.020, 0.045, 0.060) * dusk; stick = base * (0.95 - 0.35 * v) + base * back * 0.35 * v * v; float gleam = ramp(0.24, 0.06, abs(v + 0.42)); stick += (0.20 + 0.16 * noise(vec2(p.x * 0.035, 2.0 + float(i)))) * gleam * room;
-                      float run = fract(uTime * 0.30 - (p.x - k.x) / 260.0); stick += vec3(1.0, 0.80, 0.50) * 0.55 * s.x * ramp(0.0, 0.16, run) * ramp(0.34, 0.16, run) * ramp(1.0, 0.1, abs(v)); }
+                      float dusk = (1.0 - ramp(0.25, 0.80, uNear.g)) * (1.0 - s.x); vec3 base = lacquer(s.w) * (1.0 + 1.5 * dusk) + vec3(0.020, 0.045, 0.060) * dusk; stick = base * (0.95 - 0.35 * v) + base * back * 0.35 * v * v; float gleam = ramp(0.24, 0.06, abs(v + 0.42)); stick += (0.20 + 0.16 * noise(vec2(p.x * 0.035, 2.0 + float(i)))) * gleam * room; }
                     if (k.w > 0.002 && abs(p.x - end) < 1.5) stick = lin(vec3(0.86, 0.68, 0.36)) * (1.10 - 0.65 * v);
                   }
                   col = mix(col, stick, over); sheet = 1.0 - over;
@@ -1317,7 +1316,6 @@
           mix(0, 0); gl.enable(gl.SCISSOR_TEST);
           for (const c of cards) if (c.heat > 0 && c.id !== "projects" && c.id !== "footer") {
             only(c.x - LIP, c.y - LIP, c.w + LIP * 2, c.h + LIP * 2); mix(1, c.y);
-            for (const b of c.bars) { only(b.x - 2, b.y + b.h / 2 - 5, b.w + 4, 10); door(null, -1, -1); } // the gleam running along a bar
           }
           gl.disable(gl.SCISSOR_TEST);
         },

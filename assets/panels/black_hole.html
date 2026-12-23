@@ -834,6 +834,8 @@
       pointer-events: none;
     }
     html.compact-cards .ship-deck { display: none; }
+    /* The space battle already shows who is working. */
+    html .card[data-activity="busy"] .fill { animation: none; }
   </style>
 </head>
 <body>
