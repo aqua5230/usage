@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
+- **Snow Village shows your weekly quota in lit windows.** Each quota card now has its own row of 3D cottages, in addition to the scene at the bottom. Each of the four windows is a quarter of the weekly quota you have left, and while that AI is working, the chimney smokes and Snow White and the seven dwarfs walk past the cottages, with the wicked old apple seller sneaking along behind them. The snow is redrawn in 3D too.
 - **The Windows 95 panel is easier to read and looks more like Windows 95.** Percentages and token counts are now black instead of colored text on gray. A pointer on each quota bar marks how much of the period has passed. Project bars use the same blocks as the quota bars, the folder icon is yellow, and the share button is square. The layout is unchanged.
 - **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
