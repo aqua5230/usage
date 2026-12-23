@@ -183,15 +183,8 @@ async function withShareableReport(maskProjects, callback) {
   const restores = [];
   const detached = [];
   if (maskProjects) {
-    const numbers = new Map();
-    const number = (name) => {
-      if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
-      return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
-    };
-    // Count in the order the share picture does, so both copies use the same numbers.
-    document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
-      .forEach((el) => number(el.textContent.trim()));
-    Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
+    const number = projectNumbers();
+    projectNameNodes().forEach((el) => {
       restores.push({el, original: el.textContent});
       el.textContent = number(el.textContent.trim());
     });
@@ -258,6 +251,24 @@ async function withShareableReport(maskProjects, callback) {
   }
 }
 
+function projectNameNodes() {
+  return Array.from(document.querySelectorAll('.project-section .rank-line .name'))
+    .filter((el) => !el.closest('[data-project-other]'));
+}
+
+// Count in the order the share picture does, so the picture, page and table use the same numbers.
+function projectNumbers() {
+  const numbers = new Map();
+  const number = (name) => {
+    if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
+    return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
+  };
+  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+    .forEach((el) => number(el.textContent.trim()));
+  projectNameNodes().forEach((el) => number(el.textContent.trim()));
+  return number;
+}
+
 async function downloadHtml(maskProjects) {
   const bounds = window.usageReportFilter?.currentBounds?.() || null;
   const shortcut = window.usageReportFilter?.currentShortcut?.();
@@ -282,7 +293,7 @@ async function downloadCsv(maskProjects) {
   // 有日期選擇器時，CSV 要跟著當下選中的區間走；舊報表沒有 cube，就用產生時寫死的那兩份。
   const rangeCsv = window.usageReportFilter && window.usageReportFilter.buildCsv;
   const csvText = rangeCsv
-    ? rangeCsv(Boolean(maskProjects))
+    ? rangeCsv(Boolean(maskProjects), maskProjects ? projectNumbers() : null)
     : (maskProjects ? maskedCsvData : csvData);
   // Excel reads the file as UTF-8 only when it starts with this mark.
   const blob = new Blob(['\\ufeff', csvText], {type: 'text/csv;charset=utf-8'});

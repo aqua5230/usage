@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import html
 import math
 from collections.abc import Mapping, Sequence
@@ -14,6 +15,11 @@ from typing import Any
 
 # Longer ranges show one bar per week; daily bars get too thin to read.
 WEEKLY_CHART_MIN_DAYS = 62
+
+
+def script_json(value: object) -> str:
+    """Dump JSON for a <script> tag; a raw "<" could close the tag or hide the ones after it."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 
 def half_up(value: float | Decimal, digits: int) -> Decimal:

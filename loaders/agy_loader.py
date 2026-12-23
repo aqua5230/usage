@@ -367,7 +367,10 @@ def _workspace_project(connection: sqlite3.Connection) -> str:
 
 
 def _path_from_file_uri(uri: str) -> str:
-    parts = urlsplit(uri)
+    try:
+        parts = urlsplit(uri)
+    except ValueError:
+        return ""
     if parts.scheme != "file":
         return ""
     path = unquote(uri.removeprefix("file://"))

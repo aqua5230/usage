@@ -13,7 +13,7 @@ from analyzer.reporter import DailyTrendPoint
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from ui import html_report
-from ui.report_charts import format_axis_tokens
+from ui.report_charts import format_axis_tokens, script_json
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 from ui.report_scripts import REPORT_JS_TEMPLATE
@@ -488,3 +488,36 @@ def test_zero_usage_weeks_and_projects_keep_neutral_titles(tmp_path: Path) -> No
         [NODE or "node", str(path)], capture_output=True, text=True, encoding="utf-8"
     )
     assert result.returncode == 0, result.stderr
+
+
+def _projects(*rows: tuple[str, int]) -> dict[str, object]:
+    return {"by_project": [{"project": name, "tokens": tokens} for name, tokens in rows]}
+
+
+def test_summary_counts_usage_without_a_project_instead_of_naming_a_tiny_one() -> None:
+    label = html_report._t("en", "unattributed_projects")
+
+    mostly_unknown = _projects(("unknown", 900), ("tiny", 100))
+    mostly_named = _projects(("app", 500), ("unknown", 400))
+
+    assert html_report._top_project(mostly_unknown, "en") == (label, 900)
+    assert html_report._top_project(mostly_named, "en") == ("app", 500)
+
+
+def test_embedded_data_cannot_open_or_close_a_script_tag() -> None:
+    text = "explain <!-- <script> parsing </script>"
+    dumped = script_json([text])
+
+    assert "<" not in dumped
+    assert json.loads(dumped) == [text]
+
+
+def test_report_with_half_an_emoji_is_still_written(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(html_report, "generate_html", lambda *_, **__: "fix \ud83d done")
+    path = tmp_path / "report.html"
+
+    html_report.save_and_open({}, out_path=str(path))
+
+    assert path.read_text(encoding="utf-8") == "fix ? done"

@@ -526,6 +526,60 @@ def test_save_does_not_merge_windows_without_a_matching_account(
     assert saved["_rate_limits_session_id"] == ("new-session" if incoming else None)
 
 
+def test_save_ignores_old_account_windows_from_sessions_open_before_a_login_switch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status_file = tmp_path / "usage-status.json"
+    monkeypatch.setattr(usage_statusline, "STATUS_FILE", str(status_file))
+    now = datetime(2026, 11, 1, tzinfo=UTC)
+
+    def limits(used: int, five_reset: int, seven_reset: int) -> dict[str, Any]:
+        return {
+            "five_hour": {"used_percentage": used, "resets_at": five_reset},
+            "seven_day": {"used_percentage": used, "resets_at": seven_reset},
+        }
+
+    def save(account: str, session: str, windows: dict[str, Any]) -> dict[str, Any]:
+        monkeypatch.setattr(usage_statusline, "_account_uuid", lambda: account)
+        usage_statusline.save({"session_id": session, "rate_limits": windows}, now)
+        saved: dict[str, Any] = json.loads(status_file.read_text(encoding="utf-8"))
+        return saved
+
+    old = limits(80, 9_000_000_000, 9_000_500_000)
+    new = limits(63, 9_000_010_000, 9_000_300_000)
+    save("A", "one", old)
+    save("A", "two", old)
+
+    assert "rate_limits" not in save("B", "one", old)
+    # A reply already in flight during the switch moves the percentage, not the reset times.
+    assert "rate_limits" not in save("B", "one", limits(81, 9_000_000_000, 9_000_500_000))
+    assert save("B", "one", new)["rate_limits"] == new
+    # Another idle session must not put the old account's numbers back.
+    saved = save("B", "two", old)
+    assert (saved["rate_limits"], saved["_rate_limits_session_id"]) == (new, "one")
+    assert save("B", "two", new)["_rate_limits_session_id"] == "two"
+    # Switching back trusts the old account's numbers again once a reply brings them.
+    assert "rate_limits" not in save("A", "two", new)
+    assert save("A", "two", old)["rate_limits"] == old
+
+
+def test_save_tracks_a_bounded_number_of_sessions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status_file = tmp_path / "usage-status.json"
+    monkeypatch.setattr(usage_statusline, "STATUS_FILE", str(status_file))
+    monkeypatch.setattr(usage_statusline, "_account_uuid", lambda: "A")
+    windows = {"seven_day": {"used_percentage": 5, "resets_at": 9_000_000_000}}
+    for index in range(usage_statusline._MAX_TRACKED_SESSIONS + 5):
+        usage_statusline.save(
+            {"session_id": str(index), "rate_limits": windows},
+            datetime.fromtimestamp(1_793_500_000 + index, UTC),
+        )
+    sessions = json.loads(status_file.read_text(encoding="utf-8"))["_rate_limits_sessions"]
+    assert len(sessions) == usage_statusline._MAX_TRACKED_SESSIONS
+    assert "0" not in sessions
+
+
 def _write_prefs(path: Path, prefs: dict[str, Any]) -> None:
     path.write_text(json.dumps(prefs), encoding="utf-8")
 

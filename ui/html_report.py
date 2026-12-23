@@ -9,7 +9,6 @@ from __future__ import annotations
 import base64
 import html
 import math
-import json
 import os
 import re
 import csv
@@ -47,6 +46,7 @@ from ui.report_charts import (
     render_lane,
     render_share_bar,
     weekly_scale,
+    script_json,
 )
 from ui.report_colors import REST_COLOR, project_color, project_slots, tool_color
 from ui.report_daily_chart import (
@@ -679,11 +679,17 @@ def _peak_day(daily: list[DailyTrendPoint]) -> tuple[str, int] | None:
 
 
 def _top_project(data: Mapping[str, Any], lang: str) -> tuple[str, float]:
-    """Return the biggest named project and its tokens, so the summary says where usage went."""
+    """Return where most usage went: the biggest named project, or usage with no project."""
+    unattributed = 0.0
+    named: tuple[str, float] | None = None
     for item in data.get("by_project", []):
-        if not is_unattributed(item["project"]):
-            return str(item["project"]), float(item["tokens"])
-    return _t(lang, "unattributed_projects"), 0.0
+        if is_unattributed(item["project"]):
+            unattributed += float(item["tokens"])
+        elif named is None:
+            named = str(item["project"]), float(item["tokens"])
+    if named is None or unattributed > named[1]:
+        return _t(lang, "unattributed_projects"), unattributed
+    return named
 
 
 def _narrative(data: ReportData, lang: str, is_empty: bool, project: str | None = None) -> str:
@@ -1579,7 +1585,7 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                 "trendWeekInProgress": _t(lang, "trend_week_in_progress"),
             }
         )
-    return json.dumps(share_config, ensure_ascii=False).replace("</", "<\\/")
+    return script_json(share_config)
 
 
 def _csv_cost(value: float | None) -> str:
@@ -1670,12 +1676,8 @@ def generate_html(
     )
     has_cube = isinstance(report_data.get("cube"), Mapping)
     share_config_json = _share_config_json(lang, interactive=has_cube)
-    csv_data_json = json.dumps(_build_csv_data(report_data, lang), ensure_ascii=False).replace(
-        "</", "<\\/"
-    )
-    masked_csv_data_json = json.dumps(
-        _build_csv_data(report_data, lang, mask_projects=True), ensure_ascii=False
-    ).replace("</", "<\\/")
+    csv_data_json = script_json(_build_csv_data(report_data, lang))
+    masked_csv_data_json = script_json(_build_csv_data(report_data, lang, mask_projects=True))
     cube_data_node = ""
     if "cube" in report_data:
         slots = project_slots(report_data)
@@ -1684,17 +1686,13 @@ def generate_html(
             **report_data["cube"],
             "project_slots": [slots.get(str(name), 0) for name in report_data["cube"]["projects"]],
         }
-        cube_data_json = json.dumps(cube_data, ensure_ascii=False, separators=(",", ":")).replace(
-            "</", "<\\/"
-        )
+        cube_data_json = script_json(cube_data)
         cube_data_node = (
             f'<script type="application/json" id="usage-cube-data">{cube_data_json}</script>\n'
         )
     session_data_node = ""
     if "sessions" in report_data:
-        session_data_json = json.dumps(
-            report_data["sessions"], ensure_ascii=False, separators=(",", ":")
-        ).replace("</", "<\\/")
+        session_data_json = script_json(report_data["sessions"])
         session_data_node = f'<script type="application/json" id="usage-session-data">{session_data_json}</script>\n'
     title = _t(lang, "title")
     detail_sections = ""
@@ -1771,6 +1769,8 @@ def save_and_open(
     path.write_text(
         generate_html(data, language=language, default_range=default_range),
         encoding="utf-8",
+        # A title cut in the middle of an emoji cannot be encoded.
+        errors="replace",
     )
     path.chmod(0o600)
     if out_path is None:

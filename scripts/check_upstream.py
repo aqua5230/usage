@@ -79,6 +79,7 @@ KNOWN_STATUS = frozenset(
         "_rate_limits_session_id",
         "_rate_limits_account_uuid",
         "_rate_limits_observed_at",
+        "_rate_limits_sessions",
     ]
 )
 KNOWN_CLAUDE_LIMITS = frozenset({"five_hour", "seven_day"})

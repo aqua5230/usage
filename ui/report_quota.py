@@ -13,14 +13,13 @@ date buttons, so a second Python renderer would never be seen.
 from __future__ import annotations
 
 import html
-import json
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
 from usage_common.i18n import _t
 
-from .report_charts import format_percent, is_unattributed
+from .report_charts import format_percent, is_unattributed, script_json
 
 _CONFIG_KEYS = {
     "quota_week_section": (),
@@ -99,7 +98,7 @@ def render_quota_lead(data: Mapping[str, Any], lang: str) -> str:
 
 def render_quota_sections(data: Mapping[str, Any]) -> str:
     usage = data.get("quota_usage")
-    if not isinstance(usage, Mapping) or not usage.get("rows") or "cube" not in data:
+    if not isinstance(usage, Mapping) or not usage.get("quotas") or "cube" not in data:
         return ""
     return "".join(
         f'  <section class="section quota-section" data-quota-section="{name}">'
@@ -112,9 +111,9 @@ def render_quota_sections(data: Mapping[str, Any]) -> str:
 
 def quota_data_node(data: Mapping[str, Any]) -> str:
     usage = data.get("quota_usage")
-    if not isinstance(usage, Mapping) or not usage.get("rows"):
+    if not isinstance(usage, Mapping) or not usage.get("quotas"):
         return ""
-    payload = json.dumps(usage, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    payload = script_json(usage)
     return f'<script type="application/json" id="usage-quota-data">{payload}</script>\n'
 
 
@@ -186,11 +185,12 @@ REPORT_QUOTA_JS = r"""(() => {
 
   function collect(bounds) {
     const quotas = usage.quotas.map((quota) => ({
-      ...quota, before: 0, after: 0, spent: 0, projects: new Map(),
+      ...quota, before: 0, after: 0, spent: 0, projects: new Map(), recorded: false,
     }));
     const conversations = new Map();
     usage.rows.forEach(([day, sessionIndex, index, pct]) => {
       const quota = quotas[index];
+      quota.recorded = true;
       if (day < bounds.from) { quota.before += pct; return; }
       if (day > bounds.to) { quota.after += pct; return; }
       const [conversation, project, dispatched] = usage.sessions[sessionIndex];
@@ -265,8 +265,11 @@ REPORT_QUOTA_JS = r"""(() => {
   function quotaBar(quota) {
     const bar = el('div', 'quota-bar');
     bar.setAttribute('aria-hidden', 'true');
-    [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
-      [quota.after, 'var(--quota-past)']].forEach(([pct, color]) => {
+    // Quota used on another computer has a total but no days or projects to split it by.
+    const pieces = !quota.recorded ? [[quota.used_pct, 'var(--quota-other)']]
+      : [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
+        [quota.after, 'var(--quota-past)']];
+    pieces.forEach(([pct, color]) => {
       if (pct <= 0.05) return;
       const item = dot(color);
       item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;

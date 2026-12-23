@@ -1248,7 +1248,12 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     ledger_data = dispatch_ledger.build_ledger(group_estimates, now, reset_sessions, used_pct)
     ledger_owners = ledger_data.get("owners", {})
     ledger_titles = ledger_data.get("owner_titles", {})
-    claude_projects = {entry.project for entry in raw_entries if entry.agent_id == "claude-code"}
+    # A short report must still see the folders Claude worked in earlier in the week.
+    claude_projects = {
+        entry.project
+        for entry in (*raw_entries, *weekly_entries)
+        if entry.agent_id == "claude-code"
+    }
     quota_entries = quota_usage.credit_scratch_projects(
         weekly_entries, ledger_owners, claude_projects
     )

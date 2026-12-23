@@ -266,3 +266,19 @@ Object.values(sections).forEach((section) => all(section.body)
         [NODE or "node", str(path)], check=False, capture_output=True, text=True, encoding="utf-8"
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_a_quota_used_elsewhere_keeps_its_total_and_an_unused_one_stays_out() -> None:
+    windows = {
+        **WINDOWS,
+        "muse": QuotaWindow(90.0, NOW + timedelta(days=3), WEEK),
+        "antigravity:GEMINI MODELS": QuotaWindow(0.0, NOW + timedelta(days=3), WEEK),
+    }
+
+    usage = build_quota_usage(ENTRIES, windows, NOW, OWNERS, {}, {"app": 0, "site": 1})
+    alone = build_quota_usage([], windows, NOW, OWNERS, {}, {})
+
+    assert [quota["name"] for quota in usage["quotas"]] == ["Muse", "Claude", "Codex"]
+    assert {row[2] for row in usage["rows"]} == {1, 2}
+    assert alone["rows"] == [] and quota_data_node({"quota_usage": alone})
+    assert "data-quota-section" in render_quota_sections({"cube": {}, "quota_usage": alone})

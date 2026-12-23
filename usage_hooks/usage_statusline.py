@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.26"
+__version__ = "1.27"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -451,6 +451,7 @@ def _rate_limits_complete(rate_limits: Any) -> bool:
 
 
 _RATE_WINDOWS = {"five_hour": 18000, "seven_day": 604800}
+_MAX_TRACKED_SESSIONS = 50
 
 
 def _window_used(window: Any) -> bool:
@@ -565,6 +566,49 @@ def _account_uuid() -> Optional[str]:
     return uuid if isinstance(uuid, str) and uuid else None
 
 
+def _claim_rate_limits(
+    sessions: Dict[str, Any], session_id: Any, account: Optional[str], incoming: Any, now_ts: float
+) -> bool:
+    """Record whose quota a session reports; False if it predates a /login switch.
+
+    After a switch, open sessions keep sending the previous account's windows until
+    their next reply. Usage never falls within a window, so the same reset times with
+    no lower percentage mean the session still holds that quota.
+    """
+    if account is None or not isinstance(session_id, str) or not isinstance(incoming, dict):
+        return True
+    windows = {}
+    for key in _RATE_WINDOWS:
+        window = incoming.get(key)
+        if isinstance(window, dict):
+            pair = [window.get("resets_at"), window.get("used_percentage")]
+            if all(isinstance(value, (int, float)) for value in pair):
+                windows[key] = pair
+    if not windows:
+        return True
+    seen = sessions.get(session_id)
+    if isinstance(seen, dict) and seen.get("account") != account:
+        old = seen.get("windows")
+        if isinstance(old, dict) and all(
+            key in old and old[key][0] == resets_at and old[key][1] <= used
+            for key, (resets_at, used) in windows.items()
+        ):
+            seen["at"] = now_ts
+            return False
+    sessions[session_id] = {"account": account, "windows": windows, "at": now_ts}
+    return True
+
+
+def _recent_sessions(value: Any) -> Dict[str, Any]:
+    entries = [
+        (key, entry)
+        for key, entry in (value.items() if isinstance(value, dict) else [])
+        if isinstance(entry, dict) and isinstance(entry.get("at"), (int, float))
+    ]
+    entries.sort(key=lambda item: item[1]["at"], reverse=True)
+    return dict(entries[:_MAX_TRACKED_SESSIONS])
+
+
 def save(data: Dict[str, Any], now: datetime) -> None:
     data["_received_at"] = now.isoformat()
     data["_received_at_ts"] = now.timestamp()
@@ -574,48 +618,59 @@ def save(data: Dict[str, Any], now: datetime) -> None:
     os.makedirs(os.path.dirname(lock_file), exist_ok=True)
     tmp_path: Optional[str] = None
     lock_fd = os.open(lock_file, os.O_CREAT | os.O_RDWR, 0o600)
-    incoming = data.get("rate_limits")
-    # Before its first reply a session reuses the cached windows, which may belong to the
-    # account used before a /login switch; record which session actually observed them.
-    observed_at = {
-        key: data["_received_at_ts"]
-        for key in _RATE_WINDOWS
-        if isinstance(incoming, dict) and _window_used(incoming.get(key))
-    }
-    fresh = bool(observed_at)
-    observed_by = data.get("session_id") if fresh else None
     account_uuid = _account_uuid()
     try:
         with _exclusive_lock(lock_fd):
-            if not _rate_limits_complete(incoming):
-                try:
-                    with open(STATUS_FILE, encoding="utf-8") as f:
-                        existing = json.load(f)
-                except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-                    existing = None
-                if (
-                    isinstance(existing, dict)
-                    and account_uuid is not None
-                    and existing.get("_rate_limits_account_uuid") == account_uuid
-                ):
-                    merged = _merge_rate_limits(
-                        data.get("rate_limits"), existing.get("rate_limits"), now.timestamp()
+            try:
+                with open(STATUS_FILE, encoding="utf-8") as f:
+                    existing = json.load(f)
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+                existing = None
+            sessions = _recent_sessions(
+                existing.get("_rate_limits_sessions") if isinstance(existing, dict) else None
+            )
+            if not _claim_rate_limits(
+                sessions,
+                data.get("session_id"),
+                account_uuid,
+                data.get("rate_limits"),
+                data["_received_at_ts"],
+            ):
+                data.pop("rate_limits")
+            data["_rate_limits_sessions"] = _recent_sessions(sessions)
+            incoming = data.get("rate_limits")
+            # Before its first reply a session reuses the cached windows, which may belong to the
+            # account used before a /login switch; record which session actually observed them.
+            observed_at = {
+                key: data["_received_at_ts"]
+                for key in _RATE_WINDOWS
+                if isinstance(incoming, dict) and _window_used(incoming.get(key))
+            }
+            fresh = bool(observed_at)
+            observed_by = data.get("session_id") if fresh else None
+            if not _rate_limits_complete(incoming) and (
+                isinstance(existing, dict)
+                and account_uuid is not None
+                and existing.get("_rate_limits_account_uuid") == account_uuid
+            ):
+                merged = _merge_rate_limits(
+                    data.get("rate_limits"), existing.get("rate_limits"), now.timestamp()
+                )
+                if merged is not None:
+                    data["rate_limits"] = merged
+                if isinstance(merged, dict):
+                    cached_at = existing.get("_rate_limits_observed_at")
+                    for key in _RATE_WINDOWS:
+                        if key not in observed_at and _window_used(merged.get(key)):
+                            timestamp = (
+                                cached_at.get(key) if isinstance(cached_at, dict) else cached_at
+                            )
+                            if timestamp is not None:
+                                observed_at[key] = timestamp
+                if not fresh:
+                    observed_by = existing.get(
+                        "_rate_limits_session_id", existing.get("session_id")
                     )
-                    if merged is not None:
-                        data["rate_limits"] = merged
-                    if isinstance(merged, dict):
-                        cached_at = existing.get("_rate_limits_observed_at")
-                        for key in _RATE_WINDOWS:
-                            if key not in observed_at and _window_used(merged.get(key)):
-                                timestamp = (
-                                    cached_at.get(key) if isinstance(cached_at, dict) else cached_at
-                                )
-                                if timestamp is not None:
-                                    observed_at[key] = timestamp
-                    if not fresh:
-                        observed_by = existing.get(
-                            "_rate_limits_session_id", existing.get("session_id")
-                        )
             data["_rate_limits_session_id"] = observed_by
             data["_rate_limits_account_uuid"] = account_uuid
             if observed_at:

@@ -2772,3 +2772,41 @@ assert.ok(tokensHint({json.dumps(dates[27])}).includes(shareConfig.vsPrevious));
     path = tmp_path / "usual-week.cjs"
     path.write_text(script, encoding="utf-8")
     subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+def test_unattributed_usage_leads_the_summary_and_masked_csv_shares_the_page_numbers(
+    tmp_path: Path,
+) -> None:
+    prefix = NODE_HARNESS.split("const cube = {", 1)[0]
+    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += r"""
+const cube = {
+  dates: ['2026-10-01', '2026-10-02'],
+  agents: [{id: 'codex', name: 'Codex'}],
+  models: [{name: 'free', cost_known: true}],
+  projects: ['unknown', 'tiny', 'big'],
+  rows: [[0, 0, 0, 0, 900, 0, 0, 0, 0, 1], [0, 0, 0, 1, 100, 0, 0, 0, 0, 1],
+    [1, 0, 0, 2, 950, 0, 0, 0, 0, 1]],
+};
+const env = makeEnvironment(cube);
+shareConfig.unattributedProjects = 'No project';
+run(env);
+const {summarizeRange, buildCsv} = window.usageReportFilter;
+const top = (from, to) => {
+  const {name, tokens} = summarizeRange(from, to).topProject; return [name, tokens];
+};
+assert.deepEqual(top('2026-10-01', '2026-10-01'), ['No project', 900]);
+assert.deepEqual(top('2026-10-01', '2026-10-02'), ['big', 950]);
+const numbers = {tiny: 'P7', big: 'P2', 'No project': 'P4'};
+assert.deepEqual(buildCsv(true, (name) => numbers[name]).split('\r\n').slice(1, 4)
+  .map((line) => line.split(',')[1]), ['P2', 'P7', 'P4']);
+"""
+    path = tmp_path / "unattributed.cjs"
+    path.write_text(script, encoding="utf-8")
+    result = subprocess.run(
+        [NODE or "node", str(path)], check=False, capture_output=True, text=True, encoding="utf-8"
+    )
+    assert result.returncode == 0, result.stderr

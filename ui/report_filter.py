@@ -243,7 +243,10 @@ REPORT_FILTER_JS = (
     });
     const tokenTotal = rows.reduce((total, row) => total + rowTokens(row), 0);
     const costTotal = rows.reduce((total, row) => total + Number(row[8]), 0);
-    const [topProject] = projectSummaryRows(rows).ranked;
+    const {ranked: [namedProject], unattributed} = projectSummaryRows(rows);
+    const unattributedTokens = unattributed.reduce((sum, item) => sum + item.tokens, 0);
+    const topProject = namedProject && namedProject.tokens >= unattributedTokens
+      ? namedProject : {name: shareConfig.unattributedProjects, tokens: unattributedTokens};
     const activeDates = new Set(Object.keys(byDay).filter((day) => byDay[day] > 0));
     const claudeDates = new Set((cube.claude_activity_dates || [])
       .filter((day) => day >= bounds.from && day <= bounds.to));
@@ -928,7 +931,7 @@ REPORT_FILTER_JS = (
       text = String(shareConfig.narrativeNone || '');
     } else if (!summary.isSingleDay) {
       text = shareConfig.narrative
-        .replace('{pct}', formatPercent((summary.topProject ? summary.topProject.tokens : 0) / summary.tokens * 100, 0).slice(0, -1));
+        .replace('{pct}', formatPercent(summary.topProject.tokens / summary.tokens * 100, 0).slice(0, -1));
     } else {
       const mmdd = summary.bounds.from.slice(5).replace('-', '/');
       const dayLabel = summary.isToday
@@ -959,7 +962,7 @@ REPORT_FILTER_JS = (
       const span = document.createElement('span');
       if (part === '{project}') {
         span.setAttribute('data-mask', 'project');
-        span.textContent = summary.topProject ? summary.topProject.name : shareConfig.unattributedProjects;
+        span.textContent = summary.topProject.name;
         return span;
       }
       span.className = 'nowrap';
@@ -1364,7 +1367,7 @@ REPORT_FILTER_JS = (
     return (value > 0 && value < 1) ? value.toFixed(4) : value.toFixed(2);
   }
 
-  function buildCsv(maskProjects) {
+  function buildCsv(maskProjects, numberOf = null) {
     const bounds = activeBounds || normalizeBounds(
       firstDay, cube.dates[cube.dates.length - 1]
     );
@@ -1375,7 +1378,8 @@ REPORT_FILTER_JS = (
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
     const displayed = ranked.slice(0, 10);
     displayed.forEach((project, index) => {
-      const name = maskProjects ? `Project ${index + 1}` : displayName(project.name);
+      const shown = displayName(project.name);
+      const name = !maskProjects ? shown : numberOf ? numberOf(shown) : `Project ${index + 1}`;
       const share = total ? project.tokens / total * 100 : 0;
       lines.push([
         'project', csvField(name), formatPercent(share).slice(0, -1),
@@ -1386,9 +1390,9 @@ REPORT_FILTER_JS = (
       const tokens = unattributed.reduce((sum, project) => sum + project.tokens, 0);
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
-      const name = maskProjects
-        ? `Project ${displayed.length + 1}`
-        : (shareConfig.unattributedProjects || displayName(unattributed[0].name));
+      const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
+      const name = !maskProjects ? shown
+        : numberOf ? numberOf(shown) : `Project ${displayed.length + 1}`;
       const share = total ? tokens / total * 100 : 0;
       lines.push([
         'project', csvField(name), formatPercent(share).slice(0, -1),
