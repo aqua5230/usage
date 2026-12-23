@@ -11,7 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **New Shoji panel.** The whole panel is a paper door, and the lacquered part of each wooden crosspiece is the quota you have used. The sky behind it follows your computer's clock, from morning sun to moonlit night. While an AI is working, a lamp lights up behind its pane and a crane flies past. Near the limit, the pane turns red. Move the pointer over the paper to carry a light behind it.
 
 ### Changed
-- **The HTML report has a cleaner layout.** Every chart lines up on the same columns. Each weekly quota is one bar: gray for earlier days, color for the projects you worked on in the dates you picked. The work list is now a full-width table, and long lists fold away.
+- **The HTML report has a cleaner layout.** Each topic sits in its own box, small text is larger, and every chart lines up on the same columns. Each weekly quota is one bar: gray for earlier days, color for the projects you worked on in the dates you picked. The work list is now a full-width table, and long lists fold away.
 - **Sharing makes a picture worth sending.** The share window shows the picture first, then lets you save or copy it. Hidden project names become Project 1, Project 2 and so on instead of dashes.
 - **Handed-out work counts toward the right project everywhere.** When Claude hands work to Codex or Antigravity in a scratch folder, its tokens now go to the project it came from. This covers the last 7 days.
 - **The Vintage Newspaper panel looks more like print.** The paper has a fine grain, bars are drawn with hatched lines, and each heading sits under a thick-and-thin rule. The share button is square. The layout is unchanged.
@@ -27,7 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **One set of date buttons controls the report.** Pick today, 7 days, 30 days, all, or any dates, and the quota sections change with the charts. Only the yearly sections at the bottom stay fixed. Earlier weeks' quotas are not on record, so longer ranges show this week's quota.
 - **One usage chart instead of two.** The report shows days for up to 62 days and weeks for longer ranges.
 - **New colors in the report.** Each of your main projects keeps one color in every chart and date range. The palette is adapted from [Flexoki](https://github.com/kepano/flexoki), with a warm dark mode. Color marks projects, and tools are shades of gray.
-- **Text sizes are consistent.** About forty slightly different sizes are down to a handful.
+- **Text sizes are consistent.** About forty slightly different sizes are down to a handful, and the smallest ones are larger.
 - **7 days are compared with the previous four weeks.** A single earlier week goes up and down too much to compare with.
 - **The notes under the top numbers are more useful.** They show your daily average and the days you did not use AI.
 - **The insights section is gone.** The new quota section and the cards cover what it said.

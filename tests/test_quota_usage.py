@@ -242,6 +242,15 @@ assert.deepEqual(width(0), ['80.00%']);
 show(words.today, words.today);
 assert.equal(sections.conversations.hidden, false);
 
+// The parts add up to the total beside them, and a day under 1% never claims a whole percent.
+const rounded = (spent, ...parts) => {{
+  const quota = {{spent, parts: parts.map((pct) => ({{pct}}))}};
+  window.usageReportQuota.roundParts(quota);
+  return quota.parts.map((part) => part.shown);
+}};
+assert.deepEqual(rounded(22.1, 9.6, 5.7, 1.7, 5.1), [9, 6, 2, 5]);
+assert.deepEqual(rounded(0.8, 0.5, 0.3), [0, 0]);
+
 const projects = {json.dumps(PROJECTS)};
 const titles = ['Build <it>', 'Fix the site'];
 Object.values(sections).forEach((section) => all(section.body)

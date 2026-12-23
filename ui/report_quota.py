@@ -207,11 +207,14 @@ REPORT_QUOTA_JS = r"""(() => {
     });
     quotas.forEach((quota) => {
       const ranked = sorted(quota.projects);
-      const named = ranked.filter(([project, pct]) => projectName(project) !== null && pct >= 0.5)
+      // A day that used under 1% still names its projects.
+      const smallest = Math.min(0.5, quota.spent * 0.2);
+      const named = ranked.filter(([project, pct]) => projectName(project) !== null && pct >= smallest)
         .slice(0, PROJECTS);
       quota.parts = named.map(([project, pct]) => ({project, pct, color: projectColor(project)}));
       const rest = quota.spent - named.reduce((sum, [, pct]) => sum + pct, 0);
       if (rest > 0.05) quota.parts.push({project: null, pct: rest, color: 'var(--quota-other)'});
+      roundParts(quota);
     });
     const largest = (item) => Math.max(...item.shares.values());
     return {
@@ -219,6 +222,19 @@ REPORT_QUOTA_JS = r"""(() => {
       conversations: Array.from(conversations.values())
         .sort((left, right) => largest(right) - largest(left) || left.index - right.index),
     };
+  }
+
+  // Whole numbers that add up to the total shown beside them.
+  function roundParts(quota) {
+    quota.parts.forEach((part) => { part.shown = Math.floor(part.pct); });
+    const total = quota.spent < MIN_SHOWN_PCT ? 0 : Math.round(quota.spent);
+    const left = total - quota.parts.reduce((sum, part) => sum + part.shown, 0);
+    [...quota.parts].sort((a, b) => (b.pct - b.shown) - (a.pct - a.shown)).slice(0, Math.max(left, 0))
+      .forEach((part) => { part.shown += 1; });
+  }
+
+  function spentText(quota) {
+    return `${quota.spent >= MIN_SHOWN_PCT ? '+' : ''}${percent(quota.spent)}`;
   }
 
   function describe(summary, data) {
@@ -260,9 +276,11 @@ REPORT_QUOTA_JS = r"""(() => {
   }
 
   function quotaLegend(quota, label = projectLabel) {
-    return el('div', 'quota-legend', ...quota.parts.filter((part) => part.pct >= MIN_SHOWN_PCT)
-      .map((part) => el('span', '', dot(part.color),
-        part.project === null ? text.chart_other : label(part.project), ' ', el('b', '', percent(part.pct)))));
+    const counted = quota.parts.filter((part) => part.shown > 0);
+    const visible = counted.length ? counted : quota.parts.filter((part) => part.project !== null);
+    return el('div', 'quota-legend', ...visible.map((part) => el('span', '', dot(part.color),
+        part.project === null ? text.chart_other : label(part.project), ' ',
+        el('b', '', part.shown ? `${part.shown}%` : '<1%'))));
   }
 
   function drawQuotas(data, range) {
@@ -274,7 +292,7 @@ REPORT_QUOTA_JS = r"""(() => {
       table.append(el('div', 'quota-row',
         el('div', 'quota-name', el('b', '', quota.name), el('small', '', resetText(quota.resets))),
         el('div', 'quota-lane', quotaBar(quota), quotaLegend(quota)),
-        ...(split ? [el('span', 'num quota-spent', `${quota.spent >= MIN_SHOWN_PCT ? '+' : ''}${percent(quota.spent)}`)] : []),
+        ...(split ? [el('span', 'num quota-spent', spentText(quota))] : []),
         el('span', 'num quota-used', `${Math.round(quota.used_pct)}%`)));
     });
     const notes = [...range.notes, ...(range.hasUse ? [text.quota_projects_note] : [])];
@@ -308,7 +326,7 @@ REPORT_QUOTA_JS = r"""(() => {
       el('div', 'table-head',
         el('span', '', text.quota_col_work), el('span', '', text.quota_col_project),
         ...(range.singleDay ? [] : [el('span', 'num', text.quota_col_date)]),
-        el('span', 'num', text.quota_col_sent), el('span', 'num', text.quota_col_also),
+        el('span', 'num head-sent', text.quota_col_sent), el('span', 'num head-also', text.quota_col_also),
         el('span', 'num', text.quota_col_main), el('span', 'num', text.quota_col_spent)),
       ...listed.slice(0, CONVERSATIONS));
     const more = listed.slice(CONVERSATIONS);
@@ -341,6 +359,6 @@ REPORT_QUOTA_JS = r"""(() => {
     window.usageReportQuota.current = {...data, range};
   }
 
-  window.usageReportQuota = {rebuild, quotaBar, quotaLegend, percent, projectName, projectColor, sorted, dot, el, current: null};
+  window.usageReportQuota = {rebuild, quotaBar, quotaLegend, roundParts, spentText, percent, projectName, projectColor, sorted, dot, el, current: null};
 })();
 """

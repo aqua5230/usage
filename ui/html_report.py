@@ -132,7 +132,6 @@ def _section(
     fixed_label: str = "",
     dynamic_title: bool = False,
     title_action: str = "",
-    before_prompt: str = "",
 ) -> str:
     classes = "section" if not class_name else f"section {class_name}"
     if fixed_label or dynamic_title:
@@ -142,10 +141,9 @@ def _section(
     else:
         title_html = html.escape(title)
     title_html += title_action
-    before_prompt_html = f"      {before_prompt}\n" if before_prompt else ""
     return f"""
     <section class="{classes}">
-{before_prompt_html}      <div class="prompt"><span>[usage]&gt;</span> {title_html}</div>
+      <div class="prompt"><span>[usage]&gt;</span> {title_html}</div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
       {body}
     </section>
@@ -1291,7 +1289,12 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
         f'<div class="contribution-stats">{stats_html}</div>'
         "</div>"
     )
-    return _section(
+    note = (
+        f'<p class="fixed-group-note">{_escape(_t(lang, "fixed_group_note"))}</p>'
+        if isinstance(data.get("cube"), Mapping)
+        else ""
+    )
+    return note + _section(
         (
             _t(lang, "title_streak", days=int(contribution["current_streak"]))
             if int(contribution.get("current_streak", 0)) >= 7
@@ -1299,11 +1302,6 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
         ),
         body,
         "contribution-section",
-        before_prompt=(
-            f'<p class="fixed-group-note">{_escape(_t(lang, "fixed_group_note"))}</p>'
-            if isinstance(data.get("cube"), Mapping)
-            else ""
-        ),
     )
 
 

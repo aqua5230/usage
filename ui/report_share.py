@@ -68,6 +68,20 @@ def render_share_dialog(lang: str) -> str:
 
 # Runs after the quota and date scripts, inside the same <script> as REPORT_JS_TEMPLATE.
 REPORT_SHARE_JS = r"""(() => {
+  // On a phone the year scrolls sideways; hide a month name once its start is cut off.
+  const heatmap = document.querySelector('.contribution-heatmap');
+  function trimMonths() {
+    const edge = heatmap.getBoundingClientRect().left + 20;
+    heatmap.querySelectorAll('.contribution-months span').forEach((month) => {
+      month.style.visibility = month.getBoundingClientRect().left < edge ? 'hidden' : '';
+    });
+  }
+  if (heatmap) {
+    heatmap.addEventListener('scroll', trimMonths, {passive: true});
+    window.addEventListener('resize', trimMonths);
+    trimMonths();
+  }
+
   const preview = document.querySelector('[data-share-preview]');
   if (!preview) return;
   const text = shareConfig.sharePicture || {};
@@ -122,7 +136,8 @@ REPORT_SHARE_JS = r"""(() => {
     return [heading(title, text.quota_col_week), ...current.quotas.map((item) => (
       el('div', 'picture-quota', el('b', '', item.name),
         el('div', '', quota.quotaBar(item), quota.quotaLegend(item, label)),
-        el('strong', '', `${Math.round(item.used_pct)}%`))))];
+        el('div', 'picture-total', el('strong', '', `${Math.round(item.used_pct)}%`),
+          ...(split ? [el('small', '', `${range.column} ${quota.spentText(item)}`)] : [])))))];
   }
 
   function workRows(quota, show) {
@@ -152,7 +167,7 @@ REPORT_SHARE_JS = r"""(() => {
       bar.style.width = source.style.width;
       bar.style.background = source.style.background;
       return el('div', 'picture-quota', el('b', '', show(row.querySelector('.name').textContent.trim())),
-        el('div', '', el('div', 'quota-bar', bar)), el('strong', '', row.querySelector('.tokens').textContent));
+        el('div', '', el('div', 'quota-bar', bar)), el('div', 'picture-total', el('strong', '', row.querySelector('.tokens').textContent)));
     })];
   }
 
