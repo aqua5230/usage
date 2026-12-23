@@ -9,6 +9,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [0.36.0] - 2026-12-24
 
+### Heads-up
+- **🎄 Merry Christmas!** Thank you for using usage this year, and happy holidays.
+- **Use your free Claude usage reset by December 24, 11:59pm PT, or it's gone.** Go to Settings > Usage in Claude (or `clau.de/reset`) and use it. Your 5-hour and weekly usage go back to zero, and your usual reset times stay the same. There's only one, so if you've used it, you won't get another. Not everyone has one; [see who gets it](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion). Usage on eligible paid plans also counts half until January 3, 4pm PT, with nothing to turn on.
+
 ### Added
 - **There's a new Shoji panel.** The panel is a paper door, and the lacquered part of each wooden bar is the quota you've used. The sky behind it follows the time of day. While an AI is working, a lamp lights up and a crane flies past. The paper turns red when a quota is nearly gone.
 
