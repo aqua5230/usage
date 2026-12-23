@@ -126,7 +126,7 @@ def test_lead_names_the_fullest_quota_and_masks_the_project() -> None:
 
     lead = render_quota_lead(data, "en")
     assert "50% of this week&#x27;s Claude quota is used. It resets 12/26 18:00." in lead
-    assert "<span data-mask>a&lt;b</span> used the most." in lead
+    assert '<span data-mask="project">a&lt;b</span> used the most.' in lead
 
     data["quota_projects"][0]["projects"][0]["project"] = "unknown"
     assert "used the most" not in render_quota_lead(data, "en")
@@ -157,6 +157,7 @@ def test_sections_follow_the_selected_dates(tmp_path: Path, lang: str) -> None:
         "today": today.isoformat(),
         "yesterday": (today - timedelta(days=1)).isoformat(),
         "monthAgo": (today - timedelta(days=29)).isoformat(),
+        "resets": f"{WINDOWS['claude-code'].resets_at.astimezone():%m/%d}",
         "beforeReset": (today - timedelta(days=6)).isoformat(),
     }
     prefix = (
@@ -178,6 +179,7 @@ const sections = {{}};
 }});
 global.window = {{usageReportFilter: {{cube: {json.dumps(cube)}}}}};
 global.document = {{
+  documentElement: {{lang: words.lang}},
   createElement: (tag) => new Element(tag),
   querySelector: (selector) => (selector === '#usage-quota-data' ? dataNode
     : sections[selector.match(/data-quota-section="(\\w+)"/)[1]]),
@@ -186,51 +188,68 @@ eval({json.dumps(REPORT_QUOTA_JS)});
 const show = (from, to) => window.usageReportQuota.rebuild(
   {{bounds: {{from, to}}, isToday: from === to && to === words.today}});
 const all = (node) => [node, ...node.children.flatMap(all)];
-const heads = (name) => all(sections[name].body)
-  .filter((node) => node.className === 'quota-split-head').map((node) => node.textContent);
-const approx = (value) => text.quota_approx.replace('{{value}}', value);
-const used = (value) => text.quota_used.replace('{{pct}}', value);
+const texts = (name, className) => all(sections[name].body)
+  .filter((node) => String(node.className).split(' ').includes(className))
+  .map((node) => node.textContent);
+const heading = (name) => sections[name].prompt.children[0].textContent;
+const aside = () => sections.projects.prompt.children[1].textContent;
+const rows = () => all(sections.projects.body).filter((node) => node.className === 'quota-name')
+  .map((name, i) => [name.children[0].textContent, texts('projects', 'quota-spent')[i],
+    texts('projects', 'quota-used')[i], texts('projects', 'quota-legend')[i]]);
+const work = () => texts('conversations', 'work-title').map((title, i) => [
+  title, texts('conversations', 'work-main')[i], texts('conversations', 'work-spent')[i],
+  texts('conversations', 'work-also')[i]]);
+const width = (row) => all(sections.projects.body)
+  .filter((node) => node.className === 'quota-bar')[row].children.map((node) => node.style.width);
 
+// The whole week: every point of quota has a project, so there is no separate range column.
 show(words.monthAgo, words.today);
-assert.ok(sections.projects.prompt.textContent.includes(
-  text.quota_projects_section.replace('{{when}}', text.quota_when_week)));
-assert.deepEqual(heads('projects'), [`Claude${{used(80)}}`, `Codex${{used(40)}}`]);
-assert.ok(sections.projects.body.textContent.includes(text.quota_week_note));
-assert.deepEqual(heads('conversations'), [
-  `Build <it>Claude ${{approx(60)}}`,
-  `Fix the siteClaude ${{approx(20)}}`,
-  `siteCodex ${{approx(10)}}`,
+assert.equal(heading('projects'), text.quota_week_section);
+assert.equal(aside(), text.quota_week_note);
+assert.deepEqual(rows(), [
+  ['Claude', undefined, '80%', 'app 60%site 20%'], ['Codex', undefined, '40%', 'app 30%site 10%']]);
+assert.deepEqual(work(), [
+  ['Build <it>', 'Claude', '60%', 'Codex 30%'],
+  ['Fix the site', 'Claude', '20%', ''],
+  ['site', 'Codex', '10%', ''],
 ]);
-assert.ok(sections.conversations.body.textContent.includes(
-  text.quota_conv_also.replace('{{quotas}}', `Codex ${{approx(30)}}`)));
+assert.ok(texts('projects', 'quota-name')[0].includes(words.resets));
 
+// Today only: the rest of the week stays in the bar, in grey before the colours.
 show(words.today, words.today);
-assert.ok(sections.projects.prompt.textContent.includes(text.quota_when_today));
-assert.deepEqual(heads('projects'),
-  [`Codex${{approx(30)}} · ${{used(40)}}`, `Claude${{approx(20)}} · ${{used(80)}}`]);
-assert.deepEqual(heads('conversations'), [`Build <it>Codex ${{approx(30)}}`]);
-assert.ok(!sections.projects.body.textContent.includes(text.quota_week_note));
+assert.equal(heading('projects'),
+  text.quota_range_section.replace('{{when}}', text.quota_when_today));
+assert.ok(aside().includes(text.quota_before_today) && aside().includes(text.quota_col_today));
+assert.deepEqual(rows(), [
+  ['Claude', '+20%', '80%', 'app 20%'], ['Codex', '+30%', '40%', 'app 30%']]);
+assert.deepEqual([width(0), width(1)], [['60.00%', '20.00%'], ['10.00%', '30.00%']]);
+assert.deepEqual(work(), [['Build <it>', 'Codex', '30%', 'Claude 20%']]);
 
+// Yesterday only: today's use follows the colours.
 show(words.yesterday, words.yesterday);
-const yesterday = words.yesterday.slice(5).replace('-', '/');
-assert.ok(sections.projects.prompt.textContent.includes(yesterday));
-assert.deepEqual(heads('conversations'), [
-  `Build <it>Claude ${{approx(40)}}`,
-  `Fix the siteClaude ${{approx(20)}}`,
-  `siteCodex ${{approx(10)}}`,
-]);
+assert.ok(heading('projects').includes(words.yesterday.slice(5).replace('-', '/')));
+assert.ok(aside().includes(text.quota_other_days));
+assert.deepEqual(width(0), ['40.00%', '20.00%', '20.00%']);
+assert.deepEqual(work().map((row) => row[0]), ['Build <it>', 'Fix the site', 'site']);
 
+// Before the reset nothing is on record: the week still shows, the work does not.
 show(words.beforeReset, words.beforeReset);
 assert.equal(sections.conversations.hidden, true);
-assert.ok(sections.projects.body.textContent.startsWith(text.quota_none));
-assert.equal(heads('projects').length, 0);
+assert.equal(heading('projects'), text.quota_used_section);
+assert.equal(aside(), text.quota_past_note);
+assert.deepEqual(rows(), [['Claude', undefined, '80%', ''], ['Codex', undefined, '40%', '']]);
+assert.deepEqual(width(0), ['80.00%']);
 show(words.today, words.today);
 assert.equal(sections.conversations.hidden, false);
 
-const names = [...{json.dumps(PROJECTS)}, 'Build <it>', 'Fix the site'];
+const projects = {json.dumps(PROJECTS)};
+const titles = ['Build <it>', 'Fix the site'];
 Object.values(sections).forEach((section) => all(section.body)
-  .filter((node) => node.tagName === '#text' && names.includes(node.textContent))
-  .forEach((node) => assert.ok('data-mask' in node.parentNode.attributes, node.textContent)));
+  .filter((node) => node.tagName === '#text').forEach((node) => {{
+    const {{attributes}} = node.parentNode;
+    if (projects.includes(node.textContent)) assert.equal(attributes['data-mask'], 'project');
+    if (titles.includes(node.textContent)) assert.ok(attributes['data-mask-as'].includes('1'));
+  }}));
 """
     path = tmp_path / f"quota-{lang}.cjs"
     path.write_text(script, encoding="utf-8")

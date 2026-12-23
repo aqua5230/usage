@@ -2320,6 +2320,58 @@ def test_build_report_data_session_titles_dispatch_and_largest_quota(
     assert "dispatched" not in c0_row
 
 
+def test_handed_out_work_counts_toward_its_project_but_is_saved_as_recorded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from analyzer import dispatch_ledger, usage_snapshot
+
+    now = datetime(2026, 9, 25, 12, tzinfo=UTC)
+
+    def entry(agent: str, session: str, project: str, tokens: int) -> UsageEntry:
+        return _entry(
+            when=now,
+            session_id=session,
+            model="model",
+            project=project,
+            agent_id=agent,
+            input_tokens=tokens,
+        )
+
+    entries = [
+        entry("claude-code", "main", "app", 100),
+        entry("codex", "child", "v5", 40),
+        entry("codex", "own", "site", 7),
+    ]
+    saved: list[UsageEntry] = []
+    record = usage_snapshot.record_entries
+
+    def spy(items: list[UsageEntry], **kwargs: Any) -> Any:
+        saved.extend(items)
+        return record(items, **kwargs)
+
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(now))
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_: entries)
+    monkeypatch.setattr(usage_snapshot, "record_entries", spy)
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "build_ledger",
+        lambda *_args: {
+            "rows": [],
+            "unowned_codex": 0,
+            "unowned_agy": 0,
+            "used_pct": {},
+            "owners": {("codex", "child"): "main"},
+            "owner_titles": {},
+        },
+    )
+
+    data = reporter.build_report_data([AgentInfo("all", "All", "", True)], "last7")
+
+    assert {row["project"]: row["tokens"] for row in data["by_project"]} == {"app": 140, "site": 7}
+    assert data["summary"]["total_tokens"] == 147
+    assert sorted(item.project for item in saved) == ["app", "site", "v5"]
+
+
 @pytest.mark.parametrize("hours_back", [0, 48])
 def test_claude_entries_match_a_full_parse_and_skip_unchanged_files(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, hours_back: int

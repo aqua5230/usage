@@ -21,29 +21,38 @@ from typing import Any
 from usage_common.i18n import _t
 
 from .report_charts import format_percent, is_unattributed
-from .report_colors import TOOL_COLORS_JS
 
 _CONFIG_KEYS = {
-    "quota_used": ("pct",),
-    "quota_approx": ("value",),
-    "quota_projects_section": ("when",),
-    "quota_projects_lead": ("project", "count"),
-    "quota_projects_note": (),
+    "quota_week_section": (),
+    "quota_range_section": ("when",),
+    "quota_used_section": (),
     "quota_conv_section": ("when",),
-    "quota_conv_lead": ("title", "quota", "pct"),
-    "quota_conv_dispatched": ("count",),
-    "quota_conv_also": ("quotas",),
-    "quota_conv_join": (),
-    "quota_conv_more": ("count",),
-    "quota_conv_rest": ("rest",),
-    "quota_conv_note": (),
     "quota_when_week": (),
     "quota_when_today": (),
     "quota_when_dates": ("dates",),
-    "quota_before_reset": ("quota", "time"),
     "quota_week_note": (),
-    "quota_none": (),
+    "quota_past_note": (),
+    "quota_before_today": (),
+    "quota_other_days": (),
+    "quota_before_reset": ("quota", "time"),
+    "quota_projects_note": (),
+    "quota_conv_note": (),
+    "quota_conv_more": ("count",),
+    "quota_resets": ("time",),
+    "quota_col_today": (),
+    "quota_col_range": (),
+    "quota_col_week": (),
+    "quota_col_work": (),
+    "quota_col_project": (),
+    "quota_col_date": (),
+    "quota_col_sent": (),
+    "quota_col_also": (),
+    "quota_col_main": (),
+    "quota_col_spent": (),
+    "quota_sent": ("count",),
+    "quota_join": (),
     "chart_other": (),
+    "mask_work": ("n",),
     "unattributed_projects": (),
 }
 
@@ -84,7 +93,7 @@ def render_quota_lead(data: Mapping[str, Any], lang: str) -> str:
             time=f"{resets:%m/%d %H:%M}",
             project="{project}",
         )
-    ).replace("{project}", f"<span data-mask>{html.escape(project)}</span>")
+    ).replace("{project}", f'<span data-mask="project">{html.escape(project)}</span>')
     return f'<p class="quota-lead">{text}</p>'
 
 
@@ -115,11 +124,11 @@ REPORT_QUOTA_JS = r"""(() => {
   let usage;
   try { usage = JSON.parse(node.textContent); } catch (_) { return; }
   const text = shareConfig.quota || {};
-  const agentColors = /* TOOL_COLORS */;
   const PROJECTS = 3;
-  const CONVERSATIONS = 5;
+  const CONVERSATIONS = 7;
   const LISTED = 10;
-  const MIN_OTHER_PCT = 1;
+  // Anything smaller would print as "<1%".
+  const MIN_SHOWN_PCT = 0.95;
 
   function el(tag, className, ...children) {
     const item = document.createElement(tag);
@@ -128,30 +137,31 @@ REPORT_QUOTA_JS = r"""(() => {
     return item;
   }
 
-  function masked(value) {
-    const span = el('span', '', value);
-    span.setAttribute('data-mask', '');
-    return span;
+  function dot(color, className = '') {
+    const item = el('i', className);
+    item.style.background = color;
+    return item;
   }
 
-  // Fill a translated template, letting some values be nodes so shared copies can hide names.
-  function fill(template, values) {
-    return String(template || '').split(/(\{\w+\})/).filter(Boolean).map((part) => {
-      const key = part.startsWith('{') ? part.slice(1, -1) : '';
-      return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : part;
-    });
-  }
-
-  function approx(value) {
-    if (value > 0 && value < 0.1) return '<0.1%';
-    const digits = value < 0.95 ? 1 : 0;
-    const factor = 10 ** digits;
-    return String(text.quota_approx).replace('{value}', String(Math.round(value * factor) / factor));
+  function percent(value) {
+    if (value <= 0) return '–';
+    return value < MIN_SHOWN_PCT ? '<1%' : `${Math.round(value)}%`;
   }
 
   function dayText(value) { return value.slice(5).replace('-', '/'); }
 
+  function resetText(value) {
+    const [day, time] = value.split(' ');
+    const weekday = new Date(`${day}T00:00:00Z`)
+      .toLocaleDateString(document.documentElement.lang, {weekday: 'short', timeZone: 'UTC'});
+    return String(text.quota_resets).replace('{time}', `${dayText(day)} ${weekday} ${time}`);
+  }
+
   function add(map, key, value) { map.set(key, (map.get(key) || 0) + value); }
+
+  function sorted(map) {
+    return Array.from(map.entries()).sort((left, right) => right[1] - left[1] || left[0] - right[0]);
+  }
 
   function projectName(index) {
     const {cube} = window.usageReportFilter;
@@ -159,9 +169,13 @@ REPORT_QUOTA_JS = r"""(() => {
     return !name || name === 'unknown' ? null : name;
   }
 
+  // Shared copies replace this name with the project's number.
   function projectLabel(index) {
     const name = projectName(index);
-    return name === null ? text.unattributed_projects : masked(name);
+    if (name === null) return text.unattributed_projects;
+    const span = el('span', '', name);
+    span.setAttribute('data-mask', 'project');
+    return span;
   }
 
   function projectColor(index) {
@@ -170,169 +184,163 @@ REPORT_QUOTA_JS = r"""(() => {
     return slot ? `var(--project-${slot})` : 'var(--color-other)';
   }
 
-  function bar(parts) {
-    const box = el('div', 'quota-split-bar');
-    box.setAttribute('aria-hidden', 'true');
-    parts.forEach(([pct, color]) => {
-      const item = el('i');
-      item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;
-      item.style.background = color;
-      box.append(item);
-    });
-    return box;
-  }
-
-  function join(items, separator) {
-    return items.flatMap((item, index) => (index ? [separator, item] : [item]));
-  }
-
-  function notes(lines) {
-    const box = el('p', 'pricing-hint');
-    lines.forEach((line, index) => box.append(...(index ? [el('br'), line] : [line])));
-    return box;
-  }
-
   function collect(bounds) {
-    const totals = new Map();
-    const projects = new Map();
+    const quotas = usage.quotas.map((quota) => ({
+      ...quota, before: 0, after: 0, spent: 0, projects: new Map(),
+    }));
     const conversations = new Map();
-    usage.rows.forEach(([day, sessionIndex, quota, pct]) => {
-      if (day < bounds.from || day > bounds.to) return;
+    usage.rows.forEach(([day, sessionIndex, index, pct]) => {
+      const quota = quotas[index];
+      if (day < bounds.from) { quota.before += pct; return; }
+      if (day > bounds.to) { quota.after += pct; return; }
       const [conversation, project, dispatched] = usage.sessions[sessionIndex];
-      add(totals, quota, pct);
-      if (!projects.has(quota)) projects.set(quota, new Map());
-      add(projects.get(quota), project, pct);
+      quota.spent += pct;
+      add(quota.projects, project, pct);
       if (!conversations.has(conversation)) {
-        conversations.set(conversation, {index: conversation, shares: new Map(), dispatched: new Set()});
+        conversations.set(conversation, {
+          ...usage.conversations[conversation], index: conversation, shares: new Map(), sent: new Set(),
+        });
       }
       const item = conversations.get(conversation);
-      add(item.shares, quota, pct);
-      if (dispatched) item.dispatched.add(sessionIndex);
+      add(item.shares, index, pct);
+      if (dispatched) item.sent.add(sessionIndex);
     });
-    return {totals, projects, conversations};
-  }
-
-  function sorted(map) {
-    return Array.from(map.entries()).sort((left, right) => right[1] - left[1] || left[0] - right[0]);
-  }
-
-  function describe(summary) {
-    const {bounds} = summary;
-    const starts = usage.quotas.map((quota) => quota.started.slice(0, 10));
-    const today = window.usageReportFilter.cube.today;
-    // A range that reaches back past every reset holds all of this week's quota.
-    const wholeWeek = bounds.to === today && starts.every((day) => bounds.from <= day);
-    if (wholeWeek) {
-      return {when: text.quota_when_week, wholeWeek, notes: [text.quota_week_note]};
-    }
-    const dates = bounds.from === bounds.to
-      ? dayText(bounds.from) : `${dayText(bounds.from)}–${dayText(bounds.to)}`;
+    quotas.forEach((quota) => {
+      const ranked = sorted(quota.projects);
+      const named = ranked.filter(([project, pct]) => projectName(project) !== null && pct >= 0.5)
+        .slice(0, PROJECTS);
+      quota.parts = named.map(([project, pct]) => ({project, pct, color: projectColor(project)}));
+      const rest = quota.spent - named.reduce((sum, [, pct]) => sum + pct, 0);
+      if (rest > 0.05) quota.parts.push({project: null, pct: rest, color: 'var(--quota-other)'});
+    });
+    const largest = (item) => Math.max(...item.shares.values());
     return {
-      when: summary.isToday ? text.quota_when_today : String(text.quota_when_dates).replace('{dates}', dates),
-      wholeWeek,
-      notes: usage.quotas.filter((quota) => bounds.from <= quota.started.slice(0, 10)).map((quota) => (
-        String(text.quota_before_reset)
-          .replace('{quota}', quota.name)
-          .replace('{time}', `${dayText(quota.started.slice(0, 10))} ${quota.started.slice(11)}`)
-      )),
+      quotas,
+      conversations: Array.from(conversations.values())
+        .sort((left, right) => largest(right) - largest(left) || left.index - right.index),
     };
   }
 
-  function drawProjects(data, range) {
-    const quotas = sorted(data.totals).filter(([, pct]) => pct > 0);
-    const tops = new Map();
-    const blocks = quotas.map(([quota, total]) => {
-      const ranked = sorted(data.projects.get(quota));
-      if (projectName(ranked[0][0]) !== null) add(tops, ranked[0][0], 1);
-      const parts = ranked.slice(0, PROJECTS).map(([project, pct]) => ({
-        label: projectLabel(project), pct, color: projectColor(project),
-      }));
-      const rest = ranked.slice(PROJECTS).reduce((sum, [, pct]) => sum + pct, 0);
-      if (rest > 0) parts.push({label: text.chart_other, pct: rest, color: 'var(--color-rest)'});
-      const used = String(text.quota_used).replace('{pct}', String(Math.round(usage.quotas[quota].used_pct)));
-      const head = el('div', 'quota-split-head', el('b', '', usage.quotas[quota].name),
-        range.wholeWeek ? el('span', '', used) : el('span', '', el('b', '', approx(total)), ` · ${used}`));
-      const legend = el('div', 'quota-split-legend', ...parts.map((part) => {
-        const dot = el('i');
-        dot.style.background = part.color;
-        return el('span', '', dot, part.label, ' ', el('b', '', approx(part.pct)));
-      }));
-      return el('div', 'quota-split', head, bar(parts.map((part) => [part.pct, part.color])), legend);
-    });
-    const [first, second] = sorted(tops);
-    const lead = first && first[1] >= 2 && (!second || second[1] < first[1])
-      ? [el('p', '', ...fill(text.quota_projects_lead, {project: projectLabel(first[0]), count: String(first[1])}))]
-      : [];
-    return [...lead, ...blocks, notes([...range.notes, text.quota_projects_note])];
+  function describe(summary, data) {
+    const {bounds} = summary;
+    const {today} = window.usageReportFilter.cube;
+    const hasUse = data.conversations.length > 0;
+    // A range that reaches back past every reset holds all of this week's quota.
+    const wholeWeek = hasUse && bounds.to >= today
+      && usage.quotas.every((quota) => bounds.from <= quota.started.slice(0, 10));
+    const dates = bounds.from === bounds.to
+      ? dayText(bounds.from) : `${dayText(bounds.from)}–${dayText(bounds.to)}`;
+    return {
+      hasUse,
+      wholeWeek,
+      singleDay: bounds.from === bounds.to,
+      toToday: bounds.to >= today,
+      when: wholeWeek ? text.quota_when_week : summary.isToday ? text.quota_when_today
+        : String(text.quota_when_dates).replace('{dates}', dates),
+      column: summary.isToday ? text.quota_col_today : text.quota_col_range,
+      notes: !hasUse || wholeWeek ? [] : usage.quotas
+        .filter((quota) => bounds.from <= quota.started.slice(0, 10))
+        .map((quota) => String(text.quota_before_reset)
+          .replace('{quota}', quota.name)
+          .replace('{time}', `${dayText(quota.started.slice(0, 10))} ${quota.started.slice(11)}`)),
+    };
   }
 
-  function drawConversation(item) {
-    const conversation = usage.conversations[item.index];
-    const [[quota, pct], ...others] = sorted(item.shares);
-    const project = projectLabel(conversation.project_idx);
-    const meta = conversation.title ? [project] : [];
-    meta.push(conversation.date);
-    if (item.dispatched.size) {
-      meta.push(String(text.quota_conv_dispatched).replace('{count}', String(item.dispatched.size)));
+  function quotaBar(quota) {
+    const bar = el('div', 'quota-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
+      [quota.after, 'var(--quota-past)']].forEach(([pct, color]) => {
+      if (pct <= 0.05) return;
+      const item = dot(color);
+      item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;
+      bar.append(item);
+    });
+    return bar;
+  }
+
+  function quotaLegend(quota, label = projectLabel) {
+    return el('div', 'quota-legend', ...quota.parts.filter((part) => part.pct >= MIN_SHOWN_PCT)
+      .map((part) => el('span', '', dot(part.color),
+        part.project === null ? text.chart_other : label(part.project), ' ', el('b', '', percent(part.pct)))));
+  }
+
+  function drawQuotas(data, range) {
+    const split = range.hasUse && !range.wholeWeek;
+    const table = el('div', split ? 'quota-table' : 'quota-table is-week',
+      el('div', 'table-head', el('span'), el('span'),
+        ...(split ? [el('span', 'num', range.column)] : []), el('span', 'num', text.quota_col_week)));
+    data.quotas.forEach((quota) => {
+      table.append(el('div', 'quota-row',
+        el('div', 'quota-name', el('b', '', quota.name), el('small', '', resetText(quota.resets))),
+        el('div', 'quota-lane', quotaBar(quota), quotaLegend(quota)),
+        ...(split ? [el('span', 'num quota-spent', `${quota.spent >= MIN_SHOWN_PCT ? '+' : ''}${percent(quota.spent)}`)] : []),
+        el('span', 'num quota-used', `${Math.round(quota.used_pct)}%`)));
+    });
+    const notes = [...range.notes, ...(range.hasUse ? [text.quota_projects_note] : [])];
+    return notes.length ? [table, el('p', 'table-note', notes.join(' '))] : [table];
+  }
+
+  function drawConversation(item, position, singleDay) {
+    const [[main, spent], ...others] = sorted(item.shares);
+    const project = projectLabel(item.project_idx);
+    const title = el('span', '', item.title || projectLabel(item.project_idx));
+    if (item.title) {
+      title.setAttribute('data-mask-as', String(text.mask_work).replace('{n}', String(position + 1)));
+      title.title = item.title;
     }
-    const also = others.filter(([, share]) => share >= MIN_OTHER_PCT)
-      .map(([index, share]) => `${usage.quotas[index].name} ${approx(share)}`);
-    if (also.length) meta.push(String(text.quota_conv_also).replace('{quotas}', also.join(text.quota_conv_join)));
-    const name = conversation.title ? masked(conversation.title) : project;
-    return el('div', 'quota-split',
-      el('div', 'quota-split-head', el('b', '', name),
-        el('span', '', `${usage.quotas[quota].name} `, el('b', '', approx(pct)))),
-      bar([[pct, agentColors[usage.quotas[quota].agent] || 'var(--color-other)']]),
-      el('div', 'quota-split-meta', ...join(meta, ' · ')));
+    const also = others.filter(([, pct]) => pct >= MIN_SHOWN_PCT)
+      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`).join(text.quota_join);
+    return el('div', 'work-row',
+      el('span', 'work-title', dot(projectColor(item.project_idx)), title),
+      el('span', 'work-project', project),
+      ...(singleDay ? [] : [el('span', 'num work-date', item.date)]),
+      el('span', 'num work-sent', item.sent.size ? String(text.quota_sent).replace('{count}', String(item.sent.size)) : ''),
+      el('span', 'num work-also', also),
+      el('span', 'num work-main', usage.quotas[main].name),
+      el('span', 'num work-spent', percent(spent)));
   }
 
   function drawConversations(data, range) {
-    const largest = (item) => Math.max(...item.shares.values());
-    const ranked = Array.from(data.conversations.values())
-      .sort((left, right) => largest(right) - largest(left) || left.index - right.index);
-    const listed = ranked.slice(0, LISTED);
-    const output = [];
-    const {title} = usage.conversations[listed[0].index];
-    if (title) {
-      const [quota, pct] = sorted(listed[0].shares)[0];
-      output.push(el('p', '', ...fill(text.quota_conv_lead, {
-        title: masked(title), quota: usage.quotas[quota].name, pct: approx(pct),
-      })));
-    }
-    output.push(...listed.slice(0, CONVERSATIONS).map(drawConversation));
+    const listed = data.conversations.slice(0, LISTED)
+      .map((item, index) => drawConversation(item, index, range.singleDay));
+    const table = el('div', range.singleDay ? 'work-table' : 'work-table has-dates',
+      el('div', 'table-head',
+        el('span', '', text.quota_col_work), el('span', '', text.quota_col_project),
+        ...(range.singleDay ? [] : [el('span', 'num', text.quota_col_date)]),
+        el('span', 'num', text.quota_col_sent), el('span', 'num', text.quota_col_also),
+        el('span', 'num', text.quota_col_main), el('span', 'num', text.quota_col_spent)),
+      ...listed.slice(0, CONVERSATIONS));
     const more = listed.slice(CONVERSATIONS);
     if (more.length) {
-      output.push(el('details', 'quota-more',
-        el('summary', '', el('span', '', String(text.quota_conv_more).replace('{count}', String(more.length)))),
-        ...more.map(drawConversation)));
+      table.append(el('details', 'show-more',
+        el('summary', '', String(text.quota_conv_more).replace('{count}', String(more.length))), ...more));
     }
-    const rest = sorted(data.totals).map(([quota, total]) => [
-      quota, total - listed.reduce((sum, item) => sum + (item.shares.get(quota) || 0), 0),
-    ]).filter(([, pct]) => pct >= 0.5).map(([quota, pct]) => `${usage.quotas[quota].name} ${approx(pct)}`);
-    output.push(notes([
-      ...(rest.length ? [String(text.quota_conv_rest).replace('{rest}', rest.join(' · '))] : []),
-      text.quota_conv_note,
-    ]));
-    return output;
+    return [table];
   }
 
   function rebuild(summary) {
     const data = collect(summary.bounds);
-    const range = describe(summary);
-    [['projects', text.quota_projects_section, drawProjects],
-      ['conversations', text.quota_conv_section, drawConversations]].forEach(([name, title, draw]) => {
+    const range = describe(summary, data);
+    const legend = [dot('var(--quota-past)'), range.toToday && summary.isToday
+      ? text.quota_before_today : text.quota_other_days, dot('', 'is-range'), range.column];
+    const heading = !range.hasUse ? text.quota_used_section : range.wholeWeek ? text.quota_week_section
+      : String(text.quota_range_section).replace('{when}', range.when).replace('， ', '，');
+    const aside = !range.hasUse ? [text.quota_past_note] : range.wholeWeek ? [text.quota_week_note] : legend;
+    [['projects', heading, aside, drawQuotas],
+      ['conversations', String(text.quota_conv_section).replace('{when}', range.when),
+        [text.quota_conv_note], drawConversations]].forEach(([name, title, note, draw]) => {
       const section = document.querySelector(`[data-quota-section="${name}"]`);
       if (!section) return;
-      const empty = !data.totals.size;
-      section.hidden = empty && name === 'conversations';
+      section.hidden = !range.hasUse && name === 'conversations';
       section.querySelector('.prompt').replaceChildren(
-        el('span', '', '[usage]>'), ` ${String(title).replace('{when}', range.when)}`);
-      section.querySelector('[data-quota-body]').replaceChildren(...(empty
-        ? [el('p', '', text.quota_none), ...(range.notes.length ? [notes(range.notes)] : [])]
-        : draw(data, range)));
+        el('span', 'prompt-title', title), el('span', 'prompt-aside', ...note));
+      section.querySelector('[data-quota-body]').replaceChildren(
+        ...(section.hidden ? [] : draw(data, range)));
     });
+    window.usageReportQuota.current = {...data, range};
   }
 
-  window.usageReportQuota = {rebuild};
+  window.usageReportQuota = {rebuild, quotaBar, quotaLegend, percent, projectName, projectColor, sorted, dot, el, current: null};
 })();
-""".replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
+"""

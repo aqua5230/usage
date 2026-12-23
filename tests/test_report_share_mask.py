@@ -52,6 +52,7 @@ const document = {
   querySelector: () => null,
 };
 const reportRoot = {querySelectorAll: () => [toggle, untouched]};
+const shareConfig = {maskProject: 'Project {n}'};
 function closeShareModal() {}
 function stopSnakeAndRestore() {}
 eval(__FUNCTION__);
@@ -135,6 +136,7 @@ const document = {
   querySelector: (selector) => (selector === '#usage-session-data' ? sessionJson : null),
 };
 const reportRoot = {querySelectorAll: () => [titledEl, untitledProj, metaProj]};
+const shareConfig = {maskProject: 'Project {n}'};
 function closeShareModal() {}
 function stopSnakeAndRestore() {}
 eval(__FUNCTION__);

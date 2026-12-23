@@ -1,6 +1,7 @@
 """CSS for the HTML usage report. Extracted verbatim from html_report."""
 
 from .report_colors import DARK_COLORS, LIGHT_COLORS
+from .report_layout import REPORT_LAYOUT_CSS
 
 
 def _light_rules(rules: str) -> str:
@@ -151,19 +152,6 @@ h1{
 """)
     + """
 .share-trigger:focus-visible,.share-close:focus-visible,.share-action:focus-visible,.rank-line[tabindex]:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 0 16px;padding:0;border:0;background:transparent}
-/* 三列固定為「標題／大數字／小字」，業界 KPI 卡的標準排法：大數字只放一個值，
-   漲跌幅之類放小字。沒有小字的卡片靠 ::after 佔住第三列，四張的數字才會落在同一條線上。 */
-.card{padding:20px 22px;min-width:0;display:grid;grid-template-rows:auto minmax(2.4em,auto) minmax(32px,auto);row-gap:0;align-content:start;border:1px solid var(--card-border);border-radius:16px;background:var(--card-bg)}
-.card span{grid-row:1}
-.card>b{grid-row:2;align-self:end}
-.card>i{grid-row:3}
-.card::after{content:"";grid-row:3}
-.card+.card{border-left:1px solid var(--card-border)}
-.card span{display:block;color:var(--muted);font-size:var(--fs-2);font-weight:600;line-height:1.4;text-transform:uppercase;letter-spacing:.04em;padding-bottom:12px}
-.card b{display:block;min-width:0;font-size:clamp(1.4rem,2.4vw,1.9rem);color:var(--text);overflow-wrap:anywhere;line-height:1.25;font-weight:650;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.card i{display:block;font-style:normal;color:var(--text-soft);font-size:var(--fs-3);line-height:1.5;padding-top:8px;overflow-wrap:anywhere;white-space:pre-line}
-.cards:not(:has(.card:nth-child(4))){grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
 /* Keep every numeric column on the same inset; vary surfaces and vertical rhythm. */
 /* 每個區塊一張同規格卡片：報表很長，統一外框比一路細線更好辨認段落邊界。 */
 .section{background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;margin-top:16px;padding:24px 28px;box-shadow:none}
@@ -305,8 +293,6 @@ h1{
 /* No frame left to inset from, so only the vertical padding still earns its
    keep — the horizontal one just pushed this section 18px right of every other. */
 .persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
-.persona-card+.persona-card{margin-top:16px}
-.persona-card h3{margin:0 0 14px;color:var(--text);font-size:var(--fs-3);font-weight:700}
 /* .share-bar 是 position:absolute，這一格沒有定位錨點的話，五條長條會全部
    跑到頁面左上角疊成一塊。 */
 .tokens-cell{position:relative}
@@ -362,8 +348,6 @@ td:first-child{color:var(--muted)}
   position:absolute;top:16px;right:16px;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--card-border);border-radius:8px;background:rgba(255,255,255,.06);color:var(--text);cursor:pointer;font-size:var(--fs-5);line-height:1;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease,opacity .2s ease
 }
 .share-close:hover{border-color:var(--cost);color:var(--cost);background:var(--control-hover)}
-.share-section{border:1px solid var(--card-border);border-radius:10px;background:var(--soft);padding:16px;display:grid;gap:14px}
-.share-section h3{margin:0;color:var(--text);font-size:var(--fs-4);line-height:1.35;letter-spacing:0;font-weight:700}
 .share-file-mask{display:inline-flex;align-items:center;gap:9px;color:var(--text-soft);font-size:var(--fs-3);cursor:pointer;user-select:none}
 .share-file-mask input{width:16px;height:16px;accent-color:var(--cost)}
 .share-action{
@@ -373,10 +357,6 @@ td:first-child{color:var(--muted)}
 .share-trigger:active,.share-close:active,.share-action:active{transform:translateY(0);background:var(--control-hover);box-shadow:inset 0 1px 3px var(--card-shadow)}
 .share-trigger:disabled,.share-close:disabled,.share-action:disabled{opacity:.55;cursor:not-allowed;transform:none;background:var(--disabled-bg);border-style:dashed;box-shadow:none;color:var(--muted)}
 .share-trigger:disabled:hover,.share-close:disabled:hover,.share-action:disabled:hover{border-color:var(--card-border);background:var(--disabled-bg);color:var(--muted);transform:none;box-shadow:none}
-.share-icon{color:var(--cost);display:inline-flex}
-.share-icon svg{width:18px;height:18px;display:block;stroke-width:1.8}
-.share-file-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.share-file-hint{margin:0;color:var(--muted);font-size:var(--fs-2);line-height:1.5}
 .share-toast{min-height:20px;color:var(--cost);font-size:var(--fs-2);opacity:0;transition:opacity .2s ease}
 .share-toast.show{opacity:1}
 .sponsor{display:flex;justify-content:center;align-items:center;gap:18px;flex-wrap:wrap;padding:32px 16px 24px;color:var(--muted);font-size:var(--fs-3)}
@@ -456,12 +436,10 @@ td:first-child{color:var(--muted)}
 .wrapped-section{margin-top:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:24px 28px 28px}
 .wrapped-card{display:grid;grid-template-columns:minmax(0,1fr) 188px;gap:32px;align-items:center}
 .wrapped-copy,.wrapped-metrics{min-width:0}
-.wrapped-kicker{color:var(--muted);font-size:var(--fs-2);letter-spacing:.06em;text-transform:uppercase}
 .wrapped-copy h3{margin:12px 0 8px;font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.15;letter-spacing:-.03em;font-weight:700;color:var(--number-1);overflow-wrap:anywhere}
 .wrapped-beast-line{margin:0;color:var(--warn);font-size:var(--fs-3);line-height:1.5}
 .wrapped-total{margin-top:20px;font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.2;font-weight:700;letter-spacing:-.04em;color:var(--token);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .wrapped-total-label{margin:8px 0 0;color:var(--muted);font-size:var(--fs-2);text-transform:uppercase;letter-spacing:.06em}
-.wrapped-analogy{display:none;margin:10px 0 0;color:var(--text-soft);font-size:var(--fs-3);line-height:1.55}
 .wrapped-art{display:grid;place-items:center;min-width:0}
 .wrapped-art img{display:block;width:188px;max-width:100%;height:auto}
 """
@@ -514,24 +492,6 @@ td:first-child{color:var(--muted)}
   :not(.rank-head)+.rank-list>.rank-line:first-child{margin-top:28px}
   :not(.rank-head)+.rank-list>.rank-line:first-child>.pct::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.tokens::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.cost::before{content:attr(data-label);position:absolute;bottom:100%;right:0;margin-bottom:12px;font-size:var(--fs-1);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
 }
-.quota-more>summary{display:flex;font-size:var(--fs-3);justify-content:space-between;gap:16px;padding:8px 0;cursor:pointer;list-style:none;color:var(--text-soft)}
-.quota-more>summary::-webkit-details-marker{display:none}
-.quota-more>summary>span:first-child::before{content:"▸";display:inline-block;margin-right:8px;color:var(--muted)}
-.quota-more[open]>summary>span:first-child::before{transform:rotate(90deg)}
-.quota-more>summary:hover{color:var(--text)}
-.quota-more>summary:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.quota-split-head>span b{color:var(--text);font-weight:600}
-.quota-split-meta{color:var(--text-soft);font-size:var(--fs-2);overflow-wrap:anywhere}
-.quota-section .quota-more{margin-top:12px}
-.quota-split{margin-top:18px}
-.quota-split-head{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-3)}
-.quota-split-head>span{color:var(--text-soft);white-space:nowrap}
-.quota-split-bar{display:flex;gap:2px;height:14px;margin:8px 0;overflow:hidden;border-radius:3px;background:var(--faint);print-color-adjust:exact}
-.quota-split-bar i{display:block;flex:none}
-.quota-split-legend{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--text-soft);font-size:var(--fs-2)}
-.quota-split-legend>span{overflow-wrap:anywhere}
-.quota-split-legend i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;print-color-adjust:exact}
-.quota-split-legend b{color:var(--text);font-weight:600}
 @media (min-width:641px){
   header>div:first-child{grid-column:1/-1;grid-row:1}
   header>.header-actions{grid-column:2;grid-row:1;align-self:start}
@@ -553,10 +513,6 @@ td:first-child{color:var(--muted)}
   .rank-line .pct,.rank-line .tokens,.rank-line .cost,.tool-row .pct,.tool-row .tokens,.tool-row .cost{display:flex;justify-content:space-between;gap:14px;text-align:left}
   .rank-line .pct::before,.rank-line .tokens::before,.rank-line .cost::before,.tool-row .pct::before,.tool-row .tokens::before,.tool-row .cost::before{content:attr(data-label);color:var(--muted);font-weight:500}
   .child-gauge{margin-left:0;margin-top:4px;padding-right:0;flex-wrap:wrap}
-  .cards,.cards:not(:has(.card:nth-child(4))){grid-template-columns:repeat(2,minmax(0,1fr))}
-  .cards:not(:has(.card:nth-child(4))) .card:nth-child(3){grid-column:1/-1}
-  .card:nth-child(3){border-left:0}
-  .card:nth-child(n+3){border-top:1px solid var(--card-border)}
   .trend-row{grid-template-columns:minmax(0,1fr) 72px 80px;gap:12px;padding:12px}
   .one-pass-row{grid-template-columns:minmax(0,1fr) 104px 56px;gap:10px}
   .tool-row{grid-template-columns:1fr;gap:8px}
@@ -576,14 +532,6 @@ td:first-child{color:var(--muted)}
 @media (max-width:480px){
   .wrap{padding:24px 16px 32px}
   h1{white-space:normal}
-  .cards{grid-template-columns:minmax(0,1fr);gap:0}
-  .cards:not(:has(.card:nth-child(4))){grid-template-columns:minmax(0,1fr)}
-  .cards:not(:has(.card:nth-child(4))) .card:nth-child(3){grid-column:auto}
-  .card{padding:16px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:4px 12px;align-items:baseline}
-  .card+.card{border-left:0;border-top:1px solid var(--card-border)}
-  .card span{padding:0;letter-spacing:0}
-  .card b{text-align:right;font-size:var(--fs-5)}
-  .card i{grid-column:1/-1;padding-top:4px}
   .wrapped-card{grid-template-columns:minmax(0,1fr)}
   .wrapped-art{justify-items:start}
   .persona-hours{gap:2px;grid-template-columns:repeat(24,minmax(0,1fr))}
@@ -592,9 +540,7 @@ td:first-child{color:var(--muted)}
   .persona-hour em{overflow:visible}
   .share-dialog{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0}
   .share-modal{min-height:100dvh;padding:20px 16px}
-  .share-section{padding:14px}
   .share-action{min-height:42px;font-size:var(--fs-1);gap:6px;white-space:normal}
-  .share-file-actions{grid-template-columns:1fr}
   .section{padding:20px 16px}
   .persona-section{padding:20px 16px}
   .trend-row{grid-template-columns:minmax(0,1fr) 64px 72px;gap:8px;padding:12px 8px}
@@ -619,13 +565,6 @@ td:first-child{color:var(--muted)}
   .appendix-desc{order:4;flex-basis:100%;margin:6px 0 0}
   .appendix-caret{margin-left:auto}
   .report-appendix>.section{padding:20px 16px}
-  .cards,.cards:not(:has(.card:nth-child(4))){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .cards:not(:has(.card:nth-child(4))) .card:nth-child(3){grid-column:1/-1}
-  .card{min-height:124px;padding:15px;display:block;align-items:start}
-  .card+.card{border-left:1px solid var(--card-border)}
-  .card span{padding:0 0 8px;letter-spacing:.04em}
-  .card b{text-align:left;font-size:var(--fs-5)}
-  .card i{padding-top:6px}
   .project-section .rank-line{grid-template-columns:14px minmax(0,1fr) auto auto auto;gap:4px 12px;align-items:baseline;padding:12px 4px}
   .project-section .rank-line .arrow{display:inline}
   .project-section .rank-line .name{font-weight:600}
@@ -652,7 +591,7 @@ td:first-child{color:var(--muted)}
   body{background:#fff!important;color:#1f2318!important}
   .section,.card,.wrapped,.wrapped-section,.wrapped-card,.trend-row,.rank-line{break-inside:avoid}
   .share-trigger,.share-dialog,.date-filter{display:none!important}
-  .card,.rank-line,.trend-row,.tool-row,.share-trigger,.share-close,.share-action,.sponsor a{box-shadow:none!important;transform:none!important}
+  .rank-line,.trend-row,.tool-row,.sponsor a{box-shadow:none!important;transform:none!important}
 }"""
 )
 
@@ -787,9 +726,6 @@ REPORT_CSS += f"""
 --contrib-0:var(--faint);--contrib-1:color-mix(in srgb,var(--heat) 28%,var(--card-bg));--contrib-2:color-mix(in srgb,var(--heat) 52%,var(--card-bg));--contrib-3:var(--heat);--contrib-4:var(--heat-max)}}
 """
 REPORT_CSS += """
-.card[data-card="tokens"] b{color:var(--number-1)}
-.card[data-card="cost"] b{color:var(--number-2)}
-.card[data-card="active"] b{color:var(--number-3)}
 .daily-segment{stroke:var(--card-bg);stroke-width:.6}
 """
 REPORT_CSS += _light_rules(f":root{{{LIGHT_COLORS}}}")
@@ -797,3 +733,4 @@ REPORT_CSS += f"@media print{{:root{{{LIGHT_COLORS}}}}}\n"
 REPORT_CSS += _light_rules("""
 :root{--chart-main:color-mix(in srgb,var(--project-1) 50%,var(--card-bg));--chart-accent:var(--project-1);--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3)}
 """)
+REPORT_CSS += REPORT_LAYOUT_CSS

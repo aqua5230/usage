@@ -8,15 +8,18 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 from html import escape
+from math import ceil
 from typing import Any, Callable, Mapping
 
 from .report_charts import CHART_SCALE_JS, format_axis_tokens, format_percent, is_unattributed
 from .report_charts import nice_ticks as nice_ticks
 from .report_colors import TOOL_COLORS_JS, tool_color
 
-# Half of a label like "11-27 · $199.37": keeps it off the axis numbers and inside the page
+# Half of a label like "$1,199.37": keeps it off the axis numbers and inside the page
 # when the peak is one of the first or last bars.
-_PEAK_LABEL_HALF = "4.7em"
+_PEAK_LABEL_HALF = "2.6em"
+# Chart units one date label needs, so neighbours never touch.
+_DATE_LABEL_WIDTH = 60
 # Rounded corners turn narrow bars into floating pills.
 _MIN_ROUNDED_BAR = 6
 
@@ -149,9 +152,11 @@ def render_daily_chart_toggle(t: Callable[[str], str]) -> str:
 
 
 def date_label_indices(dates: list[str], plot_width: float = 704) -> list[int]:
-    """Label up to a week in full; beyond that, the endpoints and well-spaced month starts."""
-    if len(dates) <= 7:
-        return list(range(len(dates)))
+    """Label up to a month at even steps back from the last day; beyond that, the endpoints
+    and well-spaced month starts."""
+    if len(dates) <= 31:
+        every = ceil(_DATE_LABEL_WIDTH * len(dates) / plot_width) if dates else 1
+        return list(range((len(dates) - 1) % every, len(dates), every))
     result = [0]
     last = len(dates) - 1
     step = plot_width / len(dates)
@@ -249,7 +254,7 @@ def render_daily_chart(
             center = (x + bar_width / 2) / width * 100
             labels.append(
                 f'<span class="daily-chart-label daily-peak-label" style="left:clamp(calc({left / width * 100:.2f}% + {_PEAK_LABEL_HALF}),{center:.2f}%,calc(100% - {_PEAK_LABEL_HALF}));'
-                f'top:{max(12, cursor - 5) / height * 100:.2f}%">{escape(dates[index][5:] + " · " + fmt_tokens(total))}</span>'
+                f'top:{max(12, cursor - 5) / height * 100:.2f}%">{escape(fmt_tokens(total))}</span>'
             )
     if usual_tokens is not None and scale_max > 0:
         avg_y = top + plot_height * (1 - usual_tokens / scale_max)
@@ -257,11 +262,12 @@ def render_daily_chart(
             f'<line class="daily-avg-line" x1="{left}" y1="{avg_y:.1f}" '
             f'x2="{width - right}" y2="{avg_y:.1f}" vector-effect="non-scaling-stroke"/>'
         )
-    for index in date_label_indices(dates, plot_width):
+    date_labels = date_label_indices(dates, plot_width)
+    for position, index in enumerate(date_labels):
         x = left + index * step + step / 2
         labels.append(
-            f'<span class="daily-chart-label daily-x-label{" daily-x-minor" if (len(dates) - 1 - index) % 2 and len(dates) <= 7 else ""}" style="left:{x / width * 100:.2f}%;'
-            f'top:{(height - 7) / height * 100:.2f}%">{escape(dates[index][5:])}</span>'
+            f'<span class="daily-chart-label daily-x-label{" daily-x-minor" if len(dates) <= 31 and (len(date_labels) - 1 - position) % 2 else ""}" style="left:{x / width * 100:.2f}%;'
+            f'top:{(height - 7) / height * 100:.2f}%">{escape(dates[index][5:].replace("-", "/"))}</span>'
         )
     svg.append("</svg>")
     legend = "".join(
@@ -368,7 +374,10 @@ REPORT_DAILY_CHART_JS = (
     return `$${value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function dateLabelIndices(days, plotWidth) {
-    if (days.length <= 7) return days.map((_, index) => index);
+    if (days.length <= 31) {
+      const every = Math.ceil(DATE_LABEL_WIDTH * days.length / plotWidth);
+      return days.map((_, index) => index).filter((index) => (days.length - 1 - index) % every === 0);
+    }
     const result = [0]; const last = days.length - 1; const step = plotWidth / days.length;
     for (let index = 1; index < last; index += 1) {
       if (days[index].endsWith('-01') && (index - result[result.length - 1]) * step >= 120 && (last - index) * step >= 120) result.push(index);
@@ -496,7 +505,7 @@ REPORT_DAILY_CHART_JS = (
       svg.append(group);
       if (dayIndex === peak) {
         const center = x + barWidth / 2;
-        const peakLabel = label('daily-peak-label', `${data.days[dayIndex].slice(5)} · ${mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex])}`, center, Math.max(12, cursor - 5));
+        const peakLabel = label('daily-peak-label', mode === 'cost' ? formatCost(totals[dayIndex]) : formatTokens(totals[dayIndex]), center, Math.max(12, cursor - 5));
         peakLabel.style.left = `clamp(calc(${(left / width * 100).toFixed(2)}% + PEAK_LABEL_HALF),${(center / width * 100).toFixed(2)}%,calc(100% - PEAK_LABEL_HALF))`;
         canvas.append(peakLabel);
       }
@@ -506,8 +515,8 @@ REPORT_DAILY_CHART_JS = (
       const avgY = top + plotHeight * (1 - avgValue / scaleMax);
       svg.append(svgNode('line', 'daily-avg-line', {x1: left, y1: avgY.toFixed(1), x2: width - right, y2: avgY.toFixed(1), 'vector-effect': 'non-scaling-stroke'}));
     }
-    dateLabelIndices(data.days, plotWidth).forEach((index) => {
-      canvas.append(label(data.days.length <= 7 && (data.days.length - 1 - index) % 2 ? 'daily-x-label daily-x-minor' : 'daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
+    dateLabelIndices(data.days, plotWidth).forEach((index, position, labels) => {
+      canvas.append(label(data.days.length <= 31 && (labels.length - 1 - position) % 2 ? 'daily-x-label daily-x-minor' : 'daily-x-label', data.days[index].slice(5).replace('-', '/'), left + index * step + step / 2, height - 7));
     });
     canvas.append(tooltip); wrap.append(canvas);
     const legend = textNode('div', 'daily-chart-legend', '');
@@ -582,5 +591,6 @@ REPORT_DAILY_CHART_JS = (
 """.replace("/* CHART_SCALE */", CHART_SCALE_JS)
     .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
     .replace("PEAK_LABEL_HALF", _PEAK_LABEL_HALF)
+    .replace("DATE_LABEL_WIDTH", str(_DATE_LABEL_WIDTH))
     .replace("MIN_ROUNDED_BAR", str(_MIN_ROUNDED_BAR))
 )

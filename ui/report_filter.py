@@ -11,6 +11,8 @@ from __future__ import annotations
 from .report_charts import CHART_SCALE_JS, WEEKLY_CHART_MIN_DAYS
 from .report_colors import TOOL_COLORS_JS
 
+# Projects shown before the rest fold away; one leftover is not worth a fold.
+SHOWN_PROJECTS = 5
 
 REPORT_FILTER_JS = (
     r"""(() => {
@@ -726,7 +728,17 @@ REPORT_FILTER_JS = (
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
     const displayed = ranked.slice(0, 10)
       .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
-    displayed.forEach((project) => {
+    const fold = displayed.length > SHOWN_PROJECTS + 1 ? document.createElement('details') : null;
+    if (fold) {
+      const folded = displayed.slice(SHOWN_PROJECTS);
+      const title = document.createElement('summary');
+      title.textContent = String(shareConfig.projectsMore || '')
+        .replace('{count}', String(folded.length))
+        .replace('{pct}', formatPercent(folded.reduce((sum, project) => sum + project.tokens, 0) / summary.tokens * 100).slice(0, -1));
+      fold.className = 'show-more';
+      fold.append(title);
+    }
+    displayed.forEach((project, index) => {
       const row = createRankRow(
         displayName(project.name),
         project,
@@ -734,9 +746,10 @@ REPORT_FILTER_JS = (
         projectColor(project.projectIndex),
         {projectIndex: project.projectIndex, showShare: true}
       );
-      list.append(row);
+      (fold && index >= SHOWN_PROJECTS ? fold : list).append(row);
       bindProjectRow(row);
     });
+    if (fold) list.append(fold);
     const remaining = summary.tokens - [...displayed, ...unattributed].reduce((sum, project) => sum + project.tokens, 0);
     if (remaining > 0) {
       const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
@@ -945,7 +958,7 @@ REPORT_FILTER_JS = (
       if (index % 2 === 0) return document.createTextNode(part);
       const span = document.createElement('span');
       if (part === '{project}') {
-        span.setAttribute('data-mask', '');
+        span.setAttribute('data-mask', 'project');
         span.textContent = summary.topProject ? summary.topProject.name : shareConfig.unattributedProjects;
         return span;
       }
@@ -1549,4 +1562,5 @@ REPORT_FILTER_JS = (
 """.replace("/* CHART_SCALE */", CHART_SCALE_JS)
     .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
     .replace("__WEEKLY_CHART_MIN_DAYS__", str(WEEKLY_CHART_MIN_DAYS))
+    .replace("SHOWN_PROJECTS", str(SHOWN_PROJECTS))
 )

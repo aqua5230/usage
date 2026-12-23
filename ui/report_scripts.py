@@ -182,17 +182,22 @@ async function withShareableReport(maskProjects, callback) {
   const restores = [];
   const detached = [];
   if (maskProjects) {
-    Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el, i) => {
+    const numbers = new Map();
+    const number = (name) => {
+      if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
+      return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
+    };
+    Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
       restores.push({el, original: el.textContent});
-      el.textContent = `Project ${i + 1}`;
+      el.textContent = number(el.textContent.trim());
     });
-    document.querySelectorAll('.session-section .name').forEach((el, i) => {
+    document.querySelectorAll('.session-section .name').forEach((el) => {
       restores.push({el, original: el.textContent});
-      el.textContent = `Project ${i + 1}`;
+      el.textContent = number(el.textContent.trim());
     });
-    Array.from(document.querySelectorAll('.project-section .lg-name')).filter((el) => !el.closest('[data-project-other]')).forEach((el, i) => {
+    Array.from(document.querySelectorAll('.project-section .lg-name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
       restores.push({el, original: el.textContent});
-      el.textContent = `Project ${i + 1}`;
+      el.textContent = number(el.textContent.trim());
     });
     document.querySelectorAll('[data-mask-as]').forEach((el) => {
       restores.push({el, original: el.textContent});
@@ -200,7 +205,7 @@ async function withShareableReport(maskProjects, callback) {
     });
     document.querySelectorAll('[data-mask]').forEach((el) => {
       restores.push({el, original: el.textContent});
-      el.textContent = '—';
+      el.textContent = el.getAttribute('data-mask') === 'project' ? number(el.textContent.trim()) : '—';
     });
     const masks = new Map();
     restores.forEach(({el, original}) => {
@@ -275,19 +280,6 @@ async function downloadCsv(maskProjects) {
   downloadBlob(blob, buildShareFilename('csv'));
 }
 
-async function downloadPng(maskProjects) {
-  if (!reportRoot || !window.htmlToImage?.toBlob) {
-    throw new Error('html-to-image unavailable');
-  }
-  const blob = await withShareableReport(maskProjects, async (node) => (
-    window.htmlToImage.toBlob(node, {cacheBust: false, pixelRatio: window.devicePixelRatio || 1})
-  ));
-  if (!blob) {
-    throw new Error('PNG export returned an empty blob');
-  }
-  downloadBlob(blob, buildShareFilename('png'));
-}
-
 document.querySelector('[data-share-open]')?.addEventListener('click', () => {
   shareFileMask.checked = true;
   if (typeof shareDialog.showModal === 'function') {
@@ -295,6 +287,7 @@ document.querySelector('[data-share-open]')?.addEventListener('click', () => {
   } else {
     shareDialog.setAttribute('open', '');
   }
+  window.usageReportShare?.refresh();
   shareFileMask.focus();
 });
 
@@ -312,7 +305,7 @@ document.addEventListener('click', async (e) => {
   const action = btn.dataset.shareFile;
   const maskProjects = Boolean(shareFileMask?.checked);
   try {
-    if (action === 'download') {
+    if (action === 'html') {
       await downloadHtml(maskProjects);
       return;
     }
@@ -320,9 +313,8 @@ document.addEventListener('click', async (e) => {
       await downloadCsv(maskProjects);
       return;
     }
-    if (action === 'png') {
-      await downloadPng(maskProjects);
-    }
+    if (action === 'png') await window.usageReportShare.save();
+    if (action === 'copy') await window.usageReportShare.copy();
   } catch (error) {
     console.error(error);
   }

@@ -181,8 +181,8 @@ def test_cache_read_dominance_uses_reread_heading() -> None:
 @pytest.mark.parametrize(
     "counts, title, peaks",
     [
-        ({0: 4, 9: 4, 13: 5}, "你最常在 13:00 和 00:00 用 AI", ["00", "13"]),
-        ({13: 5}, "你最常在 13:00 用 AI", ["13"]),
+        ({0: 4, 9: 4, 13: 5}, "你最常在下午和深夜用 AI", ["00", "13"]),
+        ({13: 5}, "你最常在下午用 AI", ["13"]),
         ({}, "使用習慣", []),
     ],
 )
@@ -194,8 +194,14 @@ def test_persona_heading_and_dark_bars_use_the_same_peak_hours(
     )
     assert Texts(html, "prompt").values == [f"[usage]> {title}"]
     assert Texts(html, "is-peak").values == peaks
-    assert html.count("活躍時段") == bool(counts)
+    assert ("13:00–14:00" in html) == bool(counts)
     assert html.count(title) == 1
+
+
+def test_every_hour_has_a_time_of_day_in_every_language() -> None:
+    names = [html_report._time_of_day(hour) for hour in range(24)]
+    assert [names.index(name) for name in dict.fromkeys(names)] == [0, 4, 8, 12, 18]
+    assert names[22] == names[3] == "persona_late_night"
 
 
 @pytest.mark.parametrize(
