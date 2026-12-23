@@ -229,6 +229,7 @@
 
     .codex-credits {
       margin-top: 8px;
+      text-align: right;
       color: var(--muted);
       font-size: 12px;
       font-weight: 700;
@@ -1589,14 +1590,26 @@
         if (!fill.closest('[data-row="weekly"]')) return;
         const lit = available ? Math.ceil(Math.max(0, 100 - percent) / 25) : 0;
         fill.closest(".card").querySelectorAll(".hamlet .win").forEach((win, i) => win.classList.toggle("on", i < lit));
-        cancelAnimationFrame(snowVillageSettleFrame);
-        snowVillageSettleFrame = requestAnimationFrame(snowVillageSettle);
+        snowVillageQueueSettle();
       },
     };
 
     var snowVillageSettleFrame = 0;
 
-    // Runs once the whole state is applied: shrinks a village that a long reset text would
+    function snowVillageQueueSettle() {
+      cancelAnimationFrame(snowVillageSettleFrame);
+      snowVillageSettleFrame = requestAnimationFrame(snowVillageSettle);
+    }
+
+    // Dragging a card or losing a quota row changes the scene without redrawing any bar.
+    new MutationObserver(snowVillageQueueSettle).observe(document.querySelector(".wrap"), {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
+
+    // Runs once the whole state is applied: shrinks a village that text on its right would
     // run into, and lights the ledge of whichever visible card comes next.
     function snowVillageSettle() {
       let lit = 0;
@@ -1605,12 +1618,19 @@
         const topper = card.querySelector(".card-topper");
         if (topper) topper.style.setProperty("--lit", lit);
         const hamlet = card.querySelector(".hamlet");
+        const weekly = card.querySelector('[data-row="weekly"]');
+        if (weekly && weekly.hidden) card.querySelectorAll(".hamlet .win").forEach((win) => win.classList.remove("on"));
         lit = hamlet && hamlet.offsetWidth ? hamlet.querySelectorAll(".win.on").length / 4 : 0;
-        const reset = card.querySelector('[data-row="weekly"] .reset');
-        if (!hamlet || !hamlet.offsetWidth || !reset) return;
-        const text = document.createRange();
-        text.selectNodeContents(reset);
-        const room = text.getBoundingClientRect().left - card.getBoundingClientRect().left - hamlet.offsetLeft - 8;
+        if (!hamlet || !hamlet.offsetWidth) return;
+        const cardBox = card.getBoundingClientRect();
+        const zoom = cardBox.width / card.offsetWidth;
+        let room = Infinity;
+        card.querySelectorAll('[data-row="weekly"] .reset, .codex-credits').forEach((label) => {
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const box = text.getBoundingClientRect();
+          if (box.width) room = Math.min(room, (box.left - cardBox.left) / zoom - hamlet.offsetLeft - 8);
+        });
         hamlet.style.setProperty("--fit", Math.max(0.5, Math.min(1, room / hamlet.offsetWidth)).toFixed(3));
       });
     }
