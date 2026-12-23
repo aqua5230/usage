@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -193,7 +193,7 @@ def test_polluter_dirs_detects_node_modules(
     assert result.suggested_claudeignore == "node_modules/"
 
 
-def test_anomaly_session_detects_session_over_five_times_project_median(
+def test_long_session_is_not_reported_as_waste(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
@@ -215,101 +215,9 @@ def test_anomaly_session_detects_session_over_five_times_project_median(
 
     result = diagnoser.analyze(date(2026, 5, 1), date(2026, 5, 31), 100.0)
 
-    anomalies = [finding for finding in result.findings if finding.kind == "anomaly_session"]
-    assert anomalies
-    item = anomalies[0].items[0]
-    assert item["tokens"] == 60_000
-    # Waste is only the excess over the 1000-token baseline, not the whole session.
-    assert item["estimated_waste_tokens"] == 59_000
-    assert item["cost"] == pytest.approx(59_000 / 1_000_000 * 3, abs=1e-4)
-
-
-def test_anomaly_session_prices_cache_reads_at_cache_rate(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    base = tmp_path / "projects"
-    records: list[dict[str, Any] | str] = []
-    for index in range(4):
-        records.append(
-            _assistant(
-                session_id=f"s{index}",
-                tool_id=f"bash-{index}",
-                name="Bash",
-                tool_input={"command": "true"},
-                tokens=1000,
-            )
-        )
-        records.append(_user_result(f"bash-{index}", 10))
-    records.append(
-        _assistant(
-            session_id="burst",
-            tool_id="burst-1",
-            name="Bash",
-            tool_input={"command": "true"},
-            tokens=10_000,
-            cache_read_tokens=50_000,
-        )
-    )
-    records.append(_user_result("burst-1", 10))
-    _write_jsonl(base / "repo" / "session.jsonl", records)
-    _patch_claude_dirs(monkeypatch, base)
-
-    result = diagnoser.analyze(date(2026, 5, 1), date(2026, 5, 31), 100.0)
-
-    anomalies = [finding for finding in result.findings if finding.kind == "anomaly_session"]
-    assert anomalies
-    item = anomalies[0].items[0]
-    assert item["tokens"] == 60_000
-    assert item["estimated_waste_tokens"] == 59_000
-    # 10k tokens at $3/MTok + 50k cache reads at $0.30/MTok, scaled to the
-    # 59k/60k excess share — far below the $0.177 a flat rate would claim.
-    expected = (10_000 / 1_000_000 * 3 + 50_000 / 1_000_000 * 0.3) * (59_000 / 60_000)
-    assert item["cost"] == pytest.approx(expected, abs=1e-4)
-
-
-def test_anomaly_session_has_project_and_start_time(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    base = tmp_path / "projects"
-    records: list[dict[str, Any] | str] = []
-    for index, tokens in enumerate([1000, 1000, 1000, 1000]):
-        records.append(
-            _assistant(
-                session_id=f"s{index}",
-                tool_id=f"bash-{index}",
-                name="Bash",
-                tool_input={"command": "true"},
-                tokens=tokens,
-                cwd="/Users/tester/my-app",
-            )
-        )
-        records.append(_user_result(f"bash-{index}", 10))
-    records.append(
-        _assistant(
-            session_id="burst",
-            tool_id="burst-1",
-            name="Bash",
-            tool_input={"command": "true"},
-            tokens=60_000,
-            timestamp="2026-05-09T10:23:00Z",
-            cwd="/Users/tester/my-app",
-        )
-    )
-    records.append(_user_result("burst-1", 10))
-    _write_jsonl(base / "repo" / "session.jsonl", records)
-    _patch_claude_dirs(monkeypatch, base)
-
-    result = diagnoser.analyze(date(2026, 5, 1), date(2026, 5, 31), 100.0)
-
-    anomalies = [finding for finding in result.findings if finding.kind == "anomaly_session"]
-    assert anomalies
-    item = anomalies[0].items[0]
-    assert item["project"] == "my-app"
-    started = datetime.fromisoformat(str(item["session_start_iso"]))
-    assert started == datetime(2026, 5, 9, 10, 23, tzinfo=UTC)
-    assert started.utcoffset() is not None
+    assert result.has_data
+    assert result.findings == []
+    assert result.total_waste_tokens == 0
 
 
 def test_noisy_bash_flags_large_single_bash_output(

@@ -17,7 +17,7 @@ from analyzer import diagnoser
 from analyzer import diagnosis_snapshot as mod
 
 
-def test_refresh_snapshot_writes_payload_with_generated_at_and_fingerprint(
+def test_refresh_snapshot_writes_payload_with_generated_at(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     snapshot = tmp_path / "usage-diagnosis.json"
@@ -60,7 +60,6 @@ def test_refresh_snapshot_writes_payload_with_generated_at_and_fingerprint(
     payload = json.loads(snapshot.read_text(encoding="utf-8"))
     assert payload["generated_at"] == "2026-06-11T01:00:00Z"
     assert payload["waste_pct"] == 10.0
-    assert payload["findings_fingerprint"].startswith("polluter_dirs:")
 
 
 def test_refresh_snapshot_skips_when_snapshot_is_younger_than_one_day(

@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.20"
+__version__ = "1.21"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -174,7 +174,6 @@ _DIAGNOSIS_REMINDER_COOLDOWN = timedelta(days=7)
 _DIAGNOSIS_CAUSE_KEYS = (
     "repeated_reads",
     "polluter_dirs",
-    "anomaly_session",
     "noisy_bash",
     "repeated_bash",
 )
@@ -234,7 +233,6 @@ _DEFAULT_TEMPLATES: dict[str, dict[str, Any]] = {
         "diagnosis_causes": {
             "repeated_reads": "re-reading the same files",
             "polluter_dirs": "scanning generated or dependency folders",
-            "anomaly_session": "one oversized session",
             "noisy_bash": "oversized Bash output",
             "repeated_bash": "re-running the same Bash command",
         },
@@ -1232,15 +1230,19 @@ def _build_diagnosis_instruction(
     if waste_pct < 5.0 and not has_critical:
         return ""
 
-    fingerprint = _diagnosis_fingerprint(snapshot)
-    if not fingerprint:
+    kind = str(_pick_primary_finding(findings).get("kind"))
+    # A snapshot from an older app can still lead with a finding that has been retired.
+    if kind not in _DIAGNOSIS_CAUSE_KEYS:
         return ""
-    if _diagnosis_cooldown_active(fingerprint, now):
+    reminded = _diagnosis_reminded_at()
+    last_reminded = _parse_timestamp(reminded.get(kind))
+    if (
+        last_reminded is not None
+        and now - last_reminded.astimezone(timezone.utc) < _DIAGNOSIS_REMINDER_COOLDOWN
+    ):
         return ""
 
-    primary = _pick_primary_finding(findings)
-    kind = primary.get("kind") if isinstance(primary, dict) else None
-    cause = diagnosis_causes.get(str(kind), diagnosis_default_cause)
+    cause = diagnosis_causes.get(kind, diagnosis_default_cause)
     # When nothing is auto-fixable, don't promise a fix: invite a walkthrough instead.
     fixable_tokens = _coerce_float(snapshot.get("fixable_waste_tokens"))
     template = diagnosis_reminder if fixable_tokens > 0 else diagnosis_reminder_explain
@@ -1250,12 +1252,7 @@ def _build_diagnosis_instruction(
         path=str(DIAGNOSIS_SNAPSHOT),
     )
     with contextlib.suppress(OSError):
-        _write_diagnosis_state(
-            {
-                "last_fingerprint": fingerprint,
-                "last_reminded_at": _format_utc_timestamp(now),
-            }
-        )
+        _write_diagnosis_state({"reminded_at": {**reminded, kind: _format_utc_timestamp(now)}})
     return (
         "(At the end of your first reply in this session, add exactly one line: "
         + json.dumps(reminder_line, ensure_ascii=False)
@@ -1294,24 +1291,11 @@ def _pick_primary_finding(findings: object) -> dict[str, Any]:
     return candidates[0]
 
 
-def _diagnosis_fingerprint(snapshot: Mapping[str, object]) -> str:
-    value = snapshot.get("findings_fingerprint")
-    if isinstance(value, str) and value:
-        return value
-    return ""
-
-
-def _diagnosis_cooldown_active(fingerprint: str, now: datetime) -> bool:
+def _diagnosis_reminded_at() -> dict[str, Any]:
+    """Return when each kind of finding was last mentioned."""
     state = _read_json_file(DIAGNOSIS_STATE)
-    if not isinstance(state, dict):
-        return False
-    previous = state.get("last_fingerprint")
-    reminded_at = _parse_timestamp(state.get("last_reminded_at"))
-    if previous != fingerprint:
-        return False
-    if reminded_at is None:
-        return False
-    return now - reminded_at.astimezone(timezone.utc) < _DIAGNOSIS_REMINDER_COOLDOWN
+    reminded = state.get("reminded_at") if isinstance(state, dict) else None
+    return reminded if isinstance(reminded, dict) else {}
 
 
 def _write_diagnosis_state(data: Mapping[str, object]) -> None:
