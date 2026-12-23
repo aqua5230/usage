@@ -3043,10 +3043,20 @@ class _WindowsTrayController:
         from usage_app.self_command import self_command_argv
         from usage_common.subprocess_utils import hidden_console_kwargs
 
-        periods = {"1d": "today", "7d": "last7", "30d": "last30", "all": "all"}
+        periods = {
+            "1d": "today",
+            "yesterday": "yesterday",
+            "7d": "last7",
+            "30d": "last30",
+            "all": "all",
+        }
         period = periods.get(project_range, "month")
         completed = subprocess.run(
-            self_command_argv("report", ["--period", period, "--language", self.language]),
+            # The date buttons filter inside the page, so the page needs every day.
+            self_command_argv(
+                "report",
+                ["--period", "all", "--default-range", period, "--language", self.language],
+            ),
             capture_output=True,
             text=True,
             encoding="utf-8",

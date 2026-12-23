@@ -265,7 +265,14 @@ def test_macos_report_subprocess_result(
 
 @pytest.mark.parametrize(
     "project_range,period",
-    [("1d", "today"), ("7d", "last7"), ("30d", "last30"), ("all", "all"), ("unknown", "month")],
+    [
+        ("1d", "today"),
+        ("yesterday", "yesterday"),
+        ("7d", "last7"),
+        ("30d", "last30"),
+        ("all", "all"),
+        ("unknown", "month"),
+    ],
 )
 @pytest.mark.parametrize("frozen", [False, True])
 def test_windows_report_subprocess_arguments(
@@ -284,7 +291,9 @@ def test_windows_report_subprocess_arguments(
 
     def run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         arguments = argv[1:] if frozen else _bootstrap_arguments(argv)[1:]
-        assert arguments == ["report", "--period", period, "--language", "zh-TW"]
+        # One day of data would leave the page's date buttons with nothing to show.
+        dates = ["--period", "all", "--default-range", period]
+        assert arguments == ["report", *dates, "--language", "zh-TW"]
         expected = dict(capture_output=True, text=True, encoding="utf-8", timeout=600)
         if frozen:
             expected["creationflags"] = 0x08000000
