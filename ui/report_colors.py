@@ -29,10 +29,10 @@ _RECENT_DAYS = 30
 # Adapted from Flexoki by Steph Ango (MIT): https://github.com/kepano/flexoki
 LIGHT_COLORS = """--tool-claude:#2f968d;--tool-codex:#bc5215;--tool-antigravity:#205ea6;--tool-grok:#a02f6f;--tool-muse:#ad8301;
 --project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#879a39;--project-7:#ec8b49;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--number-4:#bc5215;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a"""
+--number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a"""
 DARK_COLORS = """--tool-claude:#3aa99f;--tool-codex:#da702c;--tool-antigravity:#3171b2;--tool-grok:#ce5d97;--tool-muse:#d0a215;
 --project-1:#92bfdb;--project-2:#ce5d97;--project-3:#879a39;--project-4:#d14d41;--project-5:#ec8b49;--project-6:#a0af54;--project-7:#f9ae77;--project-8:#9f9d96;
---number-1:#92bfdb;--number-2:#3aa99f;--number-3:#879a39;--number-4:#da702c;--brand:#92bfdb;--on-brand:#100f0f;--heat:#3aa99f;--heat-max:#a2dece"""
+--number-1:#92bfdb;--number-2:#3aa99f;--number-3:#879a39;--brand:#92bfdb;--on-brand:#100f0f;--heat:#3aa99f;--heat-max:#a2dece"""
 
 
 def tool_color(agent_id: object) -> str:

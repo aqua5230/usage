@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 import json
@@ -101,6 +102,9 @@ AGY_GROUP_SHORT = {
 }
 
 
+_TITLED = 15
+
+
 def quota_label(group: str) -> str | None:
     """Return the short display name for a weekly quota key, or None if skipped."""
     if group == "claude-code":
@@ -113,51 +117,6 @@ def quota_label(group: str) -> str | None:
         name = group.removeprefix("antigravity:")
         return AGY_GROUP_SHORT.get(name, name)
     return None
-
-
-class LedgerBlock(TypedDict):
-    quota: str
-    used_pct: float | None
-    conversations: list[tuple[LedgerRow, float]]
-    more_count: int
-    more_pct: float
-    other_pct: float | None
-    all_reset: bool
-
-
-def ledger_blocks(rows: list[LedgerRow], used_pct: dict[str, float]) -> list[LedgerBlock]:
-    """Select each quota's top five from every owned conversation."""
-    shares: dict[str, list[tuple[LedgerRow, float]]] = defaultdict(list)
-    for row in rows:
-        if row["codex_pct"] is not None and row["codex_pct"] > 0:
-            shares["codex"].append((row, row["codex_pct"]))
-        for group, value in row["agy_groups"].items():
-            if value > 0:
-                shares[f"antigravity:{group}"].append((row, value))
-    if any(row["codex_reset"] for row in rows):
-        shares.setdefault("codex", [])
-    blocks: list[LedgerBlock] = []
-    for quota, conversations in shares.items():
-        conversations.sort(key=lambda item: item[1], reverse=True)
-        total = sum(value for _, value in conversations)
-        used = used_pct.get(quota)
-        other = max(0.0, used - total) if used is not None else None
-        blocks.append(
-            {
-                "quota": quota,
-                "used_pct": used,
-                "conversations": conversations[:5],
-                "more_count": len(conversations[5:]),
-                "more_pct": sum(value for _, value in conversations[5:]),
-                "other_pct": other if other is not None and other >= 0.5 else None,
-                "all_reset": quota == "codex" and not conversations,
-            }
-        )
-    blocks.sort(
-        key=lambda block: sum(value for _, value in block["conversations"]) + block["more_pct"],
-        reverse=True,
-    )
-    return blocks
 
 
 def _timestamp(value: object) -> datetime | None:
@@ -422,12 +381,10 @@ def estimate_pct(
 SessionGroup = tuple[str, str, str]
 
 
-def estimate_sessions(
-    entries: list[UsageEntry], windows: dict[str, QuotaWindow], now: datetime
-) -> tuple[dict[SessionGroup, float], set[SessionGroup]]:
-    totals: dict[str, int] = defaultdict(int)
-    sessions: dict[tuple[str, str, str], int] = defaultdict(int)
-    before_window: set[SessionGroup] = set()
+def weigh_entries(
+    entries: Iterable[UsageEntry], windows: dict[str, QuotaWindow], now: datetime
+) -> Iterator[tuple[UsageEntry, str, int, bool]]:
+    """Yield (entry, quota group, tokens that count, whether it is in the current window)."""
     for entry in entries:
         group = entry.agent_id
         if entry.agent_id == "antigravity":
@@ -458,8 +415,18 @@ def estimate_sessions(
         tokens = entry.input_tokens + entry.output_tokens + entry.cache_creation_tokens
         if window is None or entry.timestamp > now or tokens <= 0:
             continue
+        yield entry, group, tokens, entry.timestamp >= window.resets_at - window.length
+
+
+def estimate_sessions(
+    entries: list[UsageEntry], windows: dict[str, QuotaWindow], now: datetime
+) -> tuple[dict[SessionGroup, float], set[SessionGroup]]:
+    totals: dict[str, int] = defaultdict(int)
+    sessions: dict[tuple[str, str, str], int] = defaultdict(int)
+    before_window: set[SessionGroup] = set()
+    for entry, group, tokens, current in weigh_entries(entries, windows, now):
         key = (entry.agent_id, entry.session_id, group)
-        if entry.timestamp < window.resets_at - window.length:
+        if not current:
             before_window.add(key)
             continue
         totals[group] += tokens
@@ -599,16 +566,11 @@ def build_ledger(
         )
     rows.sort(key=lambda item: item[1]["total_pct"], reverse=True)
     empty["rows"] = [row for _, row in rows]
-    displayed = {
-        id(row)
-        for block in ledger_blocks(empty["rows"], empty["used_pct"])
-        for row, _ in block["conversations"]
-    }
     owner_titles: dict[str, str] = {}
-    for owner, row in rows:
-        if id(row) in displayed:
-            row["title"] = _session_title(path_by_session[owner])
-            if row["title"]:
-                owner_titles[owner] = row["title"]
+    # Reading a title scans the whole log, so only do it for conversations the report can list.
+    for owner, row in rows[:_TITLED]:
+        row["title"] = _session_title(path_by_session[owner])
+        if row["title"]:
+            owner_titles[owner] = row["title"]
     empty["owner_titles"] = owner_titles
     return empty

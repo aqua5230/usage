@@ -222,7 +222,7 @@ async function withShareableReport(maskProjects, callback) {
         });
       });
     }
-    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data'].forEach((selector) => {
+    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-quota-data'].forEach((selector) => {
       const dataNode = document.querySelector(selector);
       if (dataNode) {
         detached.push({el: dataNode, parent: dataNode.parentNode, next: dataNode.nextSibling});

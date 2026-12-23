@@ -300,13 +300,12 @@ function makeEnvironment(
     kpiTokens: 'Burned Tokens',
     kpiCost: 'API equivalent',
     kpiActive: 'Active Days',
-    kpiQuota: 'Weekly quota used',
-    narrative: 'Your most-used model was {top_model}, at {pct}% of usage.',
+    narrative: 'Your biggest project was {project}, at {pct}% of usage.',
     narrativeNone: 'No usage in this period.',
-    narrativeDayOver: '{day} is {ratio}× a usual day. Most-used model: {top_model}.',
-    narrativeDayNear: '{day} is about a usual day. Most-used model: {top_model}.',
-    narrativeDayUnder: '{day} is {pct}% of a usual day. Most-used model: {top_model}.',
-    narrativeDayPlain: '{day}, your most-used model is {top_model}.',
+    narrativeDayOver: '{day} is {ratio}× a usual day. Biggest project: {project}.',
+    narrativeDayNear: '{day} is about a usual day. Biggest project: {project}.',
+    narrativeDayUnder: '{day} is {pct}% of a usual day. Biggest project: {project}.',
+    narrativeDayPlain: '{day}, your biggest project is {project}.',
     dayToday: 'Today so far',
     dayDate: '{date}',
     title_trend_context: 'Compared with the previous 14 days',
@@ -331,8 +330,6 @@ function makeEnvironment(
     emptySessions: 'No sessions to list in this period',
     conversation: 'Conversation',
     sessionDispatched: 'dispatched',
-    quotaShare: 'Approx. weekly quota',
-    quotaApprox: 'about {value}%',
     model: 'Model',
     project: 'Project',
     rank: 'Rank',
@@ -1920,8 +1917,6 @@ def test_session_table_matches_python_verbatim_across_languages(tmp_path: Path, 
             "cost": 3.25,
             "title": 'Fix <table> & "quotes"',
             "dispatched": True,
-            "quota_pct": 0.95,
-            "quota_name": "Codex",
         },
         {
             "date_idx": 1,
@@ -1931,8 +1926,6 @@ def test_session_table_matches_python_verbatim_across_languages(tmp_path: Path, 
             "duration_min": 45.0,
             "tokens": 2000,
             "cost": 1.1,
-            "quota_pct": 0.05,
-            "quota_name": "Claude",
         },
         {
             "date_idx": 0,
@@ -1942,7 +1935,7 @@ def test_session_table_matches_python_verbatim_across_languages(tmp_path: Path, 
             "duration_min": 15.0,
             "tokens": 1000,
             "cost": 0.5,
-            "title": "No quota row",
+            "title": "Earlier row",
         },
     ]
     top_sessions = [
@@ -1953,25 +1946,19 @@ def test_session_table_matches_python_verbatim_across_languages(tmp_path: Path, 
             "duration_min": row["duration_min"],
             "tokens": row["tokens"],
             "cost": row["cost"],
-            **{k: row[k] for k in ("title", "dispatched", "quota_pct", "quota_name") if k in row},
+            **{k: row[k] for k in ("title", "dispatched") if k in row},
         }
         for row in session_rows
     ]
     py_html = html_report._render_session_section(
-        {
-            "top_sessions": top_sessions,
-            "dispatch_ledger": {"used_pct": {"claude-code": 50.0, "codex": 49.4}},
-        },
+        {"top_sessions": top_sessions},
         lang,
     )
     py_table = re.search(r'<div class="table-wrap">.*?</div>', py_html, re.S)
     assert py_table
-    py_no_quota_html = html_report._render_session_section(
-        {"top_sessions": [top_sessions[2]]}, lang
-    )
-    py_no_quota_table = re.search(r'<div class="table-wrap">.*?</div>', py_no_quota_html, re.S)
-    assert py_no_quota_table
-    assert html_report._t(lang, "quota_share") not in py_no_quota_table.group(0)
+    py_earlier_html = html_report._render_session_section({"top_sessions": [top_sessions[2]]}, lang)
+    py_earlier_table = re.search(r'<div class="table-wrap">.*?</div>', py_earlier_html, re.S)
+    assert py_earlier_table
 
     config = json.loads(html_report._share_config_json(lang, interactive=True))
     prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
@@ -2008,17 +1995,14 @@ assert.equal(
   serialize(env.sessionSection.querySelector('.table-wrap')),
   {json.dumps(py_table.group(0))}
 );
-assert.equal(env.sessionSection.querySelector('.session-quota'), null);
-// Filter to 2026-12-20 where only the no-quota row exists: quota column must disappear.
 window.usageReportFilter.applyBounds({{from: '2026-12-20', to: '2026-12-20'}});
 assert.equal(
   serialize(env.sessionSection.querySelector('.table-wrap')),
-  {json.dumps(py_no_quota_table.group(0))}
+  {json.dumps(py_earlier_table.group(0))}
 );
-// Empty date range renders empty message without .session-quota.
+// Empty date range renders the empty message.
 window.usageReportFilter.applyBounds({{from: '2026-12-21', to: '2026-12-21'}});
 assert.ok(env.sessionSection.querySelector('.empty'));
-assert.equal(env.sessionSection.querySelector('.session-quota'), null);
 // Composition inside .report-appendix updates on date filter change.
 const comp = env.appendix.querySelector('.composition-section');
 assert.equal(comp.hidden, true);
@@ -2077,7 +2061,7 @@ let env = setupEnv(makeCube(115, 23));
 window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
 assert.equal(
   env.narrativeNode.textContent,
-  'Today so far is 1.2× a usual day. Most-used model: claude-sonnet.'
+  'Today so far is 1.2× a usual day. Biggest project: demo.'
 );
 assert.equal(env.cardsSection.children.length, 2);
 assert.deepEqual(env.cardsSection.children.map((c) => c.dataset.card), ['tokens', 'cost']);
@@ -2098,7 +2082,7 @@ for (const tok of [114, 85]) {{
   window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
   assert.equal(
     env.narrativeNode.textContent,
-    'Today so far is about a usual day. Most-used model: claude-sonnet.'
+    'Today so far is about a usual day. Biggest project: demo.'
   );
 }}
 
@@ -2107,7 +2091,7 @@ env = setupEnv(makeCube(84));
 window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
 assert.equal(
   env.narrativeNode.textContent,
-  'Today so far is 84% of a usual day. Most-used model: claude-sonnet.'
+  'Today so far is 84% of a usual day. Biggest project: demo.'
 );
 
 // 4. Non-today single day uses MM/DD date label and keeps usual-day line on cards
@@ -2115,14 +2099,14 @@ env = setupEnv({{...makeCube(84), today: '2026-05-20'}});
 window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
 assert.equal(
   env.narrativeNode.textContent,
-  '05/16 is 84% of a usual day. Most-used model: claude-sonnet.'
+  '05/16 is 84% of a usual day. Biggest project: demo.'
 );
 assert.equal(env.cardsSection.children[0].querySelector('i').textContent, 'usual day: about 100');
 
 // 5. Fewer than 3 active days in prior 14 -> no usual day, 2 cards, no avg line
 env = setupEnv(makeCube(200, 0, [1, 10]));
 window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
-assert.equal(env.narrativeNode.textContent, 'Today so far, your most-used model is claude-sonnet.');
+assert.equal(env.narrativeNode.textContent, 'Today so far, your biggest project is demo.');
 assert.equal(env.cardsSection.children.length, 2);
 assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 0);
 assert.equal(
@@ -2283,103 +2267,6 @@ def test_python_tools_body_omits_unused_tools_without_subscription() -> None:
     assert "Claude Code" in rendered
     assert "Antigravity" not in rendered
     assert "EmptySub" not in rendered
-
-
-@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
-@pytest.mark.parametrize("lang", ["zh-TW", "en", "zh-CN", "ja", "ko"])
-def test_quota_card_order_and_today_visibility_match_python_and_js(
-    tmp_path: Path, lang: str
-) -> None:
-    from ui import html_report
-
-    cube: dict[str, Any] = {
-        "today": "2026-12-22",
-        "dates": ["2026-12-20", "2026-12-22"],
-        "agents": [{"id": "claude-code", "name": "Claude Code"}],
-        "models": [{"name": "claude-sonnet", "cost_known": True}],
-        "projects": ["usage"],
-        "rows": [
-            [0, 0, 0, 0, 100, 0, 0, 0, 1.0, 1],
-            [1, 0, 0, 0, 200, 0, 0, 0, 2.0, 1],
-        ],
-    }
-    data: dict[str, Any] = {
-        "date_from": "2026-12-20",
-        "date_to": "2026-12-22",
-        "summary": {"total_tokens": 300, "cost_usd": 3.0, "active_days": 2, "total_days": 3},
-        "comparison": {"has_prev": False},
-        "cube": cube,
-        "weekly_quotas": [
-            {"quota": "Claude", "used_pct": 72.0, "resets_at": "2026-12-26T18:00:00"},
-            {"quota": "Gemini", "used_pct": 51.0, "resets_at": "2026-12-28T19:16:00"},
-        ],
-    }
-    cards = html_report._summary_cards(cast(ReportData, data), lang)
-    assert [c[0] for c in cards] == ["tokens", "cost", "active", "quota"]
-    _, quota_label_text, quota_main, quota_sub, _ = cards[-1]
-    if lang == "zh-TW":
-        assert (quota_label_text, quota_main, quota_sub) == (
-            "本週額度已用",
-            "Claude 72%",
-            "12/26 18:00 重置",
-        )
-    elif lang == "en":
-        assert (quota_label_text, quota_main, quota_sub) == (
-            "Weekly quota used",
-            "Claude 72%",
-            "Resets 12/26 18:00",
-        )
-
-    other_day = dict(data, date_to="2026-12-20")
-    assert "quota" not in [
-        c[0] for c in html_report._summary_cards(cast(ReportData, other_day), lang)
-    ]
-
-    config = json.loads(html_report._share_config_json(lang, interactive=True))
-    prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
-    script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
-        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
-    )
-    script += f"""
-const env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);
-const quotaCard = new Element('div', 'card');
-quotaCard.dataset.card = 'quota';
-quotaCard.append(
-  new Element('span', '', {json.dumps(quota_label_text)}),
-  new Element('b', '', {json.dumps(quota_main)}),
-  new Element('i', '', {json.dumps(quota_sub)}),
-);
-env.cardsSection.append(quotaCard);
-env.cards.quota = quotaCard;
-Object.assign(shareConfig, {json.dumps(config)});
-run(env);
-
-const readCards = () => env.cardsSection.children.map((c) => [
-  c.dataset.card,
-  c.querySelector('span')?.textContent || '',
-  c.querySelector('b')?.textContent || '',
-  c.querySelector('i')?.textContent || '',
-]);
-
-assert.deepEqual(readCards().map((c) => c[0]), ['tokens', 'cost', 'active', 'quota']);
-assert.deepEqual(
-  readCards()[3],
-  ['quota', {json.dumps(quota_label_text)}, {json.dumps(quota_main)}, {json.dumps(quota_sub)}]
-);
-
-window.usageReportFilter.applyBounds({{from: '2026-12-20', to: '2026-12-20'}});
-assert.deepEqual(readCards().map((c) => c[0]), ['tokens', 'cost']);
-
-window.usageReportFilter.applyBounds({{from: '2026-12-20', to: '2026-12-22'}});
-assert.deepEqual(readCards().map((c) => c[0]), ['tokens', 'cost', 'active', 'quota']);
-assert.deepEqual(
-  readCards()[3],
-  ['quota', {json.dumps(quota_label_text)}, {json.dumps(quota_main)}, {json.dumps(quota_sub)}]
-);
-"""
-    path = tmp_path / f"quota-card-{lang}.cjs"
-    path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2777,7 +2664,7 @@ def test_averages_start_at_the_first_recorded_day_in_python_and_js(tmp_path: Pat
         ],
         "comparison": {"period": "all", "has_prev": False},
     }
-    narrative = "Your most-used model was claude-opus, at 100% of usage."
+    narrative = "Your biggest project was steady, at 61% of usage."
     average = "190 a day on average"
     assert html_report._narrative(data, "en", False) == narrative
     data["summary"] |= {"cost_usd": 11.0, "active_days": 20}

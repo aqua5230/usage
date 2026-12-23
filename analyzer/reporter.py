@@ -38,6 +38,7 @@ from . import (
     ledger_backfill,
     ledger_legacy_backfill,
     quota_projects,
+    quota_usage,
     usage_snapshot,
 )
 
@@ -150,8 +151,6 @@ class TopSessionReportRow(TypedDict):
     cost: float
     title: NotRequired[str]
     dispatched: NotRequired[bool]
-    quota_pct: NotRequired[float]
-    quota_name: NotRequired[str]
 
 
 class CubeAgentData(TypedDict):
@@ -195,8 +194,6 @@ class SessionRowData(TypedDict):
     cost: float
     title: NotRequired[str]
     dispatched: NotRequired[bool]
-    quota_pct: NotRequired[float]
-    quota_name: NotRequired[str]
 
 
 class ComparisonReportData(TypedDict):
@@ -284,6 +281,7 @@ class ReportData(_ReportDataRequired, total=False):
     cube: CubeReportData
     sessions: list[SessionRowData]
     dispatch_ledger: dispatch_ledger.LedgerData
+    quota_usage: quota_usage.QuotaUsage
     quota_projects: list[quota_projects.QuotaProjects]
     weekly_quotas: list[quota_projects.WeeklyQuota]
 
@@ -1556,23 +1554,16 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     group_estimates, reset_sessions = dispatch_ledger.estimate_sessions(
         weekly_entries, windows, now
     )
-    best_group_quota: dict[tuple[str, str], tuple[float, str]] = {}
-    for (agent_id, session_id, group), value in group_estimates.items():
-        if value <= 0:
-            continue
-        label = dispatch_ledger.quota_label(group)
-        if label is None:
-            continue
-        key = (agent_id, session_id)
-        current = best_group_quota.get(key)
-        if current is None or value > current[0]:
-            best_group_quota[key] = (value, label)
-
     # A reading from before the last reset describes a week that is already over.
     used_pct = {key: window.used_pct for key, window in windows.items() if window.resets_at > now}
     ledger_data = dispatch_ledger.build_ledger(group_estimates, now, reset_sessions, used_pct)
     ledger_owners = ledger_data.get("owners", {})
     ledger_titles = ledger_data.get("owner_titles", {})
+    quota_entries = quota_usage.credit_scratch_projects(
+        weekly_entries,
+        ledger_owners,
+        {entry.project for entry in raw_entries if entry.agent_id == "claude-code"},
+    )
     persona_data, titles_by_session = _load_persona_for_period(period)
 
     sessions_by_cost = sorted(
@@ -1613,12 +1604,6 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             row["title"] = title
         if dispatched:
             row["dispatched"] = True
-        quota = best_group_quota.get((session.agent_id, session.session_id))
-        if quota is not None:
-            rounded_pct = round(quota[0], 2)
-            if rounded_pct > 0:
-                row["quota_pct"] = rounded_pct
-                row["quota_name"] = quota[1]
 
     for session in sessions_by_tokens[:5]:
         session_row: TopSessionReportRow = {
@@ -1696,9 +1681,17 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "daily_trend": daily_trend,
         "top_sessions": top_sessions,
         "dispatch_ledger": ledger_data,
+        "quota_usage": quota_usage.build_quota_usage(
+            quota_entries,
+            windows,
+            now,
+            ledger_owners,
+            {**ledger_titles, **titles_by_session},
+            project_indices,
+        ),
         "weekly_quotas": quota_projects.build_weekly_quotas(windows, now),
         "quota_projects": quota_projects.build_quota_projects(
-            group_estimates, used_pct, weekly_entries
+            group_estimates, used_pct, quota_entries
         ),
         "comparison": comparison,
         "subscriptions": subscription.load_subscriptions(),

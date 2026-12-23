@@ -126,6 +126,9 @@ def test_daily_date_labels_keep_endpoints_and_skip_nearby_month_starts() -> None
     assert date_label_indices(days) == [0, 29, 61]
     # First and last labels remain even when consecutive dates cross a month.
     assert date_label_indices(["2026-01-31", "2026-02-01"]) == [0, 1]
+    week = [f"2026-01-{day:02}" for day in range(1, 9)]
+    assert date_label_indices(week[:7]) == list(range(7))
+    assert date_label_indices(week) == [0, 7]
     rendered = render_daily_chart(_cube([[0, 0, 0, 0, 42, 0, 0, 0, 0, 1]]), _t, _tokens, str)
     assert "05-01 · 42" in rendered
     assert rendered.count("daily-x-label") == 1

@@ -61,8 +61,13 @@ from ui.report_daily_chart import (
     render_pricing_section,
 )
 from ui.report_filter import REPORT_FILTER_JS
-from ui.report_ledger import format_pct, render_ledger
-from ui.report_quota_projects import render_quota_projects
+from ui.report_quota import (
+    REPORT_QUOTA_JS,
+    quota_config,
+    quota_data_node,
+    render_quota_lead,
+    render_quota_sections,
+)
 from ui.report_scripts import HTML_TO_IMAGE_UMD, REPORT_JS_TEMPLATE, REPORT_THEME_INIT_JS
 from ui.report_styles import REPORT_CSS
 
@@ -667,7 +672,15 @@ def _peak_day(daily: list[DailyTrendPoint]) -> tuple[str, int] | None:
     return str(peak["date"]), int(peak["tokens"])
 
 
-def _narrative(data: ReportData, lang: str, is_empty: bool) -> str:
+def _top_project(data: Mapping[str, Any], lang: str) -> tuple[str, float]:
+    """Return the biggest named project and its tokens, so the summary says where usage went."""
+    for item in data.get("by_project", []):
+        if not is_unattributed(item["project"]):
+            return str(item["project"]), float(item["tokens"])
+    return _t(lang, "unattributed_projects"), 0.0
+
+
+def _narrative(data: ReportData, lang: str, is_empty: bool, project: str | None = None) -> str:
     cube = data.get("cube")
     if is_empty and not (isinstance(cube, Mapping) and first_token_date(cube) is not None):
         return _t(lang, "empty_state_hint")
@@ -677,22 +690,18 @@ def _narrative(data: ReportData, lang: str, is_empty: bool) -> str:
     if total_tokens <= 0:
         return _t(lang, "narrative_none")
 
-    top_model = (
-        data.get("by_model", [{}])[0].get("model", _t(lang, "unknown"))
-        if data.get("by_model")
-        else _t(lang, "unknown")
-    )
-    top_model_name = _display_name(top_model, lang)
+    top_project, project_tokens = _top_project(data, lang)
+    project = project or top_project
     date_from = str(data.get("date_from", ""))
     date_to = str(data.get("date_to", ""))
     total_days = max(1, int(summary.get("total_days") or 1))
     is_single_day = (date_from == date_to) if (date_from and date_to) else (total_days == 1)
     if not is_single_day:
-        share = float(data["by_model"][0]["tokens"]) / total_tokens * 100 if data["by_model"] else 0
+        share = project_tokens / total_tokens * 100
         return _t(
             lang,
             "narrative",
-            top_model=top_model_name,
+            project=project,
             pct=format_percent(share, 0).removesuffix("%"),
         )
 
@@ -703,7 +712,7 @@ def _narrative(data: ReportData, lang: str, is_empty: bool) -> str:
     )
     usual = usual_day(data)
     if usual is None:
-        return _t(lang, "narrative_day_plain", day=day_label, top_model=top_model_name)
+        return _t(lang, "narrative_day_plain", day=day_label, project=project)
 
     ratio = total_tokens / usual.tokens
     if ratio >= 1.15:
@@ -713,17 +722,17 @@ def _narrative(data: ReportData, lang: str, is_empty: bool) -> str:
             "narrative_day_over",
             day=day_label,
             ratio=ratio_str,
-            top_model=top_model_name,
+            project=project,
         )
     if ratio >= 0.85:
-        return _t(lang, "narrative_day_near", day=day_label, top_model=top_model_name)
+        return _t(lang, "narrative_day_near", day=day_label, project=project)
     pct_str = format_percent(ratio * 100, 0).removesuffix("%")
     return _t(
         lang,
         "narrative_day_under",
         day=day_label,
         pct=pct_str,
-        top_model=top_model_name,
+        project=project,
     )
 
 
@@ -758,25 +767,6 @@ def _render_cards_section(cards: list[_Card], *, interactive: bool = False) -> s
             f"<b{exact_attr}>{html.escape(value)}</b>{sub_html}</div>"
         )
     return f'<section class="cards">{"".join(rendered)}</section>'
-
-
-def _quota_card(data: Mapping[str, Any], lang: str) -> _Card | None:
-    """Show the most used weekly quota; the split below lists the others."""
-    quotas = data.get("weekly_quotas")
-    if not isinstance(quotas, list) or not quotas:
-        return None
-    top = quotas[0]
-    pct = format_percent(float(top["used_pct"]), 0)
-    if pct == "0%":
-        return None
-    resets = datetime.fromisoformat(top["resets_at"]).astimezone()
-    return (
-        "quota",
-        _t(lang, "kpi_quota"),
-        f"{top['quota']} {pct}",
-        _t(lang, "kpi_quota_resets", time=f"{resets:%m/%d %H:%M}"),
-        "",
-    )
 
 
 def _delta_sub(current: float, prev: float, lang: str, *, usual_week: bool = False) -> str:
@@ -876,10 +866,6 @@ def _summary_cards(data: ReportData, lang: str) -> list[_Card]:
                 "",
             )
         )
-    if isinstance(cube, Mapping) and date_to == cube.get("today"):
-        quota = _quota_card(data, lang)
-        if quota is not None:
-            cards.append(quota)
 
     return cards
 
@@ -899,7 +885,6 @@ def _date_filter(data: Mapping[str, Any], lang: str) -> str:
             ("today", "range_today"),
             ("last7", "range_last7"),
             ("last30", "range_last30"),
-            ("month", "range_month"),
             ("all", "range_all"),
         )
     )
@@ -927,9 +912,17 @@ def _date_filter(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
+def _render_narrative(data: ReportData, lang: str, is_empty: bool) -> str:
+    # Shared copies hide every data-mask node, so the project name needs its own.
+    text = _nowrap_html(_narrative(data, lang, is_empty, project="\0"))
+    name = f"<span data-mask>{html.escape(_top_project(data, lang)[0])}</span>"
+    return f'<p class="narrative">{text.replace(chr(0), name)}</p>'
+
+
 def _render_header(
     data: ReportData, lang: str, title: str, generated_at: str, is_empty: bool
 ) -> str:
+    lead = render_quota_lead(data, lang)
     period_attr = " data-report-period" if isinstance(data.get("cube"), Mapping) else ""
     period = f'<span class="nowrap"{period_attr}>{html.escape(str(data["period_label"]))}</span>'
     date_filter_html = ""
@@ -937,7 +930,7 @@ def _render_header(
     <div>
       <div class="eyebrow"><span>$ usage report</span> --period {period}<span class="cursor">_</span></div>{date_filter_html}
       <h1>{html.escape(title)}</h1>
-      <p class="narrative">{_nowrap_html(_narrative(data, lang, is_empty))}</p>
+      {lead or _render_narrative(data, lang, is_empty)}
     </div>
     <div class="header-actions">
       <div class="meta">{html.escape(_t(lang, "generated"))} {html.escape(generated_at)}<br>usage {_escape(_t(lang, "version"))} {_escape(_version())}</div>
@@ -1364,23 +1357,9 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
-def _session_has_quota(session: Mapping[str, Any]) -> bool:
-    pct = session.get("quota_pct")
-    return pct is not None and float(pct) > 0
-
-
-def _session_quota_text(session: Mapping[str, Any], lang: str) -> str:
-    if not _session_has_quota(session):
-        return "—"
-    pct_text = format_pct(float(session["quota_pct"]), lang)
-    name = str(session.get("quota_name") or "").strip()
-    return f"{pct_text} · {name}" if name else pct_text
-
-
 def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
     sessions = list(data.get("top_sessions", []))
     max_tokens = max((int(session["tokens"]) for session in sessions), default=0)
-    has_quota = any(_session_has_quota(session) for session in sessions)
     slots = project_slots(data)
     session_rows = []
     for idx, session in enumerate(sessions, 1):
@@ -1413,24 +1392,20 @@ def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
             if session.get("dispatched")
             else ""
         )
-        quota_cell = f"<td>{_escape(_session_quota_text(session, lang))}</td>" if has_quota else ""
         session_rows.append(
             "<tr>"
             f"<td>#{idx}</td>"
             f'<td class="session-main">{title_html}{tag_html}{meta_html}</td>'
             f'<td class="tokens-cell">{_fmt_tokens(tokens)}'
             f"{render_share_bar(share, project_color(session.get('project'), slots))}</td>"
-            f"{quota_cell}"
             f"<td>{_fmt_cost(float(session['cost']))}</td>"
             "</tr>"
         )
-    quota_th = f"<th>{_escape(_t(lang, 'quota_share'))}</th>" if has_quota else ""
     table_html = (
         f'<div class="table-wrap"><table>'
         f"<thead><tr><th>{_escape(_t(lang, 'rank'))}</th>"
         f"<th>{_escape(_t(lang, 'conversation'))}</th>"
         f"<th>{_escape(_t(lang, 'tokens'))}</th>"
-        f"{quota_th}"
         f"<th>{_escape(_t(lang, 'cost'))}</th></tr></thead>"
         f"<tbody>{''.join(session_rows)}</tbody></table></div>"
         if session_rows
@@ -1446,7 +1421,7 @@ def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
 
 
 def _share_config_json(lang: str, *, interactive: bool = False) -> str:
-    share_config = {
+    share_config: dict[str, Any] = {
         "collapse": _t(lang, "collapse"),
         "copied": _t(lang, "share_copied"),
         "expand": _t(lang, "expand"),
@@ -1500,6 +1475,7 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                     )
                 },
             )
+        share_config["quota"] = quota_config(lang)
         share_config["sourceSeparator"] = "、" if lang in {"zh-TW", "zh-CN", "ja"} else ", "
         share_config.update(
             {
@@ -1523,7 +1499,7 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                 "narrative": _t(
                     lang,
                     "narrative",
-                    top_model="{top_model}",
+                    project="{project}",
                     pct="{pct}",
                 ),
                 "narrativeNone": _t(lang, "narrative_none"),
@@ -1532,26 +1508,26 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                     "narrative_day_over",
                     day="{day}",
                     ratio="{ratio}",
-                    top_model="{top_model}",
+                    project="{project}",
                 ),
                 "narrativeDayNear": _t(
                     lang,
                     "narrative_day_near",
                     day="{day}",
-                    top_model="{top_model}",
+                    project="{project}",
                 ),
                 "narrativeDayUnder": _t(
                     lang,
                     "narrative_day_under",
                     day="{day}",
                     pct="{pct}",
-                    top_model="{top_model}",
+                    project="{project}",
                 ),
                 "narrativeDayPlain": _t(
                     lang,
                     "narrative_day_plain",
                     day="{day}",
-                    top_model="{top_model}",
+                    project="{project}",
                 ),
                 "dayToday": _t(lang, "day_today"),
                 "dayDate": _t(lang, "day_date", date="{date}"),
@@ -1582,8 +1558,6 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
                 "pricingModelSeparator": "、" if lang.startswith("zh") else ", ",
                 "pricingPriced": _t(lang, "pricing_priced"),
                 "pricingUnpriced": _t(lang, "pricing_unpriced"),
-                "quotaApprox": _t(lang, "quota_approx", value="{value}"),
-                "quotaShare": _t(lang, "quota_share"),
                 "rank": _t(lang, "rank"),
                 "sessionDispatched": _t(lang, "session_dispatched"),
                 "trendCompareDown": _t(lang, "trend_compare_down", week="{week}", pct="{pct}"),
@@ -1667,7 +1641,7 @@ def _render_styles() -> str:
 
 def _render_scripts(share_config_json: str) -> str:
     report_js = REPORT_JS_TEMPLATE.replace("__SHARE_CONFIG_JSON__", share_config_json)
-    return f"{HTML_TO_IMAGE_UMD}\n{report_js}\n{REPORT_DAILY_CHART_JS}\n{REPORT_FILTER_JS}"
+    return f"{HTML_TO_IMAGE_UMD}\n{report_js}\n{REPORT_DAILY_CHART_JS}\n{REPORT_QUOTA_JS}\n{REPORT_FILTER_JS}"
 
 
 def generate_html(
@@ -1716,11 +1690,8 @@ def generate_html(
     detail_sections = ""
     fixed_sections = ""
     if not is_empty:
-        ledger_section = render_ledger(report_data, lang)
-        quota_section = render_quota_projects(report_data, lang)
         detail_sections = (
-            f"{('  ' + quota_section + chr(10)) if quota_section else ''}"
-            f"{('  ' + ledger_section + chr(10)) if ledger_section else ''}"
+            f"{render_quota_sections(report_data)}"
             f"  {_render_trend_section(report_data, lang, date_to)}\n"
             f"  {_render_tools_section(report_data, lang)}\n"
             f"  {_render_project_section(report_data, lang)}\n"
@@ -1734,6 +1705,11 @@ def generate_html(
         )
     elif report_data.get("claude_missing_dates"):
         detail_sections = f"  {_render_appendix(report_data, lang)}\n"
+    range_narrative = (
+        chr(10) + "  " + _render_narrative(report_data, lang, is_empty)
+        if render_quota_lead(report_data, lang)
+        else ""
+    )
     default_range_attr = (
         f' data-default-range="{html.escape(default_range, quote=True)}"' if default_range else ""
     )
@@ -1753,14 +1729,14 @@ def generate_html(
   {_render_header(report_data, lang, title, generated_at, is_empty)}
   {_render_share_dialog(lang)}
   <div class="filter-scope">
-  {_date_filter(report_data, lang)}
+  {_date_filter(report_data, lang)}{range_narrative}
   {_render_cards_section(cards, interactive=has_cube)}
 {detail_sections}  </div>
 {fixed_sections}  {_render_sponsor_section(lang)}
 </main>
 <script type="application/json" id="usage-csv-data">{csv_data_json}</script>
 <script type="application/json" id="usage-masked-csv-data">{masked_csv_data_json}</script>
-{cube_data_node}{session_data_node}<script>
+{cube_data_node}{session_data_node}{quota_data_node(report_data)}<script>
 {_render_scripts(share_config_json)}
 </script>
 </body>

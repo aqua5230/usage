@@ -1004,11 +1004,7 @@ def test_cube_reconciles_with_existing_report_totals_and_sessions(
             "duration_min": row["duration_min"],
             "tokens": row["tokens"],
             "cost": row["cost"],
-            **{
-                key: row[key]
-                for key in ("title", "dispatched", "quota_pct", "quota_name")
-                if key in row
-            },
+            **{key: row[key] for key in ("title", "dispatched") if key in row},
         }
         for row in indexed_sessions
     ]
@@ -2298,7 +2294,6 @@ def test_build_report_data_session_titles_dispatch_and_largest_quota(
 
     data = reporter.build_report_data(agents, "last7")
 
-    assert all("weekly_quota_pct" not in row for row in data["top_sessions"])
     by_tokens_day1 = [row for row in data["sessions"] if row["start_time"].startswith("2026-09-25")]
     by_tokens_day1.sort(key=lambda r: (r["tokens"], r["cost"]), reverse=True)
     # Top 5 on day 1 have titles; 6th and 7th (100 and 50 tokens) must omit title.
@@ -2316,19 +2311,12 @@ def test_build_report_data_session_titles_dispatch_and_largest_quota(
     codex_row = next(row for row in data["sessions"] if row["tokens"] == 800)
     assert codex_row["title"] == "Owner AI Title"
     assert codex_row["dispatched"] is True
-    assert codex_row["quota_pct"] == 12.35
-    assert codex_row["quota_name"] == "Codex"
 
     agy_row = next(row for row in data["sessions"] if row["tokens"] == 700)
     assert agy_row["title"] == "Fallback User Prompt"
     assert agy_row["dispatched"] is True
-    # Larger of the two Antigravity quota groups wins, with short group name.
-    assert agy_row["quota_pct"] == 18.77
-    assert agy_row["quota_name"] == "Antigravity Claude/GPT"
 
     c0_row = next(row for row in data["sessions"] if row["tokens"] == 500 and row["cost"] == 1.0)
-    assert "quota_pct" not in c0_row
-    assert "quota_name" not in c0_row
     assert "dispatched" not in c0_row
 
 

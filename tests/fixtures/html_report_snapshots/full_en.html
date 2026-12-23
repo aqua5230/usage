@@ -132,6 +132,9 @@ h1{
 .cursor{color:var(--token)}
 .cursor{display:inline-block;animation:blink 1.2s steps(2,start) infinite}
 .nowrap{white-space:nowrap}
+.quota-lead{margin:18px 0 0;color:var(--text);font-size:var(--fs-4);line-height:1.6}
+.filter-scope>.narrative{margin:0 0 16px}
+.quota-section[hidden]{display:none}
 .narrative{max-width:none;margin:18px 0 0;color:var(--text-soft);font-size:var(--fs-4);line-height:1.6}
 /* 吸在視窗頂端：報表很長，捲到一半想換區間不該再捲回最上面。 */
 .date-filter{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 16px;padding:12px 0;background:var(--bg)}
@@ -331,7 +334,6 @@ td.tokens-cell .share-bar span{height:100%;opacity:.12;border-radius:4px}
 table{width:100%;border-collapse:separate;border-spacing:0 4px;min-width:760px}
 th,td{padding:8px 16px;text-align:left;font-size:var(--fs-3)}
 th{color:var(--muted);font-weight:600;font-size:var(--fs-1);text-transform:uppercase;letter-spacing:.04em;border-bottom:none;padding:8px 16px 4px}
-.ledger-table th,.ledger-table .ledger-date{white-space:nowrap}
 td{color:var(--text-soft);border-bottom:none;background:rgba(255,255,255,.02);padding:10px 16px}
 tbody tr td:first-child{border-radius:6px 0 0 6px}
 tbody tr td:last-child{border-radius:0 6px 6px 0}
@@ -514,22 +516,15 @@ td:first-child{color:var(--muted)}
   :not(.rank-head)+.rank-list>.rank-line:first-child{margin-top:28px}
   :not(.rank-head)+.rank-list>.rank-line:first-child>.pct::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.tokens::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.cost::before{content:attr(data-label);position:absolute;bottom:100%;right:0;margin-bottom:12px;font-size:var(--fs-1);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
 }
-.ledger-quota{margin:20px 0 8px;color:var(--text);font-size:var(--fs-4);font-weight:700}
-.rank-list.ledger-list>.rank-line{grid-template-columns:minmax(0,1fr) auto}
-.rank-list.ledger-list>.rank-line:first-child{margin-top:0}
-.rank-list.ledger-list>.rank-line{padding:8px 0 16px;border-radius:0;background:transparent}
-.rank-list.ledger-list>.rank-line>.trend-bar{top:auto;bottom:4px;height:6px;border-radius:3px;background:var(--faint)}
-.rank-list.ledger-list .trend-bar div{opacity:1;border-radius:3px}
-.ledger-rest>summary{display:flex;font-size:var(--fs-3);justify-content:space-between;gap:16px;padding:8px 0;cursor:pointer;list-style:none;color:var(--text-soft)}
-.ledger-rest>summary::-webkit-details-marker{display:none}
-.ledger-rest>summary>span:first-child::before{content:"▸";display:inline-block;margin-right:8px;color:var(--muted)}
-.ledger-rest[open]>summary>span:first-child::before{transform:rotate(90deg)}
-.ledger-rest>summary:hover{color:var(--text)}
-.ledger-rest>summary:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.ledger-rest .pct{white-space:nowrap;color:var(--text)}
-.ledger-list .rank-line>.name{position:relative;min-width:0;overflow-wrap:anywhere;color:var(--text)}
-.ledger-list .rank-line>.pct{white-space:nowrap;color:var(--text)}
-.ledger-meta{color:var(--muted)}
+.quota-more>summary{display:flex;font-size:var(--fs-3);justify-content:space-between;gap:16px;padding:8px 0;cursor:pointer;list-style:none;color:var(--text-soft)}
+.quota-more>summary::-webkit-details-marker{display:none}
+.quota-more>summary>span:first-child::before{content:"▸";display:inline-block;margin-right:8px;color:var(--muted)}
+.quota-more[open]>summary>span:first-child::before{transform:rotate(90deg)}
+.quota-more>summary:hover{color:var(--text)}
+.quota-more>summary:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
+.quota-split-head>span b{color:var(--text);font-weight:600}
+.quota-split-meta{color:var(--text-soft);font-size:var(--fs-2);overflow-wrap:anywhere}
+.quota-section .quota-more{margin-top:12px}
 .quota-split{margin-top:18px}
 .quota-split-head{display:flex;justify-content:space-between;gap:12px;font-size:var(--fs-3)}
 .quota-split-head>span{color:var(--text-soft);white-space:nowrap}
@@ -620,6 +615,7 @@ td:first-child{color:var(--muted)}
 }
 @media (max-width:640px){
   .wrap>.section,.filter-scope>.section{margin-top:48px}
+  .daily-x-minor{display:none}
   .wrap>.contribution-section,.report-appendix{margin-top:64px}
   .report-appendix>summary{flex-wrap:wrap}
   .appendix-desc{order:4;flex-basis:100%;margin:6px 0 0}
@@ -704,7 +700,6 @@ td:first-child{color:var(--muted)}
 .composition-item .name,.composition-item .tokens,.composition-item .pct{font:inherit;color:inherit;white-space:normal}
 .cache-heading{margin:32px 0 6px;font-weight:600;font-size:var(--fs-2)}
 .cache-chart{margin-top:14px}
-.ledger-list .trend-bar{print-color-adjust:exact}
 .report-subtitle{font-size:var(--fs-2);color:var(--text-soft);margin:8px 0 20px}
 .report-source,.report-pricing{font-size:var(--fs-1);color:var(--muted);margin:20px 0 0}
 .report-pricing{margin-top:4px}
@@ -787,25 +782,24 @@ td:first-child{color:var(--muted)}
 
 :root{--tool-claude:#3aa99f;--tool-codex:#da702c;--tool-antigravity:#3171b2;--tool-grok:#ce5d97;--tool-muse:#d0a215;
 --project-1:#92bfdb;--project-2:#ce5d97;--project-3:#879a39;--project-4:#d14d41;--project-5:#ec8b49;--project-6:#a0af54;--project-7:#f9ae77;--project-8:#9f9d96;
---number-1:#92bfdb;--number-2:#3aa99f;--number-3:#879a39;--number-4:#da702c;--brand:#92bfdb;--on-brand:#100f0f;--heat:#3aa99f;--heat-max:#a2dece;
+--number-1:#92bfdb;--number-2:#3aa99f;--number-3:#879a39;--brand:#92bfdb;--on-brand:#100f0f;--heat:#3aa99f;--heat-max:#a2dece;
 --color-other:color-mix(in srgb,var(--muted) 62%,var(--card-bg));--color-rest:color-mix(in srgb,var(--muted) 45%,var(--card-bg));
 --contrib-0:var(--faint);--contrib-1:color-mix(in srgb,var(--heat) 28%,var(--card-bg));--contrib-2:color-mix(in srgb,var(--heat) 52%,var(--card-bg));--contrib-3:var(--heat);--contrib-4:var(--heat-max)}
 
 .card[data-card="tokens"] b{color:var(--number-1)}
 .card[data-card="cost"] b{color:var(--number-2)}
 .card[data-card="active"] b{color:var(--number-3)}
-.card[data-card="quota"] b{color:var(--number-4)}
 .daily-segment{stroke:var(--card-bg);stroke-width:.6}
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){--tool-claude:#2f968d;--tool-codex:#bc5215;--tool-antigravity:#205ea6;--tool-grok:#a02f6f;--tool-muse:#ad8301;
 --project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#879a39;--project-7:#ec8b49;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--number-4:#bc5215;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}
+--number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}
 }
 :root:where([data-theme="light"]){--tool-claude:#2f968d;--tool-codex:#bc5215;--tool-antigravity:#205ea6;--tool-grok:#a02f6f;--tool-muse:#ad8301;
 --project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#879a39;--project-7:#ec8b49;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--number-4:#bc5215;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}@media print{:root{--tool-claude:#2f968d;--tool-codex:#bc5215;--tool-antigravity:#205ea6;--tool-grok:#a02f6f;--tool-muse:#ad8301;
+--number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}@media print{:root{--tool-claude:#2f968d;--tool-codex:#bc5215;--tool-antigravity:#205ea6;--tool-grok:#a02f6f;--tool-muse:#ad8301;
 --project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#879a39;--project-7:#ec8b49;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--number-4:#bc5215;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}}
+--number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}}
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){--chart-main:color-mix(in srgb,var(--project-1) 50%,var(--card-bg));--chart-accent:var(--project-1);--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3)}
 }
@@ -818,7 +812,7 @@ td:first-child{color:var(--muted)}
     <div>
       <div class="eyebrow"><span>$ usage report</span> --period <span class="nowrap" data-report-period>2026-05-01 -&gt; 2026-05-23</span><span class="cursor">_</span></div>
       <h1>Your AI Usage Recap</h1>
-      <p class="narrative">Your <span class="nowrap">most-used</span> model was <span class="nowrap">claude-sonnet-4</span>, at 52% of usage.</p>
+      <p class="narrative">Your biggest project was <span data-mask>usage</span>, at 70% of usage.</p>
     </div>
     <div class="header-actions">
       <div class="meta">Generated 2026-05-24 10:30:45 UTC<br>usage version 0.15.8</div>
@@ -846,7 +840,7 @@ td:first-child{color:var(--muted)}
     </div>
   </dialog>
   <div class="filter-scope">
-  <div class="date-filter" data-date-filter><div class="date-shortcuts"><button type="button" data-range="today">Today</button><button type="button" data-range="last7">Last 7 days</button><button type="button" data-range="last30">Last 30 days</button><button type="button" data-range="month">This month</button><button type="button" data-range="all">All</button></div><div class="date-inputs"><label>From<input type="date" data-date-from min="2026-05-04" max="2026-05-20"></label><label>To<input type="date" data-date-to min="2026-05-04" max="2026-05-20"></label></div></div><p class="composition-hint" data-history-note hidden>Per-tool records start on 2026-05-04; earlier daily totals appear only in the heatmap below.</p>
+  <div class="date-filter" data-date-filter><div class="date-shortcuts"><button type="button" data-range="today">Today</button><button type="button" data-range="last7">7 days</button><button type="button" data-range="last30">30 days</button><button type="button" data-range="all">All</button></div><div class="date-inputs"><label>From<input type="date" data-date-from min="2026-05-04" max="2026-05-20"></label><label>To<input type="date" data-date-to min="2026-05-04" max="2026-05-20"></label></div></div><p class="composition-hint" data-history-note hidden>Per-tool records start on 2026-05-04; earlier daily totals appear only in the heatmap below.</p>
   <section class="cards"><div class="card" data-card="tokens"><span>Burned Tokens</span><b title="2,345,678">≈ 2.3M</b><i>↑56% vs previous period
 111.7K a day on average</i></div><div class="card" data-card="cost"><span>API equivalent</span><b>$45.68</b><i>↑52% vs previous period
 3% of usage has no price</i></div><div class="card" data-card="active"><span>Active Days</span><b>18 / 23 days</b><i>Days without use: 5</i></div></section>
@@ -875,7 +869,7 @@ td:first-child{color:var(--muted)}
     <section class="section session-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">The largest conversation used 98.8K tokens</span></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Conversation</th><th>Tokens</th><th>Approx. weekly quota</th><th>API equivalent</th></tr></thead><tbody><tr><td>#1</td><td class="session-main"><strong class="session-title"><span class="name">usage</span></strong><span class="session-meta">claude-sonnet-4 · 2026-05-20 09:15 · 2h 5m</span></td><td class="tokens-cell">98.8K<span class="share-bar" aria-hidden="true"><span style="width:100.00%;background:var(--project-1)"></span></span></td><td>about 3% · Claude</td><td>$8.91</td></tr><tr><td>#2</td><td class="session-main"><strong class="session-title"><span class="name">client&lt;portal&gt;</span></strong><span class="session-meta">gpt-5-codex · 2026-05-21 21:05 · 35m</span></td><td class="tokens-cell">45.7K<span class="share-bar" aria-hidden="true"><span style="width:46.25%;background:var(--color-other)"></span></span></td><td>—</td><td>$4.56</td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>Rank</th><th>Conversation</th><th>Tokens</th><th>API equivalent</th></tr></thead><tbody><tr><td>#1</td><td class="session-main"><strong class="session-title"><span class="name">usage</span></strong><span class="session-meta">claude-sonnet-4 · 2026-05-20 09:15 · 2h 5m</span></td><td class="tokens-cell">98.8K<span class="share-bar" aria-hidden="true"><span style="width:100.00%;background:var(--project-1)"></span></span></td><td>$8.91</td></tr><tr><td>#2</td><td class="session-main"><strong class="session-title"><span class="name">client&lt;portal&gt;</span></strong><span class="session-meta">gpt-5-codex · 2026-05-21 21:05 · 35m</span></td><td class="tokens-cell">45.7K<span class="share-bar" aria-hidden="true"><span style="width:46.25%;background:var(--color-other)"></span></span></td><td>$4.56</td></tr></tbody></table></div>
     </section>
     
   <details class="report-appendix"><summary><span>[usage]&gt;</span> How the numbers are calculated<span class="appendix-desc">Token composition · API price conversion</span><i class="appendix-caret" aria-hidden="true">▸</i></summary><section class="section composition-section">
@@ -944,7 +938,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your most-used model was {top_model}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Most-used model: {top_model}.", "narrativeDayNear": "{day} is about a usual day. Most-used model: {top_model}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Most-used model: {top_model}.", "narrativeDayPlain": "{day}, your most-used model is {top_model}.", "dayToday": "Today so far", "dayDate": "{date}", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "projectSection": "Project hot zones", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "quotaApprox": "about {value}%", "quotaShare": "Approx. weekly quota", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
+const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "quota": {"quota_used": "{pct}% used this week", "quota_approx": "about {value}%", "quota_projects_section": "Where your quota went {when}", "quota_projects_lead": "{project} is the biggest user of {count} quotas.", "quota_projects_note": "Project shares are estimates.", "quota_conv_section": "What you worked on {when}", "quota_conv_lead": "“{title}” used the most: {pct} of the {quota} quota.", "quota_conv_dispatched": "{count} dispatched", "quota_conv_also": "also {quotas}", "quota_conv_join": ", ", "quota_conv_more": "Show {count} more", "quota_conv_rest": "All other conversations: {rest}.", "quota_conv_note": "Work Claude handed to Codex or Antigravity counts toward the conversation that sent it. All shares are estimates.", "quota_when_week": "this week", "quota_when_today": "today", "quota_when_dates": "on {dates}", "quota_before_reset": "{quota} reset on {time}. Earlier use is not on record.", "quota_week_note": "Quotas reset every week and earlier ones are not on record, so this starts at each tool's last reset.", "quota_none": "No quota use on record for these dates.", "chart_other": "Other", "unattributed_projects": "No project recorded"}, "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your biggest project was {project}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Biggest project: {project}.", "narrativeDayNear": "{day} is about a usual day. Biggest project: {project}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Biggest project: {project}.", "narrativeDayPlain": "{day}, your biggest project is {project}.", "dayToday": "Today so far", "dayDate": "{date}", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "projectSection": "Project hot zones", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1122,7 +1116,7 @@ async function withShareableReport(maskProjects, callback) {
         });
       });
     }
-    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data'].forEach((selector) => {
+    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-quota-data'].forEach((selector) => {
       const dataNode = document.querySelector(selector);
       if (dataNode) {
         detached.push({el: dataNode, parent: dataNode.parentNode, next: dataNode.nextSibling});
@@ -1304,7 +1298,7 @@ document.addEventListener('click', async (e) => {
     return `$${value.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
   function dateLabelIndices(days, plotWidth) {
-    if (!days.length) return [];
+    if (days.length <= 7) return days.map((_, index) => index);
     const result = [0]; const last = days.length - 1; const step = plotWidth / days.length;
     for (let index = 1; index < last; index += 1) {
       if (days[index].endsWith('-01') && (index - result[result.length - 1]) * step >= 120 && (last - index) * step >= 120) result.push(index);
@@ -1443,7 +1437,7 @@ document.addEventListener('click', async (e) => {
       svg.append(svgNode('line', 'daily-avg-line', {x1: left, y1: avgY.toFixed(1), x2: width - right, y2: avgY.toFixed(1), 'vector-effect': 'non-scaling-stroke'}));
     }
     dateLabelIndices(data.days, plotWidth).forEach((index) => {
-      canvas.append(label('daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
+      canvas.append(label(data.days.length <= 7 && (data.days.length - 1 - index) % 2 ? 'daily-x-label daily-x-minor' : 'daily-x-label', data.days[index].slice(5), left + index * step + step / 2, height - 7));
     });
     canvas.append(tooltip); wrap.append(canvas);
     const legend = textNode('div', 'daily-chart-legend', '');
@@ -1514,6 +1508,233 @@ document.addEventListener('click', async (e) => {
   }
   window.usageReportDaily = {buildDailyChart, bindDailyToggle, rebuildPricing};
   bindDailyToggle();
+})();
+
+(() => {
+  const node = document.querySelector('#usage-quota-data');
+  if (!node) return;
+  let usage;
+  try { usage = JSON.parse(node.textContent); } catch (_) { return; }
+  const text = shareConfig.quota || {};
+  const agentColors = {"claude-code": "var(--tool-claude)", "codex": "var(--tool-codex)", "antigravity": "var(--tool-antigravity)", "grok": "var(--tool-grok)", "muse": "var(--tool-muse)"};
+  const PROJECTS = 3;
+  const CONVERSATIONS = 5;
+  const LISTED = 10;
+  const MIN_OTHER_PCT = 1;
+
+  function el(tag, className, ...children) {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    item.append(...children);
+    return item;
+  }
+
+  function masked(value) {
+    const span = el('span', '', value);
+    span.setAttribute('data-mask', '');
+    return span;
+  }
+
+  // Fill a translated template, letting some values be nodes so shared copies can hide names.
+  function fill(template, values) {
+    return String(template || '').split(/(\{\w+\})/).filter(Boolean).map((part) => {
+      const key = part.startsWith('{') ? part.slice(1, -1) : '';
+      return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : part;
+    });
+  }
+
+  function approx(value) {
+    if (value > 0 && value < 0.1) return '<0.1%';
+    const digits = value < 0.95 ? 1 : 0;
+    const factor = 10 ** digits;
+    return String(text.quota_approx).replace('{value}', String(Math.round(value * factor) / factor));
+  }
+
+  function dayText(value) { return value.slice(5).replace('-', '/'); }
+
+  function add(map, key, value) { map.set(key, (map.get(key) || 0) + value); }
+
+  function projectName(index) {
+    const {cube} = window.usageReportFilter;
+    const name = String(cube.projects[index] ?? '');
+    return !name || name === 'unknown' ? null : name;
+  }
+
+  function projectLabel(index) {
+    const name = projectName(index);
+    return name === null ? text.unattributed_projects : masked(name);
+  }
+
+  function projectColor(index) {
+    const slot = projectName(index) === null
+      ? 0 : (window.usageReportFilter.cube.project_slots || [])[index];
+    return slot ? `var(--project-${slot})` : 'var(--color-other)';
+  }
+
+  function bar(parts) {
+    const box = el('div', 'quota-split-bar');
+    box.setAttribute('aria-hidden', 'true');
+    parts.forEach(([pct, color]) => {
+      const item = el('i');
+      item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;
+      item.style.background = color;
+      box.append(item);
+    });
+    return box;
+  }
+
+  function join(items, separator) {
+    return items.flatMap((item, index) => (index ? [separator, item] : [item]));
+  }
+
+  function notes(lines) {
+    const box = el('p', 'pricing-hint');
+    lines.forEach((line, index) => box.append(...(index ? [el('br'), line] : [line])));
+    return box;
+  }
+
+  function collect(bounds) {
+    const totals = new Map();
+    const projects = new Map();
+    const conversations = new Map();
+    usage.rows.forEach(([day, sessionIndex, quota, pct]) => {
+      if (day < bounds.from || day > bounds.to) return;
+      const [conversation, project, dispatched] = usage.sessions[sessionIndex];
+      add(totals, quota, pct);
+      if (!projects.has(quota)) projects.set(quota, new Map());
+      add(projects.get(quota), project, pct);
+      if (!conversations.has(conversation)) {
+        conversations.set(conversation, {index: conversation, shares: new Map(), dispatched: new Set()});
+      }
+      const item = conversations.get(conversation);
+      add(item.shares, quota, pct);
+      if (dispatched) item.dispatched.add(sessionIndex);
+    });
+    return {totals, projects, conversations};
+  }
+
+  function sorted(map) {
+    return Array.from(map.entries()).sort((left, right) => right[1] - left[1] || left[0] - right[0]);
+  }
+
+  function describe(summary) {
+    const {bounds} = summary;
+    const starts = usage.quotas.map((quota) => quota.started.slice(0, 10));
+    const today = window.usageReportFilter.cube.today;
+    // A range that reaches back past every reset holds all of this week's quota.
+    const wholeWeek = bounds.to === today && starts.every((day) => bounds.from <= day);
+    if (wholeWeek) {
+      return {when: text.quota_when_week, wholeWeek, notes: [text.quota_week_note]};
+    }
+    const dates = bounds.from === bounds.to
+      ? dayText(bounds.from) : `${dayText(bounds.from)}–${dayText(bounds.to)}`;
+    return {
+      when: summary.isToday ? text.quota_when_today : String(text.quota_when_dates).replace('{dates}', dates),
+      wholeWeek,
+      notes: usage.quotas.filter((quota) => bounds.from <= quota.started.slice(0, 10)).map((quota) => (
+        String(text.quota_before_reset)
+          .replace('{quota}', quota.name)
+          .replace('{time}', `${dayText(quota.started.slice(0, 10))} ${quota.started.slice(11)}`)
+      )),
+    };
+  }
+
+  function drawProjects(data, range) {
+    const quotas = sorted(data.totals).filter(([, pct]) => pct > 0);
+    const tops = new Map();
+    const blocks = quotas.map(([quota, total]) => {
+      const ranked = sorted(data.projects.get(quota));
+      if (projectName(ranked[0][0]) !== null) add(tops, ranked[0][0], 1);
+      const parts = ranked.slice(0, PROJECTS).map(([project, pct]) => ({
+        label: projectLabel(project), pct, color: projectColor(project),
+      }));
+      const rest = ranked.slice(PROJECTS).reduce((sum, [, pct]) => sum + pct, 0);
+      if (rest > 0) parts.push({label: text.chart_other, pct: rest, color: 'var(--color-rest)'});
+      const used = String(text.quota_used).replace('{pct}', String(Math.round(usage.quotas[quota].used_pct)));
+      const head = el('div', 'quota-split-head', el('b', '', usage.quotas[quota].name),
+        range.wholeWeek ? el('span', '', used) : el('span', '', el('b', '', approx(total)), ` · ${used}`));
+      const legend = el('div', 'quota-split-legend', ...parts.map((part) => {
+        const dot = el('i');
+        dot.style.background = part.color;
+        return el('span', '', dot, part.label, ' ', el('b', '', approx(part.pct)));
+      }));
+      return el('div', 'quota-split', head, bar(parts.map((part) => [part.pct, part.color])), legend);
+    });
+    const [first, second] = sorted(tops);
+    const lead = first && first[1] >= 2 && (!second || second[1] < first[1])
+      ? [el('p', '', ...fill(text.quota_projects_lead, {project: projectLabel(first[0]), count: String(first[1])}))]
+      : [];
+    return [...lead, ...blocks, notes([...range.notes, text.quota_projects_note])];
+  }
+
+  function drawConversation(item) {
+    const conversation = usage.conversations[item.index];
+    const [[quota, pct], ...others] = sorted(item.shares);
+    const project = projectLabel(conversation.project_idx);
+    const meta = conversation.title ? [project] : [];
+    meta.push(conversation.date);
+    if (item.dispatched.size) {
+      meta.push(String(text.quota_conv_dispatched).replace('{count}', String(item.dispatched.size)));
+    }
+    const also = others.filter(([, share]) => share >= MIN_OTHER_PCT)
+      .map(([index, share]) => `${usage.quotas[index].name} ${approx(share)}`);
+    if (also.length) meta.push(String(text.quota_conv_also).replace('{quotas}', also.join(text.quota_conv_join)));
+    const name = conversation.title ? masked(conversation.title) : project;
+    return el('div', 'quota-split',
+      el('div', 'quota-split-head', el('b', '', name),
+        el('span', '', `${usage.quotas[quota].name} `, el('b', '', approx(pct)))),
+      bar([[pct, agentColors[usage.quotas[quota].agent] || 'var(--color-other)']]),
+      el('div', 'quota-split-meta', ...join(meta, ' · ')));
+  }
+
+  function drawConversations(data, range) {
+    const largest = (item) => Math.max(...item.shares.values());
+    const ranked = Array.from(data.conversations.values())
+      .sort((left, right) => largest(right) - largest(left) || left.index - right.index);
+    const listed = ranked.slice(0, LISTED);
+    const output = [];
+    const {title} = usage.conversations[listed[0].index];
+    if (title) {
+      const [quota, pct] = sorted(listed[0].shares)[0];
+      output.push(el('p', '', ...fill(text.quota_conv_lead, {
+        title: masked(title), quota: usage.quotas[quota].name, pct: approx(pct),
+      })));
+    }
+    output.push(...listed.slice(0, CONVERSATIONS).map(drawConversation));
+    const more = listed.slice(CONVERSATIONS);
+    if (more.length) {
+      output.push(el('details', 'quota-more',
+        el('summary', '', el('span', '', String(text.quota_conv_more).replace('{count}', String(more.length)))),
+        ...more.map(drawConversation)));
+    }
+    const rest = sorted(data.totals).map(([quota, total]) => [
+      quota, total - listed.reduce((sum, item) => sum + (item.shares.get(quota) || 0), 0),
+    ]).filter(([, pct]) => pct >= 0.5).map(([quota, pct]) => `${usage.quotas[quota].name} ${approx(pct)}`);
+    output.push(notes([
+      ...(rest.length ? [String(text.quota_conv_rest).replace('{rest}', rest.join(' · '))] : []),
+      text.quota_conv_note,
+    ]));
+    return output;
+  }
+
+  function rebuild(summary) {
+    const data = collect(summary.bounds);
+    const range = describe(summary);
+    [['projects', text.quota_projects_section, drawProjects],
+      ['conversations', text.quota_conv_section, drawConversations]].forEach(([name, title, draw]) => {
+      const section = document.querySelector(`[data-quota-section="${name}"]`);
+      if (!section) return;
+      const empty = !data.totals.size;
+      section.hidden = empty && name === 'conversations';
+      section.querySelector('.prompt').replaceChildren(
+        el('span', '', '[usage]>'), ` ${String(title).replace('{when}', range.when)}`);
+      section.querySelector('[data-quota-body]').replaceChildren(...(empty
+        ? [el('p', '', text.quota_none), ...(range.notes.length ? [notes(range.notes)] : [])]
+        : draw(data, range)));
+    });
+  }
+
+  window.usageReportQuota = {rebuild};
 })();
 
 (() => {
@@ -1665,6 +1886,10 @@ document.addEventListener('click', async (e) => {
     let first = last;
     if (key === 'last7') first = shiftDate(last, -6);
     else if (key === 'last30') first = shiftDate(last, -29);
+    else if (key === 'yesterday') {
+      const yesterday = formatDate(shiftDate(last, -1));
+      return normalizeBounds(yesterday, yesterday);
+    }
     else if (key === 'month') {
       first = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth(), 1));
     } else if (key === 'all') {
@@ -1769,15 +1994,7 @@ document.addEventListener('click', async (e) => {
     });
     const tokenTotal = rows.reduce((total, row) => total + rowTokens(row), 0);
     const costTotal = rows.reduce((total, row) => total + Number(row[8]), 0);
-    const modelTotals = aggregateRows(rows, 2);
-    let topModel = '';
-    let topModelTokens = -1;
-    Object.entries(modelTotals).forEach(([modelIndex, item]) => {
-      if (item.tokens <= topModelTokens) return;
-      topModelTokens = item.tokens;
-      const model = cube.models[Number(modelIndex)];
-      topModel = model ? String(model.name) : '';
-    });
+    const [topProject] = projectSummaryRows(rows).ranked;
     const activeDates = new Set(Object.keys(byDay).filter((day) => byDay[day] > 0));
     const claudeDates = new Set((cube.claude_activity_dates || [])
       .filter((day) => day >= bounds.from && day <= bounds.to));
@@ -1802,8 +2019,7 @@ document.addEventListener('click', async (e) => {
     const weeks = cubeUsualWeek && !storedPrev ? 4 : 1;
     return {
       contextFrom,
-      topModel,
-      topModelTokens,
+      topProject,
       byDay,
       bounds,
       rows,
@@ -2405,7 +2621,6 @@ document.addEventListener('click', async (e) => {
         shareConfig.kpiActive || null,
       ));
     }
-    if (summary.bounds.to === cube.today) visibleCards.push(cardCache.get('quota'));
     const cardsContainer = document.querySelector('.cards');
     if (cardsContainer) cardsContainer.replaceChildren(...visibleCards.filter(Boolean));
   }
@@ -2453,41 +2668,40 @@ document.addEventListener('click', async (e) => {
       text = String(shareConfig.narrativeNone || '');
     } else if (!summary.isSingleDay) {
       text = shareConfig.narrative
-        .replace('{top_model}', displayName(summary.topModel))
-        .replace('{pct}', formatPercent(summary.topModelTokens / summary.tokens * 100, 0).slice(0, -1));
+        .replace('{pct}', formatPercent((summary.topProject ? summary.topProject.tokens : 0) / summary.tokens * 100, 0).slice(0, -1));
     } else {
       const mmdd = summary.bounds.from.slice(5).replace('-', '/');
       const dayLabel = summary.isToday
         ? String(shareConfig.dayToday || '')
         : String(shareConfig.dayDate || '').replace('{date}', mmdd);
-      const modelLabel = displayName(summary.topModel);
       if (!summary.hasUsualDay) {
         text = String(shareConfig.narrativeDayPlain || '')
-          .replace('{day}', dayLabel)
-          .replace('{top_model}', modelLabel);
+          .replace('{day}', dayLabel);
       } else {
         const ratio = summary.tokens / summary.usualTokens;
         if (ratio >= 1.15) {
           text = String(shareConfig.narrativeDayOver || '')
             .replace('{day}', dayLabel)
-            .replace('{ratio}', formatPercent(ratio, 1).slice(0, -1))
-            .replace('{top_model}', modelLabel);
+            .replace('{ratio}', formatPercent(ratio, 1).slice(0, -1));
         } else if (ratio >= 0.85) {
           text = String(shareConfig.narrativeDayNear || '')
-            .replace('{day}', dayLabel)
-            .replace('{top_model}', modelLabel);
+            .replace('{day}', dayLabel);
         } else {
           text = String(shareConfig.narrativeDayUnder || '')
             .replace('{day}', dayLabel)
-            .replace('{pct}', formatPercent(ratio * 100, 0).slice(0, -1))
-            .replace('{top_model}', modelLabel);
+            .replace('{pct}', formatPercent(ratio * 100, 0).slice(0, -1));
         }
       }
     }
     // 跟 html_report._nowrap_html 同一套規則：帶連字號的字不准折行。
-    node.replaceChildren(...text.split(/([\w.]+(?:-[\w.]+)+)/).map((part, index) => {
+    node.replaceChildren(...text.split(/(\{project\}|[\w.]+(?:-[\w.]+)+)/).map((part, index) => {
       if (index % 2 === 0) return document.createTextNode(part);
       const span = document.createElement('span');
+      if (part === '{project}') {
+        span.setAttribute('data-mask', '');
+        span.textContent = summary.topProject ? summary.topProject.name : shareConfig.unattributedProjects;
+        return span;
+      }
       span.className = 'nowrap';
       span.textContent = part;
       return span;
@@ -2795,25 +3009,6 @@ document.addEventListener('click', async (e) => {
     return cell;
   }
 
-  function formatQuotaPct(value) {
-    if (value === null || value === undefined || !(Number(value) > 0)) return '—';
-    const numeric = Number(value);
-    if (numeric > 0 && numeric < 0.1) return '<0.1%';
-    const number = formatPercent(numeric, numeric < 0.95 ? 1 : 0).slice(0, -1);
-    return String(shareConfig.quotaApprox || '').replace('{value}', number);
-  }
-
-  function sessionHasQuota(session) {
-    return session.quota_pct !== null && session.quota_pct !== undefined && Number(session.quota_pct) > 0;
-  }
-
-  function sessionQuotaText(session) {
-    if (!sessionHasQuota(session)) return '—';
-    const pctText = formatQuotaPct(session.quota_pct);
-    const name = String(session.quota_name || '').trim();
-    return name ? `${pctText} · ${name}` : pctText;
-  }
-
   function rebuildSessions(summary) {
     const section = document.querySelector('.session-section');
     if (!section) return;
@@ -2824,7 +3019,6 @@ document.addEventListener('click', async (e) => {
       })
       .sort((left, right) => Number(right.tokens) - Number(left.tokens) || Number(right.cost) - Number(left.cost))
       .slice(0, 5);
-    const hasQuota = matched.some(sessionHasQuota);
     if (!matched.length) {
       const empty = document.createElement('div');
       empty.className = 'empty';
@@ -2839,7 +3033,6 @@ document.addEventListener('click', async (e) => {
     const thead = document.createElement('thead');
     const headerRow = document.createElement('tr');
     const headers = [shareConfig.rank, shareConfig.conversation, shareConfig.tokens];
-    if (hasQuota) headers.push(shareConfig.quotaShare);
     headers.push(shareConfig.cost);
     headers.forEach((label) => {
       const cell = document.createElement('th');
@@ -2890,7 +3083,6 @@ document.addEventListener('click', async (e) => {
       const tokenCell = appendCell(row, formatTokens(tokens), 'tokens-cell');
       const share = maxTokens ? tokens / maxTokens * 100 : 0;
       appendShareBar(tokenCell, share, projectColor(session.project_idx));
-      if (hasQuota) appendCell(row, sessionQuotaText(session));
       appendCell(row, formatCost(Number(session.cost) || 0, true));
       tbody.append(row);
     });
@@ -3045,6 +3237,7 @@ document.addEventListener('click', async (e) => {
       window.usageReportDaily.rebuildPricing(summary);
     }
     rebuildMissingUsage(summary);
+    if (window.usageReportQuota) window.usageReportQuota.rebuild(summary);
     rebuildSessions(summary);
     updateSectionHeadings(summary);
     updatePeriod(summary.bounds);
@@ -3101,7 +3294,7 @@ document.addEventListener('click', async (e) => {
       applyManualRange();
     }
   } else {
-    selectShortcut(['today', 'last7', 'last30', 'month', 'all'].includes(defaultRange)
+    selectShortcut(['today', 'yesterday', 'last7', 'last30', 'month', 'all'].includes(defaultRange)
       ? defaultRange
       : 'all');
   }
