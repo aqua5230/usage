@@ -29,7 +29,7 @@
 - **读取你电脑上已有数据：** Claude Code、Codex、Grok CLI、Muse Code 的 token 与费用来自本地日志。Antigravity 配额先问 CLI（命令行工具），查不到就问这台电脑上正在运行的桌面应用，最后才用 CLI 保存的登录身份向 Google 官方接口查询。这些查询都不调用模型。Muse 额度则先运行不调用模型的 `muse usage --json`（Muse 1.4.13 起支持），读不到才退回在空文件夹用 `muse exec` 在后台发送一次小模型调用。
 - **在 token 浪费前提醒：** Claude Code 状态栏会在上下文窗口膨胀和 prompt 缓存变冷前发出提醒。横幅会显示 Claude 或 Codex 故障。
 - **Claude Code 内置辅助：** 侧边面板、读一遍就懂的回复、新会话的进度交接，以及额度感知规划。全部可选。
-- **报告与 25 款主题：** 展示 token 趋势和费用的 HTML 报告，以及 25 款可供选择的面板主题。
+- **报告与 26 款主题：** 展示 token 趋势和费用的 HTML 报告，以及 26 款可供选择的面板主题。
 
 ## 安装
 
@@ -172,14 +172,14 @@ uvx usage-cli
 
 ## 主题图库
 
-直接在界面中切换 **25 个视觉主题**：
+直接在界面中切换 **26 个视觉主题**：
 
 <p align="center">
   <img src="gallery.en.png" alt="圣诞夜主题 · 凤凰主题 · World Cup 2026 主题 · 手绘笔记主题" />
 </p>
 
 <details>
-<summary>查看其余 21 款主题</summary>
+<summary>查看其余 22 款主题</summary>
 
 <p align="center">
   <img src="classic.en.png" width="24%" align="top" alt="Classic 主题" />
@@ -203,6 +203,7 @@ uvx usage-cli
   <img src="firefly_forest.en.png" width="24%" align="top" alt="萤火森林主题" />
   <img src="sun_moon_lake.en.png" width="24%" align="top" alt="日月潭主题" />
   <img src="sky_lanterns.en.png" width="24%" align="top" alt="平溪天灯主题" />
+  <img src="shoji.en.png" width="24%" align="top" alt="和室纸门主题" />
 </p>
 
 </details>
@@ -230,7 +231,7 @@ uvx usage-cli
 
 ## Windows 支持
 
-Windows 原生支持完整核心功能：提供与 macOS 相同的 25 款主题的系统托盘 UI、Claude Code 状态栏 hook 以及 Codex 记录解析均可原生运行。系统托盘 UI 需要 Microsoft Edge WebView2 Runtime；Windows 10 和 11 通常已经内置。
+Windows 原生支持完整核心功能：提供与 macOS 相同的 26 款主题的系统托盘 UI、Claude Code 状态栏 hook 以及 Codex 记录解析均可原生运行。系统托盘 UI 需要 Microsoft Edge WebView2 Runtime；Windows 10 和 11 通常已经内置。
 
 <details>
 <summary>托盘图标、任务栏标签及其他差异</summary>

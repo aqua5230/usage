@@ -318,6 +318,7 @@ def test_html_panels_expose_analyze_action() -> None:
         "christmas_eve.html",
         "sun_moon_lake.html",
         "sky_lanterns.html",
+        "shoji.html",
         "win95.html",
     }
 

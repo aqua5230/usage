@@ -1986,7 +1986,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     ]
     assert menu[2] == {
         "i18nKey": "switch_panel",
-        "label": "Switch Panel…  4 new",
+        "label": "Switch Panel…  5 new",
         "action": "open_panel_picker",
     }
     hidden_sections = cast(list[dict[str, object]], menu[3]["children"])
@@ -2165,7 +2165,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
     assert [
         "separator" if item is FakeMenu.SEPARATOR else item.label for item in tray_menu.items[1:]
     ] == [
-        "Switch Panel…  4 new",
+        "Switch Panel…  5 new",
         *[
             "separator"
             if isinstance(entry, wintray_menu.MenuSeparator)

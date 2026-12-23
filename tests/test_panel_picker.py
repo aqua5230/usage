@@ -34,13 +34,21 @@ def test_picker_catalog_order_localization_and_new_flags(storage: Path) -> None:
     assert [panel["id"] for panel in panels] == [spec.id for spec in PANEL_SPECS]
     assert all(panel.keys() == {"id", "name", "isNew"} for panel in panels)
     assert panels[0]["name"] == _t("ja", PANEL_SPECS[0].i18n_key)
-    assert [panel["id"] for panel in panels if panel["isNew"]] == ["christmas_eve"]
-    assert state.menu_title("en") == "Switch Panel…  1 new"
+    assert [panel["id"] for panel in panels if panel["isNew"]] == ["christmas_eve", "shoji"]
+    assert state.menu_title("en") == "Switch Panel…  2 new"
     assert state.mark_seen("christmas_eve")
     assert not state.mark_seen("christmas_eve")
+    assert state.mark_seen("shoji")
     assert state.menu_title("en") == "Switch Panel…"
     assert prefs._load_preferences() == {
-        SEEN_KEY: ["christmas_eve", "classic", "phoenix", "sky_lanterns", "sun_moon_lake"],
+        SEEN_KEY: [
+            "christmas_eve",
+            "classic",
+            "phoenix",
+            "shoji",
+            "sky_lanterns",
+            "sun_moon_lake",
+        ],
         "keep": True,
     }
     assert not PickerState("classic").is_new("christmas_eve")

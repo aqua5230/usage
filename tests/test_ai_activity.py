@@ -347,4 +347,4 @@ assert.match(styles[0], /prefers-reduced-motion: reduce[\s\S]*animation: none/);
         for path in panels.glob("*.html")
         if "{{CORE_SCRIPT}}" in path.read_text(encoding="utf-8")
     ]
-    assert len(templates) == 24
+    assert len(templates) == 25
