@@ -442,7 +442,7 @@ async function checkFileStorage(directory) {
 async function main() {
   const directory = process.argv[2];
   const themes = ['felt', ...fs.readdirSync(assetDir)
-    .filter(file => file.endsWith('.html') && file !== 'felt.html').map(file => path.parse(file).name)];
+    .filter(file => file.endsWith('.html') && !['felt.html', 'picker.html'].includes(file)).map(file => path.parse(file).name)];
   const browser = await playwright[engine].launch();
   try {
     const page = await browser.newPage({ reducedMotion: 'reduce' });
