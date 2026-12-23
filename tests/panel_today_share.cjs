@@ -130,7 +130,8 @@ async function checkCard(page, scale, feltCard) {
     };
     const drawImage = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function(image, ...args) {
-      window.canvasImages.push(image.src);
+      // Panels paint their own scenery too; only the 1080px share card counts here.
+      if (this.canvas.width === 1080) window.canvasImages.push(image.src);
       return drawImage.call(this, image, ...args);
     };
     window.webkit.messageHandlers.usage.postMessage = raw => {
