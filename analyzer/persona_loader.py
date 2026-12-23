@@ -15,7 +15,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from analyzer import report_habits_cache
+from analyzer import report_habits_cache, session_titles
 from loaders.claude_paths import claude_config_dirs
 from loaders.jsonl_utils import iter_jsonl_dicts
 from usage_common.project_resolver import (
@@ -171,7 +171,7 @@ def _read_file_habits(jsonl_path: Path, mtime: float, size: int) -> report_habit
         parsed = _parse_metadata_line(data)
         if parsed is None:
             continue
-        _record_session_title(parsed, habits.titles)
+        _record_session_title(parsed, jsonl_path, habits.titles)
         if parsed.timestamp is not None and parsed.type in {"user", "assistant"}:
             habits.add_message(parsed.timestamp, parsed.session_id)
     return habits
@@ -198,11 +198,16 @@ def _add_exact_hours(jsonl_path: Path, cutoff: datetime, histogram: list[int]) -
             _record_message_hour(parsed, cutoff, histogram)
 
 
-def _record_session_title(parsed: _MetadataLine, titles_by_session: dict[str, str]) -> None:
-    if parsed.session_id:
-        title = parsed.title.strip()
-        if parsed.type == "ai-title" and title:
-            titles_by_session[parsed.session_id] = title
+def _record_session_title(
+    parsed: _MetadataLine, jsonl_path: Path, titles_by_session: dict[str, str]
+) -> None:
+    if parsed.type != "ai-title" or not parsed.session_id or not parsed.title.strip():
+        return
+    title = session_titles.without_images(parsed.title)
+    if not title and parsed.session_id not in titles_by_session:
+        title = session_titles.first_request(jsonl_path)
+    if title:
+        titles_by_session[parsed.session_id] = title
 
 
 def _record_message_hour(parsed: _MetadataLine, cutoff: datetime, histogram: list[int]) -> bool:
@@ -265,7 +270,7 @@ def _load_profile_uncached(days_back: int) -> PersonaProfile:
                     continue
 
                 session_id = parsed.session_id
-                _record_session_title(parsed, titles_by_session)
+                _record_session_title(parsed, jsonl_path, titles_by_session)
                 timestamp = parsed.timestamp
                 is_recent = timestamp is not None and timestamp >= cutoff
                 if parsed.type == "assistant":

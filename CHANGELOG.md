@@ -30,6 +30,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed
+- **Conversations that start with a screenshot get a real name in the report.** They were listed as "Image #22 screenshot"; the report now uses the first thing you asked for.
 - **The HTML report opens much faster.** It used to reread every Claude conversation each time. It now rereads only the ones that changed. On a computer with 11 GB of Claude logs, the wait went from about a minute to under 10 seconds. The first report after updating still takes longer.
 - **The health check no longer calls long conversations waste.** It compared conversation lengths, so normal work was flagged and the same line kept coming back. Each kind of problem is now mentioned at most once every 7 days.
 - **The daily average is no longer too low.** Days before the first usage record were counted as days with no usage.
