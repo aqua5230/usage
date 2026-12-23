@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
+- **The Windows 95 panel is easier to read and looks more like Windows 95.** Percentages and token counts are now black instead of colored text on gray. A pointer on each quota bar marks how much of the period has passed. Project bars use the same blocks as the quota bars, the folder icon is yellow, and the share button is square. The layout is unchanged.
 - **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
 - **See which conversations used your weekly quota.** The biggest-conversations table now shows each conversation's name and roughly how much of the weekly quota it used. Work that Claude handed to Codex or Antigravity is tagged and shows which conversation it came from.
