@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
+- **The Vintage Newspaper panel looks more like print.** The paper has a fine grain, bars are drawn with hatched lines, and each heading sits under a thick-and-thin rule. The share button is square. The layout is unchanged.
 - **Snow Village shows your weekly quota in lit windows.** Each quota card now has its own row of 3D cottages, in addition to the scene at the bottom. Each of the four windows is a quarter of the weekly quota you have left, and while that AI is working, the chimney smokes and Snow White and the seven dwarfs walk past the cottages, with the wicked old apple seller sneaking along behind them. The snow is redrawn in 3D too.
 - **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
