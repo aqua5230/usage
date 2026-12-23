@@ -36,6 +36,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Bar charts and the conversation table line up better.** Token counts and costs are right-aligned, and grid lines and fills no longer cut through the numbers.
 
 ### Fixed
+- **Switching Claude accounts no longer shows "Reset early".** Conversations left open from before the switch kept sending the old account's numbers, and usage counted them as the new account's. Those numbers are now ignored until the conversation gets its next reply.
 - **Saving the full report or the spreadsheet keeps the share window open.** It used to close without a word; now it says the file was saved. Excel also reads non-English names in the spreadsheet correctly.
 - **The report's date buttons work on Windows.** A report opened from the panel only held the days the panel was showing, so the other ranges did nothing.
 - **Conversations that start with a screenshot get a real name in the report.** They were listed as "Image #22 screenshot"; the report now uses the first thing you asked for.
