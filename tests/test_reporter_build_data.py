@@ -2373,6 +2373,56 @@ def test_handed_out_work_counts_toward_its_project_but_is_saved_as_recorded(
     assert sorted(item.project for item in saved) == ["app", "site", "v5"]
 
 
+def test_short_report_keeps_a_project_claude_used_earlier_in_the_week(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from analyzer import dispatch_ledger
+
+    now = datetime(2026, 9, 25, 12, tzinfo=UTC)
+
+    def entry(agent: str, session: str, project: str, days_ago: int) -> UsageEntry:
+        return _entry(
+            when=now - timedelta(days=days_ago),
+            session_id=session,
+            model="model",
+            project=project,
+            agent_id=agent,
+            input_tokens=10,
+        )
+
+    entries = [
+        entry("claude-code", "old", "realrepo", 5),
+        entry("claude-code", "main", "mainrepo", 0),
+        entry("codex", "child", "realrepo", 0),
+    ]
+
+    def load(_agent: AgentInfo, hours_back: int = 0) -> list[UsageEntry]:
+        since = now - timedelta(hours=hours_back)
+        return [item for item in entries if not hours_back or item.timestamp >= since]
+
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(now))
+    monkeypatch.setattr(reporter, "_load_agent_entries", load)
+    monkeypatch.setattr(
+        dispatch_ledger,
+        "build_ledger",
+        lambda *_args: {
+            "rows": [],
+            "unowned_codex": 0,
+            "unowned_agy": 0,
+            "used_pct": {},
+            "owners": {("codex", "child"): "main"},
+            "owner_titles": {},
+        },
+    )
+
+    data = reporter.build_report_data([AgentInfo("all", "All", "", True)], "today")
+
+    assert {row["project"]: row["tokens"] for row in data["by_project"]} == {
+        "mainrepo": 10,
+        "realrepo": 10,
+    }
+
+
 @pytest.mark.parametrize("hours_back", [0, 48])
 def test_claude_entries_match_a_full_parse_and_skip_unchanged_files(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, hours_back: int

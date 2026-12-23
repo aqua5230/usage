@@ -572,7 +572,7 @@ def test_generate_html_embeds_compact_cube_and_session_json() -> None:
 
     assert '<script type="application/json" id="usage-cube-data">' in html
     assert '<script type="application/json" id="usage-session-data">' in html
-    assert "client<\\/script>portal" in html
+    assert "client\\u003c/script>portal" in html
     assert '"dates":["2026-05-21"],"agents"' in html
 
 

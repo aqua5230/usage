@@ -618,3 +618,17 @@ def test_resolve_conversation_project_caches_git_calls(
     assert resolve_conversation_project(sub_dir, jsonl_b, projects) == "LINE"
 
     assert run.call_count == 2
+
+
+def test_repo_url_that_urlsplit_rejects_falls_back_to_the_folder_name(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    home = tmp_path / "home"
+    (home / "Developer").mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", lambda: home)
+
+    name = project_resolver.resolve_project_name(
+        home / "Developer" / "gone", "https://user:p[ss@host/repo.git"
+    )
+
+    assert name == "gone"

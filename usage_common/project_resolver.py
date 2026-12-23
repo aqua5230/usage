@@ -145,7 +145,10 @@ def _repo_name_from_url(repository_url: str) -> str:
     if not cleaned:
         return ""
     if "://" in cleaned:
-        path_part = urlsplit(cleaned).path.rstrip("/")
+        try:
+            path_part = urlsplit(cleaned).path.rstrip("/")
+        except ValueError:  # Git accepts URLs that urlsplit rejects, such as a stray "[".
+            return ""
     elif ":" in cleaned:
         path_part = cleaned.split(":", 1)[1].rstrip("/")
     else:

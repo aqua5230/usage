@@ -1094,7 +1094,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   </p>
   <p class="sponsor-link"><a href="https://github.com/aqua5230/usage" target="_blank" rel="noopener">github.com/aqua5230/usage</a></p>
 </main>
-<script type="application/json" id="usage-csv-data">"type,name,share_pct,tokens,cost_usd\r\nproject,usage,70.2,1646859,32.07\r\nproject,client<portal>,20.1,471482,9.18\r\nproject,No project recorded,9.7,227337,4.43\r\nmodel,claude-sonnet-4,52.4,1229345,23.91\r\nmodel,gpt-5-codex,36.6,858918,16.70\r\nmodel,unknown,11.0,258415,5.07\r\n"</script>
+<script type="application/json" id="usage-csv-data">"type,name,share_pct,tokens,cost_usd\r\nproject,usage,70.2,1646859,32.07\r\nproject,client\u003cportal>,20.1,471482,9.18\r\nproject,No project recorded,9.7,227337,4.43\r\nmodel,claude-sonnet-4,52.4,1229345,23.91\r\nmodel,gpt-5-codex,36.6,858918,16.70\r\nmodel,unknown,11.0,258415,5.07\r\n"</script>
 <script type="application/json" id="usage-masked-csv-data">"type,name,share_pct,tokens,cost_usd\r\nproject,Project 1,70.2,1646859,32.07\r\nproject,Project 2,20.1,471482,9.18\r\nproject,Project 3,9.7,227337,4.43\r\nmodel,claude-sonnet-4,52.4,1229345,23.91\r\nmodel,gpt-5-codex,36.6,858918,16.70\r\nmodel,unknown,11.0,258415,5.07\r\n"</script>
 <script type="application/json" id="usage-cube-data">{"dates":["2026-05-04","2026-05-05","2026-05-12","2026-05-13","2026-05-20"],"agents":[{"id":"claude-code","name":"Claude Code"},{"id":"codex","name":"Codex"},{"id":"grok","name":"Grok"}],"models":[{"name":"claude-sonnet-4","cost_known":true},{"name":"gpt-5-codex","cost_known":true},{"name":"unknown","cost_known":false}],"projects":["usage"],"rows":[[0,0,0,0,60000,10000,10000,20000,2.34,1],[0,1,1,0,10000,20000,0,0,0.0,1],[1,0,0,0,80000,20000,10000,30000,3.45,1],[1,1,1,0,20000,20000,0,0,0.0,1],[2,1,1,0,120000,30000,10000,40000,5.12,1],[2,2,2,0,10000,10000,0,10000,0.0,1],[3,0,0,0,140000,40000,20000,50000,6.01,1],[3,2,2,0,20000,10000,0,20000,0.0,1],[4,1,1,0,60000,30000,10000,40000,2.87,1]],"project_slots":[1]}</script>
 <script>
@@ -1126,7 +1126,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "Collapse", "copied": "Copied to clipboard ✓", "expand": "Expand", "pathCopied": "Path copied ✓", "projectShare": "Share of project", "projectOthers": "Other projects", "unattributedProjects": "No project recorded", "unattributedTools": "Old records (totals only)", "maskProject": "Project {n}", "sharePicture": {"share_file_saved": "File saved to your downloads", "share_file_failed": "The file could not be saved. Try again", "share_saved": "Image saved to your downloads", "share_save_failed": "The image could not be made. Try again.", "share_copied": "Copied to clipboard ✓", "share_copy_failed": "This browser can't copy images. Use “Save as image” instead.", "image_title": "My AI Usage Recap", "image_quota": "This week's quota", "image_quota_today": "This week's quota, with today in color", "image_quota_range": "This week's quota, with these dates in color", "image_projects": "Biggest projects", "mask_project": "Project {n}", "quota_col_week": "This week", "quota_col_spent": "Used", "tokens": "Tokens"}, "title_tools_top": "{tool} leads with {pct}% of tokens", "title_tools_single": "All usage came from {tool}", "sub_tools": "Token share by tool · {total} tokens in total", "title_projects_top3": "The top 3 projects account for {pct}% of tokens", "sub_projects": "Token share by project", "title_trend_peak_day": "{date} was the busiest day", "title_trend_peak_week": "The week of {date} was the busiest", "title_trend_context": "Compared with the previous 14 days", "sub_trend": "Weekly token usage", "sub_trend_context": "Faded bars are the previous 14 days", "sub_trend_context_avg": "Faded bars are the previous 14 days; the dashed line is their average", "sub_trend_daily": "Daily token usage", "title_composition_top": "{kind} makes up {pct}% of tokens", "title_composition_reread": "{pct}% of tokens came from AI rereading earlier content", "sub_composition": "Token share by type", "title_sessions_top": "The largest conversation used {tokens} tokens", "source_note": "Source: local {tools} usage logs · {dates}", "source_pricing": "API-equivalent cost is based on public API prices", "tools_section": "Your tools", "project_section": "Project hot zones", "trend_section": "Usage trend", "composition_section": "Token composition", "session_section": "Top 5 conversations by token usage", "quota": {"quota_week_section": "Where this week's quota went", "quota_range_section": "This week's quota, and where it went {when}", "quota_used_section": "This week's quota", "quota_conv_section": "What you worked on {when}", "quota_when_week": "this week", "quota_when_today": "today", "quota_when_dates": "on {dates}", "quota_week_note": "Quotas reset weekly, so only this week shows", "quota_past_note": "These dates are before this week's reset, so no quota use is on record", "quota_before_today": "Before today", "quota_other_days": "Other days", "quota_before_reset": "{quota} reset on {time}. Earlier use is not on record.", "quota_projects_note": "Project shares are estimates.", "quota_conv_note": "Work handed to other tools counts toward the conversation that sent it", "quota_conv_more": "Show {count} more", "quota_resets": "Resets {time}", "quota_col_today": "Today", "quota_col_range": "These dates", "quota_col_week": "This week", "quota_col_work": "Work", "quota_col_project": "Project", "quota_col_date": "Date", "quota_col_sent": "Delegated", "quota_col_also": "Also used", "quota_col_main": "Main quota", "quota_col_spent": "Used", "quota_sent": "{count}", "quota_join": ", ", "chart_other": "Other", "mask_work": "Task {n}", "unattributed_projects": "No project recorded"}, "sourceSeparator": ", ", "chartOther": "Other", "cost": "API equivalent", "costUnpriced": "{pct}% of usage has no price", "missingUsageTitle": "Usage not included", "missingUsageBody": "Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.", "emptyProjects": "No project usage in this period", "kpiEveryDay": "Used every day", "kpiIdleDays": "Days without use: {days}", "kpiAverage": "{value} a day on average", "kpiActiveValue": "{active} / {total} days", "kpiUsual": "usual day: about {value}", "kpiSameAsPrev": "about the same as the previous period", "kpiTokens": "Burned Tokens", "kpiCost": "API equivalent", "kpiActive": "Active Days", "narrative": "Your biggest project was {project}, at {pct}% of usage.", "narrativeNone": "No usage in this period.", "narrativeDayOver": "{day} is {ratio}× a usual day. Biggest project: {project}.", "narrativeDayNear": "{day} is about a usual day. Biggest project: {project}.", "narrativeDayUnder": "{day} is {pct}% of a usual day. Biggest project: {project}.", "narrativeDayPlain": "{day}, your biggest project is {project}.", "dayToday": "Today so far", "dayDate": "{date}", "kpiSameAsUsualWeek": "about the same as the previous 4-week average", "vsUsualWeek": "vs previous 4-week average", "projectSection": "Project hot zones", "projectsMore": "Show {count} more projects ({pct}% in total)", "share": "Token share", "tokens": "Tokens", "unknown": "unknown", "vsPrevious": "vs previous period", "compositionCacheRead": "Cache read", "compositionCacheWrite": "Cache write", "compositionHitRate": "Cache hit rate", "compositionInput": "Input", "compositionMissing": "Another {tokens} tokens have no input/output breakdown.", "trendPartialWeek": "only {days} days", "trendIncompleteWeek": "Incomplete week", "compositionOutput": "Output", "conversation": "Conversation", "dailyChartTitle": "Daily usage", "dailyChartModeTokens": "Tokens", "dailyChartModeCost": "API equivalent", "dailyChartTotal": "Total", "emptyDaily": "No daily usage in this period", "emptySessions": "No sessions to list in this period", "pricingAllPriced": "All usage has a public price.", "pricingHint": "API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.", "pricingModelSeparator": ", ", "pricingPriced": "Convertible to API equivalent", "pricingUnpriced": "No pricing data", "rank": "Rank", "sessionDispatched": "dispatched", "trendCompareDown": "Usage in the week of {week} was down {pct}% from the previous week.", "trendCompareFirst": "Fewer than two complete weeks to compare.", "trendCompareFlat": "Usage in the week of {week} was about the same as the previous week.", "trendCompareNew": "The week of {week} had usage after a week with none.", "trendCompareUp": "Usage in the week of {week} was {ratio} times the previous week's.", "trendMarkerNew": "new", "trendWeekInProgress": "in progress"};
+const shareConfig = {"collapse":"Collapse","copied":"Copied to clipboard ✓","expand":"Expand","pathCopied":"Path copied ✓","projectShare":"Share of project","projectOthers":"Other projects","unattributedProjects":"No project recorded","unattributedTools":"Old records (totals only)","maskProject":"Project {n}","sharePicture":{"share_file_saved":"File saved to your downloads","share_file_failed":"The file could not be saved. Try again","share_saved":"Image saved to your downloads","share_save_failed":"The image could not be made. Try again.","share_copied":"Copied to clipboard ✓","share_copy_failed":"This browser can't copy images. Use “Save as image” instead.","image_title":"My AI Usage Recap","image_quota":"This week's quota","image_quota_today":"This week's quota, with today in color","image_quota_range":"This week's quota, with these dates in color","image_projects":"Biggest projects","mask_project":"Project {n}","quota_col_week":"This week","quota_col_spent":"Used","tokens":"Tokens"},"title_tools_top":"{tool} leads with {pct}% of tokens","title_tools_single":"All usage came from {tool}","sub_tools":"Token share by tool · {total} tokens in total","title_projects_top3":"The top 3 projects account for {pct}% of tokens","sub_projects":"Token share by project","title_trend_peak_day":"{date} was the busiest day","title_trend_peak_week":"The week of {date} was the busiest","title_trend_context":"Compared with the previous 14 days","sub_trend":"Weekly token usage","sub_trend_context":"Faded bars are the previous 14 days","sub_trend_context_avg":"Faded bars are the previous 14 days; the dashed line is their average","sub_trend_daily":"Daily token usage","title_composition_top":"{kind} makes up {pct}% of tokens","title_composition_reread":"{pct}% of tokens came from AI rereading earlier content","sub_composition":"Token share by type","title_sessions_top":"The largest conversation used {tokens} tokens","source_note":"Source: local {tools} usage logs · {dates}","source_pricing":"API-equivalent cost is based on public API prices","tools_section":"Your tools","project_section":"Project hot zones","trend_section":"Usage trend","composition_section":"Token composition","session_section":"Top 5 conversations by token usage","quota":{"quota_week_section":"Where this week's quota went","quota_range_section":"This week's quota, and where it went {when}","quota_used_section":"This week's quota","quota_conv_section":"What you worked on {when}","quota_when_week":"this week","quota_when_today":"today","quota_when_dates":"on {dates}","quota_week_note":"Quotas reset weekly, so only this week shows","quota_past_note":"These dates are before this week's reset, so no quota use is on record","quota_before_today":"Before today","quota_other_days":"Other days","quota_before_reset":"{quota} reset on {time}. Earlier use is not on record.","quota_projects_note":"Project shares are estimates.","quota_conv_note":"Work handed to other tools counts toward the conversation that sent it","quota_conv_more":"Show {count} more","quota_resets":"Resets {time}","quota_col_today":"Today","quota_col_range":"These dates","quota_col_week":"This week","quota_col_work":"Work","quota_col_project":"Project","quota_col_date":"Date","quota_col_sent":"Delegated","quota_col_also":"Also used","quota_col_main":"Main quota","quota_col_spent":"Used","quota_sent":"{count}","quota_join":", ","chart_other":"Other","mask_work":"Task {n}","unattributed_projects":"No project recorded"},"sourceSeparator":", ","chartOther":"Other","cost":"API equivalent","costUnpriced":"{pct}% of usage has no price","missingUsageTitle":"Usage not included","missingUsageBody":"Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.","emptyProjects":"No project usage in this period","kpiEveryDay":"Used every day","kpiIdleDays":"Days without use: {days}","kpiAverage":"{value} a day on average","kpiActiveValue":"{active} / {total} days","kpiUsual":"usual day: about {value}","kpiSameAsPrev":"about the same as the previous period","kpiTokens":"Burned Tokens","kpiCost":"API equivalent","kpiActive":"Active Days","narrative":"Your biggest project was {project}, at {pct}% of usage.","narrativeNone":"No usage in this period.","narrativeDayOver":"{day} is {ratio}× a usual day. Biggest project: {project}.","narrativeDayNear":"{day} is about a usual day. Biggest project: {project}.","narrativeDayUnder":"{day} is {pct}% of a usual day. Biggest project: {project}.","narrativeDayPlain":"{day}, your biggest project is {project}.","dayToday":"Today so far","dayDate":"{date}","kpiSameAsUsualWeek":"about the same as the previous 4-week average","vsUsualWeek":"vs previous 4-week average","projectSection":"Project hot zones","projectsMore":"Show {count} more projects ({pct}% in total)","share":"Token share","tokens":"Tokens","unknown":"unknown","vsPrevious":"vs previous period","compositionCacheRead":"Cache read","compositionCacheWrite":"Cache write","compositionHitRate":"Cache hit rate","compositionInput":"Input","compositionMissing":"Another {tokens} tokens have no input/output breakdown.","trendPartialWeek":"only {days} days","trendIncompleteWeek":"Incomplete week","compositionOutput":"Output","conversation":"Conversation","dailyChartTitle":"Daily usage","dailyChartModeTokens":"Tokens","dailyChartModeCost":"API equivalent","dailyChartTotal":"Total","emptyDaily":"No daily usage in this period","emptySessions":"No sessions to list in this period","pricingAllPriced":"All usage has a public price.","pricingHint":"API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.","pricingModelSeparator":", ","pricingPriced":"Convertible to API equivalent","pricingUnpriced":"No pricing data","rank":"Rank","sessionDispatched":"dispatched","trendCompareDown":"Usage in the week of {week} was down {pct}% from the previous week.","trendCompareFirst":"Fewer than two complete weeks to compare.","trendCompareFlat":"Usage in the week of {week} was about the same as the previous week.","trendCompareNew":"The week of {week} had usage after a week with none.","trendCompareUp":"Usage in the week of {week} was {ratio} times the previous week's.","trendMarkerNew":"new","trendWeekInProgress":"in progress"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1265,15 +1265,8 @@ async function withShareableReport(maskProjects, callback) {
   const restores = [];
   const detached = [];
   if (maskProjects) {
-    const numbers = new Map();
-    const number = (name) => {
-      if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
-      return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
-    };
-    // Count in the order the share picture does, so both copies use the same numbers.
-    document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
-      .forEach((el) => number(el.textContent.trim()));
-    Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
+    const number = projectNumbers();
+    projectNameNodes().forEach((el) => {
       restores.push({el, original: el.textContent});
       el.textContent = number(el.textContent.trim());
     });
@@ -1340,6 +1333,24 @@ async function withShareableReport(maskProjects, callback) {
   }
 }
 
+function projectNameNodes() {
+  return Array.from(document.querySelectorAll('.project-section .rank-line .name'))
+    .filter((el) => !el.closest('[data-project-other]'));
+}
+
+// Count in the order the share picture does, so the picture, page and table use the same numbers.
+function projectNumbers() {
+  const numbers = new Map();
+  const number = (name) => {
+    if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
+    return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
+  };
+  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+    .forEach((el) => number(el.textContent.trim()));
+  projectNameNodes().forEach((el) => number(el.textContent.trim()));
+  return number;
+}
+
 async function downloadHtml(maskProjects) {
   const bounds = window.usageReportFilter?.currentBounds?.() || null;
   const shortcut = window.usageReportFilter?.currentShortcut?.();
@@ -1364,7 +1375,7 @@ async function downloadCsv(maskProjects) {
   // 有日期選擇器時，CSV 要跟著當下選中的區間走；舊報表沒有 cube，就用產生時寫死的那兩份。
   const rangeCsv = window.usageReportFilter && window.usageReportFilter.buildCsv;
   const csvText = rangeCsv
-    ? rangeCsv(Boolean(maskProjects))
+    ? rangeCsv(Boolean(maskProjects), maskProjects ? projectNumbers() : null)
     : (maskProjects ? maskedCsvData : csvData);
   // Excel reads the file as UTF-8 only when it starts with this mark.
   const blob = new Blob(['\ufeff', csvText], {type: 'text/csv;charset=utf-8'});
@@ -1773,11 +1784,12 @@ document.addEventListener('click', async (e) => {
 
   function collect(bounds) {
     const quotas = usage.quotas.map((quota) => ({
-      ...quota, before: 0, after: 0, spent: 0, projects: new Map(),
+      ...quota, before: 0, after: 0, spent: 0, projects: new Map(), recorded: false,
     }));
     const conversations = new Map();
     usage.rows.forEach(([day, sessionIndex, index, pct]) => {
       const quota = quotas[index];
+      quota.recorded = true;
       if (day < bounds.from) { quota.before += pct; return; }
       if (day > bounds.to) { quota.after += pct; return; }
       const [conversation, project, dispatched] = usage.sessions[sessionIndex];
@@ -1852,8 +1864,11 @@ document.addEventListener('click', async (e) => {
   function quotaBar(quota) {
     const bar = el('div', 'quota-bar');
     bar.setAttribute('aria-hidden', 'true');
-    [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
-      [quota.after, 'var(--quota-past)']].forEach(([pct, color]) => {
+    // Quota used on another computer has a total but no days or projects to split it by.
+    const pieces = !quota.recorded ? [[quota.used_pct, 'var(--quota-other)']]
+      : [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
+        [quota.after, 'var(--quota-past)']];
+    pieces.forEach(([pct, color]) => {
       if (pct <= 0.05) return;
       const item = dot(color);
       item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;
@@ -2206,7 +2221,10 @@ document.addEventListener('click', async (e) => {
     });
     const tokenTotal = rows.reduce((total, row) => total + rowTokens(row), 0);
     const costTotal = rows.reduce((total, row) => total + Number(row[8]), 0);
-    const [topProject] = projectSummaryRows(rows).ranked;
+    const {ranked: [namedProject], unattributed} = projectSummaryRows(rows);
+    const unattributedTokens = unattributed.reduce((sum, item) => sum + item.tokens, 0);
+    const topProject = namedProject && namedProject.tokens >= unattributedTokens
+      ? namedProject : {name: shareConfig.unattributedProjects, tokens: unattributedTokens};
     const activeDates = new Set(Object.keys(byDay).filter((day) => byDay[day] > 0));
     const claudeDates = new Set((cube.claude_activity_dates || [])
       .filter((day) => day >= bounds.from && day <= bounds.to));
@@ -2891,7 +2909,7 @@ document.addEventListener('click', async (e) => {
       text = String(shareConfig.narrativeNone || '');
     } else if (!summary.isSingleDay) {
       text = shareConfig.narrative
-        .replace('{pct}', formatPercent((summary.topProject ? summary.topProject.tokens : 0) / summary.tokens * 100, 0).slice(0, -1));
+        .replace('{pct}', formatPercent(summary.topProject.tokens / summary.tokens * 100, 0).slice(0, -1));
     } else {
       const mmdd = summary.bounds.from.slice(5).replace('-', '/');
       const dayLabel = summary.isToday
@@ -2922,7 +2940,7 @@ document.addEventListener('click', async (e) => {
       const span = document.createElement('span');
       if (part === '{project}') {
         span.setAttribute('data-mask', 'project');
-        span.textContent = summary.topProject ? summary.topProject.name : shareConfig.unattributedProjects;
+        span.textContent = summary.topProject.name;
         return span;
       }
       span.className = 'nowrap';
@@ -3327,7 +3345,7 @@ document.addEventListener('click', async (e) => {
     return (value > 0 && value < 1) ? value.toFixed(4) : value.toFixed(2);
   }
 
-  function buildCsv(maskProjects) {
+  function buildCsv(maskProjects, numberOf = null) {
     const bounds = activeBounds || normalizeBounds(
       firstDay, cube.dates[cube.dates.length - 1]
     );
@@ -3338,7 +3356,8 @@ document.addEventListener('click', async (e) => {
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
     const displayed = ranked.slice(0, 10);
     displayed.forEach((project, index) => {
-      const name = maskProjects ? `Project ${index + 1}` : displayName(project.name);
+      const shown = displayName(project.name);
+      const name = !maskProjects ? shown : numberOf ? numberOf(shown) : `Project ${index + 1}`;
       const share = total ? project.tokens / total * 100 : 0;
       lines.push([
         'project', csvField(name), formatPercent(share).slice(0, -1),
@@ -3349,9 +3368,9 @@ document.addEventListener('click', async (e) => {
       const tokens = unattributed.reduce((sum, project) => sum + project.tokens, 0);
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
-      const name = maskProjects
-        ? `Project ${displayed.length + 1}`
-        : (shareConfig.unattributedProjects || displayName(unattributed[0].name));
+      const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
+      const name = !maskProjects ? shown
+        : numberOf ? numberOf(shown) : `Project ${displayed.length + 1}`;
       const share = total ? tokens / total * 100 : 0;
       lines.push([
         'project', csvField(name), formatPercent(share).slice(0, -1),

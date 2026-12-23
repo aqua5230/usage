@@ -1068,7 +1068,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse": "收合", "copied": "已複製到剪貼簿 ✓", "expand": "展開", "pathCopied": "路徑已複製 ✓", "projectShare": "佔本專案", "projectOthers": "其他專案", "unattributedProjects": "沒有專案紀錄", "unattributedTools": "舊紀錄（只剩總數）", "maskProject": "專案 {n}", "sharePicture": {"share_file_saved": "檔案已存到下載項目", "share_file_failed": "檔案沒有存成，請再試一次", "share_saved": "圖片已存到下載項目", "share_save_failed": "圖片沒有做成，請再試一次", "share_copied": "已複製到剪貼簿 ✓", "share_copy_failed": "這個瀏覽器不能複製圖片，請改用「存成圖片」", "image_title": "我的 AI 用量回顧", "image_quota": "本週額度", "image_quota_today": "本週額度，彩色是今天用的", "image_quota_range": "本週額度，彩色是這段時間用的", "image_projects": "用最多的專案", "mask_project": "專案 {n}", "quota_col_week": "本週已用", "quota_col_spent": "用掉", "tokens": "Tokens"}};
+const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","image_title":"我的 AI 用量回顧","image_quota":"本週額度","image_quota_today":"本週額度，彩色是今天用的","image_quota_range":"本週額度，彩色是這段時間用的","image_projects":"用最多的專案","mask_project":"專案 {n}","quota_col_week":"本週已用","quota_col_spent":"用掉","tokens":"Tokens"}};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1207,15 +1207,8 @@ async function withShareableReport(maskProjects, callback) {
   const restores = [];
   const detached = [];
   if (maskProjects) {
-    const numbers = new Map();
-    const number = (name) => {
-      if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
-      return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
-    };
-    // Count in the order the share picture does, so both copies use the same numbers.
-    document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
-      .forEach((el) => number(el.textContent.trim()));
-    Array.from(document.querySelectorAll('.project-section .rank-line .name')).filter((el) => !el.closest('[data-project-other]')).forEach((el) => {
+    const number = projectNumbers();
+    projectNameNodes().forEach((el) => {
       restores.push({el, original: el.textContent});
       el.textContent = number(el.textContent.trim());
     });
@@ -1282,6 +1275,24 @@ async function withShareableReport(maskProjects, callback) {
   }
 }
 
+function projectNameNodes() {
+  return Array.from(document.querySelectorAll('.project-section .rank-line .name'))
+    .filter((el) => !el.closest('[data-project-other]'));
+}
+
+// Count in the order the share picture does, so the picture, page and table use the same numbers.
+function projectNumbers() {
+  const numbers = new Map();
+  const number = (name) => {
+    if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
+    return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
+  };
+  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+    .forEach((el) => number(el.textContent.trim()));
+  projectNameNodes().forEach((el) => number(el.textContent.trim()));
+  return number;
+}
+
 async function downloadHtml(maskProjects) {
   const bounds = window.usageReportFilter?.currentBounds?.() || null;
   const shortcut = window.usageReportFilter?.currentShortcut?.();
@@ -1306,7 +1317,7 @@ async function downloadCsv(maskProjects) {
   // 有日期選擇器時，CSV 要跟著當下選中的區間走；舊報表沒有 cube，就用產生時寫死的那兩份。
   const rangeCsv = window.usageReportFilter && window.usageReportFilter.buildCsv;
   const csvText = rangeCsv
-    ? rangeCsv(Boolean(maskProjects))
+    ? rangeCsv(Boolean(maskProjects), maskProjects ? projectNumbers() : null)
     : (maskProjects ? maskedCsvData : csvData);
   // Excel reads the file as UTF-8 only when it starts with this mark.
   const blob = new Blob(['\ufeff', csvText], {type: 'text/csv;charset=utf-8'});
@@ -1715,11 +1726,12 @@ document.addEventListener('click', async (e) => {
 
   function collect(bounds) {
     const quotas = usage.quotas.map((quota) => ({
-      ...quota, before: 0, after: 0, spent: 0, projects: new Map(),
+      ...quota, before: 0, after: 0, spent: 0, projects: new Map(), recorded: false,
     }));
     const conversations = new Map();
     usage.rows.forEach(([day, sessionIndex, index, pct]) => {
       const quota = quotas[index];
+      quota.recorded = true;
       if (day < bounds.from) { quota.before += pct; return; }
       if (day > bounds.to) { quota.after += pct; return; }
       const [conversation, project, dispatched] = usage.sessions[sessionIndex];
@@ -1794,8 +1806,11 @@ document.addEventListener('click', async (e) => {
   function quotaBar(quota) {
     const bar = el('div', 'quota-bar');
     bar.setAttribute('aria-hidden', 'true');
-    [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
-      [quota.after, 'var(--quota-past)']].forEach(([pct, color]) => {
+    // Quota used on another computer has a total but no days or projects to split it by.
+    const pieces = !quota.recorded ? [[quota.used_pct, 'var(--quota-other)']]
+      : [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
+        [quota.after, 'var(--quota-past)']];
+    pieces.forEach(([pct, color]) => {
       if (pct <= 0.05) return;
       const item = dot(color);
       item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;
@@ -2148,7 +2163,10 @@ document.addEventListener('click', async (e) => {
     });
     const tokenTotal = rows.reduce((total, row) => total + rowTokens(row), 0);
     const costTotal = rows.reduce((total, row) => total + Number(row[8]), 0);
-    const [topProject] = projectSummaryRows(rows).ranked;
+    const {ranked: [namedProject], unattributed} = projectSummaryRows(rows);
+    const unattributedTokens = unattributed.reduce((sum, item) => sum + item.tokens, 0);
+    const topProject = namedProject && namedProject.tokens >= unattributedTokens
+      ? namedProject : {name: shareConfig.unattributedProjects, tokens: unattributedTokens};
     const activeDates = new Set(Object.keys(byDay).filter((day) => byDay[day] > 0));
     const claudeDates = new Set((cube.claude_activity_dates || [])
       .filter((day) => day >= bounds.from && day <= bounds.to));
@@ -2833,7 +2851,7 @@ document.addEventListener('click', async (e) => {
       text = String(shareConfig.narrativeNone || '');
     } else if (!summary.isSingleDay) {
       text = shareConfig.narrative
-        .replace('{pct}', formatPercent((summary.topProject ? summary.topProject.tokens : 0) / summary.tokens * 100, 0).slice(0, -1));
+        .replace('{pct}', formatPercent(summary.topProject.tokens / summary.tokens * 100, 0).slice(0, -1));
     } else {
       const mmdd = summary.bounds.from.slice(5).replace('-', '/');
       const dayLabel = summary.isToday
@@ -2864,7 +2882,7 @@ document.addEventListener('click', async (e) => {
       const span = document.createElement('span');
       if (part === '{project}') {
         span.setAttribute('data-mask', 'project');
-        span.textContent = summary.topProject ? summary.topProject.name : shareConfig.unattributedProjects;
+        span.textContent = summary.topProject.name;
         return span;
       }
       span.className = 'nowrap';
@@ -3269,7 +3287,7 @@ document.addEventListener('click', async (e) => {
     return (value > 0 && value < 1) ? value.toFixed(4) : value.toFixed(2);
   }
 
-  function buildCsv(maskProjects) {
+  function buildCsv(maskProjects, numberOf = null) {
     const bounds = activeBounds || normalizeBounds(
       firstDay, cube.dates[cube.dates.length - 1]
     );
@@ -3280,7 +3298,8 @@ document.addEventListener('click', async (e) => {
     const {ranked, unattributed} = projectSummaryRows(summary.rows);
     const displayed = ranked.slice(0, 10);
     displayed.forEach((project, index) => {
-      const name = maskProjects ? `Project ${index + 1}` : displayName(project.name);
+      const shown = displayName(project.name);
+      const name = !maskProjects ? shown : numberOf ? numberOf(shown) : `Project ${index + 1}`;
       const share = total ? project.tokens / total * 100 : 0;
       lines.push([
         'project', csvField(name), formatPercent(share).slice(0, -1),
@@ -3291,9 +3310,9 @@ document.addEventListener('click', async (e) => {
       const tokens = unattributed.reduce((sum, project) => sum + project.tokens, 0);
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
-      const name = maskProjects
-        ? `Project ${displayed.length + 1}`
-        : (shareConfig.unattributedProjects || displayName(unattributed[0].name));
+      const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
+      const name = !maskProjects ? shown
+        : numberOf ? numberOf(shown) : `Project ${displayed.length + 1}`;
       const share = total ? tokens / total * 100 : 0;
       lines.push([
         'project', csvField(name), formatPercent(share).slice(0, -1),

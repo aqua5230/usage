@@ -32,7 +32,7 @@ These went wrong in older versions and are fixed once you update.
 - **Usage goes to the right project.** Older versions put a lot of Antigravity usage under a project called "Antigravity", and listed temp folders as projects. Usage that can't be matched is now one gray row at the bottom.
 - **The numbers in the report are more accurate.** The daily average is no longer too low, totals agree everywhere, and last week's quota doesn't linger after a reset.
 - **Conversations that start with a screenshot have a readable name.** They were listed as "Image #22 screenshot". The report now uses the first thing you typed.
-- **The report no longer keeps calling your long conversations wasteful.** You'll see the same kind of reminder at most once every 7 days.
+- **The health check in Claude Code no longer calls long conversations wasteful.** You'll see the same kind of reminder at most once every 7 days.
 - **You're told when a report has been saved.** The share window used to close without a word. Non-English names also open correctly in Excel.
 
 ### Small fixes

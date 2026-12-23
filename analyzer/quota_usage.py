@@ -100,7 +100,13 @@ def build_quota_usage(
         projects[session][entry.project or "unknown"] += entry.total_tokens
         started[session] = min(started.get(session, entry.timestamp), entry.timestamp)
 
-    groups = sorted(totals, key=lambda group: (-windows[group].used_pct, group))
+    # A quota used up on another computer has nothing to split here, but its total still counts.
+    listed_groups = set(totals) | {
+        group
+        for group, window in windows.items()
+        if window.resets_at > now and round(window.used_pct) > 0 and quota_label(group) is not None
+    }
+    groups = sorted(listed_groups, key=lambda group: (-windows[group].used_pct, group))
     group_index = {group: index for index, group in enumerate(groups)}
     session_index = {session: index for index, session in enumerate(sorted(projects))}
     root_of = {

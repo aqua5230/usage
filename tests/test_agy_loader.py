@@ -706,3 +706,7 @@ def test_workspace_repository_url_resolves_deleted_worktree_when_repo_dir_exists
                 "INSERT INTO trajectory_metadata_blob VALUES (?)", (_message_field(1, workspace),)
             )
             assert agy_loader._session_project(connection) == expected
+
+
+def test_malformed_workspace_uri_is_ignored() -> None:
+    assert agy_loader._path_from_file_uri("file://[broken/work") == ""
