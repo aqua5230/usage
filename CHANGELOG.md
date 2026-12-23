@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
+- **Snow Village shows your weekly quota in lit windows.** Each quota card now has its own row of 3D cottages, in addition to the scene at the bottom. Each of the four windows is a quarter of the weekly quota you have left, and while that AI is working, the chimney smokes and Snow White and the seven dwarfs walk past the cottages, with the wicked old apple seller sneaking along behind them. The snow is redrawn in 3D too.
 - **The HTML report names your busiest day, week and hours.** Chart scales sit closer to your usage.
 - **Token composition uses shades of gray.** When rereading takes the biggest share, the heading says so.
 - **See which conversations used your weekly quota.** The biggest-conversations table now shows each conversation's name and roughly how much of the weekly quota it used. Work that Claude handed to Codex or Antigravity is tagged and shows which conversation it came from.
