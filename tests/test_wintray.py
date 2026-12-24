@@ -5129,6 +5129,31 @@ def test_panel_action_and_tray_show_finish_while_notification_is_open(
             message_threads[0].join(5)
 
 
+def test_notifications_open_one_at_a_time_and_stop_on_quit(monkeypatch: pytest.MonkeyPatch) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    opened = threading.Semaphore(0)
+    close = threading.Semaphore(0)
+    shown: list[str] = []
+
+    def message_box(text: str) -> None:
+        shown.append(text)
+        opened.release()
+        close.acquire(timeout=5)
+
+    monkeypatch.setattr(controller, "_message_box", message_box)
+    controller._notify("first")
+    assert opened.acquire(timeout=5)
+    controller._notify("second")
+    assert not opened.acquire(timeout=0.2)
+    close.release()
+    assert opened.acquire(timeout=5)
+    controller._notify("third")
+    controller.stopping.set()
+    close.release()
+    assert not opened.acquire(timeout=0.2)
+    assert shown == ["first", "second"]
+
+
 @pytest.mark.parametrize("style", [0x40, 0x5 | 0x30])
 def test_message_box_is_topmost_and_in_foreground(
     monkeypatch: pytest.MonkeyPatch, style: int

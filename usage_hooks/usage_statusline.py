@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.29"
+__version__ = "1.30"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -566,23 +566,23 @@ def _account_uuid() -> Optional[str]:
     return uuid if isinstance(uuid, str) and uuid else None
 
 
-def _claim_rate_limits(
+def _stale_windows(
     sessions: Dict[str, Any],
     session_id: Any,
     account: Optional[str],
     incoming: Any,
     now_ts: float,
     existing: Any,
-) -> bool:
-    """Record whose quota a session reports; False for stale resends.
+) -> List[str]:
+    """Record whose quota a session reports; return the windows that are not news.
 
     After a switch, open sessions keep sending the previous account's windows until
     their next reply. Usage never falls within a window, so the same reset times with
     no lower percentage mean the session still holds that quota.
     """
     if account is None or not isinstance(session_id, str) or not isinstance(incoming, dict):
-        return True
-    windows = {}
+        return []
+    windows: Dict[str, List[Any]] = {}
     for key in _RATE_WINDOWS:
         window = incoming.get(key)
         if isinstance(window, dict):
@@ -590,61 +590,43 @@ def _claim_rate_limits(
             if all(isinstance(value, (int, float)) for value in pair):
                 windows[key] = pair
     if not windows:
-        return True
+        return []
     seen = sessions.get(session_id)
+    known = seen.get("windows") if isinstance(seen, dict) else None
+    if not isinstance(known, dict):
+        known = {}
     if isinstance(seen, dict) and seen.get("account") != account:
-        old = seen.get("windows")
-        if isinstance(old, dict) and all(
-            key in old and old[key][0] == resets_at and old[key][1] <= used
+        if known and all(
+            key in known and known[key][0] == resets_at and known[key][1] <= used
             for key, (resets_at, used) in windows.items()
         ):
             seen["at"] = now_ts
-            return False
-    known = seen.get("windows") if isinstance(seen, dict) else None
-    resend = (
-        isinstance(seen, dict)
-        and seen.get("account") == account
-        and isinstance(known, dict)
-        and all(known.get(key) == pair for key, pair in windows.items())
-    )
-    if (
-        resend
-        and isinstance(seen, dict)
-        and isinstance(existing, dict)
-        and existing.get("_rate_limits_account_uuid") == account
-        and isinstance(observer := existing.get("_rate_limits_session_id"), str)
-        and observer != session_id
-        and isinstance(cached := existing.get("rate_limits"), dict)
-        and any(_window_used(cached.get(key)) for key in _RATE_WINDOWS)
-        and not _outranks_first_report(windows, cached, sessions.get(observer))
-    ):
-        seen["at"] = now_ts
-        return False
-    if resend and isinstance(seen, dict):
-        seen["at"] = now_ts
-        return True
-    sessions[session_id] = {"account": account, "windows": windows, "at": now_ts}
-    if not isinstance(seen, dict):
-        sessions[session_id]["first"] = True
-    return True
-
-
-def _outranks_first_report(windows: Dict[str, Any], cached: Dict[str, Any], observer: Any) -> bool:
-    """True if a resend should replace a session's first report, which may itself be stale.
-
-    Usage never falls within a window, so the higher number is the newer one. Once the
-    observer's own number has changed, its report is live and may follow an early reset.
-    """
-    if not isinstance(observer, dict) or not observer.get("first"):
-        return False
-    pairs = [
-        (used, cached[key]["used_percentage"])
-        for key, (resets_at, used) in windows.items()
-        if isinstance(cached.get(key), dict)
-        and cached[key].get("resets_at") == resets_at
-        and isinstance(cached[key].get("used_percentage"), (int, float))
-    ]
-    return any(used > old for used, old in pairs) and all(used >= old for used, old in pairs)
+            return list(_RATE_WINDOWS)
+        known = {}
+    sessions[session_id] = {"account": account, "windows": {**known, **windows}, "at": now_ts}
+    if any(key in known and known[key] != pair for key, pair in windows.items()):
+        return []  # a number moved, so this follows a reply and every window in it is current
+    if not isinstance(existing, dict) or existing.get("_rate_limits_account_uuid") != account:
+        return []
+    cached = existing.get("rate_limits")
+    own = existing.get("_rate_limits_session_id") == session_id
+    stale = []
+    for key, pair in windows.items():
+        old = cached.get(key) if isinstance(cached, dict) else None
+        current = (
+            [old.get("resets_at"), old.get("used_percentage")] if isinstance(old, dict) else []
+        )
+        if not current or not all(isinstance(value, (int, float)) for value in current):
+            news = key not in known or pair[0] > now_ts
+        elif key in known:
+            news = own and pair == current
+        else:
+            # First sight of a session: a lower number may predate the cached one. If it follows
+            # an early reset instead, the next change in any session's number says so.
+            news = pair >= current
+        if not news:
+            stale.append(key)
+    return stale
 
 
 def _recent_sessions(value: Any) -> Dict[str, Any]:
@@ -677,15 +659,20 @@ def save(data: Dict[str, Any], now: datetime) -> None:
             sessions = _recent_sessions(
                 existing.get("_rate_limits_sessions") if isinstance(existing, dict) else None
             )
-            if not _claim_rate_limits(
+            stale = _stale_windows(
                 sessions,
                 data.get("session_id"),
                 account_uuid,
                 data.get("rate_limits"),
                 data["_received_at_ts"],
                 existing,
-            ):
-                data.pop("rate_limits")
+            )
+            if stale:
+                kept = {k: v for k, v in data["rate_limits"].items() if k not in stale}
+                if any(_window_used(kept.get(key)) for key in _RATE_WINDOWS):
+                    data["rate_limits"] = kept
+                else:
+                    data.pop("rate_limits")
             data["_rate_limits_sessions"] = _recent_sessions(sessions)
             incoming = data.get("rate_limits")
             # Before its first reply a session reuses the cached windows, which may belong to the

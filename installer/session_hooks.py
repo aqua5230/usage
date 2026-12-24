@@ -1476,6 +1476,8 @@ def _self_heal_quota_aware() -> None:
         new_command = _quota_aware_command()
     except SystemExit:
         return
+    if all(hook["command"] == new_command for hook in stale_hooks):
+        return
     for hook in stale_hooks:
         hook["command"] = new_command
     _save_settings(settings)

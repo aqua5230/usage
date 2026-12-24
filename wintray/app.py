@@ -1008,6 +1008,7 @@ class _WindowsTrayController:
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
         self.stopping = threading.Event()
+        self._notify_lock = threading.Lock()
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
         self._refresh_queued = False
@@ -2876,7 +2877,12 @@ class _WindowsTrayController:
             _save_preferences(preferences)
 
     def _notify(self, text: str) -> None:
-        threading.Thread(target=self._message_box, args=(text,), daemon=True).start()
+        def show() -> None:
+            with self._notify_lock:  # one box at a time, however fast the menu is clicked
+                if not self.stopping.is_set():
+                    self._message_box(text)
+
+        threading.Thread(target=show, daemon=True).start()
 
     def _message_box(self, text: str, *, style: int = 0x40) -> int:
         import ctypes
