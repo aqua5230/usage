@@ -2888,7 +2888,7 @@ def test_claude_pane_menu_check_and_toggle_results(monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(claude_pane, "is_claude_pane_enabled", lambda: False)
     monkeypatch.setattr(claude_pane, "enable_claude_pane", lambda: 0)
     monkeypatch.setattr(claude_pane, "is_fullscreen_layout", lambda: True)
-    monkeypatch.setattr(controller, "_message_box", messages.append)
+    monkeypatch.setattr(controller, "_notify", messages.append)
 
     assert wintray._menu_checked(controller, entry) is False
     controller._toggle_claude_pane_in_background()
@@ -2908,7 +2908,7 @@ def test_claude_pane_toggle_enables_fullscreen_and_reports_note(
     monkeypatch.setattr(claude_pane, "is_fullscreen_layout", lambda: False)
     monkeypatch.setattr(claude_pane, "enable_fullscreen_layout", lambda: calls.append("fullscreen"))
 
-    monkeypatch.setattr(controller, "_message_box", messages.append)
+    monkeypatch.setattr(controller, "_notify", messages.append)
 
     controller._toggle_claude_pane_in_background()
 
@@ -2933,7 +2933,7 @@ def test_claude_pane_toggle_fullscreen_failure_reports_error(
         raise OSError("fullscreen failure")
 
     monkeypatch.setattr(claude_pane, "enable_fullscreen_layout", fail)
-    monkeypatch.setattr(controller, "_message_box", messages.append)
+    monkeypatch.setattr(controller, "_notify", messages.append)
 
     controller._toggle_claude_pane_in_background()
 
@@ -2951,7 +2951,7 @@ def test_claude_pane_toggle_failure_reports_output(monkeypatch: pytest.MonkeyPat
         return 1
 
     monkeypatch.setattr(claude_pane, "enable_claude_pane", fail)
-    monkeypatch.setattr(controller, "_message_box", messages.append)
+    monkeypatch.setattr(controller, "_notify", messages.append)
 
     controller._toggle_claude_pane_in_background()
 
@@ -2970,7 +2970,7 @@ def test_claude_beginner_toggle_enables_without_fullscreen(
     monkeypatch.setattr(
         claude_pane, "enable_fullscreen_layout", lambda: fullscreen_calls.append("fullscreen")
     )
-    monkeypatch.setattr(controller, "_message_box", messages.append)
+    monkeypatch.setattr(controller, "_notify", messages.append)
 
     controller._toggle_claude_beginner_in_background()
 
@@ -3002,7 +3002,7 @@ def test_quota_aware_toggle_reports_enabled_and_disabled_messages(
     monkeypatch.setattr(session_hooks, "is_quota_aware_enabled", is_enabled)
     monkeypatch.setattr(session_hooks, "enable_quota_aware", enable)
     monkeypatch.setattr(session_hooks, "disable_quota_aware", disable)
-    monkeypatch.setattr(controller, "_message_box", messages.append)
+    monkeypatch.setattr(controller, "_notify", messages.append)
 
     controller._toggle_quota_aware_in_background()
     controller._toggle_quota_aware_in_background()
@@ -5077,9 +5077,77 @@ def test_launch_at_login_failure_shows_message(monkeypatch: pytest.MonkeyPatch) 
         raise PermissionError("access denied")
 
     monkeypatch.setattr(win_login_item, "enable", fail)
-    controller = SimpleNamespace(language="zh-TW", _message_box=messages.append)
+    controller = SimpleNamespace(language="zh-TW", _notify=messages.append)
     wintray._WindowsTrayController.toggle_login(cast(Any, controller))
     assert messages == [_t("zh-TW", "launch_at_login_failed", error="access denied")]
+
+
+def test_panel_action_and_tray_show_finish_while_notification_is_open(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    opened = threading.Event()
+    close_message = threading.Event()
+    panel_done = threading.Event()
+    tray_done = threading.Event()
+    message_threads: list[threading.Thread] = []
+
+    def message_box(_text: str) -> None:
+        message_threads.append(threading.current_thread())
+        opened.set()
+        close_message.wait(10)
+
+    def run_panel_action() -> None:
+        controller.handle_panel_message({"action": "toggle_window_keeper"})
+        panel_done.set()
+
+    def run_tray_action() -> None:
+        controller.show_panel()
+        tray_done.set()
+
+    monkeypatch.setattr(controller, "_message_box", message_box)
+    toggled = threading.Event()
+    monkeypatch.setattr(controller, "_toggle_panel_visibility", toggled.set)
+    monkeypatch.setattr(sys, "platform", "win32")
+    panel_thread = threading.Thread(target=run_panel_action, daemon=True)
+    tray_thread = threading.Thread(target=run_tray_action, daemon=True)
+    panel_thread.start()
+    try:
+        assert opened.wait(5)
+        tray_thread.start()
+        assert panel_done.wait(3)
+        assert tray_done.wait(3)
+        assert toggled.is_set()
+        assert message_threads[0] is not panel_thread
+        assert message_threads[0].daemon
+    finally:
+        close_message.set()
+        panel_thread.join(5)
+        if tray_thread.ident is not None:
+            tray_thread.join(5)
+        if message_threads:
+            message_threads[0].join(5)
+
+
+@pytest.mark.parametrize("style", [0x40, 0x5 | 0x30])
+def test_message_box_is_topmost_and_in_foreground(
+    monkeypatch: pytest.MonkeyPatch, style: int
+) -> None:
+    calls: list[tuple[int, str, str, int]] = []
+
+    def message_box(owner: int, text: str, title: str, flags: int) -> int:
+        calls.append((owner, text, title, flags))
+        return 4
+
+    monkeypatch.setattr(
+        ctypes,
+        "windll",
+        SimpleNamespace(user32=SimpleNamespace(MessageBoxW=message_box)),
+        raising=False,
+    )
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    assert controller._message_box("message", style=style) == 4
+    assert calls == [(0, "message", "usage", style | 0x40000 | 0x10000)]
 
 
 @pytest.mark.parametrize("code", [0, 1])
@@ -5119,7 +5187,7 @@ def test_statusline_toggle_failure_shows_message(
 
     monkeypatch.setattr(wintray, "_toggle_statusline_settings", fail)
     controller = SimpleNamespace(
-        language="zh-TW", _message_box=messages.append, refresh=lambda: refreshed.append(True)
+        language="zh-TW", _notify=messages.append, refresh=lambda: refreshed.append(True)
     )
     wintray._WindowsTrayController._toggle_statusline(cast(Any, controller))
     assert len(messages) == 1
@@ -5142,7 +5210,10 @@ def test_hook_action_handles_system_exit(
     messages: list[str] = []
     refreshed: list[bool] = []
     controller = SimpleNamespace(
-        language="en", _message_box=messages.append, refresh=lambda: refreshed.append(True)
+        language="en",
+        _message_box=messages.append,
+        _notify=messages.append,
+        refresh=lambda: refreshed.append(True),
     )
     getattr(wintray._WindowsTrayController, action)(controller)
     assert refreshed == [True]

@@ -563,6 +563,49 @@ def test_save_ignores_old_account_windows_from_sessions_open_before_a_login_swit
     assert save("A", "two", old)["rate_limits"] == old
 
 
+def test_save_ignores_same_account_resends_from_other_sessions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status_file = tmp_path / "usage-status.json"
+    monkeypatch.setattr(usage_statusline, "STATUS_FILE", str(status_file))
+    monkeypatch.setattr(usage_statusline, "_account_uuid", lambda: "same-account")
+    reset = 9_000_000_000
+
+    def save(session: str, used: int, resets_at: int, timestamp: int) -> dict[str, Any]:
+        usage_statusline.save(
+            {
+                "session_id": session,
+                "rate_limits": {"five_hour": {"used_percentage": used, "resets_at": resets_at}},
+            },
+            datetime.fromtimestamp(timestamp, UTC),
+        )
+        saved: dict[str, Any] = json.loads(status_file.read_text(encoding="utf-8"))
+        return saved
+
+    start = 1_793_500_000
+    save("B", 40, reset, start)
+    latest = save("A", 85, reset, start + 1)
+    replay = save("B", 40, reset, start + 2)
+    for key in ("rate_limits", "_rate_limits_observed_at", "_rate_limits_session_id"):
+        assert replay[key] == latest[key]
+
+    for offset, session, used, resets_at in [
+        (3, "B", 86, reset),
+        (4, "A", 87, reset),
+        (5, "B", 12, reset),
+        (6, "A", 88, reset),
+        (7, "B", 12, reset + 3600),
+        (8, "B", 12, reset + 3600),
+    ]:
+        saved = save(session, used, resets_at, start + offset)
+        assert saved["rate_limits"]["five_hour"] == {
+            "used_percentage": used,
+            "resets_at": resets_at,
+        }
+        assert saved["_rate_limits_observed_at"] == {"five_hour": start + offset}
+        assert saved["_rate_limits_session_id"] == session
+
+
 def test_save_tracks_a_bounded_number_of_sessions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

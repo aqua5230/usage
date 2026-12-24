@@ -31,7 +31,7 @@ import tempfile
 import tomllib
 from ctypes import wintypes
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, cast
 
 from loaders.claude_paths import claude_home
@@ -86,7 +86,7 @@ PREV_SL_KEY = "previousStatusLine"
 # Where the status-line switch parks the live statusLine while it is off, so it
 # never overwrites the pre-install backup under PREV_SL_KEY.
 DISABLED_SL_KEY = "disabledStatusLine"
-HOOK_VERSION = "1.27"
+HOOK_VERSION = "1.28"
 FORWARDER_VERSION = "1.1"
 # Antigravity's Go runner hands its status-line command to cmd.exe unquoted, so
 # every character cmd.exe treats specially has to be kept out of the path.
@@ -359,10 +359,22 @@ def _uses_bundled_app_python(command: str) -> bool:
     return ".app/Contents" in command
 
 
+def _windows_command_python_missing(command: str) -> bool:
+    try:
+        args = shlex.split(command, posix=False)
+    except ValueError:
+        return False
+    if not args:
+        return False
+    python = args[0].strip("\"'")
+    path = Path(python)
+    return (PureWindowsPath(python).is_absolute() or path.is_absolute()) and not path.exists()
+
+
 def _migrate_windows_statusline_command_if_needed(
     settings: dict[str, Any] | None = None,
 ) -> None:
-    """Repair Windows usage commands with backslash or non-ASCII paths."""
+    """Repair Windows usage commands with missing Python or incompatible paths."""
     if sys.platform != "win32":
         return
     data = _load_settings() if settings is None else settings
@@ -370,21 +382,31 @@ def _migrate_windows_statusline_command_if_needed(
     if not isinstance(sl, dict):
         return
     command = sl.get("command")
-    if not isinstance(command, str) or ("\\" not in command and command.isascii()):
+    if not isinstance(command, str):
+        return
+    missing_python = _windows_command_python_missing(command)
+    if not missing_python and "\\" not in command and command.isascii():
         return
     if _command_references(command, FORWARDER_TARGET.name):
-        new_command = _forwarder_command()
+        make_command = _forwarder_command
     elif _command_references(command, HOOK_TARGET.name):
-        new_command = _statusline_command()
+        make_command = _statusline_command
     else:
+        return
+    try:
+        new_command = make_command()
+    except SystemExit:
         return
     if command == new_command:
         return
     sl["command"] = new_command
     _save_settings(data)
-    _append_hook_repair_log(
-        "migrate_windows_statusline", "backslash/non-ASCII paths -> ASCII forward-slash command"
+    detail = (
+        "Python interpreter path no longer exists"
+        if missing_python
+        else "backslash/non-ASCII paths -> ASCII forward-slash command"
     )
+    _append_hook_repair_log("migrate_windows_statusline", detail)
 
 
 def _append_hook_repair_log(action: str, detail: str) -> None:

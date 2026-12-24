@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from menubar.quota_countdown import _quota_countdown
-from usage_common.prefs import _load_preferences, _save_preferences
+from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 
 if TYPE_CHECKING:
     from menubar.state import PopoverState, QuotaRowState
@@ -38,18 +38,19 @@ def toggle_label_provider(provider: object, default: str) -> bool:
     """Add or remove one service. Keeps at least one and at most four."""
     if not isinstance(provider, str) or provider not in LABEL_PROVIDERS:
         return False
-    current = list(load_label_providers(default))
-    if provider in current:
-        if len(current) == 1:
-            return False
-        current.remove(provider)
-    else:
-        if len(current) >= MAX_LABEL_PROVIDERS:
-            return False
-        current.append(provider)
-    preferences = _load_preferences()
-    preferences[PREFERENCE_KEY] = [p for p in LABEL_PROVIDERS if p in current]
-    _save_preferences(preferences)
+    with PREFERENCES_LOCK:
+        current = list(load_label_providers(default))
+        if provider in current:
+            if len(current) == 1:
+                return False
+            current.remove(provider)
+        else:
+            if len(current) >= MAX_LABEL_PROVIDERS:
+                return False
+            current.append(provider)
+        preferences = _load_preferences()
+        preferences[PREFERENCE_KEY] = [p for p in LABEL_PROVIDERS if p in current]
+        _save_preferences(preferences)
     return True
 
 

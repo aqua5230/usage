@@ -64,11 +64,12 @@ def load_active_panel_id(defaults: Any | None = None) -> str:
 
 def save_active_panel_id(panel_id: str, defaults: Any | None = None) -> None:
     if defaults is None and sys.platform == "win32":
-        from usage_common.prefs import _load_preferences, _save_preferences
+        from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 
-        preferences = _load_preferences()
-        preferences[ACTIVE_PANEL_DEFAULTS_KEY] = panel_id
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences[ACTIVE_PANEL_DEFAULTS_KEY] = panel_id
+            _save_preferences(preferences)
         return
     assert NSUserDefaults is not None
     store = defaults if defaults is not None else NSUserDefaults.standardUserDefaults()

@@ -52,14 +52,15 @@ def saved_lang() -> str | None:
 
 def save_lang(code: str | None) -> None:
     """Persist the menu choice; None or an unknown code goes back to following the system."""
-    from usage_common.prefs import _load_preferences, _save_preferences
+    from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 
-    prefs = _load_preferences()
-    if code in LANGUAGE_CHOICES:
-        prefs[LANGUAGE_PREF_KEY] = code
-    else:
-        prefs.pop(LANGUAGE_PREF_KEY, None)
-    _save_preferences(prefs)
+    with PREFERENCES_LOCK:
+        prefs = _load_preferences()
+        if code in LANGUAGE_CHOICES:
+            prefs[LANGUAGE_PREF_KEY] = code
+        else:
+            prefs.pop(LANGUAGE_PREF_KEY, None)
+        _save_preferences(prefs)
 
 
 def _detect_macos_lang() -> str:

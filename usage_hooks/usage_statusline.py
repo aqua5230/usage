@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.27"
+__version__ = "1.28"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -567,9 +567,14 @@ def _account_uuid() -> Optional[str]:
 
 
 def _claim_rate_limits(
-    sessions: Dict[str, Any], session_id: Any, account: Optional[str], incoming: Any, now_ts: float
+    sessions: Dict[str, Any],
+    session_id: Any,
+    account: Optional[str],
+    incoming: Any,
+    now_ts: float,
+    existing: Any,
 ) -> bool:
-    """Record whose quota a session reports; False if it predates a /login switch.
+    """Record whose quota a session reports; False for stale resends.
 
     After a switch, open sessions keep sending the previous account's windows until
     their next reply. Usage never falls within a window, so the same reset times with
@@ -595,6 +600,19 @@ def _claim_rate_limits(
         ):
             seen["at"] = now_ts
             return False
+    if (
+        isinstance(seen, dict)
+        and seen.get("account") == account
+        and seen.get("windows") == windows
+        and isinstance(existing, dict)
+        and existing.get("_rate_limits_account_uuid") == account
+        and isinstance(observer := existing.get("_rate_limits_session_id"), str)
+        and observer != session_id
+        and isinstance(cached := existing.get("rate_limits"), dict)
+        and any(_window_used(cached.get(key)) for key in _RATE_WINDOWS)
+    ):
+        seen["at"] = now_ts
+        return False
     sessions[session_id] = {"account": account, "windows": windows, "at": now_ts}
     return True
 
@@ -635,6 +653,7 @@ def save(data: Dict[str, Any], now: datetime) -> None:
                 account_uuid,
                 data.get("rate_limits"),
                 data["_received_at_ts"],
+                existing,
             ):
                 data.pop("rate_limits")
             data["_rate_limits_sessions"] = _recent_sessions(sessions)

@@ -10,23 +10,30 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
 PREFERENCES_FILE = Path(os.path.expanduser("~/.claude/usage-preferences.json"))
+PREFERENCES_LOCK = threading.RLock()
 
 
 def _load_preferences(path: Path | None = None) -> dict[str, Any]:
     preferences_file = PREFERENCES_FILE if path is None else path
-    if not preferences_file.exists():
-        return {}
-    try:
-        data = json.loads(preferences_file.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    retries = 10 if sys.platform == "win32" else 0
+    for attempt in range(retries + 1):
+        try:
+            data = json.loads(preferences_file.read_text(encoding="utf-8"))
+        except PermissionError:
+            if attempt < retries:
+                time.sleep(0.01)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            return {}
+        else:
+            return data if isinstance(data, dict) else {}
+    return {}
 
 
 def _replace(source: str, target: Path) -> None:
