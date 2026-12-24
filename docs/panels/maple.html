@@ -1399,6 +1399,31 @@
         lay(cells, ["   y           y ", "   yy         yy ", "    yg       gy  ", "    ggoooooooggo ", "   oooooooooooooo", "  ooooGooooGooooo", "  ooaaaaaaaaaaooo", "  oaaaaaaaaaaaaoo", "  aMMMaaaaMMMaAoo", "  aaywMaaMwyaaAo ", "  aaaaaaaaaaaaA  ", "  aaaaaAAaaaaaA  ", "  awaaaaaaaawaA  ", "  awRRRRRRRRwaA  ", "   aaaaaaaaaAA   ", "    aaaaaaaAA    "], 16, 19, undefined, FIENDS);
         return ink(50, 52, cells);
       }
+      const ARMY = { r: "#ee4a34", R: "#a4222e", q: "#ff8a5c", o: "#ff9a3c", g: "#ffd24a", G: "#d88a28", y: "#fff2a8", k: "#2a1a26", K: "#5a4454", x: "#8c2028" };
+      // The general in the red armour and great gold horns of the Ii of Hikone. Faces right; feet on the last row, middle at x 32.
+      function general(pose) {
+        const cells = [], bow = pose === "bow", blind = pose === "blind", dx = bow ? 5 : 0, dy = bow ? 6 : 0, arms = pose === "raise" || pose === "strike";
+        lay(cells, ["   rrrrgrrrrrgrrrr   ", "  qrrrRgrrrrrgRrrrR  ", "  ggggRgggggggRggGG  ", "  qrrrRrrrrrrrRrrrR  ", "  RRRRRgggggggRRRRR  ", "  ggg  qrrrrrR  gGG  ", "  kkk  qrgggrR  kkk  ", "  xkk  qrrgrrR  xkk  ", "  ss  wwwwwwwww  ss  ", "      WwwwRwwwW      ", "     qrrgrrrgrrR     ", "     qrrgrrrgrrR     ", "     ggggggggggG     ", "    qrrR rrrR rrR    ", "    gggG gggG ggG    ", "      kkkk kkkk      ", "      kKkk kKkk      ", "      gggg gggg      ", "      qrrR qrrR      ", "      qrrR qrrR      ", "      kkkkkkkkkk     "].map((row, y) => (arms && y > 4 && y < 10 ? row.slice(0, 15).padEnd(21) : row)), 22, 35, (y) => (bow && y < 45 ? -(45 - y) * 0.45 : 0), ARMY);
+        lay(cells, ["rR sssssssss Rr", "rRkkkkssskkkkRr", "rRswekssswekSRr", "rRsswesssswesRr", "rR ssssSSsssSRr", "RR kkkkkkkkk RR", "R  kksssssskk R", "     kkkkk     "], 25 + dx, 28 + dy, undefined, ARMY);
+        const drop = blind ? 6 : 0, horn = ["   gg      ", "  ygg      ", " ygg       ", " ygg       ", "yggG       ", "yggG       ", "ygggG      ", "ygggGG     ", " ygggGG    ", " yggggGGG  ", "  yggggGGGG", "   gggggGGG", "     GGGG  "];
+        for (const side of [0, 1]) lay(cells, side ? horn.map((row) => [...row].reverse().join("").replace(/y/g, "g")) : horn, (side ? 37 : 17) + dx, 15 + dy + drop, undefined, ARMY);
+        lay(cells, ["      ooo      ", "    qrooorr    ", "   qrrooorrR   ", "  qrrrooorrrR  ", "  qrrrooorrrR  ", " qrrrrooorrrRR ", " rrrrrooorrrRR ", " rrrrrooorrRRR ", "yggggggggggggGG", " GkkkkkkkkkkkG "], 25 + dx, 19 + dy + drop, undefined, ARMY);
+        if (arms) { // a long blade, up or straight out
+          lay(cells, pose === "raise" ? ["   ss", "  xkk", " xkk ", "gGG  "] : ["ggGxkkss", " GGxkkss"], 37, pose === "raise" ? 32 : 38, undefined, ARMY);
+          for (let k = 0; k < 22; k += 1) { const up = pose === "raise", x = up ? 42 + Math.round(k * 0.5) : 45 + k, y = up ? 32 - k : 38 + Math.round(k * 0.08); cells.push([x, y, hex(k < 2 ? ARMY.g : "#ffffff")], [up ? x + 1 : x, up ? y : y + 1, hex(k < 2 ? ARMY.G : "#a9bce4")]); if (k === 1) for (const q of [-1, 2]) cells.push([up ? x + q : x, up ? y : y + q, hex(ARMY.g)]); }
+        }
+        return ink(72, 56, cells);
+      }
+      // His banner, red with the gold well-frame, on a pole at his back. Laid out on the same sheet as he is.
+      function banner(beat) {
+        const cells = [], wave = (y) => Math.sin(y * 0.4 + beat * 2.4) * 1.4;
+        for (let y = 2; y < 42; y += 1) cells.push([20, y, hex(ARMY.K)], [21, y, hex(ARMY.k)]);
+        for (let y = 0; y < 27; y += 1) for (let x = 0; x < 14; x += 0.5) cells.push([6 + x + Math.round(wave(y) * (1 - x / 13)), 3 + y, hex(y === 0 || y === 26 ? ARMY.g : x < 2 ? ARMY.R : (Math.floor(x) + y * 2) % 13 === 0 ? "#d63a30" : ARMY.r)]);
+        lay(cells, ["  gg  gg  ", "  gg  gg  ", "gggggggggg", "gggggggggg", "  gg  gg  ", "  gg  gg  ", "gggggggggg", "gggggggggg", "  gg  gg  ", "  gg  gg  "], 8, 8, undefined, ARMY);
+        return ink(72, 56, cells);
+      }
+      function cloudlet() { const cells = []; lay(cells, ["              wwwwwww             ", "         wwwwwwWWWWwwwwww         ", "     wwwwwWWWwwWwwWwwwwwwwwww     ", "   wwwwwWwwwWwwWwWWwwwWWWwwwwww   ", "  wwwwwwWwWwWwwwwwwwwWwwwWwwwwwww ", " WwwwwwwwWWwwwwwwwwwwWwWwWwwwwwwwW", "   WWWwwwwwwwwWWwwwwwwWWwwwwwwWWW ", "       WWWWWWW  WWWWWWWWWWWW      "], 1, 1, undefined, { w: "#fff1da", W: "#e6b27c" }); return ink(37, 10, cells); }
+      function log() { const cells = []; for (let y = 0; y < 26; y += 1) for (let x = 0; x < 12; x += 1) { const cap = ((x - 5.5) / 6) ** 2 + ((y - 3) / 3.4) ** 2; if (cap <= 1) cells.push([1 + x, 1 + y, hex(cap < 0.12 || (cap > 0.42 && cap < 0.66) ? "#b88a5a" : "#f0cd98")]); else if (y > 2 && (y < 24 || Math.abs(x - 5.5) < 4.5)) cells.push([1 + x, 1 + y, hex(x < 2 ? "#a87a5e" : (x * 5 + (y >> 2) * 3) % 7 === 0 ? "#4e3028" : x > 9 ? "#5a3a2e" : "#7c5440")]); } return ink(14, 28, cells); }
       const star = (turned) => { const cells = []; lay(cells, turned ? ["w   w", " wWw ", " W W ", " wWw ", "w   w"] : ["  w  ", "  W  ", "wW Ww", "  W  ", "  w  "], 1, 1); return ink(7, 7, cells); };
       const ghostfire = (k) => { const cells = []; lay(cells, k ? ["  b ", " b  ", " bb ", "bwb ", "bwwb", "BbbB", " BB "] : [" b  ", "  b ", " bb ", " bwb", "bwwb", "BbbB", " BB "], 1, 1, undefined, FIENDS); return ink(6, 9, cells); };
       function puff(r) { return new Picture(2 * r + 1, 2 * r + 1).disc(r, r, r, r, (x, y, d) => (d > 0.7 && (x + y) % 2 ? null : shade([255, 255, 255], y > r * 0.3 ? 0.82 : 1))); }
@@ -1421,9 +1446,9 @@
         art.left = atlas.add(hillside(196, 90, 96, false)); art.right = atlas.add(hillside(156, 78, 51, true));
         art.peakLeft = atlas.add(mountain(214, 132, 33, false)); art.peakRight = atlas.add(mountain(182, 118, 62, true)); art.farHills = atlas.add(farHills()); art.mist = [atlas.add(mist(230, 26, 81)), atlas.add(mist(190, 18, 82))];
         art.lighthouse = atlas.add(lighthouse()); art.stop = atlas.add(stop()); art.jetty = atlas.add(jetty()); art.boat = atlas.add(boat()); art.boatman = [atlas.add(boatman(false)), atlas.add(boatman(true))]; art.koi = atlas.add(koi()); art.cat = atlas.add(cat()); art.lantern = atlas.add(lantern()); art.couple = {}; for (const pose of POSES) art.couple[pose] = atlas.add(couple(pose));
-        art.him = {}; art.her = {}; art.rival = {}; for (const pose of ["rest", "breath", "crouch", "rise1", "rise2", "guard", "throw", "slash"]) { art.him[pose] = atlas.add(couple(pose, "him")); art.rival[pose] = atlas.add(couple(pose, "him", RIVAL)); }
+        art.him = {}; art.her = {}; art.rival = {}; for (const pose of ["rest", "breath", "crouch", "rise1", "rise2", "float1", "float2", "guard", "throw", "slash"]) { art.him[pose] = atlas.add(couple(pose, "him")); art.rival[pose] = atlas.add(couple(pose, "him", RIVAL)); }
         for (const pose of ["rest", "breath", "scared", "wave1", "wave2", "float1", "float2"]) art.her[pose] = atlas.add(couple(pose, "her"));
-        art.demoness = atlas.add(demoness()); art.tengu = [atlas.add(tengu(false, false)), atlas.add(tengu(true, false)), atlas.add(tengu(false, true))]; art.ogre = [atlas.add(ogre(false, false)), atlas.add(ogre(false, true)), atlas.add(ogre(true, false))];
+        art.demoness = atlas.add(demoness()); art.general = {}; for (const pose of ["stand", "raise", "strike", "blind", "bow"]) art.general[pose] = atlas.add(general(pose)); art.banner = [atlas.add(banner(0)), atlas.add(banner(1))]; art.cloudlet = atlas.add(cloudlet()); art.log = atlas.add(log()); art.tengu = [atlas.add(tengu(false, false)), atlas.add(tengu(true, false)), atlas.add(tengu(false, true))]; art.ogre = [atlas.add(ogre(false, false)), atlas.add(ogre(false, true)), atlas.add(ogre(true, false))];
         art.star = [atlas.add(star(false)), atlas.add(star(true))]; art.fire = [atlas.add(ghostfire(0)), atlas.add(ghostfire(1))];
         art.traveller = {}; for (const mood of ["wait", "gasp", "photo", "love", "wave1", "wave2"]) art.traveller[mood] = atlas.add(traveller(mood));
         art.sign = {}; for (const k in SIGNS) art.sign[k] = atlas.add(sign(SIGNS[k]));
@@ -1734,7 +1759,7 @@
         if (sail === null) return;
         if (ferry.x < 0 || ferry.x > home()) ferry.x = home();
         const aboard = hero.at === "boat" && !hero.to, gone = ferry.goal - ferry.x;
-        if (aboard) { if (hero.since > 2 && !ferry.v && Math.abs(gone) < 1 && hero.rest > 6) { ferry.goal = ferry.x > W / 2 - 44 ? FAR : home(); ferry.leapt = false; } }
+        if (aboard) { if (!play && hero.since > 2 && !ferry.v && Math.abs(gone) < 1 && hero.rest > 6) { ferry.goal = ferry.x > W / 2 - 44 ? FAR : home(); ferry.leapt = false; } }
         else if (hero.to === "boat") ferry.goal = ferry.v ? ferry.goal : ferry.x;
         else if (hero.since > 1.5) ferry.goal = home();
         const left = ferry.goal - ferry.x;
@@ -1746,10 +1771,10 @@
         if (fish) { fish.age += dt; if (fish.age > 1) { rings.push({ x: fish.x + fish.dir * 22, y: sail + 40, age: 0, big: 1 }); fish = null; } }
       }
       function paintFerry(ghost) {
-        const [x, y] = boatAt(), way = ferry.dir < 0, day = unit(light.day), line = y + 37, bow = hero.at === "boat" && !hero.to && within(0.9, 2.3) ? 1 : 0, man = way ? x + 87 - 4 - 20 : x + 4;
+        const [x, y] = boatAt(), way = ferry.dir < 0, day = unit(light.day), line = y + 37, bow = play ? (play.bow ? 1 : 0) : hero.at === "boat" && !hero.to && within(0.9, 2.3) ? 1 : 0, man = way ? x + 87 - 4 - 20 : x + 4;
         if (ghost) { put(art.boat, x, line - 3, day, 0.42, 0, way, true); put(art.boatman[bow], man, line + 8, day, 0.3, 0, way, true); return; }
         const swing = ferry.v ? 0.34 * Math.sin(ferry.push) - 0.1 : -0.12, hx = 19, hy = 13; // the pole pivots in his hands
-        const pole = (from, to) => { for (let k = from; k < to; k += 1) put(art.dot, onBoat(hx + (k - hy) * -swing), y + k, day.map((v, i) => v * [0.78, 0.6, 0.36][i]), 1, 0, false, false, 2, 1); };
+        const pole = (from, to) => { if (!(play && play.swing)) for (let k = from; k < to; k += 1) put(art.dot, onBoat(hx + (k - hy) * -swing), y + k, day.map((v, i) => v * [0.78, 0.6, 0.36][i]), 1, 0, false, false, 2, 1); };
         pole(5, 10); put(art.boatman[bow], man, y + 3, day, 1, 0, way); put(art.boat, x, y, day, 1, 0, way); pole(10, 38);
         if (fish) put(art.koi, fish.x + fish.dir * 22 * fish.age - 6, sail + 36 - Math.sin(Math.PI * fish.age) * 21, WHITE, 1, 0, fish.dir > 0, fish.age > 0.62);
       }
@@ -1779,7 +1804,7 @@
         if (!hero.to) {
           hero.rest -= dt; hero.since += dt; [hero.x, hero.y] = perch(hero.at); if (hero.at === "boat") hero.dir = ferry.dir;
           if (hero.rest > 0 || !dt) return;
-          const next = spots.filter((id) => id !== hero.at); hero.to = hero.next ? "deck" : hero.at === "away" ? spots[0] : next[Math.floor(chance() * next.length)];
+          const next = spots.filter((id) => id !== hero.at); hero.to = hero.next && stage(hero.next) ? stage(hero.next) : hero.at === "away" ? spots[0] : next[Math.floor(chance() * next.length)];
           const a = perch(hero.at), b = perch(hero.to); hero.t = 0; hero.dir = b[0] < a[0] ? -1 : 1;
           if (hero.at === "away") { hero.up = 0; hero.long = 4.4; hero.lift = (a[1] + b[1]) / 2 - moonrise() - 16; return; } // one even glide across the moon
           hero.top = Math.min(a[1], b[1]) - (b[1] < a[1] ? 14 : 18);
@@ -1791,7 +1816,7 @@
         [hero.x, hero.y] = along(hero.t);
         if (hero.t < 1) return;
         hero.at = hero.to; hero.to = ""; hero.since = 0;
-        if (hero.next) { curtain(hero.next); hero.next = ""; return; }
+        if (hero.next) { const foe = hero.next; hero.next = ""; curtain(foe); if (play) return; }
         if (hero.at === "deck") hero.dir = 1; // his scarf blows away from the line of text
         hero.rest = hero.at === "away" ? 2 + chance() * 5 : hero.at === "boat" ? 15 : hero.at === "jetty" ? 9 + chance() * 5 : 10 + chance() * 8;
         if ((hour > 23 || hour < 5) && hero.at !== "boat" && hero.at !== "away") hero.rest *= 2;
@@ -1811,6 +1836,12 @@
         put(art.dot, x - r - 4, y, WHITE, k, 0, false, false, r * 2 + 9, 1); put(art.dot, x, y - r - 4, WHITE, k, 0, false, false, 1, r * 2 + 9);
       }
       function paintTraveller() {
+        if (play && play.at === "jetty") {
+          const { t } = play, hide = clamp((t - 0.5) / 1.1, 0, 1) - clamp((t - 10) / 1.4, 0, 1), x = Math.round(lerp(91, 30, hide)), moving = hide > 0 && hide < 1;
+          put(art.traveller[t < 0.5 || t > 11.4 ? "wait" : t < 4.2 ? "gasp" : t < 9.8 ? "photo" : "wait"], x, quay + 8 - (moving ? Math.floor(t * 8) & 1 : 0), dusk());
+          for (const at of [4.4, 5.3, 6.6, 8.8]) { const k = 1 - (t - at) / 0.22; if (k > 0 && k <= 1) { const r = Math.round(4 + (1 - k) * 5); put(art.puff[2], x + 19 - r, quay + 19 - r, [1, 1, 0.94], 0.6 * k, 0, false, false, r * 2, r * 2); put(art.dot, x + 12 - r, quay + 19, WHITE, k, 0, false, false, r * 2 + 14, 1); } }
+          return;
+        }
         const nod = !hero.to && !hero.scene && hero.at === "jetty" && within(0.8, 2.4), here = met() && hero.at === "jetty", near = hero.to && Math.abs(hero.x - 102) < 120 && hero.y < quay + 40 && hero.y > quay - 170, train_ = train.v > 4 && train.x > 0 && train.x < W + CARS * CAR;
         const mood = here ? (hero.since < 1.3 ? "gasp" : hero.since < 3.7 ? "photo" : "love") : near ? "gasp" : (train_ || nod) && !reduced.matches ? `wave${1 + (Math.floor(time * 5) & 1)}` : "wait", hop = here && hero.since < 0.5 ? Math.round(Math.sin(hero.since * TAU) * 4) : 0;
         put(art.traveller[mood], 91, quay + 38 - 30 - Math.max(0, hop), dusk());
@@ -1826,17 +1857,20 @@
       }
       const dusk = () => mix([1, 1, 1], [0.84, 0.83, 0.93], light.lamp);
       const lie = (pose, x, y, alpha = 1, upside = false) => put(art.couple[pose], x - (hero.dir < 0 ? 34 : 35), y - (upside ? 0 : HERO_H - 1), dusk(), alpha, 0, hero.dir < 0, upside);
+      function trailing(pose, x, y, way, air, long) { // two ends of his scarf
+        const scarf = unit(hex("#7fe0ea")), rise = pose.startsWith("rise"), low = pose === "crouch" ? 4 : 0;
+        for (const tail of [0, 1]) for (let k = 0; k < long - tail * 5; k += 1) {
+          const wave = Math.sin(time * (air ? 11 : 3.4) - k * 0.42 - tail * 1.3) * k * 0.12, fall = rise ? 0.5 : air ? -0.12 : 0.42;
+          put(art.dot, x - way * (14 + k) - (way < 0 ? 1 : 0), y - 24 + low + tail * 2 + wave + k * fall, shade(scarf, tail ? 0.72 : 1), 1, 0, false, false, 1, k < long - 9 ? 3 : 2);
+        }
+      }
       function paintHero() {
         const way = hero.dir, { x, y } = hero, pose = heroPose(), rise = pose.startsWith("rise");
         for (const p of puffs) if (p.age > 0) { const cut = art.puff[p.size]; put(cut, p.x - cut.w / 2, p.y - cut.h / 2, unit(mix(light.cloud[4], [255, 255, 255], 0.35)), 0.8 * (1 - p.age / 0.9)); }
         if (play) { paintPlay(); return; }
         if (x < -46) return;
         if (rise) for (const k of [2, 1]) { const t = hero.t - k * 0.045; if (t > 0) lie(pose, ...along(t), 0.3 / k); } // a trace of where they just were
-        const scarf = unit(hex("#7fe0ea")), long = rise ? 32 : hero.to ? 30 : hero.at === "boat" ? 13 : 26, low = pose === "crouch" ? 4 : 0;
-        for (const tail of [0, 1]) for (let k = 0; k < long - tail * 5; k += 1) { // two ends of his scarf
-          const wave = Math.sin(time * (hero.to ? 11 : 3.4) - k * 0.42 - tail * 1.3) * k * 0.12, fall = rise ? 0.5 : hero.to ? -0.12 : 0.42;
-          put(art.dot, x - way * (14 + k) - (way < 0 ? 1 : 0), y - 24 + low + tail * 2 + wave + k * fall, shade(scarf, tail ? 0.72 : 1), 1, 0, false, false, 1, k < long - 9 ? 3 : 2);
-        }
+        trailing(pose, x, y, way, Boolean(hero.to), rise ? 32 : hero.to ? 30 : hero.at === "boat" ? 13 : 26);
         lie(pose, x, y);
         if (!hero.to && hero.at === "boat") put(art.boat, ...boatAt(), unit(light.day), 1, 0, ferry.dir < 0); // its near side hides their feet
 if (hero.to) return;
@@ -1853,29 +1887,42 @@ if (hero.to) return;
           }
         }
       }
-      // ---- once in a while somebody wants the princess. Four short plays on the deck; she always comes to no harm. ----
+      // ---- once in a while somebody wants the princess. Five short plays: one in the sky, one at the station, one on the boats and two on the deck. She always comes to no harm. ----
       // Counted by the clock on the wall, since the panel is only looked at for moments: due every quarter hour or so, and then only one time in three.
-      const FOES = ["demoness", "tengu", "ogre", "rival"], LONG = { demoness: 10.6, tengu: 10.4, ogre: 10, rival: 9.4 };
-      let play = null, due = 0, last_ = -1;
-      function curtain(kind) { hero.at = "deck"; hero.to = ""; hero.dir = 1; [hero.x, hero.y] = perch("deck"); play = { kind, t: 0, done: new Set(), quake: 0 }; root.classList.add("scene-play"); }
+      const FOES = ["demoness", "tengu", "general", "ogre", "rival"], LONG = { demoness: 10.6, tengu: 11, general: 11.9, ogre: 10, rival: 10.6 };
+      let play = null, due = 0, lastFoe = "";
+      // Where each is played, or null when this arrangement of cards has no such place. The sky needs a second branch, with open air to its left.
+      const stage = (kind) => {
+        if (kind === "general") return quay === null ? null : "jetty";
+        if (kind === "rival") return sail === null || (ferry.x >= 0 && ferry.x < home() - 2) ? null : "boat";
+        if (kind !== "tengu") return "deck";
+        const limb = limbs.slice().sort((a, b) => a.y - b.y)[1]; return limb && limb.perch[1] < horizon - 60 ? limb.id : null;
+      };
+      function curtain(kind) { const at = stage(kind); if (!at) return; hero.at = at; hero.to = ""; hero.dir = at === "boat" ? -1 : 1; [hero.x, hero.y] = perch(at); play = { kind, at, t: 0, done: new Set(), quake: 0 }; root.classList.toggle("scene-play", at === "deck"); }
       function close() { play = null; root.classList.remove("scene-play"); hero.since = 9; hero.rest = 5; hero.scene = false; }
       function stepPlay(dt) {
         const now = Date.now(); if (!due) due = now + 120000;
         if (!play) {
           if (!dt || now < due || hero.to || hero.at === "boat" || hero.at === "away") return false;
           due = now + (12 + chance() * 8) * 60000; if (chance() > 0.36) return false;
-          last_ = (last_ + 1 + Math.floor(chance() * 3)) % 4; // never the same one twice running
-          if (hero.at === "deck") curtain(FOES[last_]); else { hero.next = FOES[last_]; hero.rest = 0; }
+          const free = FOES.filter((kind) => kind !== lastFoe && stage(kind)); lastFoe = free[Math.floor(chance() * free.length)]; // never the same one twice running
+          if (hero.at === stage(lastFoe)) curtain(lastFoe); else { hero.next = lastFoe; hero.rest = 0; }
           return false;
         }
-        if (!dt) { close(); return false; }
+        if (!dt || !perch(play.at)) { close(); return false; }
         play.t += dt; play.quake = Math.max(0, play.quake - dt * 14);
         for (const p of puffs) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-dt * 3); }
         puffs = puffs.filter((p) => p.age < 0.9);
         if (play.t < LONG[play.kind]) return true;
         close(); return true;
       }
-      function scatter(x, y, n, push = 0) { for (let k = 0; k < n; k += 1) falling.push({ x: x + (chance() - 0.5) * 18, y: y - chance() * 34, from: y - 40, land: H - 14 - chance() * 7, size: 3 + Math.floor(chance() * 3), hue: Math.floor(chance() * 5), age: 0, phase: chance() * TAU, rate: 1.5 + chance() * 1.3, spin: (chance() - 0.5) * 9, turn: chance() * TURNS, fall: 25 + chance() * 15, vx: (chance() - 0.5) * 90 + push, vy: -30 - chance() * 55 }); }
+      function scatter(x, y, n, push = 0, wide = 0) { for (let k = 0; k < n; k += 1) falling.push({ x: x + (chance() - 0.5) * (18 + wide), y: y - chance() * 34, from: y - 40, land: play.at === "deck" ? H - 14 - chance() * 7 : Math.max(berth(), y + 60), size: 3 + Math.floor(chance() * 3), hue: Math.floor(chance() * 5), age: 0, phase: chance() * TAU, rate: 1.5 + chance() * 1.3, spin: (chance() - 0.5) * 9, turn: chance() * TURNS, fall: 25 + chance() * 15, vx: (chance() - 0.5) * 90 + push, vy: -30 - chance() * 55 }); }
+      // A smooth line through points, by share of its length.
+      function flight(points) {
+        const at = (u) => { const f = clamp(u, 0, 1) * (points.length - 1), i = Math.min(points.length - 2, Math.floor(f)), v = f - i, q = (k) => points[clamp(i + k, 0, points.length - 1)]; return [0, 1].map((n) => { const [a, b, c, d] = [q(-1)[n], q(0)[n], q(1)[n], q(2)[n]]; return b + 0.5 * v * (c - a + v * (2 * a - 5 * b + 4 * c - d + v * (3 * (b - c) + d - a))); }); };
+        const steps = [0]; for (let k = 1, old = at(0); k <= 120; k += 1) { const p = at(k / 120); steps.push(steps[k - 1] + Math.hypot(p[0] - old[0], p[1] - old[1])); old = p; }
+        return (share) => { const want = clamp(share, 0, 1) * steps[120]; let k = 1; while (k < 120 && steps[k] < want) k += 1; return at((k - 1 + (want - steps[k - 1]) / Math.max(0.001, steps[k] - steps[k - 1])) / 120); };
+      }
       function paintPlay() {
         const { kind, t } = play, ground = perch("deck")[1], light_ = dusk(), P = 74, N = 104, between = (a, b) => t >= a && t < b, part = (a, b) => clamp((t - a) / (b - a), 0, 1), ease = (u) => u * u * (3 - 2 * u);
         const cue = (at, act) => { if (t >= at && !play.done.has(at)) { play.done.add(at); act(); } };
@@ -1891,6 +1938,12 @@ if (hero.to) return;
         const burst = (x, y, at, big) => { const u = (t - at) / 0.24; if (u < 0 || u > 1) return; const r = Math.round(big * (1.4 - u)); put(art.dot, x - r, y, WHITE, 1 - u, 0, false, false, r * 2 + 1, 1); put(art.dot, x, y - r, WHITE, 1 - u, 0, false, false, 1, r * 2 + 1); for (const q of [-1, 1]) for (let k = 2; k < r * 0.6; k += 1) { put(art.dot, x + k, y + q * k, [1, 0.9, 0.6], 1 - u, 0, false, false, 1, 1); put(art.dot, x - k, y + q * k, [1, 0.9, 0.6], 1 - u, 0, false, false, 1, 1); } };
         const cheer = (from) => (t > from && t < from + 2 ? `wave${1 + (Math.floor(time * 5) & 1)}` : idle);
 
+        const beat = Math.floor(t * 7) & 1;
+        const duo = (pose, x, y, way, alpha = 1) => { if (alpha === 1) trailing(pose, x, y, way, true, pose.startsWith("rise") ? 32 : 26); put(art.couple[pose], x - (way < 0 ? 34 : 35), y - HERO_H + 1, light_, alpha, 0, way < 0); };
+        const flame = (x, y, alpha, k) => { put(art.puff[2], x - 11, y - 11, [0.2, 0.62, 1], 0.3 * alpha, 0, false, false, 22, 22); put(art.puff[1], x - 5, y - 5, [0.5, 0.85, 1], 0.7 * alpha); put(art.fire[k & 1], x - 3, y - 6, WHITE, alpha); };
+        const twinkle = (x, y, at) => { burst(x, y, at, 9); burst(x, y, at + 0.2, 5); };
+        const swirl = (x, y, way) => { for (let k = 0; k < 8; k += 1) { const u = (t * 1.6 + hash(k, 1, 31)) % 1; put(art.dot, x + way * u * 90 - (way < 0 ? 14 : 0), y - 38 + hash(k, 2, 31) * 34, WHITE, 0.5 * Math.sin(u * Math.PI), 0, false, false, 10 + (k % 3) * 5, 1); } };
+
         if (kind === "demoness") {
           // A second princess comes along. Which is which? Then the horns grow.
           const walk = ease(part(0.2, 2.8)), x = t < 4.8 ? lerp(312, 150, walk) : lerp(150, 164, ease(part(4.8, 5.4))) - 16 * ease(part(5.8, 7.3)), torn = between(2.8, 4.8) && Math.floor(t * 2.2) % 2 === 1;
@@ -1898,18 +1951,39 @@ if (hero.to) return;
           over("what", S, SY, 2.9, 4.7); over("wow", S, SY, 4.85, 5.8);
           cue(4.8, () => smoke(150, ground - 8));
           if (t < 4.85) her(walk < 1 ? (Math.floor(t * 5) & 1 ? "breath" : "rest") : idle, x, ground, true);
-          else if (t < 7.45) { body(art.demoness, 23, x, ground + Math.round(Math.sin(t * 3)) - 1, false); for (let k = 0; k < 3; k += 1) put(art.fire[Math.floor(t * 7 + k) & 1], x - 3 + Math.cos(t * 1.7 + k * 2.1) * 27, ground - 32 + Math.sin(t * 1.7 + k * 2.1) * 15, WHITE); }
+          else if (t < 7.45) { body(art.demoness, 23, x, ground + Math.round(Math.sin(t * 3)) - 1, false); for (let k = 0; k < 3; k += 1) flame(x + Math.cos(t * 1.7 + k * 2.1) * 27, ground - 26 + Math.sin(t * 1.7 + k * 2.1) * 13, 1, beat + k); }
           thrown(7.2, 7.45, N + 16, ground - 20, 148, ground - 24); burst(148, ground - 24, 7.45, 12); cue(7.45, () => scatter(148, ground - 4, 30)); over("heart", HX, HY, 8.1, 10.2);
         } else if (kind === "tengu") {
-          // In from the mountain; one sweep of the fan and she is tumbling toward the edge. He gets there first.
-          const come = ease(part(0, 2)), go = part(7.7, 9.2) ** 2, tx = lerp(350, 206, come) + go * 170, ty = ground - 5 - go * 60 + Math.sin(t * 4) * 2.5, fan = between(2.5, 3.8) && Math.floor(t * 6) % 2 === 0;
-          cue(2.5, () => { gust = 1; scatter(190, ground, 16, -130); });
-          if (between(2.5, 4.4)) for (let k = 0; k < 9; k += 1) { const u = (t * 1.5 + hash(k, 1, 31)) % 1; put(art.dot, 190 - u * 190, ground - 3 - hash(k, 2, 31) * 34, WHITE, 0.5 * Math.sin(u * Math.PI), 0, false, false, 14 + (k % 3) * 6, 1); }
-          const blown = part(2.8, 4.3), hx = P - 42 * ease(blown), hy = ground - 5 * Math.sin(Math.PI * Math.min(1, blown * 1.02)) - (between(2.8, 4.3) ? Math.abs(Math.sin(t * 9)) * 2 : 0), dash = ease(part(3.5, 4.2)), walk = ease(part(5.2, 6.5));
-          if (t < 4.3) { her(t < 1 ? idle : t < 2.8 ? "scared" : `float${1 + (Math.floor(t * 8) & 1)}`, hx, hy, t > 2.8); him(t < 1.2 ? idle : t < 3.3 ? "guard" : t < 3.5 ? "crouch" : `rise${1 + (Math.floor(t * 9) & 1)}`, lerp(N, 50, dash), ground - 7 * Math.sin(Math.PI * dash), t > 3.3); cue(3.5, () => smoke(N, ground)); }
-          else { her(t < 5.2 ? "scared" : t < 6.5 ? (Math.floor(t * 6) & 1 ? "breath" : "rest") : cheer(8), lerp(32, P, walk)); him(t < 6.5 ? (Math.floor(t * 6) & 1 ? "breath" : "rest") : t < 6.9 ? "guard" : t < 7.5 ? "throw" : idle, lerp(50, N, walk)); }
-          thrown(7, 7.45, N + 16, ground - 20, 196, ground - 26); burst(196, ground - 26, 7.45, 10);
-          body(art.tengu[fan ? 2 : Math.floor(t * 7) & 1], 33, tx, ty, t > 7.7); over("wow", S, SY, 0.9, 1.9); over("heart", 62, HY, 4.5, 5.6); over("cross", tx - 26, ty - 14, 7.5, 8.6); over("heart", HX, HY, 8, 10);
+          // Twice round the sky with a tengu at their heels. In front of the moon he has them, or a log at any rate.
+          // [BX, BY] is the branch; the lane runs left from it over the next card's name; "up" is beside the moon, between the first card's rows.
+          const [BX, BY] = perch(play.at), up = cards[0].h > 150 ? cards[0].y + 142 : BY - 16, mid = (up + BY) / 2;
+          const L = Math.min(92, BX - 120), way = (play.path ??= flight([[BX, BY], [BX - 46, BY - 13], [BX - 118, BY - 6], [L - 4, BY - 20], [L - 24, mid + 6], [L + 8, up], [L + 78, up - 2], [L + 112, mid - 4], [L + 72, BY - 12], [L - 2, BY - 18], [L - 24, mid], [L + 6, up], [L + 24, up]])), end = way(1);
+          const run = part(1.4, 6.6), at = 0.15 * run * run + 0.85 * run, lag = lerp(0.2, 0.07, run), [x, y] = way(at), side = way(at + 0.012)[0] < way(at - 0.012)[0] ? -1 : 1, hide = [L + 88, up - 3], home = (play.home ??= flight([hide, [hide[0] - 4, mid], [BX - 66, BY - 14], [BX, BY]]));
+          const chase = at - lag, seen = way(chase), fan = between(3.4, 4.3) && beat === 1, tx = t < 1.4 ? lerp(W + 40, BX + 44, ease(part(0, 1.4))) : chase < 0 ? lerp(BX + 44, BX, 1 + chase / 0.2) : seen[0], ty = (t < 1.4 ? BY - 34 : chase < 0 ? lerp(BY - 34, BY, 1 + chase / 0.2) : seen[1]) + 7 + Math.sin(t * 6) * 2, face = chase > 0 && way(chase + 0.012)[0] > way(chase - 0.012)[0];
+          if (t < 1.4) duo(t < 0.7 ? idle : "crouch", BX, BY, 1);
+          else if (t < 6.6) { const pose = `rise${1 + (Math.floor(t * 9) & 1)}`; for (const k of [2, 1]) duo(pose, ...way(at - k * 0.016), side, 0.3 / k); duo(pose, x, y, side); }
+          else if (t > 7.1) { const u = ease(part(8.4, 10)), [gx, gy] = home(u); duo(t < 10 ? `float${1 + (Math.floor(time * 3.4) & 1)}` : idle, gx, gy + (u ? 0 : Math.sin(t * 3) * 1.5), t < 8.4 ? -1 : 1); }
+          over("wow", BX - 30, BY - 26, 0.5, 1.35); cue(1.4, () => smoke(BX, BY)); cue(6.6, () => { smoke(...end); smoke(end[0], end[1] - 16); }); cue(7.1, () => smoke(...hide));
+          if (between(3.4, 4.4)) swirl(tx, ty, face ? 1 : -1); cue(3.4, () => { gust = 1; scatter(tx, ty, 10, -60); });
+          const grab = ease(part(6.6, 6.9)), gone = part(7.95, 8.75), hx = lerp(tx, end[0] + 2, grab), hy = lerp(ty, end[1] + 7, grab);
+          if (t < 7.95) { body(art.tengu[fan ? 2 : beat], 33, hx, hy + (t > 6.6 ? Math.sin(t * 6) * 2 : 0), t < 6.6 && face); if (t > 6.7) put(art.log, hx - 19, hy - 30 + Math.sin(t * 6) * 2, light_); }
+          else if (gone < 1) { const k = (1 - gone) ** 1.3, cut = art.tengu[beat], w = Math.max(3, Math.round(cut.w * k)), h = Math.max(3, Math.round(cut.h * k)); put(cut, lerp(hx, L - 26, Math.sqrt(gone)) - w / 2, lerp(hy - 26, up - 40, Math.sqrt(gone)) - h / 2, light_, 1, 0, Math.floor(t * 12) % 2 === 1, Math.floor(t * 6) % 2 === 1, w, h); }
+          over("what", hx + 4, hy - 46, 6.95, 7.7); cue(7.95, () => smoke(hx - 12, hy - 6)); thrown(7.7, 7.95, hide[0] - 18, hide[1] - 22, hx + 6, hy - 24); burst(hx + 4, hy - 24, 7.95, 16); cue(7.96, () => scatter(end[0], end[1], 8, -40));
+          twinkle(L - 26, up - 40, 8.72); over("heart", BX + 21, BY - 24, 9.9, 11);
+        } else if (kind === "general") {
+          // He comes low over the water on a cloud and steps up to the platform. Two great cuts, one clash, and then the helmet drops over his eyes. He takes it well.
+          const J = quay + 38, out = ease(part(0.5, 1.7)) - ease(part(10.1, 11.5)), px = lerp(149, 62, out), blind = between(6.1, 7.9), cuts = [3.3, 4.3], hit = cuts.find((a) => between(a, a + 0.32));
+          const on = ease(part(2, 2.4)) - ease(part(9.4, 9.8)), rides = on < 0.5, gx = lerp(172 + 230 * (1 - ease(part(0.2, 2))) + 230 * part(9.8, 11.8) ** 2, 148, on) + (blind ? Math.sin(t * 11) * 3 + 6 * part(6.1, 7) - 6 * part(7.4, 7.9) : 0), gy = J + (1 - on) * (20 + Math.sin(t * 2.6) * 2) - 9 * Math.sin(Math.PI * on);
+          const pose = t < 2.6 ? "stand" : t < 3.2 ? "raise" : t < 3.8 ? "strike" : t < 4.2 ? "raise" : t < 4.8 ? "strike" : t < 5.2 ? "raise" : t < 6.1 ? "strike" : blind ? "blind" : t < 8.4 ? "stand" : t < 9.4 ? "bow" : "stand", left = blind ? Math.floor(t * 3.4) % 2 === 0 : t < 9.4;
+          const pushed = cuts.reduce((sum, a) => sum + 7 * (part(a, a + 0.12) - part(a + 0.3, a + 0.8)), 0), hx = lerp(129, 99, out) - pushed + 7 * (part(5.1, 5.25) - part(6.2, 6.8)), shake = Math.round(play.quake * 0.6);
+          for (let k = 0; rides && k < 6; k += 1) { const u = (t * 0.7 + k / 6) % 1; put(art.puff[k % 3], gx + (t < 5 ? 14 + u * 24 : -22 - u * 24), gy + 1 + (k % 3) * 2 - u * 3, [1, 0.94, 0.84], 0.5 * (1 - u)); }
+          body(art.banner[Math.floor(t * 4) & 1], 32, gx, gy + 9, left); body(art.general[pose], 32, gx, gy, left); if (rides) put(art.cloudlet, gx - 18, gy - 4, light_);
+          her(between(1.7, 6.2) ? "scared" : out < 1 && t > 0.5 && t < 11.5 ? (Math.floor(t * 6) & 1 ? "breath" : "rest") : cheer(8), px, J - shake, t > 0.5 && t < 1.7);
+          him(t < 1.7 ? (t > 0.5 && Math.floor(t * 6) & 1 ? "breath" : "rest") : t < 5.1 ? (hit ? "slash" : "guard") : t < 6.2 ? "slash" : idle, hx, J - shake, false);
+          over("wow", 47, J - 24, 1.7, 2.6); cue(2.35, () => { play.quake = 5; smoke(148, J); }); for (const s of [-13, 13]) burst(gx + s, gy - 38, 2.85, 7);
+          for (const a of cuts) { burst(118, J - 18, a + 0.05, 15); cue(a + 0.05, () => scatter(118, J - 6, 5, -50)); }
+          burst(119, J - 18, 5.25, 22); for (const a of [5.5, 5.7, 5.9]) burst(119, J - 19, a, 8); if (between(5.25, 5.4)) put(art.dot, 80, J - 18, WHITE, 0.9, 0, false, false, 78, 1);
+          over("what", gx - 22, J - 24, 6.3, 7.8); over("sweat", gx - 22, J - 24, 7.9, 8.5); over("heart", 47, J - 22, 8.6, 10.2);
         } else if (kind === "ogre") {
           // Every step shakes the deck. In the smoke he brings the club down on his own foot.
           const strides = Math.min(6, Math.floor(t / 0.5)), x = t < 5.2 ? lerp(322, 176, clamp((strides + ease(clamp((t % 0.5) / 0.3, 0, 1))) / 7, 0, 1)) : 176 + 175 * part(5.6, 8.6), hop = t > 5.2 ? Math.abs(Math.sin((t - 5.2) * 7)) * 9 : 0;
@@ -1920,16 +1994,25 @@ if (hero.to) return;
           cue(4.2, () => { smoke(170, ground); smoke(184, ground - 14); smoke(158, ground - 10); }); cue(4.7, () => { play.quake = 6; }); burst(160, ground - 4, 4.75, 13);
           over("wow", x + 24, ground - 24, 4.85, 5.6); if (t > 5.6) put(art.sign.sweat, x + 14, ground - hop - 38, WHITE, 1); over("heart", HX, HY, 6.8, 9.4);
         } else {
-          // His opposite number: stars knocked aside, one pass with the blade, and smoke.
-          const dash = ease(part(3.3, 3.6)), back = ease(part(6, 7.2)), mine = lerp(N, 204, dash) - (204 - N) * back, his = lerp(216, 126, dash);
-          cue(0.05, () => smoke(216, ground)); cue(5.5, () => smoke(126, ground)); cue(3.3, () => smoke(N, ground));
-          her(between(0.6, 5.6) ? "scared" : cheer(7.2)); over("wow", S, SY, 0.4, 1.3);
-          if (between(3.3, 3.62)) for (const k of [1, 2, 3]) { him("slash", mine - k * 11, ground, false, 0.3 / k); rival("slash", his + k * 11, ground, true, 0.3 / k); }
-          if (t > 0.2 && t < 5.55) rival(t < 1.2 ? "guard" : between(1.4, 1.7) || between(2.2, 2.5) ? "throw" : t < 3.2 ? "guard" : t < 5 ? "slash" : "crouch", his, ground, true);
-          him(t < 0.6 ? idle : t < 3.2 ? "guard" : t < 5.2 ? "slash" : t < 6 ? idle : t < 7.2 ? (Math.floor(t * 6) & 1 ? "breath" : "rest") : idle, mine, ground, t > 5.7 && t < 7.2);
-          for (const a of [1.5, 2.3]) { thrown(a, a + 0.32, 200, ground - 20, 127, ground - 24); burst(127, ground - 24, a + 0.32, 8); thrown(a + 0.32, a + 0.9, 127, ground - 24, 152 + a * 8, ground - 74); }
-          burst(162, ground - 20, 3.45, 22); if (between(3.42, 3.6)) put(art.dot, 122, ground - 20, WHITE, 0.9, 0, false, false, 84, 1);
-          over("sweat", 146, ground - 24, 4.6, 5.5); over("heart", HX, HY, 7.4, 9.2);
+          // His opposite number, in a black boat of his own. They leap past each other, which leaves the wrong ninja beside the princess. The boatman sees to that.
+          const [bx, by] = boatAt(), D = by + 30, near = lerp(-100, bx - 96, ease(part(0, 2.2))) - 300 * part(7.2, 10.2) ** 2, out = ease(part(0, 0.8)) - ease(part(9.3, 10.3)), mineX = lerp(bx + 55, bx + 28, out), herX = lerp(bx + 35, bx + 50, out), foeX = near + 50, dark = light_.map((v, i) => v * [0.46, 0.38, 0.52][i]), step_ = Math.floor(t * 6) & 1 ? "breath" : "rest";
+          const cross = ease(part(4, 4.45)), back = ease(part(6.7, 7.15)), fall = part(5.75, 6.2), x = t < 6.7 ? lerp(mineX, foeX, cross) : lerp(foeX, mineX, back), y = D - 9 * Math.sin(Math.PI * (t < 6.7 ? cross : back)), rx = lerp(foeX, bx + 26, cross), swing = ease(part(5.3, 5.5)) - ease(part(5.9, 6.3)), turn = Math.PI * (0.5 + 0.45 * swing);
+          play.skiff = near; play.swing = between(4.9, 6.3); play.bow = between(8, 9.2);
+          if (play.swing) for (let k = -12; k < 14 + 33 * swing; k += 1) put(art.dot, bx + 70 + Math.cos(turn) * k, by + 12 - Math.sin(turn) * k, light_.map((v, i) => v * [0.78, 0.6, 0.36][i]), 1, 0, false, false, 2, 2);
+          her(between(1.2, 5.6) ? "scared" : (out < 1 ? step_ : cheer(7.6)), herX, D, t < 9.3 || t > 10.3);
+          if (cross > 0 && cross < 1) for (const k of [1, 2, 3]) { him("slash", x + k * 9, y, true, 0.3 / k); rival("slash", rx - k * 9, y, false, 0.3 / k); }
+          if (t < 5.75) rival(t < 1.9 ? "rest" : between(2.2, 2.5) || between(3, 3.3) ? "throw" : t < 3.85 ? "guard" : t < 4 ? "crouch" : t < 4.9 ? "slash" : t < 5.5 ? "guard" : "crouch", rx, y, false);
+          else if (fall < 1) rival("crouch", lerp(bx + 26, bx - 12, fall), D - 12 * Math.sin(Math.PI * fall) + 18 * fall * fall, false);
+          him(t < 1.2 ? idle : t < 3.85 ? "guard" : t < 4 ? "crouch" : t < 4.8 ? "slash" : t < 6.5 ? idle : t < 6.7 ? "crouch" : t < 7.15 ? `rise${1 + (Math.floor(t * 9) & 1)}` : idle, x, y, t < 4.8 || t > 7.6);
+          put(art.boat, near, by, dark); put(art.boat, bx, by, unit(light.day), 1, 0, ferry.dir < 0); // the near sides hide their feet
+          for (const a of [2.3, 3.1]) { thrown(a, a + 0.3, foeX + 16, D - 20, mineX - 18, D - 24); burst(mineX - 18, D - 24, a + 0.3, 8); thrown(a + 0.3, a + 0.75, mineX - 18, D - 24, bx - 26 + (a - 2.3) * 16, D + 8); cue(a + 0.75, () => rings.push({ x: bx - 26 + (a - 2.3) * 16, y: D + 8, age: 0, big: 0.6 })); }
+          burst(bx - 9, D - 24, 4.2, 22); if (between(4.18, 4.34)) put(art.dot, bx - 52, D - 24, WHITE, 0.9, 0, false, false, 86, 1);
+          burst(bx + 27, D - 34, 5.5, 13); cue(6.18, () => { const at = bx - 12; for (const big of [1.2, 0.8]) rings.push({ x: at, y: D + 8, age: 0, big }); for (let k = 0; k < 9; k += 1) puffs.push({ x: at + (chance() - 0.5) * 16, y: D + 4, vx: (chance() - 0.5) * 60, vy: -16 - chance() * 22, age: 0, size: Math.floor(chance() * 2) }); });
+          if (t > 6.6) { // only his head shows, swimming after his boat
+            const sx = lerp(bx - 12, near + 104, ease(part(6.9, 8.2))), head = art.rival[idle]; put({ x: head.x, y: head.y + 12, w: head.w, h: 18 }, sx - (t > 6.9 ? 47 : 22), D - 8 + Math.sin(t * 6), light_, 1, 0, t > 6.9);
+            for (let k = 0; k < 7; k += 1) cue(6.8 + k * 0.5, () => rings.push({ x: sx, y: D + 9, age: 0, big: 0.8 })); over("sweat", sx + 12, D - 6, 6.8, 9.6);
+          }
+          over("wow", herX + 13, D - 20, 1.2, 2.1); over("wow", foeX + 14, D - 24, 4.75, 5.5); over("cross", bx + 82, by + 8, 4.75, 5.8); over("heart", herX - 12, D - 22, 7.8, 9.3); over("note", bx + 84, by + 8, 8.2, 9.9);
         }
       }
       const atWork = () => cards.filter((c) => c.busy && LIVERY[c.id]).map((c) => c.id);
@@ -1992,7 +2075,7 @@ if (hero.to) return;
         flush("art");
         for (const c of clouds) { const span = c.shape.w + W + 60; put(c.cut, ((((c.x + time * c.speed + c.shape.w) % span) + span) % span) - c.shape.w, c.y); }
         flush("cloud");
-        if (flock !== null) { // geese heading south, one skein at a time
+        if (flock !== null && !(play && play.at !== "deck")) { // geese heading south, one skein at a time
           const lead = W + 40 - ((time * 9 + 190) % (W + 260)), dark = sun.day ? shade(ink, 0.55) : unit(light.cloud[4]);
           for (let k = 0; k < 9; k += 1) {
             const side = k % 2 ? 1 : -1, rank = Math.ceil(k / 2), x = lead + rank * 9 + (side > 0 ? 2 : 0), y = flock - 2 + side * rank * (side > 0 ? 2.4 : 3.2) + Math.sin(time * 0.6 + k) * 0.8, beat = Math.sin(time * 5.2 + k * 0.9);
@@ -2034,7 +2117,8 @@ if (hero.to) return;
         put({ x: 0, y: 0, w: W, h: 250 }, 0, H - 262, leafTint(2, 0.9).map((v, k) => (v * 255) / MAPLE[2][k] ), 0.3); flush("mirror");
         if (quay !== null) put(art.jetty, 0, quay + 50, day, 0.26, 0, false, true);
         if (sail !== null) paintFerry(true);
-        if (!hero.to && (hero.at === "jetty" || hero.at === "boat")) lie(heroPose(), hero.x, 2 * (hero.at === "jetty" ? quay + 50 : boatY + 37) - hero.y, 0.22, true);
+        if (play && play.skiff !== undefined) put(art.boat, play.skiff, boatY + 34, day.map((v) => v * 0.45), 0.42, 0, false, true);
+        if (!play && !hero.to && (hero.at === "jetty" || hero.at === "boat")) lie(heroPose(), hero.x, 2 * (hero.at === "jetty" ? quay + 50 : boatY + 37) - hero.y, 0.22, true);
         for (const leaf of falling) { const up = leaf.land - leaf.y, s = falling.length && sizeOf(leaf); if (up < 60) put(art.leaf[s].air[(8 - Math.floor(leaf.turn)) & 7][0], leaf.x - 8, leaf.land + up * 0.8 - 8, leafTint(leaf.hue, 0.8), 0.4 * (1 - up / 60)); }
         flush("art");
         pass("water", targets.main, { uAir: targets.air.tex, uNear: targets.near.tex }, { uHorizon: horizon, uSunX: sun.x, uMoonY: sun.day ? 0 : sun.y, uSunUp: sun.day ? clamp((sun.y - 60) / (horizon - 60), 0.25, 1) : 0.38, uSun: unit(light.sun), uDeep: unit(light.deep) });
