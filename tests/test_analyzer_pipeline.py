@@ -164,6 +164,7 @@ def test_load_year_data_cached_uses_fresh_cache(
             {
                 "schema_version": reporter._YEAR_CACHE_SCHEMA,
                 "cached_at": time.time(),
+                "scope": reporter._year_cache_scope([]),
                 "data": payload,
             }
         ),
@@ -193,7 +194,7 @@ def test_load_year_data_cached_keeps_fresh_cache_while_agy_ledger_day_is_unverif
     ledger["days"][when.date().isoformat()] = day
     reporter._write_year_ledger(ledger)
     payload = _empty_year_payload()
-    reporter._write_year_cache(cast(reporter.YearReportData, payload))
+    reporter._write_year_cache(cast(reporter.YearReportData, payload), [])
 
     def fail_build_year_data(_agents: list[AgentInfo]) -> dict[str, Any]:
         raise AssertionError("an unverified stale ledger day should not bypass the year cache")
@@ -1556,7 +1557,7 @@ def test_year_cache_hit_refreshes_activity_streaks_and_colors(
     assert cached == fresh
     assert reporter.YEAR_CACHE_PATH.read_bytes() == cache_bytes
     original = deepcopy(fresh)
-    reporter._write_year_cache(fresh)
+    reporter._write_year_cache(fresh, agents)
     assert fresh == original
     assert json.loads(reporter.YEAR_CACHE_PATH.read_text())["data"] == baseline
     monkeypatch.setattr(claude_activity, "activity_dates", lambda: frozenset())

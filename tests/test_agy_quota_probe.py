@@ -1391,7 +1391,7 @@ def test_stale_resolved_token_does_not_reopen_cli_gate(
     assert agy_quota_probe._resolve_access_token(15) == (
         ("cached-fake-token", None)
         if source == "memory"
-        else ("expired-fake-token", sha256(b"revoked-fake-refresh").hexdigest()[:16])
+        else (None, sha256(b"revoked-fake-refresh").hexdigest()[:16])
     )
     assert bool(refreshes) == (source != "memory")
     refreshes.clear()
@@ -2091,3 +2091,18 @@ def test_corrupt_quota_cache_too_large_to_quarantine_is_removed(
 
     assert agy_quota_probe._read_cache() is None
     assert not cache_path.exists()
+
+
+def test_gemini_fallback_ignores_argon_models() -> None:
+    reset = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    raw = {
+        "models": {
+            "gemini-4-argon": {"quotaInfo": {"remainingFraction": 0.0, "resetTime": reset}},
+            "gemini-4-pro": {"quotaInfo": {"remainingFraction": 0.8, "resetTime": reset}},
+        }
+    }
+
+    group = agy_quota_probe._gemini_group_from_models(raw)
+
+    assert group is not None and group.weekly is not None
+    assert group.weekly.remaining_percent == pytest.approx(80.0)

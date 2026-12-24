@@ -253,7 +253,7 @@ def test_report_uses_corrected_agy_day_in_both_details_and_year_cache(
         assert data["summary"]["total_tokens"] == data["contribution"]["total_tokens"] == 20_000
         assert data["wrapped"]["total_tokens"] == 20_000
 
-    cached = reporter._read_year_cache()
+    cached = reporter._read_year_cache([agent])
     assert cached is not None and cached["wrapped"]["total_tokens"] == 20_000
 
 

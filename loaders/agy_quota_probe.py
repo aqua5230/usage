@@ -648,8 +648,8 @@ def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
 
     Prefer a refreshed token still held in memory, then the on-disk token if its
     expiry is comfortably in the future, otherwise refresh via the token
-    endpoint. Falls back to the on-disk access token (possibly expired) only if a
-    refresh is impossible, so a 401 surfaces naturally.
+    endpoint. Falls back to the on-disk access token (possibly expired) only if there
+    is no refresh token, so a 401 surfaces naturally.
     """
     token = _read_stored_token()
     account = _credential_account(token)
@@ -678,7 +678,9 @@ def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
         return access_token, account
     refreshed = _refresh_token(refresh_token, timeout)
     if refreshed is None:
-        return access_token, account
+        # The stored token is stale: sending it would earn a 401 and report a sign-out
+        # even when the token endpoint is only briefly unavailable.
+        return None, account
     new_token, expires_in = refreshed
     _token_cache.update(
         account=account,
@@ -1014,7 +1016,12 @@ def _gemini_group_from_models(raw: object) -> AgyQuotaGroup | None:
         return None
     candidates: list[tuple[float, dict[str, object]]] = []
     for model_id, model in models.items():
-        if not isinstance(model_id, str) or not model_id.startswith("gemini-"):
+        # Argon has its own quota group, see _group_id.
+        if (
+            not isinstance(model_id, str)
+            or not model_id.startswith("gemini-")
+            or "argon" in model_id
+        ):
             continue
         info = model.get("quotaInfo") if isinstance(model, dict) else None
         if not isinstance(info, dict):

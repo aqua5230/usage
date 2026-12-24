@@ -70,6 +70,7 @@ class AgyQuotaProjection:
     group_switchable: bool = False
     weekly_only: bool = False
     gemini_five_hour: AgyQuotaWindow | None = None
+    gemini_weekly: AgyQuotaWindow | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -197,6 +198,10 @@ def project_quota(
         five_hour=selected.five_hour,
         gemini_five_hour=next(
             (group.five_hour for group in quota.groups if _matches_group(group.name, "gemini")),
+            None,
+        ),
+        gemini_weekly=next(
+            (group.weekly for group in quota.groups if _matches_group(group.name, "gemini")),
             None,
         ),
     )

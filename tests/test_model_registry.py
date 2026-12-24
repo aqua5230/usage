@@ -664,3 +664,19 @@ def test_source_seen_for_first_time_later_is_baseline(monkeypatch: pytest.Monkey
     assert items["agy_group:gemini models"]["baseline"] is True
     assert items["codex_catalog:gpt-6.1-sol"]["baseline"] is True
     assert items["usage_log:claude-fable-5-2"]["baseline"] is False
+
+
+def test_registry_that_cannot_be_read_now_is_left_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = model_registry.REGISTRY_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"schema_version": 1, "items": {}}', encoding="utf-8")
+    saved = path.read_bytes()
+
+    def fail(_path: Path) -> bytes:
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as locked:
+        locked.setattr(Path, "read_bytes", fail)
+        model_registry.update([])
+
+    assert path.read_bytes() == saved

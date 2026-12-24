@@ -106,7 +106,7 @@ def snapshot(age: float = 0) -> None:
 ACCOUNT_LINE = (
     "Claude Code account changed since earlier in this conversation (/login). "
     "Earlier Claude Code quota notices no longer apply; "
-    "the new account's quota shows up after your next reply."
+    "notices follow the new account's quota after your next reply."
 )
 
 
@@ -935,7 +935,7 @@ def test_service_normal_without_record_is_silent(paths: Path) -> None:
 
 
 def test_service_hook_versions_match() -> None:
-    assert hook.__version__ == session_hooks.QUOTA_AWARE_HOOK_VERSION == "1.20"
+    assert hook.__version__ == session_hooks.QUOTA_AWARE_HOOK_VERSION == "1.21"
 
 
 @pytest.mark.parametrize("window,label", [("five_hour", "5-hour"), ("seven_day", "weekly")])
@@ -2497,3 +2497,72 @@ def test_earlier_reset_estimate_is_same_window(paths: Path, tool: str) -> None:
     assert "5-hour quota: 85% used" in hook.reminder("one", NOW)
     observation(NOW + 60, NOW + 2400)
     assert hook.reminder("one", NOW + 60) == ""
+
+
+def test_account_switch_is_noticed_in_a_conversation_older_than_a_week(accounts: Path) -> None:
+    account_config(accounts, "A")
+    for day in range(8):
+        assert hook.reminder("one", NOW + day * 86400) == ""
+    account_config(accounts, "B")
+
+    assert "account changed" in hook.reminder("one", NOW + 7.5 * 86400)
+
+
+def test_overview_is_shown_once_in_a_conversation_older_than_a_week(
+    paths: Path, overview: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hook, "_claude_pending", lambda *_args: False)
+    windows = [("Codex", "five_hour", 20.0, NOW + 30 * 86400, "")]
+    state: dict[str, Any] = {}
+    shown = [
+        bool(hook._overview_reminder("one", NOW + day * 86400, state, windows)[0])
+        for day in range(10)
+    ]
+
+    assert shown == [True] + [False] * 9
+
+
+def test_recovery_is_announced_after_an_incident_longer_than_a_week(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entry = {
+        "service_name": "Codex",
+        "status": "major_outage",
+        "description": "Major outage",
+        "is_abnormal": True,
+    }
+    monkeypatch.setattr(hook, "_services", lambda _now: [entry])
+    state: dict[str, Any] = {}
+    counts = [len(hook._service_reminders("one", NOW + d * 86400, state)[0]) for d in range(9)]
+    entry.update(status="operational", is_abnormal=False)
+
+    messages, _ = hook._service_reminders("one", NOW + 9 * 86400, state)
+
+    assert counts == [1] + [0] * 8
+    assert "back to operational" in messages[0]
+
+
+def test_unused_agy_group_without_a_reset_time_is_named_as_open(paths: Path) -> None:
+    agy_weekly()
+    data = json.loads(hook.QUOTA_SNAPSHOT.read_text())
+    unused = {"used_percent": 0, "resets_in_seconds": None}
+    groups = data["agents"]["antigravity"]["groups"]
+    groups.append({"name": "GEMINI MODELS", "five_hour": unused, "seven_day": unused})
+    hook.QUOTA_SNAPSHOT.write_text(json.dumps(data))
+
+    assert '"GEMINI MODELS" 0% used' in hook.reminder("one", NOW)
+
+
+def test_spent_agy_window_without_a_reset_time_is_not_open(paths: Path) -> None:
+    agy_weekly()
+    data = json.loads(hook.QUOTA_SNAPSHOT.read_text())
+    data["agents"]["antigravity"]["groups"].append(
+        {
+            "name": "GEMINI MODELS",
+            "five_hour": {"used_percent": 1, "resets_in_seconds": 3600},
+            "seven_day": {"used_percent": 100, "resets_in_seconds": None},
+        }
+    )
+    hook.QUOTA_SNAPSHOT.write_text(json.dumps(data))
+
+    assert "Other agy model groups" not in hook.reminder("one", NOW)

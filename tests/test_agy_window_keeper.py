@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -391,3 +392,16 @@ def test_ping_passes_cli_bin_in_env(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     shim_dir = str(no_browser.NO_BROWSER_DIR)
     assert env["PATH"] == os.pathsep.join([shim_dir, str(binary.parent), "/usr/bin:/bin"])
     assert env["KEEP"] == "value"
+
+
+def test_maybe_ping_waits_while_the_weekly_quota_is_spent(
+    monkeypatch: pytest.MonkeyPatch, isolated_state: Path
+) -> None:
+    _arm_ping(monkeypatch)
+    result = _refresh_result()
+    assert result.projection is not None
+    spent = replace(result.projection, gemini_weekly=AgyQuotaWindow(0.0, None, 600))
+
+    agy_window_keeper.maybe_ping(replace(result, projection=spent), mock=False)
+
+    assert agy_window_keeper._load_last_ping() is None
