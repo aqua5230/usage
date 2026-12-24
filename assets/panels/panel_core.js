@@ -180,7 +180,10 @@
     document.head.appendChild(switchHostStyle);
     const compactCardsStyle = document.createElement("style");
     compactCardsStyle.textContent = `
-      .row-title[data-note-warning="true"] {
+      .title-note {
+        margin-left: 0.4em;
+      }
+      .row-title[data-note-warning="true"] .title-note {
         color: var(--warning, #ff9500);
       }
       .reset-clock {
@@ -922,16 +925,26 @@
     const titleFitWidths = new WeakMap();
     let titleFitFrame = null;
 
-    function setRowTitle(title, text) {
-      if (title.textContent !== text) title.textContent = text;
+    // The note stands apart by its gap and color; the row's own name never changes.
+    function setRowTitle(title, base, note = "") {
+      const text = note ? `${base} ${note}` : base;
+      if (title.textContent === text) return;
+      if (!note) {
+        title.textContent = base;
+        return;
+      }
+      const el = document.createElement("span");
+      el.className = "title-note";
+      el.textContent = note;
+      title.replaceChildren(`${base} `, el);
     }
 
     function titleOverflows(title, percent, head) {
       if (title.scrollWidth > title.clientWidth + 1) return true;
       const percentBox = percent.getBoundingClientRect();
-      // A display: contents head has no box of its own to compare against.
-      if (head && getComputedStyle(head).display !== "contents"
-        && percentBox.right > head.getBoundingClientRect().right + 1) return true;
+      // Measured against the row: a head can grow past it, or have no box at all.
+      const row = head?.parentElement;
+      if (row && percentBox.right > row.getBoundingClientRect().right + 1) return true;
       const range = document.createRange();
       range.selectNodeContents(title);
       const textRects = Array.from(range.getClientRects());
@@ -944,11 +957,10 @@
 
     function fitTitleNotes() {
       for (const [title, note] of titleNotes) {
-        const { base, long, short, standalone, percent, head } = note;
-        const compose = (text) => (standalone ? text : `${base} · ${text}`);
-        setRowTitle(title, compose(long));
+        const { base, long, short, percent, head } = note;
+        setRowTitle(title, base, long);
         if (long !== short && titleOverflows(title, percent, head)) {
-          setRowTitle(title, compose(short));
+          setRowTitle(title, base, short);
         }
       }
     }
@@ -1057,7 +1069,6 @@
       if (data.titleNote) {
         titleNotes.set(title, {
           base, long: data.titleNote, short: data.titleNoteCompact || data.titleNote,
-          standalone: data.titleNoteStandalone === true,
           percent, head: el.querySelector(".row-head"),
         });
       } else {
