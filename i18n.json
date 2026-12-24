@@ -802,7 +802,8 @@
     "report_persona_early_morning": "清晨",
     "report_persona_morning": "上午",
     "report_persona_afternoon": "下午",
-    "report_persona_evening": "晚上"
+    "report_persona_evening": "晚上",
+    "desktop_widget_mode_menu": "桌面小工具模式"
   },
   "en": {
     "report_title_tools_top": "{tool} leads with {pct}% of tokens",
@@ -1607,7 +1608,8 @@
     "report_persona_early_morning": "in the early morning",
     "report_persona_morning": "in the morning",
     "report_persona_afternoon": "in the afternoon",
-    "report_persona_evening": "in the evening"
+    "report_persona_evening": "in the evening",
+    "desktop_widget_mode_menu": "Desktop Widget Mode"
   },
   "zh-CN": {
     "report_title_tools_top": "{tool} 用得最多，占 {pct}%",
@@ -2412,7 +2414,8 @@
     "report_persona_early_morning": "清晨",
     "report_persona_morning": "上午",
     "report_persona_afternoon": "下午",
-    "report_persona_evening": "晚上"
+    "report_persona_evening": "晚上",
+    "desktop_widget_mode_menu": "桌面小组件模式"
   },
   "ja": {
     "report_title_tools_top": "{tool} が最多で {pct}%",
@@ -3217,7 +3220,8 @@
     "report_persona_early_morning": "早朝",
     "report_persona_morning": "午前",
     "report_persona_afternoon": "午後",
-    "report_persona_evening": "夜"
+    "report_persona_evening": "夜",
+    "desktop_widget_mode_menu": "デスクトップウィジェットモード"
   },
   "ko": {
     "report_title_tools_top": "{tool} 사용량이 {pct}%로 가장 많음",
@@ -4022,6 +4026,7 @@
     "report_persona_early_morning": "이른 아침",
     "report_persona_morning": "오전",
     "report_persona_afternoon": "오후",
-    "report_persona_evening": "저녁"
+    "report_persona_evening": "저녁",
+    "desktop_widget_mode_menu": "데스크톱 위젯 모드"
   }
 }

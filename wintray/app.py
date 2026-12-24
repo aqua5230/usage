@@ -100,8 +100,10 @@ from wintray.panel_picker import PICKER_FILENAME, PanelPicker, configure_user32
 from wintray.prefs import (
     TrayProvider,
     TrayValueMode,
+    load_desktop_widget_mode,
     load_tray_provider,
     load_tray_value_mode,
+    save_desktop_widget_mode,
     save_tray_provider,
     save_tray_value_mode,
 )
@@ -142,6 +144,48 @@ if os.name == "nt":
     _kernel32.CreateMutexW.restype = wintypes.HANDLE
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     _kernel32.CloseHandle.restype = wintypes.BOOL
+
+
+def _apply_desktop_widget_style(native: Any, enabled: bool) -> None:
+    """Toggle between bottom-most desktop widget and top-most tray popover."""
+    if os.name != "nt" or _user32 is None or native is None:
+        return
+    try:
+        hwnd = int(native.Handle.ToInt64())
+    except Exception:
+        return
+    if not hwnd:
+        return
+    gwl_exstyle = -20
+    ws_ex_toolwindow = 0x00000080
+    ws_ex_appwindow = 0x00040000
+    hwnd_bottom = 1
+    hwnd_topmost = -1
+    swp_flags = 0x0001 | 0x0002 | 0x0010 | 0x0020  # NOSIZE | NOMOVE | NOACTIVATE | FRAMECHANGED
+    get_long = getattr(_user32, "GetWindowLongPtrW", _user32.GetWindowLongW)
+    set_long = getattr(_user32, "SetWindowLongPtrW", _user32.SetWindowLongW)
+    try:
+        get_long.argtypes = [wintypes.HWND, ctypes.c_int]
+        get_long.restype = ctypes.c_ssize_t
+        set_long.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+        set_long.restype = ctypes.c_ssize_t
+        ex_style = int(get_long(hwnd, gwl_exstyle))
+        if enabled:
+            native.TopMost = False
+            new_style = (ex_style | ws_ex_toolwindow) & ~ws_ex_appwindow
+            if new_style != ex_style:
+                set_long(hwnd, gwl_exstyle, new_style)
+            _user32.SetWindowPos(hwnd, hwnd_bottom, 0, 0, 0, 0, swp_flags)
+            if getattr(native, "ShowInTaskbar", False):
+                native.ShowInTaskbar = False
+        else:
+            native.TopMost = True
+            new_style = ex_style & ~ws_ex_toolwindow
+            if new_style != ex_style:
+                set_long(hwnd, gwl_exstyle, new_style)
+            _user32.SetWindowPos(hwnd, hwnd_topmost, 0, 0, 0, 0, swp_flags)
+    except Exception:
+        logger.debug("Unable to apply desktop widget window style", exc_info=True)
 
 
 def _webview2_controller(native: Any) -> Any:
@@ -980,6 +1024,8 @@ class _WindowsTrayController:
         self.tray_provider = load_tray_provider()
         self.tray_value_mode: TrayValueMode = load_tray_value_mode()
         self.quota_label_enabled = label_enabled()
+        self.desktop_widget_mode = load_desktop_widget_mode()
+        self._initial_desktop_show_done = False
         self.quota_label: TaskbarQuotaLabel | None = None
         self._native_ready = False
         self._activity_ready = False
@@ -1180,6 +1226,14 @@ class _WindowsTrayController:
         elif self._awaiting_panel_state:
             self.inject_state(force=True)
             self._invalidate_switched_panel_height(loaded_panel_id)
+        if (
+            self.desktop_widget_mode
+            and not self._initial_desktop_show_done
+            and not self.visible
+            and not self.stopping.is_set()
+        ):
+            self._initial_desktop_show_done = True
+            threading.Thread(target=self._activate_panel, daemon=True).start()
 
     def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
         # pywebview runs this handler on its own thread, so the next switch can
@@ -1625,6 +1679,8 @@ class _WindowsTrayController:
             if tuple(int(round(value)) for value in current_geometry) == target_geometry:
                 self._positioned_this_show = True
                 self._remember_placement(position, placement_scale)
+                if self.desktop_widget_mode:
+                    _apply_desktop_widget_style(self.window.native, True)
                 self.panel_picker.reposition()
                 return
         geometry_applied = (not self._positioned_this_show or self.panel_picker.is_open) and (
@@ -1638,6 +1694,8 @@ class _WindowsTrayController:
             self.window.move(int(round(x * ratio)), int(round(y * ratio)))
         self._positioned_this_show = True
         self._remember_placement(position, placement_scale)
+        if self.desktop_widget_mode:
+            _apply_desktop_widget_style(self.window.native, True)
         self.panel_picker.reposition()
 
     def _remember_placement(self, position: tuple[int, int], scale: float) -> None:
@@ -2274,8 +2332,12 @@ class _WindowsTrayController:
 
     def _show_panel_on_ui_thread(self) -> None:
         if self.visible and not self.stopping.is_set() and self.window is not None:
+            if self.desktop_widget_mode:
+                _apply_desktop_widget_style(self.window.native, True)
             self._sync_webview2_visibility()
             self.window.show()
+            if self.desktop_widget_mode:
+                _apply_desktop_widget_style(self.window.native, True)
             if not self.mock:
                 self._panel_activity.start()
 
@@ -2404,6 +2466,19 @@ class _WindowsTrayController:
         self.latest_state.hide_muse = _hide_muse_enabled()
         if self.visible:
             self.inject_state()
+
+    def toggle_desktop_widget_mode(self, _icon: Any = None, _item: Any = None) -> None:
+        self.desktop_widget_mode = not self.desktop_widget_mode
+        save_desktop_widget_mode(self.desktop_widget_mode)
+        enabled = self.desktop_widget_mode
+        if self.window is not None:
+            self._dispatch_window_mutation(
+                lambda: _apply_desktop_widget_style(self.window.native, enabled)
+            )
+        if enabled and not self.visible:
+            self._activate_panel()
+        if self.icon is not None:
+            self.icon.update_menu()
 
     def set_tray_provider(self, provider: object) -> None:
         if not save_tray_provider(provider):
@@ -2941,6 +3016,8 @@ class _WindowsTrayController:
                 self.set_tray_value_mode(payload.get("mode"))
             elif action == "toggle_quota_label":
                 self.toggle_quota_label()
+            elif action == "toggle_desktop_widget_mode":
+                self.toggle_desktop_widget_mode()
             elif action == "toggle_hide_section":
                 preference_key = payload.get("preference_key")
                 if preference_key in {
@@ -3120,7 +3197,7 @@ def _menu_check_value(
     key: wintray_menu.CheckKey | None,
     argument: str | None = None,
 ) -> bool:
-    checks = {
+    checks: dict[wintray_menu.CheckKey, Callable[[], bool]] = {
         "tray_provider": lambda: controller.tray_provider == argument,
         "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
@@ -3140,6 +3217,7 @@ def _menu_check_value(
         "claude_beginner": _claude_beginner_enabled,
         "quota_aware": _quota_aware_enabled,
         "statusline": _statusline_enabled,
+        "desktop_widget_mode": lambda: controller.desktop_widget_mode,
     }
     return checks[key]() if key is not None else False
 
@@ -3360,7 +3438,7 @@ def run_app(
         height=controller.panel_height(),
         frameless=True,
         easy_drag=False,
-        on_top=True,
+        on_top=not controller.desktop_widget_mode,
         hidden=True,
         background_color=_system_background_color(),
     )

@@ -32,6 +32,7 @@ type CheckKey = Literal[
     "claude_beginner",
     "quota_aware",
     "statusline",
+    "desktop_widget_mode",
 ]
 
 PANEL: MenuSurface = "panel"
@@ -175,6 +176,13 @@ def windows_menu_model() -> tuple[MenuEntry, ...]:
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("switch_panel", "open_panel_picker", surfaces=_BOTH),
+        MenuCommand(
+            "desktop_widget_mode_menu",
+            "toggle_desktop_widget_mode",
+            surfaces=_BOTH,
+            checked_by="desktop_widget_mode",
+            keep_menu_open=True,
+        ),
         MenuGroup("hide_sections_menu", hidden_sections),
         MenuGroup(
             "tray_taskbar_menu",

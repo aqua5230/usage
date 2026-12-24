@@ -38,3 +38,13 @@ def save_tray_value_mode(mode: object) -> bool:
     preferences["tray_value_mode"] = mode
     _save_preferences(preferences)
     return True
+
+
+def load_desktop_widget_mode() -> bool:
+    return _load_preferences().get("usage.desktopWidgetMode") is True
+
+
+def save_desktop_widget_mode(enabled: bool) -> None:
+    preferences = _load_preferences()
+    preferences["usage.desktopWidgetMode"] = bool(enabled)
+    _save_preferences(preferences)
