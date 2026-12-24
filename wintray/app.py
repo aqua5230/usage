@@ -78,7 +78,7 @@ from updates.release_notes import alert_release_notes
 from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
 from usage_common.i18n import _t
-from usage_common.prefs import _load_preferences, _save_preferences
+from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 from usage_common.pricing import calculate_cost
 from usage_common.site_links import blog_url
 from usage_common.usage_lang import (
@@ -894,9 +894,10 @@ def _active_panel_id() -> str:
 
 
 def _save_active_panel_id(panel_id: str) -> None:
-    preferences = _load_preferences()
-    preferences["usage.activePanelId"] = panel_id
-    _save_preferences(preferences)
+    with PREFERENCES_LOCK:
+        preferences = _load_preferences()
+        preferences["usage.activePanelId"] = panel_id
+        _save_preferences(preferences)
 
 
 def _today_total(entries: list[UsageEntry]) -> menubar_state.PeriodTotal:
@@ -1007,6 +1008,7 @@ class _WindowsTrayController:
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
         self.stopping = threading.Event()
+        self._notify_lock = threading.Lock()
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
         self._refresh_queued = False
@@ -1714,16 +1716,18 @@ class _WindowsTrayController:
         position = self._unclamped_physical_position() or self._physical_window_position()
         if position is None:
             return
-        preferences = _load_preferences()
-        preferences["usage.windowPosition"] = {"x": position[0], "y": position[1]}
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences["usage.windowPosition"] = {"x": position[0], "y": position[1]}
+            _save_preferences(preferences)
 
     def reset_panel_position(self, _icon: Any = None, _item: Any = None) -> None:
         if self.stopping.is_set():
             return
-        preferences = _load_preferences()
-        preferences.pop("usage.windowPosition", None)
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences.pop("usage.windowPosition", None)
+            _save_preferences(preferences)
         if self.visible:
             self._place_window(force_default=True)
 
@@ -2180,10 +2184,11 @@ class _WindowsTrayController:
             request_tray_menu(self.icon)
 
     def toggle_quota_label(self, _icon: Any = None, _item: Any = None) -> None:
-        preferences = _load_preferences()
-        self.quota_label_enabled = not self.quota_label_enabled
-        preferences["quota_label_enabled"] = self.quota_label_enabled
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            self.quota_label_enabled = not self.quota_label_enabled
+            preferences["quota_label_enabled"] = self.quota_label_enabled
+            _save_preferences(preferences)
         self._last_tray_tooltip = ""
         self._update_tray()
         if self.icon is not None:
@@ -2383,7 +2388,7 @@ class _WindowsTrayController:
         try:
             win_login_item.disable() if win_login_item.is_enabled() else win_login_item.enable()
         except OSError as exc:
-            self._message_box(_t(self.language, "launch_at_login_failed", error=str(exc)))
+            self._notify(_t(self.language, "launch_at_login_failed", error=str(exc)))
 
     def open_blog(self, _icon: Any = None, _item: Any = None) -> None:
         webbrowser.open(blog_url(self.language))
@@ -2394,9 +2399,10 @@ class _WindowsTrayController:
         open_issue_report(self.language, self.active_panel_id)
 
     def toggle_hide_section(self, preference_key: str) -> None:
-        preferences = _load_preferences()
-        preferences[preference_key] = preferences.get(preference_key) is not True
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences[preference_key] = preferences.get(preference_key) is not True
+            _save_preferences(preferences)
         self.latest_state.hide_claude = _hide_claude_enabled()
         self.latest_state.hide_codex = _hide_codex_enabled()
         self.latest_state.hide_agy = _hide_agy_enabled()
@@ -2453,20 +2459,22 @@ class _WindowsTrayController:
             self.icon.update_menu()
 
     def toggle_quota_notifications(self, _icon: Any = None, _item: Any = None) -> None:
-        preferences = _load_preferences()
-        preferences["quota_notifications"] = not _quota_notifications_enabled(preferences)
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences["quota_notifications"] = not _quota_notifications_enabled(preferences)
+            _save_preferences(preferences)
         if self.icon is not None:
             self.icon.update_menu()
 
     def toggle_window_keeper(self, _icon: Any = None, _item: Any = None) -> None:
-        preferences = _load_preferences()
-        enabled = not _window_keeper_enabled(preferences)
-        preferences["window_keeper"] = enabled
-        preferences.pop("agy_window_keeper", None)
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            enabled = not _window_keeper_enabled(preferences)
+            preferences["window_keeper"] = enabled
+            preferences.pop("agy_window_keeper", None)
+            _save_preferences(preferences)
         if enabled:
-            self._message_box(
+            self._notify(
                 f"{_t(self.language, 'window_keeper_sleep_title')}\n\n"
                 f"{_t(self.language, 'window_keeper_sleep_body_windows')}"
             )
@@ -2530,17 +2538,17 @@ class _WindowsTrayController:
                 try:
                     claude_pane.enable_fullscreen_layout()
                 except (OSError, SystemExit) as exc:
-                    self._message_box(f"{_t(self.language, 'claude_pane_action_failed')}\n\n{exc}")
+                    self._notify(f"{_t(self.language, 'claude_pane_action_failed')}\n\n{exc}")
                 else:
-                    self._message_box(
+                    self._notify(
                         f"{_t(self.language, 'claude_pane_enabled_msg')}\n\n"
                         f"{_t(self.language, 'claude_pane_fullscreen_enabled_note')}"
                     )
             else:
                 key = "claude_pane_enabled_msg" if enabled else "claude_pane_disabled_msg"
-                self._message_box(_t(self.language, key))
+                self._notify(_t(self.language, key))
         else:
-            self._message_box(
+            self._notify(
                 f"{_t(self.language, 'claude_pane_action_failed')}\n\n{output.getvalue().strip()}"
             )
 
@@ -2572,9 +2580,9 @@ class _WindowsTrayController:
 
         if ok:
             key = "claude_beginner_enabled_msg" if enabled else "claude_beginner_disabled_msg"
-            self._message_box(_t(self.language, key))
+            self._notify(_t(self.language, key))
         else:
-            self._message_box(
+            self._notify(
                 f"{_t(self.language, 'claude_beginner_action_failed')}\n\n"
                 f"{output.getvalue().strip()}"
             )
@@ -2607,9 +2615,9 @@ class _WindowsTrayController:
 
         if ok:
             key = "quota_aware_enabled_msg" if enabled else "quota_aware_disabled_msg"
-            self._message_box(_t(self.language, key))
+            self._notify(_t(self.language, key))
         else:
-            self._message_box(
+            self._notify(
                 f"{_t(self.language, 'quota_aware_action_failed')}\n\n{output.getvalue().strip()}"
             )
 
@@ -2772,11 +2780,12 @@ class _WindowsTrayController:
     def _clear_stale_update_cache(self) -> None:
         try:
             current_version = _current_version()
-            preferences = _load_preferences()
-            updated_cache = update_gate.stale_cache_reset(preferences, current_version)
-            if updated_cache is not None:
-                preferences["last_update_check"] = updated_cache
-                _save_preferences(preferences)
+            with PREFERENCES_LOCK:
+                preferences = _load_preferences()
+                updated_cache = update_gate.stale_cache_reset(preferences, current_version)
+                if updated_cache is not None:
+                    preferences["last_update_check"] = updated_cache
+                    _save_preferences(preferences)
         except Exception:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows stale update cache reset failed", exc_info=True)
@@ -2811,11 +2820,12 @@ class _WindowsTrayController:
 
         release = result.release
         # Re-read: the network check can take seconds, and a toggle saved meanwhile must survive.
-        preferences = _load_preferences()
-        preferences["last_update_check"] = update_gate.build_check_cache_entry(
-            current_version, release
-        )
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences["last_update_check"] = update_gate.build_check_cache_entry(
+                current_version, release
+            )
+            _save_preferences(preferences)
 
         if release is None:
             if manual:
@@ -2859,18 +2869,27 @@ class _WindowsTrayController:
             webbrowser.open(release.html_url)
             return
 
-        preferences = _load_preferences()
-        preferences.update(preference_updates)
-        if action == "dismiss":
-            preferences["update_dismissed_at"] = time.time()
-        _save_preferences(preferences)
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences.update(preference_updates)
+            if action == "dismiss":
+                preferences["update_dismissed_at"] = time.time()
+            _save_preferences(preferences)
+
+    def _notify(self, text: str) -> None:
+        def show() -> None:
+            with self._notify_lock:  # one box at a time, however fast the menu is clicked
+                if not self.stopping.is_set():
+                    self._message_box(text)
+
+        threading.Thread(target=show, daemon=True).start()
 
     def _message_box(self, text: str, *, style: int = 0x40) -> int:
         import ctypes
 
         library_name = "windll"
         windll: Any = getattr(ctypes, library_name)
-        return int(windll.user32.MessageBoxW(0, text, "usage", style))
+        return int(windll.user32.MessageBoxW(0, text, "usage", style | 0x40000 | 0x10000))
 
     def handle_panel_message(self, message: object) -> list[dict[str, object]] | None:
         # pywebview runs each JS call on its own worker thread and the panel menu stays
@@ -3016,10 +3035,10 @@ class _WindowsTrayController:
             _, exit_code = _toggle_statusline_settings()
         except (SystemExit, Exception) as exc:
             if not isinstance(exc, SystemExit) or exc.code:
-                self._message_box(f"{_t(self.language, 'statusline_action_failed')}\n\n{exc}")
+                self._notify(f"{_t(self.language, 'statusline_action_failed')}\n\n{exc}")
         else:
             if exit_code != 0:
-                self._message_box(_t(self.language, "statusline_action_failed"))
+                self._notify(_t(self.language, "statusline_action_failed"))
         self.refresh()
 
     def _install_hook(self) -> None:
@@ -3051,22 +3070,27 @@ class _WindowsTrayController:
             "all": "all",
         }
         period = periods.get(project_range, "month")
-        completed = subprocess.run(
-            # The date buttons filter inside the page, so the page needs every day.
-            self_command_argv(
-                "report",
-                ["--period", "all", "--default-range", period, "--language", self.language],
-            ),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            timeout=600,
-            **(hidden_console_kwargs() if getattr(sys, "frozen", False) else {}),
-        )
-        if completed.returncode:
-            if completed.stderr.strip():
-                raise RuntimeError(completed.stderr.strip().splitlines()[-1])
-            completed.check_returncode()
+        try:
+            completed = subprocess.run(
+                # The date buttons filter inside the page, so the page needs every day.
+                self_command_argv(
+                    "report",
+                    ["--period", "all", "--default-range", period, "--language", self.language],
+                ),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                timeout=600,
+                **(hidden_console_kwargs() if getattr(sys, "frozen", False) else {}),
+            )
+            if completed.returncode:
+                if completed.stderr.strip():
+                    raise RuntimeError(completed.stderr.strip().splitlines()[-1])
+                completed.check_returncode()
+        except Exception as exc:
+            logger.warning("Windows analysis report failed", exc_info=True)
+            if not self.stopping.is_set():
+                self._message_box(f"{_t(self.language, 'analysis_failed')}\n\n{exc}")
 
     def quit(self, _icon: Any = None, _item: Any = None) -> None:
         self.stopping.set()

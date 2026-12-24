@@ -569,6 +569,106 @@ def test_windows_statusline_migration_rewrites_non_ascii_interpreter(
     assert command.isascii()
 
 
+@pytest.mark.parametrize("scenario", ["missing", "present", "no-replacement", "non-windows"])
+def test_self_heal_repairs_missing_windows_python_for_claude_commands(
+    monkeypatch: pytest.MonkeyPatch, setup_paths: SetupHookPaths, tmp_path: Path, scenario: str
+) -> None:
+    old_python = tmp_path / "Old Python.exe"
+    new_python = tmp_path / "New Python.exe"
+    if scenario == "present":
+        old_python.touch()
+    new_python.touch()
+    monkeypatch.setattr(sys, "platform", "darwin" if scenario == "non-windows" else "win32")
+
+    def find_python() -> str:
+        if scenario in {"present", "non-windows"}:
+            pytest.fail("The current command does not need a replacement Python")
+        if scenario == "no-replacement":
+            raise SystemExit("No usable Python")
+        return str(new_python)
+
+    monkeypatch.setattr(setup_hook, "_find_system_python", find_python)
+    monkeypatch.setattr(session_hooks, "_find_system_python", find_python)
+    monkeypatch.setattr(session_hooks, "_self_heal_codex_provider", lambda **_kwargs: None)
+    steps: list[str] = []
+    monkeypatch.setattr(session_hooks, "_self_heal_resume", lambda: steps.append("resume"))
+    monkeypatch.setattr(session_hooks, "_self_heal_terse_mode", lambda: steps.append("terse"))
+    target = setup_paths.hook_target.with_name("usage-quota-aware.py")
+    monkeypatch.setattr(session_hooks, "QUOTA_AWARE_HOOK_TARGET", target)
+    target.write_text(
+        f'__version__ = "{session_hooks.QUOTA_AWARE_HOOK_VERSION}"\n', encoding="utf-8"
+    )
+    setup_paths.hook_target.write_text(
+        f'__version__ = "{setup_hook.HOOK_VERSION}"\n', encoding="utf-8"
+    )
+
+    def command(python: Path, script: Path) -> str:
+        return f'"{python.as_posix()}" "{script.as_posix()}"'
+
+    custom_hook = {
+        "type": "command",
+        "command": command(old_python, tmp_path / "usage-quota-aware-custom.py"),
+    }
+    original = {
+        "statusLine": {
+            "type": "command",
+            "command": command(old_python, setup_paths.hook_target),
+        },
+        "hooks": {
+            "UserPromptSubmit": [
+                {
+                    "matcher": "custom matcher",
+                    "hooks": [
+                        {"type": "command", "command": command(old_python, target)},
+                        custom_hook,
+                    ],
+                }
+            ]
+        },
+    }
+    original_json = json.dumps(original)
+    setup_paths.settings.write_text(original_json, encoding="utf-8")
+
+    session_hooks.self_heal()
+
+    assert steps == ["resume", "terse"]
+    saved = setup_paths.settings.read_text(encoding="utf-8")
+    if scenario != "missing":
+        assert saved == original_json
+        return
+    data = json.loads(saved)
+    assert data["statusLine"]["command"] == expected_statusline_command(setup_paths.hook_target)
+    assert data["hooks"]["UserPromptSubmit"] == [
+        {
+            "matcher": "custom matcher",
+            "hooks": [
+                {"type": "command", "command": session_hooks._quota_aware_command()},
+                custom_hook,
+            ],
+        }
+    ]
+    log = {entry["action"]: entry["detail"] for entry in data["usage"]["selfHealLog"]}
+    for action in ("migrate_windows_statusline", "migrate_windows_quota_aware"):
+        assert "Python interpreter path no longer exists" in log[action]
+
+
+def test_windows_missing_python_detection_handles_backslashes_and_invalid_quotes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    missing = r"C:\Old Python\python.exe"
+    checked: list[Path] = []
+
+    def exists(path: Path) -> bool:
+        checked.append(path)
+        return False
+
+    monkeypatch.setattr(Path, "exists", exists)
+    assert setup_hook._windows_command_python_missing(f'"{missing}" usage-quota-aware.py')
+    assert not setup_hook._windows_command_python_missing(f'"{missing} usage-quota-aware.py')
+    assert not setup_hook._windows_command_python_missing("python usage-quota-aware.py")
+    assert checked == [Path(missing)]
+
+
 def test_setup_codex_replaces_only_tui_status_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

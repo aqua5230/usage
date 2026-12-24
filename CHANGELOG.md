@@ -23,6 +23,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Antigravity no longer asks you to sign in again after a brief network problem.**
 - **The 5-hour Antigravity window no longer starts by itself when the weekly quota is used up.**
 - **Quota reminders keep working in conversations longer than a week.** They could miss an account switch or the end of a service incident, or repeat the opening overview.
+- **Claude quota no longer jumps back when you have several conversations open.** An idle one could put its old percentage over the latest number.
+- **Changing two settings at almost the same moment on Windows no longer loses any.** In rare cases it could clear all of them.
+- **The Claude status line and quota reminders repair themselves after Python is upgraded or moved on Windows.** They used to stay broken.
+- **Windows tells you when a report can't be created, and why.** Nothing happened before.
+- **The Windows tray icon keeps responding while a message from the panel menu is open.** The message also stays in front of the panel.
 
 ## [0.36.0] - 2026-12-24
 

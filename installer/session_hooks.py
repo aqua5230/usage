@@ -1456,3 +1456,29 @@ def _self_heal_quota_aware() -> None:
         _append_self_heal_log(
             "update_quota_aware_hook", f"{old or 'unknown'} -> {QUOTA_AWARE_HOOK_VERSION}"
         )
+    if sys.platform != "win32":
+        return
+    settings = _load_settings()
+    stale_hooks = []
+    for entry in _user_prompt_submit_list(settings) or []:
+        hooks = entry.get("hooks") if isinstance(entry, dict) else None
+        for hook in hooks if isinstance(hooks, list) else []:
+            command = hook.get("command") if isinstance(hook, dict) else None
+            if (
+                isinstance(command, str)
+                and _command_owns_script(command, _QUOTA_AWARE_MARKERS)
+                and setup_hook._windows_command_python_missing(command)
+            ):
+                stale_hooks.append(hook)
+    if not stale_hooks:
+        return
+    try:
+        new_command = _quota_aware_command()
+    except SystemExit:
+        return
+    if all(hook["command"] == new_command for hook in stale_hooks):
+        return
+    for hook in stale_hooks:
+        hook["command"] = new_command
+    _save_settings(settings)
+    _append_self_heal_log("migrate_windows_quota_aware", "Python interpreter path no longer exists")

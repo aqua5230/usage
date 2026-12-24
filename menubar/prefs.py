@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 
 from quota.notifications import NotificationEvent, QuotaNotifier, channel_hide_pref_key
-from usage_common.prefs import _load_preferences, _save_preferences
+from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 
 DEFAULT_QUOTA_CARD_ORDER = ("claude", "codex", "agy", "grok", "muse")
 DEFAULT_PANEL_FLAVOR = "mocha"
@@ -70,9 +70,10 @@ def _save_panel_flavor(flavor: object) -> bool:
     valid_flavor = _valid_panel_flavor(flavor)
     if valid_flavor is None:
         return False
-    prefs = _load_preferences()
-    prefs["panel_flavor"] = valid_flavor
-    _save_preferences(prefs)
+    with PREFERENCES_LOCK:
+        prefs = _load_preferences()
+        prefs["panel_flavor"] = valid_flavor
+        _save_preferences(prefs)
     return True
 
 
@@ -92,9 +93,10 @@ def _save_agy_quota_group(group: object) -> bool:
     valid_group = _valid_agy_quota_group(group)
     if valid_group is None:
         return False
-    prefs = _load_preferences()
-    prefs["agy_quota_group"] = valid_group
-    _save_preferences(prefs)
+    with PREFERENCES_LOCK:
+        prefs = _load_preferences()
+        prefs["agy_quota_group"] = valid_group
+        _save_preferences(prefs)
     return True
 
 
@@ -112,9 +114,10 @@ def _save_quota_card_order(order: object) -> bool:
     valid_order = _valid_quota_card_order(order)
     if valid_order is None:
         return False
-    prefs = _load_preferences()
-    prefs["quota_card_order"] = list(valid_order)
-    _save_preferences(prefs)
+    with PREFERENCES_LOCK:
+        prefs = _load_preferences()
+        prefs["quota_card_order"] = list(valid_order)
+        _save_preferences(prefs)
     return True
 
 
@@ -163,19 +166,20 @@ def toggle_quota_threshold(value: object, notifier: QuotaNotifier) -> bool:
     """Toggle a preset, preserving custom thresholds and the running notifier."""
     if not isinstance(value, int | float) or value not in QUOTA_THRESHOLD_PRESETS:
         return False
-    prefs = _load_preferences()
-    if not _quota_notifications_enabled(prefs):
-        return False
-    thresholds = set(_quota_notification_thresholds(prefs))
-    threshold = float(value)
-    if threshold in thresholds:
-        if len(thresholds) == 1:
+    with PREFERENCES_LOCK:
+        prefs = _load_preferences()
+        if not _quota_notifications_enabled(prefs):
             return False
-        thresholds.remove(threshold)
-    else:
-        thresholds.add(threshold)
-    values = sorted(thresholds)
-    prefs["quota_notification_thresholds"] = values
-    _save_preferences(prefs)
+        thresholds = set(_quota_notification_thresholds(prefs))
+        threshold = float(value)
+        if threshold in thresholds:
+            if len(thresholds) == 1:
+                return False
+            thresholds.remove(threshold)
+        else:
+            thresholds.add(threshold)
+        values = sorted(thresholds)
+        prefs["quota_notification_thresholds"] = values
+        _save_preferences(prefs)
     notifier.set_thresholds(values)
     return True

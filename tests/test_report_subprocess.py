@@ -13,6 +13,7 @@ import builtins
 import io
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -22,6 +23,7 @@ import pytest
 from installer import claude_pane
 from loaders import codex_reset_credits
 from usage_app import report, self_command
+from usage_common.i18n import _t
 
 
 def _bootstrap_arguments(argv: list[str]) -> list[str]:
@@ -347,33 +349,53 @@ def test_windows_report_subprocess_arguments(
     assert len(calls) == 1
 
 
-@pytest.mark.parametrize("outcome", ["failure", "empty-error", "timeout", "launch"])
-def test_windows_report_subprocess_propagates_errors(
-    monkeypatch: pytest.MonkeyPatch, no_report_in_app: None, outcome: str
+@pytest.mark.parametrize("outcome", ["success", "failure", "empty-error", "timeout", "launch"])
+@pytest.mark.parametrize("stopping", [False, True])
+def test_windows_report_subprocess_notifies_and_logs_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    no_report_in_app: None,
+    caplog: pytest.LogCaptureFixture,
+    outcome: str,
+    stopping: bool,
 ) -> None:
     from wintray import app as wintray
 
     def run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        if stopping:
+            stopped.set()
         if outcome == "timeout":
             raise subprocess.TimeoutExpired(argv, 600)
         if outcome == "launch":
             raise OSError("cannot launch")
         return subprocess.CompletedProcess(
             argv,
-            1,
+            0 if outcome == "success" else 1,
             stdout="",
             stderr="first\nValueError: 報表失敗\n" if outcome == "failure" else "",
         )
 
     monkeypatch.setattr(subprocess, "run", run)
-    expected = {
-        "failure": RuntimeError,
-        "empty-error": subprocess.CalledProcessError,
-        "timeout": subprocess.TimeoutExpired,
-        "launch": OSError,
-    }
-    controller: Any = SimpleNamespace(language="en")
-    with pytest.raises(expected[outcome]) as exc:
-        wintray._WindowsTrayController._analyze_usage(controller, "all")
-    if outcome == "failure":
-        assert str(exc.value) == "ValueError: 報表失敗"
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.delenv("USAGE_DEBUG", raising=False)
+    stopped = threading.Event()
+    messages: list[str] = []
+    controller: Any = SimpleNamespace(language="en", stopping=stopped, _message_box=messages.append)
+
+    wintray._WindowsTrayController._analyze_usage(controller, "all")
+
+    warnings = [record for record in caplog.records if record.name == wintray.logger.name]
+    if outcome == "success":
+        assert not messages
+        assert not warnings
+        return
+    assert len(warnings) == 1
+    assert warnings[0].exc_info
+    error = warnings[0].exc_info[1]
+    assert {
+        "failure": "ValueError: 報表失敗",
+        "empty-error": "returned non-zero exit status 1",
+        "timeout": "timed out after 600 seconds",
+        "launch": "cannot launch",
+    }[outcome] in str(error)
+    expected = f"{_t('en', 'analysis_failed')}\n\n{error}"
+    assert messages == ([] if stopping else [expected])
