@@ -22,7 +22,7 @@ from panels.base import (
     next_panel_eviction_id,
     save_active_panel_id,
 )
-from panels.catalog import PANEL_SPECS
+from panels.catalog import PANEL_SPECS, PanelSpec
 from panels.dynamic_height import CONTENT_HEIGHT_SCRIPT
 from panels.web_panel import HTMLPanel
 from panels.window_drag import WINDOW_DRAG_SCRIPT
@@ -242,6 +242,12 @@ def test_shared_core_cycles_through_yesterday_and_updates_footer() -> None:
     assert "state.projectsYesterday" in core_script
     assert "state.footer.yesterday" in core_script
     assert "window.usageRequestContentHeight()" in core_script
+
+
+@pytest.mark.parametrize("spec", PANEL_SPECS, ids=lambda spec: spec.id)
+def test_every_panel_shows_the_attribution_line(spec: PanelSpec) -> None:
+    html = (Path("assets/panels") / spec.html_filename).read_text(encoding="utf-8")
+    assert html.count('<p class="attribution">') == 1
 
 
 @pytest.mark.parametrize("filename", CARD_PANEL_FILENAMES)
