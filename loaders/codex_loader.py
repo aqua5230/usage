@@ -262,7 +262,7 @@ def load_entries(
 ) -> list[UsageEntry]:
     cutoff = datetime.now(UTC) - timedelta(hours=hours_back) if hours_back > 0 else None
     metadata = _load_thread_metadata()
-    models = {session_id: data.model for session_id, data in metadata.items()}
+    models = _known_models(metadata)
     entries = _load_jsonl_entries(
         SESSIONS_DIR, models, cutoff, jsonl_paths=jsonl_paths, per_turn_models=True
     )
@@ -278,7 +278,7 @@ def has_recent_jsonl_entries(hours_back: int) -> bool | None:
     try:
         cutoff = datetime.now(UTC) - timedelta(hours=hours_back)
         metadata = _load_thread_metadata()
-        models = {session_id: data.model for session_id, data in metadata.items()}
+        models = _known_models(metadata)
         return bool(_load_jsonl_entries(SESSIONS_DIR, models, cutoff))
     except OSError:
         return None
@@ -455,7 +455,7 @@ def _read_session_file_info_uncached(path: Path) -> _SessionFileInfo:
                     continue
                 if not raw_line:
                     break
-                data = _load_json_line(raw_line.decode("utf-8"))
+                data = _load_json_line(raw_line.decode("utf-8", errors="replace"))
                 if data is None or data.get("type") != "session_meta":
                     continue
                 payload = _as_dict(data.get("payload"))
@@ -999,7 +999,16 @@ def _assign_rate_limit_slots(
 
 
 def _load_thread_models() -> dict[str, str]:
-    return {thread_id: metadata.model for thread_id, metadata in _load_thread_metadata().items()}
+    return _known_models(_load_thread_metadata())
+
+
+def _known_models(metadata: dict[str, _ThreadMetadata]) -> dict[str, str]:
+    """Leave out threads without a model, so the session log's own model is used."""
+    return {
+        thread_id: thread.model
+        for thread_id, thread in metadata.items()
+        if thread.model != "unknown"
+    }
 
 
 def _load_thread_metadata() -> dict[str, _ThreadMetadata]:
@@ -1238,7 +1247,7 @@ def _extract_rate_limits_and_rejection(
                     continue
                 if not raw_line:
                     break
-                data = _load_json_line(raw_line.decode("utf-8"))
+                data = _load_json_line(raw_line.decode("utf-8", errors="replace"))
                 if data is None:
                     continue
                 if data.get("type") == "session_meta":
@@ -1672,7 +1681,7 @@ def _parse_jsonl(
                 if too_long:
                     logger.warning("skipping oversized JSONL line in codex session %s", path)
                     continue
-                data = _load_json_line(raw_line.decode("utf-8"))
+                data = _load_json_line(raw_line.decode("utf-8", errors="replace"))
                 if data is None:
                     continue
                 if data.get("type") == "session_meta":

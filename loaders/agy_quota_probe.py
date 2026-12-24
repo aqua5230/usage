@@ -35,6 +35,7 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -451,7 +452,15 @@ def _run_usage_command(
 
 def find_agy() -> str | None:
     """Find the Antigravity CLI in PATH or common user installation paths."""
-    return resolve_cli("agy", ("~/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy"))
+    return resolve_cli(
+        "agy",
+        (
+            "~/.local/bin/agy",
+            "/opt/homebrew/bin/agy",
+            "/usr/local/bin/agy",
+            "~/AppData/Local/agy/bin/agy.exe",
+        ),
+    )
 
 
 def load_quota(max_age_minutes: float = 5) -> AgyQuotaResult | None:
@@ -851,10 +860,10 @@ def _refresh_token(refresh_token: str, timeout: float) -> tuple[str, int] | None
                         and error_payload.get("error") == "invalid_grant"
                     ):
                         _mark_auth_expired()
-            except (OSError, ValueError):
+            except (OSError, ValueError, HTTPException):
                 pass
         return None
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError, HTTPException):
         return None
     if not isinstance(payload, dict):
         return None
@@ -891,7 +900,7 @@ def _post_json(url: str, access_token: str, body: dict[str, object], timeout: fl
             _token_cache.clear()
             _mark_auth_expired()
         return None
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError, HTTPException):
         return None
 
 
@@ -1209,7 +1218,9 @@ def _is_fresh(result: AgyQuotaResult, max_age_minutes: float) -> bool:
     fetched_at = _parse_timestamp(result.fetched_at)
     if fetched_at is None:
         return False
-    return datetime.now(UTC) - fetched_at <= timedelta(minutes=max_age_minutes)
+    age = datetime.now(UTC) - fetched_at
+    # A timestamp from the future means the clock was set back since the write.
+    return timedelta(minutes=-1) <= age <= timedelta(minutes=max_age_minutes)
 
 
 def _parse_timestamp(value: str) -> datetime | None:

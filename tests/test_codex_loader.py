@@ -2829,6 +2829,60 @@ def test_load_rate_limits_uses_turn_context_model_when_state_db_missing(
     )
 
 
+def test_session_model_survives_a_thread_row_without_a_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    state_db = tmp_path / "state_5.sqlite"
+    with sqlite3.connect(state_db) as conn:
+        conn.execute("CREATE TABLE threads (id TEXT, model TEXT, cwd TEXT)")
+        conn.execute("INSERT INTO threads VALUES ('no-model', NULL, '/tmp/demo')")
+    conn.close()
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "STATE_DB", state_db)
+    now = datetime.now(UTC)
+    _write_session_with_turn_context_model(
+        sessions_dir / "no-model.jsonl",
+        session_id="no-model",
+        timestamp=now.isoformat(),
+        model="gpt-5.4-mini",
+        usage={"input_tokens": 1},
+        rate_limits={"primary": {"used_percent": 25, "resets_at": now.timestamp() + 60}},
+        mtime=now.timestamp(),
+    )
+
+    result = codex_loader.load_rate_limits()
+
+    assert result is not None
+    assert result.model == "gpt-5.4-mini"
+
+
+def test_rate_limits_survive_a_half_written_last_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "_load_thread_models", lambda: {})
+    now = datetime.now(UTC)
+    path = sessions_dir / "live.jsonl"
+    _write_session_with_turn_context_model(
+        path,
+        session_id="live",
+        timestamp=now.isoformat(),
+        model="gpt-5.4-mini",
+        usage={"input_tokens": 1},
+        rate_limits={"primary": {"used_percent": 25, "resets_at": now.timestamp() + 60}},
+        mtime=now.timestamp(),
+    )
+    with path.open("ab") as file:
+        file.write(b'\n{"type":"event_msg","payload":{"text":"' + "額".encode()[:2])
+
+    result = codex_loader.load_rate_limits()
+
+    assert result is not None
+    assert result.five_hour_pct == 25.0
+
+
 def _write_rejected_session(path: Path, rejected_ts: str, mtime: float) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [

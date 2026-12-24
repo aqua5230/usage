@@ -7,6 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **Codex quota no longer disappears while Codex is writing its log.** A half-written last line used to hide the quota from that whole conversation.
+- **Codex usage keeps its model name when Codex's database doesn't have one.** It used to show as "unknown".
+- **The Antigravity card stays when the connection drops partway.** It keeps showing the last numbers it had.
+- **Antigravity quota updates again after your computer's clock is set back.** The old numbers used to stay until the clock caught up.
+- **The Antigravity card finds the command-line tool where Windows installs it.** The card could stay hidden before.
+- **Starting the 5-hour Antigravity window automatically works with Homebrew installs.** It also waits 5 more minutes, so it no longer starts just before the old window ends.
+
 ## [0.36.0] - 2026-12-24
 
 ### Heads-up

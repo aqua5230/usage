@@ -115,6 +115,15 @@ def test_should_ping_allows_after_cooldown() -> None:
     assert _gate(last_ping_at=20_000.0 - agy_window_keeper.PING_COOLDOWN_SECONDS) is True
 
 
+def test_should_ping_waits_past_the_window_the_last_ping_opened() -> None:
+    assert _gate(last_ping_at=20_000.0 - 5 * 3600) is False
+
+
+@pytest.mark.parametrize("path", ["/opt/homebrew/bin/agy", "/usr/local/bin/agy"])
+def test_keeper_looks_where_the_quota_card_finds_agy(path: str) -> None:
+    assert path in agy_window_keeper._AGY_BIN_FALLBACKS
+
+
 def test_load_last_ping_missing_file(isolated_state: Path) -> None:
     assert agy_window_keeper._load_last_ping() is None
 
