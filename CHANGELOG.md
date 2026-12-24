@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **The Maple Dusk panel has a new scene: a train crossing a still sea below hills of red maples.** After dark the maples are lit from below, under a full moon and the Milky Way, and lamps light the jetty and the water. Each AI has its own branch: bright leaves are the quota you have left, and they turn dark from the tip as you use it. The train waits at its stop until an AI starts working, then runs in that AI's color. From 80% used, a level-crossing signal flashes beside the number and what is left of the bar turns to hazard stripes; at 100% its lamps go out. A ninja and a princess leap between the branches and the jetty, float down under a paper parasol, and sometimes cross the moon. When they land on the boat, its boatman poles them over the water and comes back alone. People notice the princess: the traveller on the jetty takes pictures, the boatman bows, the cat hops. On a branch whose quota is nearly spent, the ninja breaks into a sweat. Once in a while a villain comes for the princess: the demon woman Momiji, a tengu, a blue ogre or a rival ninja. She always comes to no harm. The sky follows the time of day.
+
 ## [0.36.1] - 2026-12-25
 
 ### Heads-up
