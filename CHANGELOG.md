@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - **The Shoji panel is calmer, so warnings stand out.** Panes no longer turn yellow or red, Refresh is wood-colored instead of red, and the upright bar that came and went in the middle is gone. A quota at 80% or more gets a red bar and number, and at 90% a long-haired ghost's shadow appears behind the paper. Point at the card and she turns to look at you. Keep pointing and the light fails for a moment, and she is right behind the paper. With Reduce Motion on, she stays still.
+- **The default panel is darker in dark mode.** The background is now close to black, so the numbers and bars stand out more. Light mode looks the same. Inspired by Mynoush's Frosted Glass panel (#600).
 
 ### Fixed
 - **Codex's weekly row keeps its name when a usage reset is about to expire.** The note used to replace "Weekly", so you couldn't tell what the bar was for. It now sits next to it.
@@ -32,9 +33,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The Claude status line and quota reminders repair themselves after Python is upgraded or moved on Windows.** They used to stay broken.
 - **Windows tells you when a report can't be created, and why.** Nothing happened before.
 - **The Windows tray icon keeps responding while a message from the panel menu is open.** The message also stays in front of the panel.
-
-### Changed
-- **The default panel is darker in dark mode.** The background is now close to black, so the numbers and bars stand out more. Light mode looks the same. Inspired by Mynoush's Frosted Glass panel (#600).
 
 ## [0.36.0] - 2026-12-24
 
