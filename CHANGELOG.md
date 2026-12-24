@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Fixed
+- **The report shows your latest Codex quota.** It could be up to 30 minutes behind if you also use Codex on another computer. The report now checks before it opens, which takes about a second.
 - **Codex quota no longer disappears while Codex is writing its log.** A half-written last line used to hide the quota from that whole conversation.
 - **Codex usage keeps its model name when Codex's database doesn't have one.** It used to show as "unknown".
 - **The Antigravity card stays when the connection drops partway.** It keeps showing the last numbers it had.

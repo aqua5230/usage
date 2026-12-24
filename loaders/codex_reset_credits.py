@@ -405,7 +405,7 @@ def _background_refresh(pending: Future[CreditReading]) -> None:
         pending.set_result(reading)
 
 
-def load(*, force: bool = False) -> CreditReading:
+def load(*, force: bool = False, timeout: float | None = None) -> CreditReading:
     """Read the cache immediately unless a weekly jump calls for a fresh probe."""
     global _active_probe, _last_attempt
     cached = None if force else _read_cache()
@@ -432,7 +432,7 @@ def load(*, force: bool = False) -> CreditReading:
             _last_attempt = now
     if force:
         try:
-            return pending.result(timeout=_TIMEOUT_SECONDS)
+            return pending.result(timeout=_TIMEOUT_SECONDS if timeout is None else timeout)
         except TimeoutError:
             return CreditReading(None)
     return _cached_reading(cached)
