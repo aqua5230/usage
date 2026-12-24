@@ -35,6 +35,7 @@ from contextlib import suppress
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -451,7 +452,15 @@ def _run_usage_command(
 
 def find_agy() -> str | None:
     """Find the Antigravity CLI in PATH or common user installation paths."""
-    return resolve_cli("agy", ("~/.local/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy"))
+    return resolve_cli(
+        "agy",
+        (
+            "~/.local/bin/agy",
+            "/opt/homebrew/bin/agy",
+            "/usr/local/bin/agy",
+            "~/AppData/Local/agy/bin/agy.exe",
+        ),
+    )
 
 
 def load_quota(max_age_minutes: float = 5) -> AgyQuotaResult | None:
@@ -639,8 +648,8 @@ def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
 
     Prefer a refreshed token still held in memory, then the on-disk token if its
     expiry is comfortably in the future, otherwise refresh via the token
-    endpoint. Falls back to the on-disk access token (possibly expired) only if a
-    refresh is impossible, so a 401 surfaces naturally.
+    endpoint. Falls back to the on-disk access token (possibly expired) only if there
+    is no refresh token, so a 401 surfaces naturally.
     """
     token = _read_stored_token()
     account = _credential_account(token)
@@ -669,7 +678,9 @@ def _resolve_access_token(timeout: float) -> tuple[str | None, str | None]:
         return access_token, account
     refreshed = _refresh_token(refresh_token, timeout)
     if refreshed is None:
-        return access_token, account
+        # The stored token is stale: sending it would earn a 401 and report a sign-out
+        # even when the token endpoint is only briefly unavailable.
+        return None, account
     new_token, expires_in = refreshed
     _token_cache.update(
         account=account,
@@ -851,10 +862,10 @@ def _refresh_token(refresh_token: str, timeout: float) -> tuple[str, int] | None
                         and error_payload.get("error") == "invalid_grant"
                     ):
                         _mark_auth_expired()
-            except (OSError, ValueError):
+            except (OSError, ValueError, HTTPException):
                 pass
         return None
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError, HTTPException):
         return None
     if not isinstance(payload, dict):
         return None
@@ -891,7 +902,7 @@ def _post_json(url: str, access_token: str, body: dict[str, object], timeout: fl
             _token_cache.clear()
             _mark_auth_expired()
         return None
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError, HTTPException):
         return None
 
 
@@ -1005,7 +1016,12 @@ def _gemini_group_from_models(raw: object) -> AgyQuotaGroup | None:
         return None
     candidates: list[tuple[float, dict[str, object]]] = []
     for model_id, model in models.items():
-        if not isinstance(model_id, str) or not model_id.startswith("gemini-"):
+        # Argon has its own quota group, see _group_id.
+        if (
+            not isinstance(model_id, str)
+            or not model_id.startswith("gemini-")
+            or "argon" in model_id
+        ):
             continue
         info = model.get("quotaInfo") if isinstance(model, dict) else None
         if not isinstance(info, dict):
@@ -1209,7 +1225,9 @@ def _is_fresh(result: AgyQuotaResult, max_age_minutes: float) -> bool:
     fetched_at = _parse_timestamp(result.fetched_at)
     if fetched_at is None:
         return False
-    return datetime.now(UTC) - fetched_at <= timedelta(minutes=max_age_minutes)
+    age = datetime.now(UTC) - fetched_at
+    # A timestamp from the future means the clock was set back since the write.
+    return timedelta(minutes=-1) <= age <= timedelta(minutes=max_age_minutes)
 
 
 def _parse_timestamp(value: str) -> datetime | None:

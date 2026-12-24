@@ -612,12 +612,17 @@ def _year_day_from_json(value: object) -> _YearDay | None:
         or isinstance(sessions, bool)
     ):
         return None
+    agent_tokens = _token_map(value.get("agent_tokens"))
+    model_tokens = _token_map(value.get("model_tokens"))
+    # The earliest days did not record agents.
+    if not agent_tokens or agent_tokens.get("antigravity", 0) > 0:
+        model_tokens = _normalize_model_tokens(model_tokens)
     day: _YearDay = {
         "total_tokens": total_tokens,
         "cost": float(cost),
-        "model_tokens": _normalize_model_tokens(_token_map(value.get("model_tokens"))),
+        "model_tokens": model_tokens,
         "project_tokens": _normalize_project_tokens(_token_map(value.get("project_tokens"))),
-        "agent_tokens": _token_map(value.get("agent_tokens")),
+        "agent_tokens": agent_tokens,
         "sessions": sessions,
     }
     if "agent_versions" in value:
@@ -662,7 +667,8 @@ def _year_ledger_guard() -> Iterator[None]:
                 _year_ledger_lock_depth -= 1
 
 
-def _read_year_ledger() -> _YearLedger:
+def _read_year_ledger(*, strict: bool = False) -> _YearLedger:
+    """Read the ledger; strict raises when it exists but cannot be read right now."""
     try:
         with _year_ledger_guard():
             ledger = _read_year_ledger_unlocked()
@@ -671,13 +677,23 @@ def _read_year_ledger() -> _YearLedger:
             return ledger
     except LockTimeout:
         return _read_year_ledger_unlocked(quarantine_bad_file=False)
+    except OSError:
+        if strict:
+            raise
+        return _empty_year_ledger()
 
 
 def _read_year_ledger_unlocked(*, quarantine_bad_file: bool = True) -> _YearLedger:
     try:
         with YEAR_LEDGER_PATH.open(encoding="utf-8") as file:
             ledger = json.load(file)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except FileNotFoundError:
+        return _empty_year_ledger()
+    except OSError:
+        if quarantine_bad_file:
+            raise
+        return _empty_year_ledger()
+    except (UnicodeDecodeError, json.JSONDecodeError):
         if os.environ.get("USAGE_DEBUG") == "1":
             logger.warning(
                 "failed to read year ledger %s",
@@ -820,7 +836,8 @@ def _merge_year_ledger(
     trim_before: date,
 ) -> _YearLedger:
     with _year_ledger_guard():
-        ledger = _read_year_ledger()
+        # Writing after a failed read would replace the saved history.
+        ledger = _read_year_ledger(strict=True)
         days = ledger["days"]
         lowered = _merge_year_days(days, current_days)
 
@@ -978,7 +995,7 @@ def _build_year_data(agents: list[AgentInfo]) -> tuple[YearReportData, bool]:
             current_days,
             trim_before=grid_start - timedelta(days=_YEAR_LEDGER_TRIM_BUFFER_DAYS),
         )
-    except LockTimeout:
+    except (LockTimeout, OSError):
         ledger = _read_year_ledger_unlocked(quarantine_bad_file=False)
         _merge_year_days(ledger["days"], current_days)
         cacheable = False
@@ -1000,13 +1017,13 @@ def persist_year_entries(entries: list[UsageEntry], today: date) -> _YearLedger:
 
 
 def _load_year_data_cached(agents: list[AgentInfo], *, refresh: bool = False) -> YearReportData:
-    cached = None if refresh else _read_year_cache()
+    cached = None if refresh else _read_year_cache(agents)
     if cached is not None:
         return _year_with_activity(cast(YearReportData, cached), claude_activity.activity_dates())
 
     data, cacheable = _build_year_data(agents)
     if cacheable:
-        _write_year_cache(data)
+        _write_year_cache(data, agents)
     return data
 
 
@@ -1082,7 +1099,15 @@ def _year_with_activity(data: YearReportData, dates: frozenset[date]) -> YearRep
     }
 
 
-def _read_year_cache() -> dict[str, Any] | None:
+def _year_cache_scope(agents: list[AgentInfo]) -> dict[str, Any]:
+    """The day and agents a cached year covers; a change in either needs a rebuild."""
+    return {
+        "today": datetime.now().astimezone().date().isoformat(),
+        "agents": sorted(agent.id for agent in agents),
+    }
+
+
+def _read_year_cache(agents: list[AgentInfo]) -> dict[str, Any] | None:
     try:
         with YEAR_CACHE_PATH.open(encoding="utf-8") as file:
             cache = json.load(file)
@@ -1096,6 +1121,9 @@ def _read_year_cache() -> dict[str, Any] | None:
     if cache.get("schema_version") != _YEAR_CACHE_SCHEMA:
         return None
 
+    if cache.get("scope") != _year_cache_scope(agents):
+        return None
+
     cached_at = cache.get("cached_at")
     if not isinstance(cached_at, int | float):
         return None
@@ -1106,7 +1134,7 @@ def _read_year_cache() -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def _write_year_cache(data: YearReportData) -> None:
+def _write_year_cache(data: YearReportData, agents: list[AgentInfo]) -> None:
     tmp_path: str | None = None
     try:
         YEAR_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -1114,6 +1142,7 @@ def _write_year_cache(data: YearReportData) -> None:
         payload = {
             "schema_version": _YEAR_CACHE_SCHEMA,
             "cached_at": time.time(),
+            "scope": _year_cache_scope(agents),
             # Activity is read afresh per report, so disk retains token-only counts, streaks and levels.
             "data": _year_with_activity(data, frozenset()),
         }

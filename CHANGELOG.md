@@ -7,6 +7,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **The report shows your latest Codex quota.** It could be up to 30 minutes behind if you also use Codex on another computer. The report now checks before it opens, which takes about a second.
+- **Codex quota no longer disappears while Codex is writing its log.** A half-written last line used to hide the quota from that whole conversation.
+- **Codex usage keeps its model name when Codex's database doesn't have one.** It used to show as "unknown".
+- **The Antigravity card stays when the connection drops partway.** It keeps showing the last numbers it had.
+- **Antigravity quota updates again after your computer's clock is set back.** The old numbers used to stay until the clock caught up.
+- **The Antigravity card finds the command-line tool where Windows installs it.** The card could stay hidden before.
+- **Starting the 5-hour Antigravity window automatically works with Homebrew installs.** It also waits 5 more minutes, so it no longer starts just before the old window ends.
+- **Codex weekly quota shows in the right place when it's your only limit.** It could appear as the 5-hour quota.
+- **Codex quota stays visible when you hit the limit.** Codex sometimes sends an empty reading at that moment, which used to blank the numbers.
+- **An old "limit reached" no longer hides newer Codex numbers.** It now expires along with its 5-hour or weekly window.
+- **A file that can't be read for a moment no longer costs you history.** Codex usage and the yearly record are read again next time instead of being counted as zero or set aside.
+- **The report's yearly section updates after midnight, and when you start using another AI tool.** It could lag by up to 6 hours.
+- **Antigravity no longer asks you to sign in again after a brief network problem.**
+- **The 5-hour Antigravity window no longer starts by itself when the weekly quota is used up.**
+- **Quota reminders keep working in conversations longer than a week.** They could miss an account switch or the end of a service incident, or repeat the opening overview.
+
 ## [0.36.0] - 2026-12-24
 
 ### Heads-up

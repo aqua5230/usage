@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import sqlite3
@@ -2829,6 +2830,60 @@ def test_load_rate_limits_uses_turn_context_model_when_state_db_missing(
     )
 
 
+def test_session_model_survives_a_thread_row_without_a_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    state_db = tmp_path / "state_5.sqlite"
+    with sqlite3.connect(state_db) as conn:
+        conn.execute("CREATE TABLE threads (id TEXT, model TEXT, cwd TEXT)")
+        conn.execute("INSERT INTO threads VALUES ('no-model', NULL, '/tmp/demo')")
+    conn.close()
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "STATE_DB", state_db)
+    now = datetime.now(UTC)
+    _write_session_with_turn_context_model(
+        sessions_dir / "no-model.jsonl",
+        session_id="no-model",
+        timestamp=now.isoformat(),
+        model="gpt-5.4-mini",
+        usage={"input_tokens": 1},
+        rate_limits={"primary": {"used_percent": 25, "resets_at": now.timestamp() + 60}},
+        mtime=now.timestamp(),
+    )
+
+    result = codex_loader.load_rate_limits()
+
+    assert result is not None
+    assert result.model == "gpt-5.4-mini"
+
+
+def test_rate_limits_survive_a_half_written_last_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "_load_thread_models", lambda: {})
+    now = datetime.now(UTC)
+    path = sessions_dir / "live.jsonl"
+    _write_session_with_turn_context_model(
+        path,
+        session_id="live",
+        timestamp=now.isoformat(),
+        model="gpt-5.4-mini",
+        usage={"input_tokens": 1},
+        rate_limits={"primary": {"used_percent": 25, "resets_at": now.timestamp() + 60}},
+        mtime=now.timestamp(),
+    )
+    with path.open("ab") as file:
+        file.write(b'\n{"type":"event_msg","payload":{"text":"' + "額".encode()[:2])
+
+    result = codex_loader.load_rate_limits()
+
+    assert result is not None
+    assert result.five_hour_pct == 25.0
+
+
 def _write_rejected_session(path: Path, rejected_ts: str, mtime: float) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
@@ -4289,3 +4344,144 @@ def test_session_meta_repository_url_resolves_deleted_worktree(
             )
         entries = codex_loader.load_entries()
         assert {e.session_id: e.project for e in entries} == {"wt": "usage", "alpha": "alpha"}
+
+
+def test_weekly_only_secondary_window_stays_weekly() -> None:
+    weekly = (None, None, None, 7.0, 1.0, 10080.0)
+
+    assert codex_loader._assign_rate_limit_slots(*weekly) == weekly
+    assert codex_loader._assign_rate_limit_slots(None, None, None, 7.0, 1.0, 300.0) == (
+        *(7.0, 1.0, 300.0),
+        *(None, None, None),
+    )
+
+
+def test_empty_windows_at_the_limit_keep_the_last_numbers(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "_load_thread_models", lambda: {})
+    now = datetime.now(UTC)
+    reset = now.timestamp() + 3600
+    path = sessions_dir / "limit.jsonl"
+    path.parent.mkdir(parents=True)
+
+    def event(payload: dict[str, Any], seconds: int) -> str:
+        timestamp = (now + timedelta(seconds=seconds)).isoformat()
+        return json.dumps({"timestamp": timestamp, "type": "event_msg", "payload": payload})
+
+    window = {"used_percent": 99, "resets_at": reset, "window_minutes": 300}
+    limits = {"limit_id": "codex", "primary": window}
+    empty = {"limit_id": "codex", "primary": None, "secondary": None}
+    path.write_text(
+        "\n".join(
+            [
+                event({"type": "token_count", "rate_limits": limits}, -20),
+                event({"type": "token_count", "rate_limits": empty}, -10),
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    result = codex_loader.load_rate_limits()
+
+    assert result is not None
+    assert result.five_hour_pct == 99.0
+
+
+def test_session_is_read_again_after_a_failed_read(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    sessions_dir = tmp_path / "sessions"
+    monkeypatch.setattr(codex_loader, "SESSIONS_DIR", sessions_dir)
+    monkeypatch.setattr(codex_loader, "_load_thread_models", lambda: {})
+    now = datetime.now(UTC)
+    path = sessions_dir / "retry.jsonl"
+    _write_session_with_turn_context_model(
+        path,
+        session_id="retry",
+        timestamp=now.isoformat(),
+        model="gpt-5.4-mini",
+        usage={"input_tokens": 100},
+        rate_limits={},
+        mtime=now.timestamp(),
+    )
+
+    def unreadable(_path: Path) -> Any:
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as locked:
+        locked.setattr(codex_loader, "open_session_log", unreadable)
+        assert codex_loader._parse_jsonl(path, {}, None) == []
+
+    assert sum(entry.total_tokens for entry in codex_loader._parse_jsonl(path, {}, None)) == 100
+
+
+def test_refusal_without_a_reset_time_expires_with_its_window() -> None:
+    now = datetime.now(UTC)
+
+    def pick(refused_at: datetime) -> float | None:
+        return codex_loader._pick_rate_limit_window(
+            100.0, None, None, refused_at, 5.0, None, None, now, window_minutes=300
+        )[0]
+
+    assert pick(now - timedelta(hours=1)) == 100.0
+    assert pick(now - timedelta(days=3)) == 5.0
+
+
+def test_cached_log_entries_survive_a_locked_database(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    logs_db = tmp_path / "logs_2.sqlite"
+    logs_db.touch()
+    monkeypatch.setattr(codex_loader, "LOGS_DB", logs_db)
+    entry = UsageEntry(
+        timestamp=datetime.now(UTC),
+        session_id="old",
+        message_id="old:1",
+        request_id="",
+        model="gpt-5",
+        input_tokens=105,
+        output_tokens=0,
+        cache_creation_tokens=0,
+        cache_read_tokens=0,
+        cost_usd=None,
+        project="unknown",
+    )
+    monkeypatch.setattr(codex_loader._sqlite_log_cache, "entries", [entry])
+
+    def locked(*_args: object, **_kwargs: object) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(sqlite3, "connect", locked)
+
+    assert codex_loader._load_sqlite_log_entries({}, None, {}) == [entry]
+
+
+def test_oversized_line_is_part_of_the_resume_digest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = tmp_path / "oversized.jsonl"
+    content = b"x" * 200_000 + b"\n{}\n"
+    path.write_bytes(content)
+
+    def bounded(file: Any) -> tuple[bytes, bool]:
+        line = file.readline()
+        return (b"", True) if len(line) > 1000 else (line, False)
+
+    monkeypatch.setattr(codex_loader, "read_bounded_jsonl_line", bounded)
+    digest = hashlib.blake2b(digest_size=16)
+    with path.open("rb") as file:
+        offset = codex_loader._parse_linear_jsonl_bytes(
+            file,
+            session_id="s",
+            models={},
+            entries=[],
+            state=codex_loader._JsonlParseState(),
+            digest=digest,
+            confirmed_offset=0,
+        )
+
+    assert offset == len(content)
+    assert digest.digest() == hashlib.blake2b(content, digest_size=16).digest()

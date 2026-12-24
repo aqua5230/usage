@@ -16,6 +16,7 @@ from datetime import UTC, datetime, timedelta, tzinfo
 from email.message import Message
 from email.utils import format_datetime
 from hashlib import sha256
+from http.client import IncompleteRead
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
@@ -167,6 +168,26 @@ def test_find_agy_returns_none_when_all_paths_miss(
     )
 
     assert agy_quota_probe.find_agy() is None
+
+
+def test_find_agy_finds_the_windows_install(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    agy_path = tmp_path / "AppData" / "Local" / "agy" / "bin" / "agy.exe"
+    agy_path.parent.mkdir(parents=True)
+    agy_path.touch()
+    agy_path.chmod(0o755)
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    monkeypatch.setattr(
+        os.path,
+        "expanduser",
+        lambda path: str(tmp_path / path.removeprefix("~/")),
+    )
+
+    found = agy_quota_probe.find_agy()
+
+    assert found is not None
+    assert Path(found) == agy_path
 
 
 # --- token freshness + refresh --------------------------------------------
@@ -670,6 +691,24 @@ def test_probe_quota_returns_none_on_http_failure(
     assert agy_quota_probe.probe_quota() is None
 
 
+class _TruncatedResponse:
+    def __enter__(self) -> _TruncatedResponse:
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        return None
+
+    def read(self, _size: int = -1) -> bytes:
+        raise IncompleteRead(b"{")
+
+
+def test_truncated_responses_count_as_failed_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(agy_quota_probe, "urlopen", lambda *_a, **_k: _TruncatedResponse())
+
+    assert agy_quota_probe._post_json(_QUOTA_URL, "token", {}, 1.0) is None
+    assert agy_quota_probe._refresh_token("refresh-token", 1.0) is None
+
+
 def test_probe_quota_returns_none_when_response_has_no_groups(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -697,6 +736,13 @@ def test_load_quota_returns_fresh_cache_without_probing(
     monkeypatch.setattr(agy_quota_probe, "probe_quota", _unexpected_probe)
 
     assert agy_quota_probe.load_quota() == cached
+
+
+def test_cache_written_before_the_clock_was_set_back_is_not_fresh() -> None:
+    now = datetime.now(UTC)
+
+    assert agy_quota_probe._is_fresh(_result(now + timedelta(days=1)), 5) is False
+    assert agy_quota_probe._is_fresh(_result(now), 5) is True
 
 
 @pytest.mark.parametrize(
@@ -1345,7 +1391,7 @@ def test_stale_resolved_token_does_not_reopen_cli_gate(
     assert agy_quota_probe._resolve_access_token(15) == (
         ("cached-fake-token", None)
         if source == "memory"
-        else ("expired-fake-token", sha256(b"revoked-fake-refresh").hexdigest()[:16])
+        else (None, sha256(b"revoked-fake-refresh").hexdigest()[:16])
     )
     assert bool(refreshes) == (source != "memory")
     refreshes.clear()
@@ -2045,3 +2091,18 @@ def test_corrupt_quota_cache_too_large_to_quarantine_is_removed(
 
     assert agy_quota_probe._read_cache() is None
     assert not cache_path.exists()
+
+
+def test_gemini_fallback_ignores_argon_models() -> None:
+    reset = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    raw = {
+        "models": {
+            "gemini-4-argon": {"quotaInfo": {"remainingFraction": 0.0, "resetTime": reset}},
+            "gemini-4-pro": {"quotaInfo": {"remainingFraction": 0.8, "resetTime": reset}},
+        }
+    }
+
+    group = agy_quota_probe._gemini_group_from_models(raw)
+
+    assert group is not None and group.weekly is not None
+    assert group.weekly.remaining_percent == pytest.approx(80.0)

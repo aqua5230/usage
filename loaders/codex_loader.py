@@ -262,7 +262,7 @@ def load_entries(
 ) -> list[UsageEntry]:
     cutoff = datetime.now(UTC) - timedelta(hours=hours_back) if hours_back > 0 else None
     metadata = _load_thread_metadata()
-    models = {session_id: data.model for session_id, data in metadata.items()}
+    models = _known_models(metadata)
     entries = _load_jsonl_entries(
         SESSIONS_DIR, models, cutoff, jsonl_paths=jsonl_paths, per_turn_models=True
     )
@@ -278,7 +278,7 @@ def has_recent_jsonl_entries(hours_back: int) -> bool | None:
     try:
         cutoff = datetime.now(UTC) - timedelta(hours=hours_back)
         metadata = _load_thread_metadata()
-        models = {session_id: data.model for session_id, data in metadata.items()}
+        models = _known_models(metadata)
         return bool(_load_jsonl_entries(SESSIONS_DIR, models, cutoff))
     except OSError:
         return None
@@ -455,7 +455,7 @@ def _read_session_file_info_uncached(path: Path) -> _SessionFileInfo:
                     continue
                 if not raw_line:
                     break
-                data = _load_json_line(raw_line.decode("utf-8"))
+                data = _load_json_line(raw_line.decode("utf-8", errors="replace"))
                 if data is None or data.get("type") != "session_meta":
                     continue
                 payload = _as_dict(data.get("payload"))
@@ -465,8 +465,8 @@ def _read_session_file_info_uncached(path: Path) -> _SessionFileInfo:
                     is_thread_spawn="thread_spawn"
                     in _as_dict(_as_dict(payload.get("source")).get("subagent")),
                 )
-    except (OSError, UnicodeDecodeError):
-        return _SessionFileInfo()
+    except OSError:
+        return _SessionFileInfo(unreadable=True)
     return _SessionFileInfo()
 
 
@@ -482,6 +482,8 @@ def _read_session_file_info(path: Path) -> _SessionFileInfo:
         return cached[2]
 
     info = _read_session_file_info_uncached(path)
+    if info.unreadable:
+        return info
 
     if path not in _file_info_cache and len(_file_info_cache) >= max(
         _JSONL_CACHE_MAXSIZE, _jsonl_cache_maxsize
@@ -660,6 +662,10 @@ def _original_rate_limit_windows(rate_limits: CodexRateLimits) -> _RateLimitWind
     )
 
 
+_FIVE_HOUR_MINUTES = 5 * 60
+_SEVEN_DAY_MINUTES = 7 * 24 * 60
+
+
 def _merge_rate_limits(
     sqlite_limits: CodexRateLimits,
     jsonl_limits: CodexRateLimits,
@@ -684,6 +690,7 @@ def _merge_rate_limits(
         jsonl_limits.five_hour_resets_at,
         jsonl_limits.five_hour_window_minutes,
         jsonl_ts,
+        window_minutes=_FIVE_HOUR_MINUTES,
     )
     seven_pct, seven_reset, seven_window = _pick_rate_limit_window(
         sqlite_limits.seven_day_pct,
@@ -694,16 +701,25 @@ def _merge_rate_limits(
         jsonl_limits.seven_day_resets_at,
         jsonl_limits.seven_day_window_minutes,
         jsonl_ts,
+        window_minutes=_SEVEN_DAY_MINUTES,
     )
     if five_pct is None and seven_pct is None:
         return None
     sqlite_original = _original_rate_limit_windows(sqlite_limits)
     jsonl_original = _original_rate_limit_windows(jsonl_limits)
     original_five = _pick_rate_limit_window(
-        *sqlite_original[:3], sqlite_ts, *jsonl_original[:3], jsonl_ts
+        *sqlite_original[:3],
+        sqlite_ts,
+        *jsonl_original[:3],
+        jsonl_ts,
+        window_minutes=_FIVE_HOUR_MINUTES,
     )
     original_seven = _pick_rate_limit_window(
-        *sqlite_original[3:], sqlite_ts, *jsonl_original[3:], jsonl_ts
+        *sqlite_original[3:],
+        sqlite_ts,
+        *jsonl_original[3:],
+        jsonl_ts,
+        window_minutes=_SEVEN_DAY_MINUTES,
     )
     newer = jsonl_limits if jsonl_ts > sqlite_ts else sqlite_limits
     return CodexRateLimits(
@@ -732,12 +748,16 @@ def _pick_rate_limit_window(
     jsonl_reset: float | None,
     jsonl_window: float | None,
     jsonl_ts: datetime,
+    *,
+    window_minutes: int,
 ) -> tuple[float | None, float | None, float | None]:
     if sqlite_pct is None:
         return jsonl_pct, jsonl_reset, jsonl_window
     if jsonl_pct is None:
         return sqlite_pct, sqlite_reset, sqlite_window
-    if _active_window_limit_reached(sqlite_pct, sqlite_reset, jsonl_reset):
+    if _active_window_limit_reached(
+        sqlite_pct, sqlite_reset, jsonl_reset, sqlite_ts + timedelta(minutes=window_minutes)
+    ):
         return sqlite_pct, sqlite_reset, sqlite_window
     if jsonl_ts > sqlite_ts:
         return jsonl_pct, jsonl_reset, jsonl_window
@@ -748,11 +768,12 @@ def _active_window_limit_reached(
     sqlite_pct: float,
     sqlite_reset: float | None,
     jsonl_reset: float | None,
+    latest_possible_reset: datetime,
 ) -> bool:
     if sqlite_pct < 100:
         return False
     if sqlite_reset is None:
-        return True
+        return latest_possible_reset > datetime.now(UTC)
     if sqlite_reset < datetime.now(UTC).timestamp():
         return False
     # A newer reset window means Codex has already moved past the 100% event.
@@ -964,24 +985,13 @@ def _assign_rate_limit_slots(
     secondary_is_session = (
         secondary_window_minutes is not None and secondary_window_minutes <= 600.0
     )
-    classify_by_window = (
-        (
-            primary_window_minutes is not None
-            and secondary_window_minutes is not None
-            and primary_is_session != secondary_is_session
-        )
-        or (
-            primary_window_minutes is not None
-            and secondary_pct is None
-            and secondary_window_minutes is None
-        )
-        or (
-            secondary_window_minutes is not None
-            and primary_pct is None
-            and primary_window_minutes is None
-        )
-    )
-    if classify_by_window and not primary_is_session:
+    if primary_window_minutes is not None and secondary_window_minutes is not None:
+        swap = secondary_is_session and not primary_is_session
+    elif primary_window_minutes is not None:
+        swap = secondary_pct is None and not primary_is_session
+    else:
+        swap = primary_pct is None and secondary_is_session
+    if swap:
         primary_pct, secondary_pct = secondary_pct, primary_pct
         primary_reset, secondary_reset = secondary_reset, primary_reset
         primary_window_minutes, secondary_window_minutes = (
@@ -999,7 +1009,16 @@ def _assign_rate_limit_slots(
 
 
 def _load_thread_models() -> dict[str, str]:
-    return {thread_id: metadata.model for thread_id, metadata in _load_thread_metadata().items()}
+    return _known_models(_load_thread_metadata())
+
+
+def _known_models(metadata: dict[str, _ThreadMetadata]) -> dict[str, str]:
+    """Leave out threads without a model, so the session log's own model is used."""
+    return {
+        thread_id: thread.model
+        for thread_id, thread in metadata.items()
+        if thread.model != "unknown"
+    }
 
 
 def _load_thread_metadata() -> dict[str, _ThreadMetadata]:
@@ -1068,7 +1087,7 @@ def _load_sqlite_log_entries(
     except (OSError, sqlite3.Error):
         if os.environ.get("USAGE_DEBUG") == "1":
             logger.warning("codex sqlite logs load failed", exc_info=True)
-        return []
+        rows, newest = [], None
 
     candidates = list(_sqlite_log_cache.entries)
     for row_id, ts, ts_nanos, body in rows:
@@ -1221,6 +1240,13 @@ def _extract_rate_limits(path: Path, models: dict[str, str]) -> CodexRateLimits 
     return _with_limit_reached_at(rate_limits, rejections)
 
 
+def _has_used_percent(rate_limits: dict[str, Any]) -> bool:
+    return any(
+        _as_optional_float(_as_dict(rate_limits.get(name)).get("used_percent")) is not None
+        for name in ("primary", "secondary")
+    )
+
+
 def _extract_rate_limits_and_rejection(
     path: Path, models: dict[str, str]
 ) -> tuple[CodexRateLimits | None, dict[str, _RateLimitRejection]]:
@@ -1228,6 +1254,7 @@ def _extract_rate_limits_and_rejection(
     session_model = "unknown"
     last_rate_limits: tuple[dict[str, Any], str] | None = None
     last_general_rate_limits: tuple[dict[str, Any], str] | None = None
+    last_limit_id = ""
     rejections: dict[str, _RateLimitRejection] = {}
     try:
         with open_session_log(path) as file:
@@ -1238,7 +1265,7 @@ def _extract_rate_limits_and_rejection(
                     continue
                 if not raw_line:
                     break
-                data = _load_json_line(raw_line.decode("utf-8"))
+                data = _load_json_line(raw_line.decode("utf-8", errors="replace"))
                 if data is None:
                     continue
                 if data.get("type") == "session_meta":
@@ -1258,21 +1285,28 @@ def _extract_rate_limits_and_rejection(
                         ts_str = _as_str(data.get("timestamp"))
                         ts_dt = _parse_timestamp(ts_str)
                         if ts_dt is not None:
-                            limit_id = (
-                                _as_str(last_rate_limits[0].get("limit_id"))
-                                if last_rate_limits is not None
-                                else ""
-                            )
-                            previous = rejections.get(limit_id)
+                            previous = rejections.get(last_limit_id)
                             if previous is None or ts_dt > previous[0]:
-                                rejections[limit_id] = (ts_dt, ts_str)
+                                rejections[last_limit_id] = (ts_dt, ts_str)
                     continue
                 if payload_type != "token_count":
                     continue
                 rate_limits = _as_dict(payload.get("rate_limits"))
                 if rate_limits:
+                    limit_id = _as_str(rate_limits.get("limit_id"))
+                    last_limit_id = limit_id
+                    # Codex can send empty windows as it hits a limit; keep the last numbers.
+                    previous_limits = (
+                        last_general_rate_limits if limit_id == "codex" else last_rate_limits
+                    )
+                    if (
+                        previous_limits is not None
+                        and _as_str(previous_limits[0].get("limit_id")) == limit_id
+                        and not _has_used_percent(rate_limits)
+                    ):
+                        continue
                     last_rate_limits = (rate_limits, _as_str(data.get("timestamp")))
-                    if rate_limits.get("limit_id") == "codex":
+                    if limit_id == "codex":
                         last_general_rate_limits = last_rate_limits
     except (OSError, UnicodeDecodeError) as exc:
         logger.warning("failed to read codex session %s: %s", path, exc)
@@ -1432,6 +1466,19 @@ def _confirmed_prefix_hasher(path: Path, cached: _JsonlCacheEntry) -> Any | None
     return digest
 
 
+def _hash_range(file: Any, digest: Any, start: int, end: int) -> None:
+    if not file.seekable():
+        return  # Compressed logs never resume from a prefix, so they need no digest.
+    file.seek(start)
+    while start < end:
+        chunk = file.read(min(end - start, 65536))
+        if not chunk:
+            break
+        digest.update(chunk)
+        start += len(chunk)
+    file.seek(end)
+
+
 def _parse_linear_jsonl_bytes(
     file: Any,
     *,
@@ -1448,6 +1495,7 @@ def _parse_linear_jsonl_bytes(
         if too_long:
             logger.warning("skipping oversized JSONL line in codex session %s", session_id)
             confirmed_offset = int(file.tell())
+            _hash_range(file, digest, line_start, confirmed_offset)
             continue
         if not line:
             return confirmed_offset
@@ -1627,19 +1675,12 @@ def _parse_jsonl(
         return [entry for entry in cached_entries if entry.timestamp >= cutoff]
 
     info = file_info or _read_session_file_info(path)
+    if info.unreadable:
+        return []
 
     if not info.forked_from_id and replay_boundary == 0 and replay_cache_key is None:
         refreshed = _refresh_linear_jsonl_cache(path, st, info.session_id, models, cache_entry)
         if refreshed is None:
-            _cache_jsonl_entry(
-                path,
-                _JsonlCacheEntry(
-                    mtime=st.st_mtime,
-                    size=st.st_size,
-                    replay_cache_key=None,
-                    entries=[],
-                ),
-            )
             return []
         _cache_jsonl_entry(path, refreshed)
         refreshed_entries = refreshed.entries
@@ -1672,7 +1713,7 @@ def _parse_jsonl(
                 if too_long:
                     logger.warning("skipping oversized JSONL line in codex session %s", path)
                     continue
-                data = _load_json_line(raw_line.decode("utf-8"))
+                data = _load_json_line(raw_line.decode("utf-8", errors="replace"))
                 if data is None:
                     continue
                 if data.get("type") == "session_meta":
@@ -1729,17 +1770,8 @@ def _parse_jsonl(
                         project=sys.intern(project),
                     )
                 )
-    except (OSError, UnicodeDecodeError) as exc:
+    except OSError as exc:
         logger.warning("failed to parse codex session %s: %s", path, exc)
-        _cache_jsonl_entry(
-            path,
-            _JsonlCacheEntry(
-                mtime=st.st_mtime,
-                size=st.st_size,
-                replay_cache_key=replay_cache_key,
-                entries=[],
-            ),
-        )
         return []
     if not entries and session_timestamp:
         _cache_jsonl_entry(

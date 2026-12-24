@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional, cast
 
-__version__ = "1.20"
+__version__ = "1.21"
 CLAUDE_STATUS = Path.home() / ".claude/usage-status.json"
 QUOTA_SNAPSHOT = Path.home() / ".usage/quota_snapshot.json"
 SERVICE_SNAPSHOT = Path.home() / ".usage/service_status_snapshot.json"
@@ -160,6 +160,14 @@ def _can_use_status(session_id: str, status: dict[str, Any], state: dict[str, An
     )
 
 
+def _keep_alive(record: Optional[dict[str, Any]], now: float) -> bool:
+    """Records expire after a week without use, so renew them daily in a live conversation."""
+    if record is None or now - (_number(record.get("at")) or 0) < 86400:
+        return False
+    record["at"] = now
+    return True
+
+
 def _account_reminder(session_id: str, now: float, state: dict[str, Any]) -> tuple[str, bool, bool]:
     previous = state.get("accounts", {})
     records = {
@@ -174,6 +182,7 @@ def _account_reminder(session_id: str, now: float, state: dict[str, Any]) -> tup
     message = ""
     uuid = _account_uuid()
     seen = records.get(session_id)
+    changed = _keep_alive(seen, now) or changed
     if uuid is not None and (seen is None or seen["uuid"] != uuid):
         status = _read(CLAUDE_STATUS) if seen is not None else {}
         owner_uuid = _recorded_account_uuid(records, status.get("_rate_limits_session_id"))
@@ -182,7 +191,7 @@ def _account_reminder(session_id: str, now: float, state: dict[str, Any]) -> tup
             message = (
                 "Claude Code account changed since earlier in this conversation (/login). "
                 "Earlier Claude Code quota notices no longer apply; "
-                "the new account's quota shows up after your next reply."
+                "notices follow the new account's quota after your next reply."
             )
             for window in ("five_hour", "seven_day"):
                 state.pop(json.dumps([session_id, "Claude Code", window]), None)
@@ -312,6 +321,32 @@ def _windows(
     return windows
 
 
+def _undated_agy_windows() -> list[tuple[str, str, float]]:
+    """Windows without a reset time, such as those of a group nobody has used yet.
+
+    _windows skips them because a notice needs a reset time.
+    """
+    agents = _read(QUOTA_SNAPSHOT).get("agents")
+    agy = agents.get("antigravity") if isinstance(agents, dict) else None
+    groups = agy.get("groups") if isinstance(agy, dict) else None
+    found = []
+    for group in groups if isinstance(groups, list) else []:
+        if not isinstance(group, dict) or not isinstance(group.get("name"), str):
+            continue
+        for name in ("five_hour", "seven_day"):
+            window = group.get(name)
+            if not isinstance(window, dict):
+                continue
+            used = _number(window.get("used_percent"))
+            if (
+                used is not None
+                and _number(window.get("resets_at")) is None
+                and _number(window.get("resets_in_seconds")) is None
+            ):
+                found.append((group["name"], name, used))
+    return found
+
+
 def _services(now: float) -> list[dict[str, Any]]:
     snapshot = _read(SERVICE_SNAPSHOT)
     try:
@@ -351,6 +386,9 @@ def _service_reminders(
         and (_number(value.get("at")) or 0) >= now - 7 * 86400
     }
     changed = records != previous
+    for key, value in records.items():
+        if key.startswith(json.dumps([session_id])[:-1] + ","):
+            changed = _keep_alive(value, now) or changed
     messages = []
     for entry in _services(now):
         name = entry["service_name"]
@@ -542,6 +580,9 @@ def _overview_reminder(
         if (shown := _number(value)) is not None and shown >= now - 7 * 86400
     }
     changed = records != previous
+    if session_id in records and now - records[session_id] >= 86400:
+        records[session_id] = now
+        changed = True
     tools: dict[str, list[str]] = {}
     if session_id not in records and not _claude_pending(session_id, state):
         for tool, window, used, reset, suffix in windows:
@@ -609,7 +650,9 @@ def _reminder(session_id: str, now: float) -> str:
         entry for entry in windows if entry[0] != "Claude Code" or entry[1] not in old_limits
     ]
     overview_block, overview_changed = _overview_reminder(session_id, now, state, windows)
-    current = {(tool, window): (used, reset) for tool, window, used, reset, _suffix in windows}
+    current = {
+        (tool, window): (used, reset, suffix) for tool, window, used, reset, suffix in windows
+    }
     reset_lines = [account_line] if account_line else []
     for key, seen in list(state.items()):
         if key in _RESERVED_STATE_KEYS:
@@ -645,7 +688,7 @@ def _reminder(session_id: str, now: float) -> str:
         label = "5-hour" if window == "five_hour" else "weekly"
         if tool.startswith("Antigravity ("):
             tool = f'Antigravity CLI (agy) model group "{tool[len("Antigravity (") : -1]}"'
-        usage = f" (now {latest[0]:g}% used)" if latest is not None else ""
+        usage = f" (now {latest[0]:g}% used){latest[2]}" if latest is not None else ""
         reset_lines.append(
             f"{tool} {label} quota has reset{usage}. "
             f"The earlier {tool} {label} quota notice no longer applies."
@@ -710,6 +753,16 @@ def _reminder(session_id: str, now: float) -> str:
         if tool.startswith("Antigravity (") and tool not in limited:
             group = tool[len("Antigravity (") : -1]
             open_groups[group] = max(used, open_groups.get(group, 0.0))
+    if announced_agy:
+        for group, window, used in _undated_agy_windows():
+            if used >= (80 if window == "five_hour" else 95):
+                limited.add(f"Antigravity ({group})")
+            open_groups[group] = max(used, open_groups.get(group, 0.0))
+        open_groups = {
+            group: used
+            for group, used in open_groups.items()
+            if f"Antigravity ({group})" not in limited
+        }
     if open_groups and announced_agy:
         usable = "; ".join(f'"{group}" {used:g}% used' for group, used in open_groups.items())
         messages.append(

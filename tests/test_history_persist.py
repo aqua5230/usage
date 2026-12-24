@@ -410,8 +410,8 @@ def test_concurrent_history_writes_preserve_both_entries(
         path = reporter.YEAR_LEDGER_PATH
     original_read = getattr(module, reader_name)
 
-    def paused_read() -> Any:
-        result = original_read()
+    def paused_read(**kwargs: Any) -> Any:
+        result = original_read(**kwargs)
         if threading.current_thread().name == "first-writer":
             read_entered.set()
             assert release_first.wait(5)
@@ -454,3 +454,51 @@ def test_concurrent_history_writes_preserve_both_entries(
             NOW.date().isoformat(),
             (NOW - timedelta(days=1)).date().isoformat(),
         }
+
+
+def test_unreadable_ledger_is_neither_replaced_nor_quarantined(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    reporter.persist_year_entries([_entry(session="saved")], NOW.date())
+    saved = reporter.YEAR_LEDGER_PATH.read_bytes()
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as locked:
+        locked.setattr("analyzer.reporter.json.load", fail)
+        with pytest.raises(PermissionError):
+            reporter.persist_year_entries([_entry(session="new")], NOW.date())
+        assert reporter._read_year_ledger()["days"] == {}
+
+    assert reporter.YEAR_LEDGER_PATH.read_bytes() == saved
+    assert reporter._read_year_ledger()["days"]
+
+
+def test_year_cache_is_rebuilt_for_a_new_day_or_another_agent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    codex, claude = (AgentInfo(name, name, "", True) for name in ("codex", "claude-code"))
+    data = reporter.build_year_data([])
+    reporter._write_year_cache(data, [codex])
+    assert reporter._read_year_cache([codex]) is not None
+    assert reporter._read_year_cache([codex, claude]) is None
+
+    monkeypatch.setattr(reporter, "_year_cache_scope", lambda _agents: {"today": "tomorrow"})
+    assert reporter._read_year_cache([codex]) is None
+
+
+def test_ledger_keeps_other_agents_model_names() -> None:
+    day = {
+        "total_tokens": 5,
+        "cost": 0.0,
+        "sessions": 1,
+        "model_tokens": {"mistral-medium": 5},
+        "project_tokens": {},
+        "agent_tokens": {"muse": 5},
+    }
+
+    parsed = reporter._year_day_from_json(day)
+
+    assert parsed is not None
+    assert parsed["model_tokens"] == {"mistral-medium": 5}

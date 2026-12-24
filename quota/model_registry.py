@@ -43,7 +43,7 @@ def _load_registry() -> tuple[dict[str, Any] | None, bool]:
     try:
         raw = REGISTRY_PATH.read_bytes()
         payload: object = json.loads(raw.decode("utf-8"))
-    except OSError:
+    except FileNotFoundError:
         return (None, True)
     except (UnicodeDecodeError, json.JSONDecodeError):
         cache_quarantine.quarantine(REGISTRY_PATH, "model registry unreadable", expected_bytes=raw)

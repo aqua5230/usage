@@ -27,11 +27,15 @@ from usage_common.subprocess_utils import hidden_console_kwargs
 logger = logging.getLogger(__name__)
 
 AGY_WINDOW_KEEPER_STATE_PATH = Path(os.path.expanduser("~/.usage/agy_window_keeper.json"))
-PING_COOLDOWN_SECONDS = 5 * 3600
+# One full window plus five minutes, so a re-arm can never land inside the
+# window the previous ping opened.
+PING_COOLDOWN_SECONDS = 5 * 3600 + 300
 PING_TIMEOUT_SECONDS = 180
 AGY_MODEL = "gemini-4-hydrogen-low"
 _AGY_BIN_FALLBACKS = (
     "~/.local/bin/agy",
+    "/opt/homebrew/bin/agy",
+    "/usr/local/bin/agy",
     "~/AppData/Local/agy/bin/agy.exe",
 )
 
@@ -172,6 +176,10 @@ def maybe_ping(result: AgyRefreshResult, mock: bool) -> None:
         return
     projection = result.projection
     five_hour = projection.gemini_five_hour if projection is not None else None
+    weekly = projection.gemini_weekly if projection is not None else None
+    # A spent weekly quota pauses the five-hour one, which then reads as full.
+    if weekly is not None and weekly.remaining_percent <= 0:
+        return
     now = time.time()
     last_ping_at = _load_last_ping()
     state = keeper_outcome.read_state(AGY_WINDOW_KEEPER_STATE_PATH)
