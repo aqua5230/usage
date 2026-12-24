@@ -32,6 +32,8 @@ type CheckKey = Literal[
     "claude_beginner",
     "quota_aware",
     "statusline",
+    "horizontal_layout",
+    "detached_cards",
 ]
 
 PANEL: MenuSurface = "panel"
@@ -175,6 +177,20 @@ def windows_menu_model() -> tuple[MenuEntry, ...]:
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("switch_panel", "open_panel_picker", surfaces=_BOTH),
+        MenuCommand(
+            "horizontal_layout_menu",
+            "toggle_horizontal_layout",
+            surfaces=_BOTH,
+            checked_by="horizontal_layout",
+            keep_menu_open=True,
+        ),
+        MenuCommand(
+            "detached_cards_menu",
+            "toggle_detached_cards",
+            surfaces=_BOTH,
+            checked_by="detached_cards",
+            keep_menu_open=True,
+        ),
         MenuGroup("hide_sections_menu", hidden_sections),
         MenuGroup(
             "tray_taskbar_menu",

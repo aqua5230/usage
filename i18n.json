@@ -802,7 +802,9 @@
     "report_persona_early_morning": "清晨",
     "report_persona_morning": "上午",
     "report_persona_afternoon": "下午",
-    "report_persona_evening": "晚上"
+    "report_persona_evening": "晚上",
+    "horizontal_layout_menu": "橫向排列",
+    "detached_cards_menu": "獨立卡片視窗"
   },
   "en": {
     "report_title_tools_top": "{tool} leads with {pct}% of tokens",
@@ -1607,7 +1609,9 @@
     "report_persona_early_morning": "in the early morning",
     "report_persona_morning": "in the morning",
     "report_persona_afternoon": "in the afternoon",
-    "report_persona_evening": "in the evening"
+    "report_persona_evening": "in the evening",
+    "horizontal_layout_menu": "Horizontal Layout",
+    "detached_cards_menu": "Individual Card Windows"
   },
   "zh-CN": {
     "report_title_tools_top": "{tool} 用得最多，占 {pct}%",
@@ -2412,7 +2416,9 @@
     "report_persona_early_morning": "清晨",
     "report_persona_morning": "上午",
     "report_persona_afternoon": "下午",
-    "report_persona_evening": "晚上"
+    "report_persona_evening": "晚上",
+    "horizontal_layout_menu": "横向排列",
+    "detached_cards_menu": "独立卡片窗口"
   },
   "ja": {
     "report_title_tools_top": "{tool} が最多で {pct}%",
@@ -3217,7 +3223,9 @@
     "report_persona_early_morning": "早朝",
     "report_persona_morning": "午前",
     "report_persona_afternoon": "午後",
-    "report_persona_evening": "夜"
+    "report_persona_evening": "夜",
+    "horizontal_layout_menu": "横並びレイアウト",
+    "detached_cards_menu": "個別カードウィンドウ"
   },
   "ko": {
     "report_title_tools_top": "{tool} 사용량이 {pct}%로 가장 많음",
@@ -4022,6 +4030,8 @@
     "report_persona_early_morning": "이른 아침",
     "report_persona_morning": "오전",
     "report_persona_afternoon": "오후",
-    "report_persona_evening": "저녁"
+    "report_persona_evening": "저녁",
+    "horizontal_layout_menu": "가로 레이아웃",
+    "detached_cards_menu": "개별 카드 창"
   }
 }

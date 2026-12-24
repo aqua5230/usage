@@ -1888,6 +1888,8 @@ def test_panel_menu_settings_commands_have_keep_open(
         "toggle_claude_pane": 1,
         "toggle_claude_beginner": 1,
         "toggle_quota_aware": 1,
+        "toggle_horizontal_layout": 1,
+        "toggle_detached_cards": 1,
     }
     for action, count in keep_open_counts.items():
         items = [item for item in commands if item["action"] == action]
@@ -1968,6 +1970,8 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "panel_blog",
         "separator",
         "switch_panel",
+        "horizontal_layout_menu",
+        "detached_cards_menu",
         "hide_sections_menu",
         "tray_taskbar_menu",
         "separator",
@@ -1989,17 +1993,17 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "label": "Switch Panel…  5 new",
         "action": "open_panel_picker",
     }
-    hidden_sections = cast(list[dict[str, object]], menu[3]["children"])
+    hidden_sections = cast(list[dict[str, object]], menu[5]["children"])
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    tray_taskbar = cast(list[dict[str, object]], menu[4]["children"])
+    tray_taskbar = cast(list[dict[str, object]], menu[6]["children"])
     assert tray_taskbar[3]["checked"] is False
-    assert menu[7]["checked"] is True
-    quota_notifications = cast(list[dict[str, object]], menu[8]["children"])
-    assert quota_notifications[0]["checked"] is False
     assert menu[9]["checked"] is True
+    quota_notifications = cast(list[dict[str, object]], menu[10]["children"])
+    assert quota_notifications[0]["checked"] is False
     assert menu[11]["checked"] is True
-    assert menu[12]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[14]["children"])
+    assert menu[13]["checked"] is True
+    assert menu[14]["checked"] is False
+    claude_code = cast(list[dict[str, object]], menu[16]["children"])
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -2175,6 +2179,8 @@ def test_panel_and_tray_menus_render_the_shared_model(
     ]
     assert model_keys(tray_model) == [
         "switch_panel",
+        "horizontal_layout_menu",
+        "detached_cards_menu",
         "tray_taskbar_menu",
         "language_menu",
         "quota_notifications_menu",
@@ -4399,6 +4405,10 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         tray_provider="claude",
         quota_label_enabled=False,
         toggle_quota_label=lambda: None,
+        horizontal_layout=False,
+        detached_cards=False,
+        toggle_horizontal_layout=lambda: None,
+        toggle_detached_cards=lambda: None,
         set_tray_provider=lambda provider: None,
         set_language=lambda language: None,
         set_tray_value_mode=lambda mode: None,
@@ -4442,7 +4452,7 @@ def test_language_choice_refreshes_native_tray_labels(
 
     class TestIcon(Icon):  # type: ignore[misc]
         def _update_menu(self) -> None:
-            picker, _taskbar, language, *_ = self.menu
+            picker, _horizontal, _detached, _taskbar, language, *_ = self.menu
             rendered_labels.extend((picker.text, language.text))
 
     controller.icon = TestIcon("usage-test", menu=wintray._menu(controller))

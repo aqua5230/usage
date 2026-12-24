@@ -90,6 +90,7 @@ from usage_common.usage_lang import (
 )
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
+from wintray.detached_cards import DetachedCardsManager
 from wintray.label_providers import (
     load_label_providers,
     provider_countdown,
@@ -100,8 +101,13 @@ from wintray.panel_picker import PICKER_FILENAME, PanelPicker, configure_user32
 from wintray.prefs import (
     TrayProvider,
     TrayValueMode,
+    clear_card_positions,
+    load_detached_cards,
+    load_horizontal_layout,
     load_tray_provider,
     load_tray_value_mode,
+    save_detached_cards,
+    save_horizontal_layout,
     save_tray_provider,
     save_tray_value_mode,
 )
@@ -482,19 +488,124 @@ JS_SHIM = (
   });
 })();
 
+// Isolate a single card before first paint when opened as a detached window.
+(function() {
+  var cardParam = null;
+  try {
+    var hash = window.location.hash || '';
+    var match = hash.match(/(?:^#|&)card=([a-z0-9_-]+)/i);
+    if (match) {
+      cardParam = match[1];
+    } else {
+      cardParam = new URLSearchParams(window.location.search).get('card');
+    }
+  } catch (e) {}
+  if (!cardParam || !/^[a-z0-9_-]+$/i.test(cardParam)) return;
+  window.__usageCardId = cardParam;
+  var selector = cardParam === 'footer' ? '.footer' : '[data-card="' + cardParam + '"]';
+  var style = document.createElement('style');
+  style.id = 'usage-detached-style';
+  style.textContent =
+    'html, body { height: auto !important; min-height: 0 !important; '
+    + 'overflow: hidden !important; }'
+    + '.wrap { height: auto !important; min-height: 0 !important; display: block !important; }'
+    + '.wrap > :not(' + selector + ') { display: none !important; }'
+    + 'html.horizontal-layout .wrap { display: block !important; }';
+  (document.head || document.documentElement).appendChild(style);
+  document.documentElement.classList.remove('horizontal-layout');
+
+  var lastReportedHeight = 0;
+  var heightTimer = null;
+  function postCardHeight() {
+    heightTimer = null;
+    var el = document.querySelector(selector);
+    if (!el) return;
+    var rect = el.getBoundingClientRect();
+    if (!rect || rect.height <= 0) return;
+    var cs = window.getComputedStyle(document.body);
+    var pt = parseFloat(cs.paddingTop) || 0;
+    var pb = parseFloat(cs.paddingBottom) || 0;
+    var h = Math.ceil(rect.height + pt + pb + 2);
+    if (h < 48 || h === lastReportedHeight) return;
+    lastReportedHeight = h;
+    var bridge = window.webkit && window.webkit.messageHandlers
+      && window.webkit.messageHandlers.usage;
+    if (bridge && typeof bridge.postMessage === 'function') {
+      bridge.postMessage(JSON.stringify({
+        action: 'detached_card_height',
+        card_id: cardParam,
+        height: h
+      }));
+    }
+  }
+  window.__usageScheduleCardHeight = function() {
+    if (heightTimer !== null) return;
+    heightTimer = window.setTimeout(postCardHeight, 40);
+  };
+  document.addEventListener('DOMContentLoaded', function() {
+    if (
+      typeof window.usageApplyState === 'function'
+      && !window.usageApplyState.__usageDetachedWrapped
+    ) {
+      var origApply = window.usageApplyState;
+      var wrapped = function() {
+        var result = origApply.apply(this, arguments);
+        lastReportedHeight = 0;
+        window.__usageScheduleCardHeight();
+        return result;
+      };
+      wrapped.__usageDetachedWrapped = true;
+      window.usageApplyState = wrapped;
+    }
+    window.__usageScheduleCardHeight();
+    var el = document.querySelector(selector);
+    if (el && typeof ResizeObserver === 'function') {
+      var ro = new ResizeObserver(function() {
+        window.__usageScheduleCardHeight();
+      });
+      ro.observe(el);
+    }
+    window.setTimeout(function() {
+      lastReportedHeight = 0;
+      postCardHeight();
+    }, 200);
+    window.setTimeout(function() {
+      lastReportedHeight = 0;
+      postCardHeight();
+    }, 600);
+  });
+  window.addEventListener('pywebviewready', function() {
+    lastReportedHeight = 0;
+    window.__usageScheduleCardHeight();
+  });
+})();
+
+function __usageLockKey() {
+  return 'usage.windowLocked' + (window.__usageCardId ? '.' + window.__usageCardId : '');
+}
+window.__usageWindowLocked = (function() {
+  try {
+    return localStorage.getItem(__usageLockKey()) === '1';
+  } catch (e) {
+    return false;
+  }
+})();
+
 // Panel assets register their card reorder handler in the bubbling phase. This
 // earlier capture listener turns their empty card area into a native drag
 // region without changing the shared macOS HTML.  Add the class only after
 // excluding controls, so pywebview never treats a button click as a window drag.
 document.addEventListener('pointerdown', function(event) {
+  if (window.__usageWindowLocked) return;
   var target = event.target;
-  var card = target && target.closest && target.closest(
-    '[data-card="claude"], [data-card="codex"], [data-card="agy"], '
-    + '[data-card="grok"], [data-card="muse"]'
-  );
+  var cardSelector = window.__usageCardId
+    ? '.card, .footer'
+    : '[data-card="claude"], [data-card="codex"], [data-card="agy"], '
+      + '[data-card="grok"], [data-card="muse"]';
+  var card = target && target.closest && target.closest(cardSelector);
   var interactive = target && target.closest && target.closest(
     'button, a, input, select, textarea, label, summary, [contenteditable], '
-    + '[role="button"], .codex-stale-info, .stale-info'
+    + '[role="button"], .codex-stale-info, .stale-info, .usage-window-lock-btn'
   );
   if (!card || event.button !== 0 || interactive) return;
   card.classList.add('pywebview-drag-region', 'usage-card-window-dragging');
@@ -509,12 +620,61 @@ document.addEventListener('pointerdown', function(event) {
 }, true);
 
 // Keep the native drag target deliberately small so it remains distinct from
-// normal panel interaction.
+// normal panel interaction, paired with a lock/unlock toggle button.
 document.addEventListener('DOMContentLoaded', function() {
+  var lockedSvg = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" '
+    + 'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+    + 'stroke-linejoin="round" aria-hidden="true">'
+    + '<rect x="4" y="11" width="16" height="10" rx="2"/>'
+    + '<path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  var unlockedSvg = '<svg viewBox="0 0 24 24" width="10" height="10" fill="none" '
+    + 'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" '
+    + 'stroke-linejoin="round" aria-hidden="true">'
+    + '<rect x="4" y="11" width="16" height="10" rx="2"/>'
+    + '<path d="M8 11V7a4 4 0 0 1 7.8-1.2"/></svg>';
+
   var handle = document.createElement('div');
-  handle.className = 'usage-window-drag-handle pywebview-drag-region';
+  handle.className = 'usage-window-drag-handle';
   handle.setAttribute('aria-hidden', 'true');
   document.body.appendChild(handle);
+
+  var lockBtn = document.createElement('button');
+  lockBtn.type = 'button';
+  lockBtn.className = 'usage-window-lock-btn';
+  document.body.appendChild(lockBtn);
+
+  function syncLockUi() {
+    var locked = Boolean(window.__usageWindowLocked);
+    if (locked) {
+      handle.classList.remove('pywebview-drag-region');
+      handle.classList.add('is-locked');
+      lockBtn.classList.add('is-locked');
+      lockBtn.setAttribute('aria-pressed', 'true');
+      lockBtn.title = 'Unlock window position';
+      lockBtn.setAttribute('aria-label', 'Unlock window position');
+      lockBtn.innerHTML = lockedSvg;
+    } else {
+      handle.classList.add('pywebview-drag-region');
+      handle.classList.remove('is-locked');
+      lockBtn.classList.remove('is-locked');
+      lockBtn.setAttribute('aria-pressed', 'false');
+      lockBtn.title = 'Lock window position';
+      lockBtn.setAttribute('aria-label', 'Lock window position');
+      lockBtn.innerHTML = unlockedSvg;
+    }
+  }
+
+  lockBtn.addEventListener('click', function(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    window.__usageWindowLocked = !window.__usageWindowLocked;
+    try {
+      localStorage.setItem(__usageLockKey(), window.__usageWindowLocked ? '1' : '0');
+    } catch (e) {}
+    syncLockUi();
+  });
+
+  syncLockUi();
 });
 </script>
 <style>
@@ -536,9 +696,74 @@ document.addEventListener('DOMContentLoaded', function() {
   background: rgba(127, 127, 127, .65);
   opacity: 1;
 }
+.usage-window-drag-handle.is-locked {
+  cursor: default;
+  opacity: .16;
+  pointer-events: none;
+}
 .usage-window-drag-handle:active,
 .usage-card-window-dragging {
   cursor: grabbing;
+}
+.usage-window-lock-btn {
+  position: fixed;
+  top: 1px;
+  left: calc(50% + 34px);
+  z-index: 2147483647;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: none;
+  border-radius: 99px;
+  background: transparent;
+  color: rgba(180, 188, 198, 0.78);
+  cursor: pointer;
+  opacity: .26;
+  transition: opacity .15s ease, background .15s ease, color .15s ease;
+}
+.usage-window-lock-btn:hover {
+  opacity: .92;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.usage-window-lock-btn.is-locked {
+  opacity: .36;
+  background: transparent;
+  border: none;
+  color: rgba(180, 188, 198, 0.85);
+}
+.usage-window-lock-btn:focus-visible {
+  outline: 2px solid rgb(122, 162, 190);
+  outline-offset: 2px;
+  opacity: 1;
+}
+html.horizontal-layout .wrap {
+  flex-direction: row !important;
+  align-items: stretch !important;
+  gap: 14px !important;
+}
+html.horizontal-layout .card[hidden],
+html.horizontal-layout .footer[hidden],
+html.horizontal-layout.hide-codex .card[data-card="codex"],
+html.horizontal-layout.hide-claude .card[data-card="claude"],
+html.horizontal-layout.hide-agy .card[data-card="agy"],
+html.horizontal-layout.hide-grok .card[data-card="grok"],
+html.horizontal-layout.hide-muse .card[data-card="muse"] {
+  display: none !important;
+}
+html.horizontal-layout .card:not([hidden]),
+html.horizontal-layout .footer:not([hidden]) {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+html.horizontal-layout .footer .actions {
+  margin-top: auto !important;
 }
 .usage-panel-menu-backdrop {
   position: fixed;
@@ -977,6 +1202,11 @@ class _WindowsTrayController:
         self.active_panel_id = _active_panel_id()
         self.picker_state = PickerState(self.active_panel_id)
         self.panel_picker = PanelPicker(self, _panel_url, _picker_background_color, _user32)
+        self.horizontal_layout = load_horizontal_layout()
+        self.detached_cards = load_detached_cards()
+        self.detached_manager = DetachedCardsManager(
+            self, _panel_url, _picker_background_color, _user32
+        )
         self.tray_provider = load_tray_provider()
         self.tray_value_mode: TrayValueMode = load_tray_value_mode()
         self.quota_label_enabled = label_enabled()
@@ -1180,6 +1410,48 @@ class _WindowsTrayController:
         elif self._awaiting_panel_state:
             self.inject_state(force=True)
             self._invalidate_switched_panel_height(loaded_panel_id)
+        if self.visible and not self.stopping.is_set() and self.horizontal_layout:
+            self._apply_horizontal_layout_class()
+
+    def _exec_js_async(self, script: str) -> None:
+        if self.window is None or self.stopping.is_set():
+            return
+
+        def run() -> None:
+            try:
+                native = self.window.native if self.window is not None else None
+                browser = getattr(native, "browser", None)
+                webview = getattr(browser, "webview", None)
+                if webview is not None:
+                    webview.ExecuteScriptAsync(script)
+            except Exception:
+                logger.debug("Unable to execute async script on main panel", exc_info=True)
+
+        self._dispatch_window_mutation(run)
+
+    def _apply_horizontal_layout_class(self) -> None:
+        if self.window is None:
+            return
+        flag = "true" if self.horizontal_layout else "false"
+        self._exec_js_async(
+            f"document.documentElement.classList.toggle('horizontal-layout', {flag});"
+        )
+
+    def _effective_panel_width(self, work_area: tuple[int, int, int, int] | None) -> int:
+        if not self.horizontal_layout:
+            return PANEL_WIDTH
+        cards = self.detached_manager.visible_card_ids()
+        if not cards:
+            return PANEL_WIDTH
+        weights = {"projects": 360, "footer": 280}
+        desired = (
+            sum(weights.get(card_id, 275) for card_id in cards) + 14 * max(0, len(cards) - 1) + 32
+        )
+        desired = max(PANEL_WIDTH, desired)
+        if work_area is not None:
+            max_width = max(PANEL_WIDTH, int(work_area[2] - work_area[0] - 32))
+            return min(max_width, desired)
+        return desired
 
     def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
         # pywebview runs this handler on its own thread, so the next switch can
@@ -1581,7 +1853,10 @@ class _WindowsTrayController:
         maximum = float(bottom - top - 24)
         natural_height = self.panel_height()
         fitted_width, fitted_height, scale = fit_panel_size(
-            PANEL_WIDTH, natural_height, maximum, self._panel_minimum_scale()
+            self._effective_panel_width(work_area),
+            natural_height,
+            maximum,
+            self._panel_minimum_scale(),
         )
         width = int(round(fitted_width))
         height = min(int(round(fitted_height)), max(0, bottom - top - 24))
@@ -1724,6 +1999,10 @@ class _WindowsTrayController:
         preferences = _load_preferences()
         preferences.pop("usage.windowPosition", None)
         _save_preferences(preferences)
+        if self.detached_cards:
+            clear_card_positions()
+            self.detached_manager.sync_visible_cards(self._last_injected_state)
+            return
         if self.visible:
             self._place_window(force_default=True)
 
@@ -1751,7 +2030,7 @@ class _WindowsTrayController:
                 self._poll_thread = None
 
     def _poll_fast(self) -> bool:
-        if self.visible:
+        if self.visible or self.detached_manager.is_visible:
             return True
         if not self.quota_label_enabled:
             return False
@@ -1821,7 +2100,7 @@ class _WindowsTrayController:
             if queued:
                 self._refresh_queued = True
         try:
-            if self.visible:
+            if self.visible or self.detached_manager.is_visible:
                 self.inject_state()
         finally:
             if not queued:
@@ -1876,7 +2155,7 @@ class _WindowsTrayController:
                 started_at = time.monotonic() if debug_timing else 0.0
                 self._update_tray()
                 measure("update_tray", started_at)
-                if self.visible:
+                if self.visible or self.detached_manager.is_visible:
                     started_at = time.monotonic() if debug_timing else 0.0
                     self.inject_state()
                     measure("inject_state", started_at)
@@ -1885,7 +2164,7 @@ class _WindowsTrayController:
                     manual_refresh.finish(
                         self.latest_state, self.latest_state, queued=self._refresh_queued
                     )
-                if self.visible:
+                if self.visible or self.detached_manager.is_visible:
                     try:
                         self.inject_state()
                     except Exception:
@@ -2222,8 +2501,11 @@ class _WindowsTrayController:
         )
         if not force and encoded == self._last_injected_state:
             return
-        self.window.evaluate_js(f"window.usageApplyState({encoded})")
+        if not self.detached_cards:
+            self.window.evaluate_js(f"window.usageApplyState({encoded})")
         self._last_injected_state = encoded
+        if self.detached_cards:
+            self.detached_manager.broadcast_state(encoded)
 
     def _replay_activity(self, loaded_panel_id: str) -> None:
         if loaded_panel_id == self.active_panel_id:
@@ -2241,6 +2523,17 @@ class _WindowsTrayController:
 
     def _toggle_panel_visibility(self) -> None:
         if self.stopping.is_set():
+            return
+        if self.detached_cards:
+            if self.detached_manager.is_visible:
+                self._dispatch_window_mutation(self.detached_manager.hide_all)
+            elif self.detached_manager.is_open:
+                self._dispatch_window_mutation(self.detached_manager.show_all)
+            else:
+                if self._last_injected_state is None:
+                    self.inject_state(force=True)
+                encoded = self._last_injected_state
+                self._dispatch_window_mutation(lambda: self.detached_manager.open_all(encoded))
             return
         if self.visible:
             self._save_window_position()
@@ -2314,6 +2607,8 @@ class _WindowsTrayController:
         self.latest_state.card_order = _quota_card_order()
         self._awaiting_panel_state = True
         self.window.load_url(url)
+        if self.detached_cards and self.detached_manager.is_open:
+            self.detached_manager.reload_panel(url)
         if first_seen and PANEL_BY_ID[panel_id].recent and self.icon is not None:
             self.icon.menu = _menu(self)
 
@@ -2402,8 +2697,54 @@ class _WindowsTrayController:
         self.latest_state.hide_agy = _hide_agy_enabled()
         self.latest_state.hide_grok = _hide_grok_enabled()
         self.latest_state.hide_muse = _hide_muse_enabled()
-        if self.visible:
+        if self.visible or self.detached_manager.is_visible:
             self.inject_state()
+        if self.detached_cards:
+            self.detached_manager.sync_visible_cards(self._last_injected_state)
+
+    def toggle_horizontal_layout(self, _icon: Any = None, _item: Any = None) -> None:
+        self.horizontal_layout = not self.horizontal_layout
+        save_horizontal_layout(self.horizontal_layout)
+        if self.horizontal_layout and self.detached_cards:
+            self.detached_cards = False
+            save_detached_cards(False)
+            self._dispatch_window_mutation(self.detached_manager.close_all)
+        self._apply_horizontal_layout_class()
+        self._content_height = None
+        if not self.visible:
+            self._activate_panel()
+        else:
+            self._place_window()
+            self._exec_js_async(
+                "window.usageInvalidateContentHeight && window.usageInvalidateContentHeight()"
+            )
+        if self.icon is not None:
+            self.icon.update_menu()
+
+    def toggle_detached_cards(self, _icon: Any = None, _item: Any = None) -> None:
+        self.detached_cards = not self.detached_cards
+        save_detached_cards(self.detached_cards)
+        if self.detached_cards:
+            if self.horizontal_layout:
+                self.horizontal_layout = False
+                save_horizontal_layout(False)
+                self._apply_horizontal_layout_class()
+            if self.visible:
+                self._save_window_position()
+                self.visible = False
+                self._panel_activity.stop()
+                self._positioned_this_show = False
+                self.window.hide()
+                self._dispatch_window_mutation(self._sync_webview2_visibility)
+            if self._last_injected_state is None:
+                self.inject_state(force=True)
+            encoded = self._last_injected_state
+            self._dispatch_window_mutation(lambda: self.detached_manager.open_all(encoded))
+        else:
+            self._dispatch_window_mutation(self.detached_manager.close_all)
+            self._activate_panel()
+        if self.icon is not None:
+            self.icon.update_menu()
 
     def set_tray_provider(self, provider: object) -> None:
         if not save_tray_provider(provider):
@@ -2877,7 +3218,12 @@ class _WindowsTrayController:
         # open, so two quick clicks would each load, change and save the preferences, and
         # the later save would drop the earlier change. Actions run one at a time; opening
         # the menu and reporting the height never write, so they skip the queue.
-        if _panel_action(message) in {"open_menu", "content_height", "open_panel_picker"}:
+        if _panel_action(message) in {
+            "open_menu",
+            "content_height",
+            "detached_card_height",
+            "open_panel_picker",
+        }:
             return self._handle_panel_message_now(message)
         with self._panel_action_lock:
             return self._handle_panel_message_now(message)
@@ -2902,6 +3248,9 @@ class _WindowsTrayController:
                 # The scale first: applying the height re-places the window.
                 self._apply_page_scale(payload.get("dpr"))
                 self._apply_content_height(payload.get("height"))
+                return None
+            if action == "detached_card_height":
+                self.detached_manager.set_card_height(payload.get("card_id"), payload.get("height"))
                 return None
             if action == "set_card_order":
                 # Shared with macOS: drops invalid orders and appends missing cards.
@@ -2941,6 +3290,10 @@ class _WindowsTrayController:
                 self.set_tray_value_mode(payload.get("mode"))
             elif action == "toggle_quota_label":
                 self.toggle_quota_label()
+            elif action == "toggle_horizontal_layout":
+                self.toggle_horizontal_layout()
+            elif action == "toggle_detached_cards":
+                self.toggle_detached_cards()
             elif action == "toggle_hide_section":
                 preference_key = payload.get("preference_key")
                 if preference_key in {
@@ -3093,6 +3446,7 @@ class _WindowsTrayController:
                 worker.join(3.0)
         if self.icon is not None:
             self.icon.stop()
+        self.detached_manager.close_all()
         if self.window is not None:
             self.window.destroy()
 
@@ -3120,7 +3474,7 @@ def _menu_check_value(
     key: wintray_menu.CheckKey | None,
     argument: str | None = None,
 ) -> bool:
-    checks = {
+    checks: dict[wintray_menu.CheckKey, Callable[[], bool]] = {
         "tray_provider": lambda: controller.tray_provider == argument,
         "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
@@ -3140,6 +3494,8 @@ def _menu_check_value(
         "claude_beginner": _claude_beginner_enabled,
         "quota_aware": _quota_aware_enabled,
         "statusline": _statusline_enabled,
+        "horizontal_layout": lambda: controller.horizontal_layout,
+        "detached_cards": lambda: controller.detached_cards,
     }
     return checks[key]() if key is not None else False
 
