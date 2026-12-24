@@ -1063,12 +1063,13 @@
         box.fill(0); state.fill(0);
         cards.forEach((c, i) => { box.set([c.x, c.y, c.w, c.h], i * 4); const k = KINDS.indexOf(c.id); state.set([c.heat, c.low, c.shown ?? c.used, k < 0 ? 6 : k], i * 4); });
       }
-      let last = 0, pending = 0;
+      let last = 0, pending = 0, calm = reduced.matches;
       function frame(now) {
         try { draw(now); } catch (error) { console.error("panel scene:", error); failed = true; root.classList.add("scene-no-webgl"); }
       }
       function draw(now) {
         pending = 0; if (failed || document.hidden) return;
+        if (calm !== reduced.matches) { calm = reduced.matches; stale = true; } // Chromium may not send the change event once .matches has been read
         if (now - last >= FRAME_MS || stale) {
           const dt = Math.min(0.045, Math.max(0.004, (now - last) / 1000)); last = now;
           if (stale) measure();
