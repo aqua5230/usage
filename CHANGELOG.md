@@ -7,33 +7,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.36.1] - 2026-12-25
+
 ### Changed
-- **The Shoji panel is calmer, so warnings stand out.** Panes no longer turn yellow or red, Refresh is wood-colored instead of red, and the upright bar that came and went in the middle is gone. A quota at 80% or more gets a red bar and number, and at 90% a long-haired ghost's shadow appears behind the paper. Point at the card and she turns to look at you. Keep pointing and the light fails for a moment, and she is right behind the paper. With Reduce Motion on, she stays still.
-- **The default panel is darker in dark mode.** The background is now close to black, so the numbers and bars stand out more. Light mode looks the same. Inspired by Mynoush's Frosted Glass panel (#600).
-- **Every panel now has the "based on usage" line at the bottom.** Aquarium, Black Hole, Cloud Observation, Prism Arcade and World Cup were missing it.
+- **The Shoji panel is calmer, and a ghost appears when a quota is nearly gone.** Panes no longer turn yellow or red. From 80%, only the bar and its number turn red. From 90%, a long-haired shadow stands behind the paper. Point at that card and she turns to look at you; keep pointing and she comes closer. With Reduce Motion on, she stays still.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.1/docs/changelog/v0.36.1-ghost.en.png" alt="The Shoji panel at 92%: a long-haired shadow stands behind the paper and the bar is red" width="364">
+- **The default panel is darker in dark mode.** The background is close to black, so the numbers and bars stand out more. Light mode looks the same. Inspired by Mynoush's Frosted Glass panel (#600).<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.1/docs/changelog/v0.36.1-dark.en.png" alt="The default panel in dark mode, before and in 0.36.1" width="560">
 
 ### Fixed
-- **Codex's weekly row keeps its name when a usage reset is about to expire.** The note used to replace "Weekly", so you couldn't tell what the bar was for. It now sits next to it.
-- **The report shows your latest Codex quota.** It could be up to 30 minutes behind if you also use Codex on another computer. The report now checks before it opens, which takes about a second.
-- **Codex quota no longer disappears while Codex is writing its log.** A half-written last line used to hide the quota from that whole conversation.
-- **Codex usage keeps its model name when Codex's database doesn't have one.** It used to show as "unknown".
-- **The Antigravity card stays when the connection drops partway.** It keeps showing the last numbers it had.
-- **Antigravity quota updates again after your computer's clock is set back.** The old numbers used to stay until the clock caught up.
-- **The Antigravity card finds the command-line tool where Windows installs it.** The card could stay hidden before.
-- **Starting the 5-hour Antigravity window automatically works with Homebrew installs.** It also waits 5 more minutes, so it no longer starts just before the old window ends.
-- **Codex weekly quota shows in the right place when it's your only limit.** It could appear as the 5-hour quota.
-- **Codex quota stays visible when you hit the limit.** Codex sometimes sends an empty reading at that moment, which used to blank the numbers.
-- **An old "limit reached" no longer hides newer Codex numbers.** It now expires along with its 5-hour or weekly window.
-- **A file that can't be read for a moment no longer costs you history.** Codex usage and the yearly record are read again next time instead of being counted as zero or set aside.
-- **The report's yearly section updates after midnight, and when you start using another AI tool.** It could lag by up to 6 hours.
-- **Antigravity no longer asks you to sign in again after a brief network problem.**
-- **The 5-hour Antigravity window no longer starts by itself when the weekly quota is used up.**
-- **Quota reminders keep working in conversations longer than a week.** They could miss an account switch or the end of a service incident, or repeat the opening overview.
-- **Claude quota no longer jumps back when you have several conversations open.** An idle one could put its old percentage over the latest number.
-- **Changing two settings at almost the same moment on Windows no longer loses any.** In rare cases it could clear all of them.
-- **The Claude status line and quota reminders repair themselves after Python is upgraded or moved on Windows.** They used to stay broken.
-- **Windows tells you when a report can't be created, and why.** Nothing happened before.
-- **The Windows tray icon keeps responding while a message from the panel menu is open.** The message also stays in front of the panel.
+These went wrong in older versions and are fixed once you update.
+
+- **Claude quota no longer jumps back when you have several conversations open.** An idle conversation could put its old percentage over the latest number.
+- **Codex quota no longer goes blank or shows an old "limit reached".** It could disappear when you hit the limit or while Codex was writing its log.
+- **Codex weekly quota shows in the weekly row.** If it was your only limit, it could appear as the 5-hour quota. The row also keeps its name when a usage reset is about to expire.
+- **The HTML report shows newer numbers.** It checks your Codex quota before opening, which takes about a second; older versions could be 30 minutes behind. The yearly section also updates after midnight.
+- **The Antigravity card stays when your connection drops.** It keeps the last numbers and no longer asks you to sign in again after a brief network problem. On Windows, usage also finds the Antigravity command-line tool in its default location.
+- **"Auto-start 5-hour timer" works when Antigravity is installed with Homebrew.** It also stays off while the weekly quota is used up.
+- **A file that can't be read for a moment no longer lowers your usage totals.** usage reads it again next time instead of counting it as zero.
+- **Quota reminders keep working in conversations longer than a week.** They could miss an account switch or the end of a service incident.
+- **Changing two settings at almost the same moment on Windows no longer loses one.** In rare cases, older versions cleared all of them.
+- **On Windows, the Claude status line and quota reminders repair themselves after Python is upgraded or moved.**
+- **Windows tells you why a report can't be created.** Older versions did nothing.
+
+### Small fixes
+- Aquarium, Black Hole, Cloud Observation, Prism Arcade and World Cup now have the "based on usage" line at the bottom, like the other panels.
+- Codex usage without a model name in Codex's database no longer shows as "unknown".
+- The Windows tray icon keeps responding while a message from the panel menu is open.
 
 ## [0.36.0] - 2026-12-24
 
