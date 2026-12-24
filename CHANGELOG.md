@@ -29,6 +29,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Windows tells you when a report can't be created, and why.** Nothing happened before.
 - **The Windows tray icon keeps responding while a message from the panel menu is open.** The message also stays in front of the panel.
 
+### Changed
+- **The default panel is darker in dark mode.** The background is now close to black, so the numbers and bars stand out more. Light mode looks the same. Inspired by Mynoush's Frosted Glass panel (#600).
+
 ## [0.36.0] - 2026-12-24
 
 ### Heads-up
