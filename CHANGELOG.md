@@ -7,7 +7,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **The Shoji panel is calmer, so warnings stand out.** Panes no longer turn yellow or red, Refresh is wood-colored instead of red, and the upright bar that came and went in the middle is gone. A quota at 80% or more gets a red bar and number, and at 90% a long-haired ghost's shadow appears behind the paper. Point at the card and she turns to look at you. Keep pointing and the light fails for a moment, and she is right behind the paper. With Reduce Motion on, she stays still.
+
 ### Fixed
+- **Codex's weekly row keeps its name when a usage reset is about to expire.** The note used to replace "Weekly", so you couldn't tell what the bar was for. It now sits next to it.
 - **The report shows your latest Codex quota.** It could be up to 30 minutes behind if you also use Codex on another computer. The report now checks before it opens, which takes about a second.
 - **Codex quota no longer disappears while Codex is writing its log.** A half-written last line used to hide the quota from that whole conversation.
 - **Codex usage keeps its model name when Codex's database doesn't have one.** It used to show as "unknown".

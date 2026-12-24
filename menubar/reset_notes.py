@@ -41,7 +41,6 @@ def note_row(
             title_note="",
             title_note_compact="",
             title_note_warning=False,
-            title_note_standalone=False,
             reset_note=_t(language, key),
             reset_note_compact=_t(language, key + "_compact"),
             reset_next_text=(
@@ -61,7 +60,6 @@ def note_row(
                 title_note="",
                 title_note_compact="",
                 title_note_warning=False,
-                title_note_standalone=False,
             )
         return row
     first = min(expiries)
@@ -74,7 +72,6 @@ def note_row(
                 title_note="",
                 title_note_compact="",
                 title_note_warning=False,
-                title_note_standalone=False,
             )
         return row
     if expiring:
@@ -83,19 +80,15 @@ def note_row(
         return replace(
             row,
             title_note=_t(language, "weekly_note_expiring", date=date),
-            # Compact cards only fit a numeric date in every language.
-            title_note_compact=_t(
-                language, "weekly_note_expiring_compact", date=f"{expiry.month}/{expiry.day}"
-            ),
+            # Half-width cards have no room for the date beside the row's name.
+            title_note_compact=_t(language, "weekly_note_credits_compact", n=len(expiries)),
             title_note_warning=True,
-            title_note_standalone=True,
         )
     return replace(
         row,
         title_note=_t(language, "weekly_note_credits", n=len(expiries)),
         title_note_compact=_t(language, "weekly_note_credits_compact", n=len(expiries)),
         title_note_warning=False,
-        title_note_standalone=True,
     )
 
 

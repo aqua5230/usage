@@ -829,11 +829,11 @@
       --bg: #2c1d13; --radius: 3px; --text: #1f1610; --muted: #42342a; --shade: rgba(255, 248, 232, 0.3); --panel-border: transparent; --line: transparent; --track: rgba(40, 28, 18, 0.16);
       --glyph-shade: 0 0 3px rgba(255, 248, 232, 0.75), 0 0 8px rgba(255, 248, 232, 0.5);
       --button: rgba(255, 251, 242, 0.42); --button-border: rgba(74, 46, 26, 0.32); --button-hover: rgba(255, 251, 242, 0.8);
-      --claude: #b8391a; --codex: #1f6b54; --agy: #22468f; --grok: #3c434d; --muse: #6a3f94; --projects: #1f6b54; --warn: #7a4a00; --danger: #6d0909;
+      --claude: #b8391a; --codex: #1f6b54; --agy: #22468f; --grok: #3c434d; --muse: #6a3f94; --projects: #1f6b54; --warn: #7a4a00; --danger: #b81414;
     }
     /* The core copies --danger from :root into inline colors, so the night value has to travel inside it. */
     @supports (color: light-dark(red, red)) {
-      :root { --danger: light-dark(#6d0909, #ffa792); }
+      :root { --danger: light-dark(#b81414, #ffa792); }
     }
     .card, .footer, .card[data-card="projects"] { background: transparent; border-color: transparent; box-shadow: none; }
     .card[data-critical="true"]::after { display: none; }
@@ -842,7 +842,8 @@
     html:not(.scene-no-webgl) .card:not([data-card="projects"]) .fill { visibility: hidden; animation: none; }
     h1 { font-family: "Hiragino Mincho ProN", "Songti TC", "Yu Mincho", "Noto Serif TC", serif; font-weight: 700; }
     .card .percent { font-weight: 750; }
-    .reset[data-warning="true"] { color: #5e0505; font-weight: 650; }
+    .reset[data-warning="true"] { color: #b81414; font-weight: 650; }
+    .card { --warning: #a34a00; }
     .switch:hover { border-color: rgba(74, 46, 26, 0.5); }
     .proj-row:first-child .proj-rank { background: var(--projects); }
     .project-actions [data-action="toggle-project-range"] { background: rgba(255, 255, 255, 0.55); border-color: rgba(31, 107, 84, 0.5); color: #0c5038; }
@@ -859,7 +860,7 @@
       --text: #f7eedd; --muted: #d5d3cf; --shade: rgba(8, 14, 30, 0.3); --track: rgba(225, 232, 250, 0.17);
       --glyph-shade: 0 1px 2px rgba(6, 12, 28, 0.85), 0 0 8px rgba(6, 12, 28, 0.6);
       --button: rgba(200, 215, 245, 0.1); --button-border: rgba(220, 230, 250, 0.28); --button-hover: rgba(200, 215, 245, 0.22);
-      --claude: #ff9a72; --codex: #7fd0b4; --agy: #a9c3f5; --grok: #d9dce2; --muse: #cfb0ee; --projects: #7fc3a0; --warn: #ffd07a;
+      --claude: #ff9a72; --codex: #7fd0b4; --agy: #a9c3f5; --grok: #d9dce2; --muse: #cfb0ee; --projects: #7fc3a0; --warn: #ffd07a; --warning: #ffd07a;
     }
     html:not(.scene-no-webgl) .card.ink-light :is(.switch, .agy-group-toggle, .project-actions [data-action]) { background: var(--button); border-color: var(--button-border); color: #f3ead9; }
     html:not(.scene-no-webgl) .card.ink-light :is(.switch, .agy-group-toggle, .project-actions [data-action]):hover { background: var(--button-hover); }
@@ -874,12 +875,11 @@
     .footer .attribution { color: #c9b28f; }
     .footer .action { background: rgba(0, 0, 0, 0.26); border-color: rgba(255, 226, 180, 0.24); color: #f3e4cb; }
     .footer .action:hover { background: rgba(0, 0, 0, 0.45); }
-    .footer .action.primary { background: linear-gradient(180deg, #a53a20 0%, #86270f 46%, #751f0b 100%); border-color: #5f1808; box-shadow: inset 0 1px 0 rgba(255, 214, 180, 0.35), 0 1px 3px rgba(0, 0, 0, 0.4); color: #fff3e2; }
-    .footer .action.primary:hover { background: linear-gradient(180deg, #b8472b 0%, #983216 46%, #862810 100%); }
+    .footer .action.primary { background: rgba(255, 244, 222, 0.14); border-color: rgba(255, 244, 222, 0.34); }
+    .footer .action.primary:hover { background: rgba(255, 244, 222, 0.24); }
 
     /* No WebGL: plain paper in a plain frame, always daylight. */
     html.scene-no-webgl .card { background: #f3ead6; }
-    html.scene-no-webgl .card[data-critical="true"] { background: #f0b79a; }
     html.scene-no-webgl .footer { background: #1d120b; }
   </style>
 </head>
@@ -1063,12 +1063,13 @@
         box.fill(0); state.fill(0);
         cards.forEach((c, i) => { box.set([c.x, c.y, c.w, c.h], i * 4); const k = KINDS.indexOf(c.id); state.set([c.heat, c.low, c.shown ?? c.used, k < 0 ? 6 : k], i * 4); });
       }
-      let last = 0, pending = 0;
+      let last = 0, pending = 0, calm = reduced.matches;
       function frame(now) {
         try { draw(now); } catch (error) { console.error("panel scene:", error); failed = true; root.classList.add("scene-no-webgl"); }
       }
       function draw(now) {
         pending = 0; if (failed || document.hidden) return;
+        if (calm !== reduced.matches) { calm = reduced.matches; stale = true; } // Chromium may not send the change event once .matches has been read
         if (now - last >= FRAME_MS || stale) {
           const dt = Math.min(0.045, Math.max(0.004, (now - last) / 1000)); last = now;
           if (stale) measure();
@@ -1110,7 +1111,7 @@
 
       // The panel is a paper door with one sky behind it, set by the clock. Cards are its panes, the quota bars its
       // lacquered crosspieces, the footer its kick board. A working maker has a lamp lit behind its pane, and a crane passing.
-      let P, LEAF, GRAIN, MIX, T = {}, ink, pen, still = "", kept = "", grainOf = "", hand = [0, 0, 0], reach = 0, age = 0, upright = 0, sky, pool = null, poolAge = 0, inked = true; const bars = new Float32Array(64), meta = new Float32Array(64);
+      let P, LEAF, GRAIN, MIX, T = {}, ink, pen, still = "", kept = "", grainOf = "", hand = [0, 0, 0], reach = 0, age = 0, upright = 0, sky, pool = null, poolAge = 0, inked = true, mist, veiled = "", near = 0, dusk = 0, print = 0, slid = 0, swing = 0, rush = 0, faced = 0; const bars = new Float32Array(64), meta = new Float32Array(64);
       // hour, paper near the light, paper far from it, the disc itself
       const DAY = [[0, [.31, .42, .58], [.105, .155, .27], [1, .965, .86]], [5.2, [.34, .43, .59], [.13, .18, .30], [1, .95, .84]], [5.8, [.44, .47, .62], [.20, .24, .37], [1, .90, .78]], [6.3, [.98, .87, .82], [.70, .73, .82], [1, .74, .52]], [8.5, [1, .975, .92], [.83, .875, .90], [1, .95, .80]], [12.5, [1, .99, .955], [.885, .895, .88], [1, .985, .92]], [16, [1, .945, .82], [.90, .835, .74], [1, .89, .62]], [17.8, [1, .80, .58], [.78, .62, .62], [1, .47, .22]], [18.5, [.93, .66, .53], [.60, .49, .58], [1, .45, .22]], [19.3, [.42, .43, .60], [.16, .19, .34], [1, .92, .76]], [20.2, [.31, .42, .58], [.105, .155, .27], [1, .965, .86]], [24, [.31, .42, .58], [.105, .155, .27], [1, .965, .86]]];
       function skyAt(h) {
@@ -1127,7 +1128,7 @@
       const moon = { x: 0, y: 0, on: 0, age: 0 };
       function moonrise(along) {
         const R = 36, all = cards.filter((c) => c.id !== "projects" && c.id !== "footer"), want = (1 - Math.sin(Math.PI * along)) * (all.length - 1), dt = Math.min(0.1, Math.max(0, age - moon.age)); moon.age = age;
-        const pane = all.map((c, i) => [Math.abs(i - want), c]).filter(([, c]) => c.room && c.room[1] - c.room[0] > R * 2 && !c.busy && !c.critical).sort((a, b) => a[0] - b[0])[0];
+        const pane = all.map((c, i) => [Math.abs(i - want), c]).filter(([, c]) => c.room && c.room[1] - c.room[0] > R * 2 && !c.busy).sort((a, b) => a[0] - b[0])[0];
         if (!pane) return (moon.on = Math.max(0, moon.on - dt * 1.6));
         const c = pane[1], x = Math.max(c.room[0] + R, Math.min(c.room[1] - R, W * (0.37 + 0.08 * along))), y = c.y + c.h * 0.635, far = Math.hypot(x - moon.x, y - moon.y) > 24;
         if (far && moon.on > 0 && dt > 0) return (moon.on = Math.max(0, moon.on - dt * 1.6));
@@ -1154,9 +1155,12 @@
         }
       `;
       const DOOR = `
-        uniform vec4 uBars[16], uMeta[16], uDisc; uniform float uCount, uTop[8], uUpright; uniform vec2 uPool; uniform vec3 uHand, uNear, uFar, uOrb; uniform sampler2D uInk, uLeaves, uGrain; uniform float uLeaf, uFlick, uKeep;
+        uniform vec4 uBars[16], uMeta[16], uDisc; uniform float uCount, uTop[8], uUpright; uniform vec2 uPool; uniform vec3 uHand, uNear, uFar, uOrb; uniform sampler2D uInk, uVeil, uLeaves, uGrain; uniform float uLeaf, uFlick, uKeep; uniform vec3 uWraith; // how close she is, how far the light has failed, how hard she presses
         float flicker(float y) { return 0.96 + 0.05 * noise(vec2(uTime * 3.1, y)) + 0.03 * sin(uTime * 7.3 + y); }
-        float shade(vec2 p, float s) { float a = 0.0; for (int i = 0; i < 9; i++) { float t = float(i) * 2.4, r = sqrt(float(i) / 9.0) * s; a += texture(uInk, (p + r * vec2(cos(t), sin(t))) / uSize).a; } return a / 9.0; }
+        float shade(vec2 p, float s) { float a = 0.0; for (int i = 0; i < 9; i++) { float t = float(i) * 2.4, r = sqrt(float(i) / 9.0) * s; a += textureLod(uInk, (p + r * vec2(cos(t), sin(t))) / uSize, 0.0).a; } return a / 9.0; }
+        vec3 warmth(vec2 p) { return vec3(0.42, 0.25, 0.09) * exp(-dot(p - uHand.xy, p - uHand.xy) / 2400.0) * uHand.z; } // the pointer is a small lamp behind the paper
+        float shadeOf(vec2 p, vec4 b, float r, float sheet) { float a = 0.0; for (int i = 0; i < 12; i++) { float t = float(i) * 2.4; vec2 q = (p - b.xy + sqrt((float(i) + 0.3) / 12.0) * r * vec2(cos(t), sin(t))) / b.zw; a += textureLod(uVeil, vec2(q.x, (clamp(q.y, 0.004, 0.996) + sheet) * 0.5), 0.0).a; } return a / 12.0; }
+        float veil(vec2 p, vec4 b) { float back = shadeOf(p, b, mix(mix(0.4, 2.6, ramp(0.45, 1.0, (p.y - b.y) / b.w)), 3.4, uWraith.x), 0.0) * mix(1.0, 0.84, uWraith.x); return uWraith.x + uWraith.z > 0.0 ? 1.0 - (1.0 - back) * (1.0 - shadeOf(p, b, 0.45, 1.0)) : back; }
         vec4 develop(vec3 col) { col = col / (1.0 + max(col - 0.80, 0.0) * 0.55); return vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)) + dither(), 1.0); }
         vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
         vec3 lacquer(float k) { return lin(k < 0.5 ? vec3(0.74, 0.19, 0.09) : k < 1.5 ? vec3(0.08, 0.38, 0.30) : k < 2.5 ? vec3(0.10, 0.23, 0.52) : k < 3.5 ? vec3(0.14) : vec3(0.40, 0.23, 0.58)); }
@@ -1178,7 +1182,7 @@
       run({
         fine: 2,
         init() {
-          T = {}; ink = ink || document.createElement("canvas"); pen = ink.getContext("2d", { willReadFrequently: true }); // kept in main memory: it is uploaded every frame a crane flies
+          T = {}; ink = ink || document.createElement("canvas"); mist = mist || document.createElement("canvas"); pen = ink.getContext("2d", { willReadFrequently: true }); // kept in main memory: it is uploaded every frame a crane flies
           P = program(GLSL + DOOR + `
             in vec2 vUv;
             // Light coming through the paper at p, before the sticks in front of it.
@@ -1189,11 +1193,10 @@
               l = mix(l, lin(uOrb) * 1.12 * (1.0 - uDisc.w * (0.30 * maria + 0.16 * ramp(0.5, 1.0, r / R))), mix(0.86, 0.97, uDisc.w) * uDisc.z * ramp(R, R - mix(4.5, 2.2, uDisc.w), r + 1.2 * pulp));
               if (detail > 0.5) { float leaves = uLeaf < 0.0 ? texture(uLeaves, gl_FragCoord.xy / vec2(textureSize(uGrain, 0))).r : uLeaf; l *= mix(vec3(1.0), vec3(0.60, 0.63, 0.70), leaves * 0.62); }
               vec2 q = (p - b.xy) / b.zw, k = (q - vec2(0.44, 0.74)) * vec2(b.z / b.w, 1.0); float flick = uFlick < 0.0 ? flicker(b.y) : uFlick, lamp = exp(-dot(k, k) * 1.55);
-              vec3 fire = mix(lin(vec3(0.900, 0.640, 0.375)), vec3(1.22, 0.96, 0.60), lamp) * flick; l = mix(l, fire, s.x * 0.96);
-              vec3 ember = mix(lin(vec3(0.76, 0.42, 0.38)), lin(vec3(1.0, 0.66, 0.47)), exp(-dot(q - vec2(0.85, 0.5), q - vec2(0.85, 0.5)) * 3.0)); l = mix(l, ember, s.y * 0.92);
-              l += vec3(0.42, 0.25, 0.09) * exp(-dot(p - uHand.xy, p - uHand.xy) / 2400.0) * uHand.z;
+              vec3 fire = mix(lin(vec3(0.900, 0.640, 0.375)), vec3(1.22, 0.96, 0.60), lamp) * flick; l = mix(l, fire, s.x * mix(0.08, 0.30, ramp(0.25, 0.80, uNear.g))); // a hint of lamplight: strong color is kept for warnings
+              l += warmth(p);
               if (detail > 0.5) {
-                if (s.x > 0.002 && uKeep < 0.5) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(p, 1.1) * 0.86); // a crane only flies while its lamp burns
+                if (uKeep < 0.5) { if (s.x > 0.002) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(p, 1.1) * 0.86); if (s.y > 0.002) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), veil(p, b) * mix(0.86, 0.95, uWraith.x) * s.y); if (s.y > 0.002 && uWraith.x + uWraith.y + uWraith.z > 0.002) l *= (1.0 + 0.62 * uWraith.z * s.y * (shadeOf(p + vec2(2.4, 3.2), b, 4.6, 1.0) - shadeOf(p - vec2(2.4, 3.2), b, 4.6, 1.0))) * (1.0 - uWraith.y * s.y); } // only a lit or a haunted pane has a shadow on it
                 l *= grain;
               }
               return l;
@@ -1225,14 +1228,14 @@
                     col *= 1.0 - 0.30 * ramp(6.4, 2.4, abs(y - 0.8)); if (abs(y) > 3.1 || inked > 0.5) continue; over = ramp(3.1, 2.7, abs(y)); // compact cards put two bars on one crosspiece
                     stick = cypress(p, 41.0 + float(i)) * (front * (1.12 - 0.34 * v) + back * 0.30 * v * v);
                     if (p.x > k.x && p.x < end) { inked = 1.0; // urushi: near-black depth under a clear, sharp reflection
-                      float dusk = (1.0 - ramp(0.25, 0.80, uNear.g)) * (1.0 - s.x); vec3 base = lacquer(s.w) * (1.0 + 1.5 * dusk) + vec3(0.020, 0.045, 0.060) * dusk; stick = base * (0.95 - 0.35 * v) + base * back * 0.35 * v * v; float gleam = ramp(0.24, 0.06, abs(v + 0.42)); stick += (0.20 + 0.16 * noise(vec2(p.x * 0.035, 2.0 + float(i)))) * gleam * room; }
+                      float dusk = (1.0 - ramp(0.25, 0.80, uNear.g)) * (1.0 - s.x); vec3 base = (uMeta[i].y > 0.5 ? lin(vec3(0.80, 0.05, 0.05)) : lacquer(s.w)) * (1.0 + 1.5 * dusk) + vec3(0.020, 0.045, 0.060) * dusk; stick = base * (0.95 - 0.35 * v) + base * back * 0.35 * v * v; float gleam = ramp(0.24, 0.06, abs(v + 0.42)); stick += (0.20 + 0.16 * noise(vec2(p.x * 0.035, 2.0 + float(i)))) * gleam * room; }
                     if (k.w > 0.002 && abs(p.x - end) < 1.5) stick = lin(vec3(0.86, 0.68, 0.36)) * (1.10 - 0.65 * v);
                   }
                   col = mix(col, stick, over); sheet = 1.0 - over;
                 }
               }
               if (d > -DEEP || board) {
-                vec3 spill = vec3(0.0); for (int i = 0; i < 8; i++) { if (uCards[i].z <= 0.0 || uState[i].w > 4.5) continue; float e = max(box(p, uCards[i], 1.5), 0.0); spill += mix(vec3(1.0, 0.62, 0.27) * uState[i].x, vec3(1.0, 0.30, 0.16), uState[i].y) * (0.50 * exp(-e / 8.0) + 0.24 * exp(-e / 60.0)) * max(uState[i].x, uState[i].y); }
+                vec3 spill = vec3(0.0); for (int i = 0; i < 8; i++) { if (uCards[i].z <= 0.0 || uState[i].w > 4.5) continue; float e = max(box(p, uCards[i], 1.5), 0.0); spill += vec3(1.0, 0.62, 0.27) * (0.50 * exp(-e / 8.0) + 0.24 * exp(-e / 60.0)) * uState[i].x * 0.30; }
                 col += cypress(p, 17.0) * spill * (1.0 - 0.75 * ramp(0.1, 0.8, uNear.g));
               }
               o = uKeep > 0.5 ? vec4(sqrt(clamp(col * 0.5, 0.0, 1.0)), sheet) : develop(col);
@@ -1251,31 +1254,34 @@
           // Up to the final tone curve the door is linear in the leaves' shadow and in the lamp's flicker, so three kept doors
           // (bare, shaded, lamps high) mix into any moment. Their alpha marks bare paper, where a crane's shadow may fall.
           MIX = program(GLSL + DOOR + `
-            in vec2 vUv; uniform sampler2D uBare, uShaded, uBright; uniform float uLit, uPane;
+            in vec2 vUv; uniform sampler2D uBare, uShaded, uBright; uniform float uLit, uPane, uLow; uniform vec4 uBox;
             vec3 kept(sampler2D t) { vec3 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb; return c * c * 2.0; }
             void main() {
               vec3 bare = kept(uBare), col = mix(bare, kept(uShaded), texture(uLeaves, gl_FragCoord.xy / vec2(textureSize(uBare, 0))).r);
+              float sheet = texelFetch(uBare, ivec2(gl_FragCoord.xy), 0).a; if (uHand.z > 0.002) col += warmth(vUv * uSize) * (0.8 + 0.4 * texelFetch(uGrain, ivec2(gl_FragCoord.xy), 0).g) * sheet; // added here, so a moving pointer does not redraw the door
               if (uLit > 0.5) {
                 col += (kept(uBright) - bare) * (flicker(uPane) - ${LOW}) / ${(HIGH - LOW).toFixed(2)};
-                float sheet = texelFetch(uBare, ivec2(gl_FragCoord.xy), 0).a; if (sheet > 0.0) col *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(vUv * uSize, 1.1) * 0.86 * sheet);
+                if (sheet > 0.0) col *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), max(shade(vUv * uSize, 1.1), uLow > 0.002 ? veil(vUv * uSize, uBox) * uLow : 0.0) * mix(0.86, 0.95, uWraith.x) * sheet);
+                if (uLow > 0.002 && uWraith.z > 0.002) { vec2 p = vUv * uSize; col *= 1.0 + 0.62 * uWraith.z * uLow * sheet * (shadeOf(p + vec2(2.4, 3.2), uBox, 4.6, 1.0) - shadeOf(p - vec2(2.4, 3.2), uBox, 4.6, 1.0)); } // paper swells under her hands
+                col *= 1.0 - uWraith.y * uLow * mix(0.45, 1.0, sheet);
               }
               o = develop(col);
             }`);
           still = kept = grainOf = "";
-          inked = true; T.ink = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T.ink); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+          inked = true; veiled = ""; for (const name of ["ink", "veil"]) { T[name] = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, T[name]); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
         },
-        // Reset times and expiry notes vary in length, so the upright and the moon go where the text leaves room.
+        // Reset times and expiry notes vary in length, so the moon goes where the text leaves room.
+        // The upright only divides compact cards, which hold two columns.
         measure(zoom) {
           const range = document.createRange(), edge = (el, side) => { range.selectNodeContents(el); const b = range.getBoundingClientRect(); return b.width ? b[side] / zoom : null; };
-          let left = 0, right = W || 1e4;
+          upright = 0;
           for (const c of cards) {
             if (c.id === "projects" || c.id === "footer") continue;
             const flat = c.bars.length > 1 && Math.abs(c.bars[0].y - c.bars[1].y) < 2, ends = [], starts = [];
             for (const row of c.el.querySelectorAll('.row:not([data-available="false"])')) { const t = row.querySelector(".row-title"), z = row.querySelector(".reset"); if (t) ends.push(edge(t, "right")); if (z) starts.push(edge(z, "left")); }
             const a = Math.max(c.x, ...ends.filter((v) => v !== null)), b = Math.min(c.x + c.w, ...starts.filter((v) => v !== null)); c.room = flat || c.bars.length < 2 ? null : [a, b];
-            if (c.room) { left = Math.max(left, a); right = Math.min(right, b); }
+            if (flat) upright = W / 2;
           }
-          upright = right - left > 14 ? (left > 0 ? Math.max(left + 7, Math.min(right - 7, W / 2)) : W / 2) : 0;
         },
         resize() {
           ink.width = Math.round(W); ink.height = Math.round(H); inked = true; still = kept = grainOf = "";
@@ -1290,36 +1296,206 @@
             if (c.busy) { if (m.x > 1.25) m.x = -0.35; m.x += (m.home + 0.07 * Math.sin(time * 0.37 + i * 1.7) - m.x) * Math.min(1, dt * 1.1); } else if (m.x > -0.3 && m.x < 1.3) m.x += dt * 0.42;
             m.beat += dt * m.rate;
           });
+          const seen = !reduced.matches && quota.some((c) => c.room && c.low > 0.5 && c.el.matches(":hover")); if (!seen && near > CUT) { dusk = 1; print = 1; slid = slide(near - CUT); }
+          near = seen ? Math.min(STARE, near + dt) : Math.max(0, Math.min(near, 1.6) - dt * 1.3); dusk = Math.max(0, dusk - dt / 0.22); print = near > CUT ? 0 : Math.max(0, print - dt / 7);
+          const face = jerk(TURN, near) * 9 + jerk(LUNGE, near) * 7 + (near > CUT ? 9 : 0); rush += ((faced - face) * 26 - swing * 52 - rush * 4.2) * dt; swing += rush * dt; faced += (face - faced) * Math.min(1, dt * 9); if (Math.abs(swing) + Math.abs(rush) + Math.abs(face - faced) < 0.05) { swing = rush = 0; faced = face; } // her hair arrives after she does
           reach = ease(reach, hand[2] > 0 ? 1 : 0, Math.min(1, dt * 4)); hand[2] -= dt;
         },
         pointer(x, y) { hand = [x, y, 1.6]; },
         paint() {
-          let n = 0; bars.fill(0); meta.fill(-1); const top = new Float32Array(8).fill(1e5), now = new Date(), hour = now.getHours() + now.getMinutes() / 60; sky = skyAt(Math.max(0, Math.min(23.99, hour))); let birds = 0; if (inked) pen.clearRect(0, 0, W, H);
+          let n = 0; bars.fill(0); meta.fill(-1); const top = new Float32Array(8).fill(1e5), now = new Date(), hour = now.getHours() + now.getMinutes() / 60; sky = skyAt(Math.max(0, Math.min(23.99, hour))); const shadows = []; let haunted = null, wraithy = [0, 0, 0]; if (reduced.matches) near = dusk = print = swing = rush = faced = reach = 0; // may be switched on while she is at the paper
           const drift = pool ? Math.min(1, Math.max(0, age - poolAge) * 1.4) : 1; pool = pool || [0, 0]; poolAge = age; for (const i of [0, 1]) pool[i] = Math.abs(sky.at[i] - pool[i]) < 0.05 ? sky.at[i] : pool[i] + (sky.at[i] - pool[i]) * drift; // the wash of light drifts after the moon instead of jumping
-          for (const c of cards) c.el.classList.toggle("ink-light", sky.dark && c.id !== "footer" && c.heat < 0.45 && c.low < 0.45);
+          for (const c of cards) c.el.classList.toggle("ink-light", sky.dark && c.id !== "footer");
           cards.forEach((c, ci) => {
             if (c.id === "projects" || c.id === "footer") return; const m = c.mem.door;
-            c.bars.forEach((b, i) => { if (n < 16) { bars.set([b.x, b.y + b.h / 2, b.w, m && m.shown[i] !== undefined ? m.shown[i] : b.used], n * 4); meta[n * 4] = ci; n += 1; } }); if (c.bars.length) top[ci] = c.bars[0].y;
-            if (m && m.x > -0.3 && m.x < 1.25) { crane(c, m); birds += 1; }
+            c.bars.forEach((b, i) => { if (n < 16) { bars.set([b.x, b.y + b.h / 2, b.w, m && m.shown[i] !== undefined && !reduced.matches ? m.shown[i] : b.used], n * 4); meta[n * 4] = ci; meta[n * 4 + 1] = b.used >= 0.8 ? 1 : 0; n += 1; } }); if (c.bars.length) top[ci] = c.bars[0].y;
+            if (!c.room) state[ci * 4 + 1] = 0; // compact cards have no room for a ghost
+            if (c.room && c.low > 0) haunted = haunted || c; else if (m && m.x > -0.3 && m.x < 1.25) shadows.push([c, m]); // a ghost scares the crane away
           });
-          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.ink); if (birds || inked) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink); inked = birds > 0;
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.ink); if (shadows.length || inked) { pen.clearRect(0, 0, W, H); for (const [c, m] of shadows) crane(c, m); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ink); inked = shadows.length > 0; }
+          if (haunted) {
+            const nod = reduced.matches ? 0 : age % 16, k = Math.min(1, Math.max(0, Math.min(nod - 9, 16 - nod) / 1.8)), tilt = k * k * (3 - 2 * k), turn = jerk(TURN, near), close = jerk(LUNGE, near), up = near > CUT, look = up ? [hand[0] - haunted.x - haunted.w * 0.42, hand[1] - haunted.y - haunted.h * 0.53].map((v) => Math.round(Math.max(-1, Math.min(1, v / 90)) * 12) / 12) : [0, 0];
+            const since = near - CUT, blink = up && age % 5.3 < 0.16 && since > 1 ? 1 : 0, sag = -0.05 - 0.13 * jerk([[1.6, 0], [1.72, 0.55], [3.4, 0.6], [3.5, 1]], since) - (since > 5 && age % 4.7 < 0.1 ? 0.05 : 0);
+            wraithy = [up ? 1 : 0, reduced.matches ? 0 : Math.max(jerk(DARK, near), dusk * dusk), up ? 1 : print * 0.35];
+            const pose = up ? "up" + (since < 3.5 ? age : [Math.floor(age * (since < 10 ? 15 : 10)), blink]) : [haunted.w, haunted.h, tilt.toFixed(3), turn.toFixed(3), close.toFixed(3), swing.toFixed(2), Math.ceil(print * 25)].join();
+            if (pose !== veiled) {
+              veiled = pose; mist.width = Math.round(haunted.w * 2); mist.height = Math.round(haunted.h * 2) * 2; const g = mist.getContext("2d", { willReadFrequently: true }), tall = mist.height / 2;
+              if (up || print > 0) wraith(g, mist.width, tall, { since, clock: age, look, blink, tilt: sag, swing, slide: up ? slide(since) : slid, print: up ? 0 : print });
+              if (!up) ghost(g, mist.width, tall, tilt, turn, close, swing); gl.bindTexture(gl.TEXTURE_2D, T.veil); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mist);
+            }
+          }
           if (grainOf !== (grainOf = box.join())) pass(GRAIN, T.grain);
           pass(LEAF, T.leaves);
-          const look = { uCount: n, uUpright: upright, uHand: [hand[0], hand[1], reach], uNear: sky.near, uFar: sky.far, uOrb: sky.disc, uDisc: sky.at, uPool: pool };
-          const door = (out, leaf, flick) => { gl.useProgram(P.p); gl.uniform4fv(P.u.uBars, bars); gl.uniform4fv(P.u.uMeta, meta); gl.uniform1fv(P.u.uTop, top); pass(P, out, { uInk: { tex: T.ink }, uLeaves: T.leaves, uGrain: T.grain }, { ...look, uLeaf: leaf, uFlick: flick, uKeep: out ? 1 : 0 }); };
+          const look = { uCount: n, uUpright: upright, uHand: [hand[0], hand[1], reach], uNear: sky.near, uFar: sky.far, uOrb: sky.disc, uDisc: sky.at, uPool: pool, uWraith: wraithy };
+          const door = (out, leaf, flick) => { gl.useProgram(P.p); gl.uniform4fv(P.u.uBars, bars); gl.uniform4fv(P.u.uMeta, meta); gl.uniform1fv(P.u.uTop, top); pass(P, out, { uInk: { tex: T.ink }, uVeil: { tex: T.veil }, uLeaves: T.leaves, uGrain: T.grain }, { ...look, uHand: out ? [0, 0, 0] : look.uHand, uLeaf: leaf, uFlick: flick, uKeep: out ? 1 : 0 }); };
           // A door at rest is drawn twice and kept; after that only the leaves and the lit panes cost anything.
-          const view = [box, state, bars, meta, top].map((a) => a.join()).join("|") + [n, upright, reach > 0 ? look.uHand : 0, sky.near, sky.far, sky.disc, sky.at, pool].join(), rest = view === still; still = view;
+          const view = [box, state, bars, meta, top].map((a) => a.join()).join("|") + [n, upright, sky.near, sky.far, sky.disc, sky.at, pool].join(), rest = view === still; still = view;
           if (!rest) return door(null, -1, -1);
           if (kept !== still) { door(T.bare, 0, LOW); door(T.shaded, 1, LOW); door(T.bright, 0, HIGH); kept = still; }
           const only = (x, y, w, h) => { const l = Math.floor(x * dpr), t = Math.floor(y * dpr); gl.scissor(l, canvas.height - t - Math.ceil(h * dpr), Math.ceil(w * dpr), Math.ceil(h * dpr)); };
-          const mix = (lit, pane) => pass(MIX, null, { uInk: { tex: T.ink }, uBare: T.bare, uShaded: T.shaded, uBright: T.bright, uLeaves: T.leaves }, { uLit: lit, uPane: pane });
+          const mix = (lit, pane, low = 0, at = [0, 0, 1, 1]) => pass(MIX, null, { uInk: { tex: T.ink }, uVeil: { tex: T.veil }, uBare: T.bare, uShaded: T.shaded, uBright: T.bright, uLeaves: T.leaves, uGrain: T.grain }, { uHand: look.uHand, uLit: lit, uPane: pane, uLow: low, uBox: at, uWraith: wraithy });
           mix(0, 0); gl.enable(gl.SCISSOR_TEST);
-          for (const c of cards) if (c.heat > 0 && c.id !== "projects" && c.id !== "footer") {
-            only(c.x - LIP, c.y - LIP, c.w + LIP * 2, c.h + LIP * 2); mix(1, c.y);
+          for (const c of cards) if ((c.heat > 0 || c.low > 0) && c.id !== "projects" && c.id !== "footer") {
+            only(c.x - LIP, c.y - LIP, c.w + LIP * 2, c.h + LIP * 2); mix(1, c.y, c.room ? c.low : 0, [c.x, c.y, c.w, c.h]);
           }
           gl.disable(gl.SCISSOR_TEST);
         },
       });
+      // A ghost of old Japanese ink paintings, standing behind the pane of a maker that is nearly out: head bowed, hair adrift,
+      // her kimono trailing off like smoke. Now and then she lifts her head and the draft takes her hair; between, nothing is redrawn.
+      // Point at her card and she turns to look at you, a joint at a time. Stay, and the light fails, and she is at the paper.
+      const TURN = [[0, 0], [0.5, 0.24], [0.9, 0.27], [1.0, 0.64], [1.4, 0.67], [1.52, 1]], LUNGE = [[2.6, 0], [2.66, 0.34], [3.1, 0.36]], CUT = 3.1, STARE = 3600;
+      const DARK = [[2.54, 0], [2.57, 0.55], [2.64, 0.10], [2.98, 0.06], [3.02, 0.94], [3.12, 0.94], [3.17, 0.12], [3.22, 0.50], [3.28, 0.06], [3.6, 0.10]]; // the lamp fails, and she has moved
+      const slide = (since) => jerk([[2.4, 0], [2.7, 0.22], [3.3, 0.24], [3.7, 0.52], [5.0, 0.55], [5.6, 1]], since); // one hand drags down the paper
+      function jerk(keys, at) { // still, then all at once
+        if (at <= keys[0][0]) return keys[0][1];
+        for (let i = 1; i < keys.length; i += 1) if (at < keys[i][0]) { const k = (at - keys[i - 1][0]) / (keys[i][0] - keys[i - 1][0]); return keys[i - 1][1] + (keys[i][1] - keys[i - 1][1]) * k * k * (3 - 2 * k); }
+        return keys[keys.length - 1][1];
+      }
+      const HAIR = [ // a curve in profile, its width, how far the draft carries it, and where it hangs when she faces you
+        [1, -128, -10, -112, -13, -88, -33, -66, 5.4, 1, -5, -124, -10, -108, -10, -88, -18, -58, 6.4], [0, -124, -7, -104, -9, -80, -25, -52, 5.8, 0.9, -5, -120, -8, -102, -7, -80, -13, -48, 6.4], [2, -122, -3, -102, -4, -78, -16, -44, 5.4, 0.7, -3, -116, -5, -100, -3, -82, -7, -52, 5], [3, -119, 1, -100, 1, -82, -7, -56, 3.6, 0.4, -2, -118, -4, -102, -4, -84, -9, -50, 3.6],
+        [-1, -122, -13, -108, -20, -92, -43, -82, 2.8, 1.3, -6, -122, -14, -108, -18, -90, -33, -72, 2.8], [0, -118, -11, -98, -17, -74, -39, -58, 2.2, 1.2, -6, -118, -12, -98, -15, -74, -27, -50, 2.4], [1, -116, -6, -92, -12, -66, -22, -36, 2, 0.8, -5, -116, -8, -92, -9, -66, -15, -36, 2.2], [2, -116, -2, -90, -4, -62, -13, -32, 1.7, 0.6, -4, -114, -7, -96, -6, -74, -10, -42, 1.7],
+        [-2, -124, -15, -112, -26, -100, -47, -95, 1.3, 1.5, -6, -124, -15, -112, -22, -98, -39, -86, 1.3], [0, -114, -10, -90, -20, -68, -34, -44, 1.2, 1.1, -5, -114, -11, -90, -16, -66, -24, -40, 1.4], [3, -114, 3, -94, 2, -74, -2, -46, 1.3, 0.3, -2, -114, -3, -98, -2, -80, -4, -54, 1.3],
+      ];
+      const FAR = [[12, -118, 16, -104, 15.5, -86, 19, -56, 6.4, 0.4], [10, -114, 12.5, -98, 12, -80, 13.5, -48, 4.4, 0.4], [13, -116, 18, -100, 18.5, -82, 25, -58, 1.8, 0.8]]; // the side that comes into view
+      const HAND = "M-5 -2C-1 -3.4 3.6 -2.6 5.8 0.8C7.8 4 8.8 8 8.9 12.6C8.9 14 7.7 14 7.5 12.7L6.7 7.8L6.9 15.4C6.9 16.8 5.6 16.8 5.4 15.4L4.6 8.2L4.2 15.6C4.1 16.9 2.8 16.8 2.8 15.5L2.6 8L1.3 12.8C1 13.9 -0.1 13.6 0 12.5L0.5 5.6C-1 4.4 -3 3.4 -5 3Z";
+      const BODY = "M-3 -106C-9 -103 -14 -98 -15.5 -90C-17 -80 -13 -72 -11 -64C-13 -52 -15 -40 -21 -27C-27 -15 -37 -6 -54 -5C-40 2 -20 1 -8 -7C3 -14 11 -26 12 -42C12.5 -52 10 -58 10 -65C13 -74 15 -86 12 -97C10 -102 6 -105 3 -104C1 -103 -1 -104 -3 -106Z";
+      const SLEEVE = "M3 -100C9 -99 13 -92 17 -86C22 -85 27 -86.5 31 -88.5C33.5 -78 34 -60 30 -44C28.5 -38 21 -37.5 19 -43C16.5 -53 12 -62 6 -69C0 -78 -3 -96 3 -100Z";
+      // Her head is a solid, cut into rows from crown to chin and turned as one, so every angle between profile and full face is a real one.
+      // Each row: height, half width and front of the hair, half width, side and front of the skin, how far the hair parts (0 to 1), nose or lips.
+      const SHROUD = [[2.2, -131, 5, -127, 5.6, -114, 4.8, -92, 5.6], [4, -132, 8.5, -128, 10, -114, 9.5, -88, 7], [0.8, -133, 1.6, -126, 2.2, -112, 0.4, -84, 2], [-3, -131, -8.4, -128, -10, -114, -9, -90, 4.4], [-0.6, -134, -1.4, -124, 0.4, -110, -2.6, -86, 0.8], [0.2, -134, -4.6, -127, -5.6, -110, -6.4, -88, 0.7]];
+      const HEAD = [
+        [-139.6, 0.6, 0.6, 1, 0, 1, 0, 0], [-139.2, 4, 4.4, 3, 0, 4, 0, 0], [-137.8, 7.6, 8.4, 5, 0, 7, 0, 0], [-135.8, 10, 11.2, 6.4, 0, 9.6, 0, 0], [-133.5, 11.6, 13, 7.4, 0, 11.4, 0.06, 0], [-130, 12.6, 14.2, 8.2, 0, 12.9, 0.52, 0],
+        [-126, 13, 14.4, 8.7, 0.5, 13.5, 0.80, 0], [-122.6, 13, 14.2, 8.8, 1, 13.4, 0.92, 0], [-120, 13, 13.8, 8.7, 1.2, 13.4, 0.98, 1.2], [-117.8, 13, 13.4, 8.4, 1.4, 13.4, 1, 3.1], [-116.6, 13, 13, 8.1, 1.6, 13.3, 1, 1.3],
+        [-115, 13, 12.4, 7.5, 1.8, 13.3, 1, 1.9], [-113.8, 12.9, 12, 6.9, 2, 13.2, 1, 1.7], [-112.4, 12.8, 11.4, 6, 2.4, 12.9, 1, 0.7], [-110.4, 12.6, 10.6, 4.6, 3, 12, 1, 0.9], [-109, 12.2, 9.8, 2.8, 4.4, 9.6, 1, 0.4], [-108.3, 12, 9.4, 0.8, 5.4, 7.4, 1, 0],
+      ];
+      const NAPE = [[-108.3, 12, 9.4], [-105, 11, 6], [-102.5, 8, 3]]; // hair gathered behind the neck
+      function ghost(g, w, h, t, turn, close, swing) { // the upper half of the canvas; the lower is for what touches the paper
+        const far = (h / 184) * 1.04 * (1 + 0.13 * turn), s = far * (1 + 1.75 * close), FY = 118, draft = 4 * t - swing * 0.9, yaw = (Math.PI / 2) * (1 - turn) + 0.16 * turn, sin = Math.sin(yaw), cos = Math.cos(yaw), late = Math.max(0, turn * 1.3 - 0.3); // the hair follows a little behind
+        const fill = (a, d) => { g.globalAlpha = a + (1 - a) * 0.30 * turn * a; g.fill(new Path2D(d)); };
+        const rub = (a, width, d) => { g.save(); g.globalCompositeOperation = "destination-out"; g.globalAlpha = a; g.lineWidth = width; const path = new Path2D(d); if (d.endsWith("Z")) g.fill(path); g.stroke(path); g.restore(); }; // light between two layers
+        const lock = (x0, y0, x1, y1, x2, y2, x3, y3, width) => { // hair thins out along its curve
+          const left = [], right = [];
+          for (let i = 0; i <= 16; i += 1) {
+            const k = i / 16, u = 1 - k, x = u * u * u * x0 + 3 * u * u * k * x1 + 3 * u * k * k * x2 + k * k * k * x3, y = u * u * u * y0 + 3 * u * u * k * y1 + 3 * u * k * k * y2 + k * k * k * y3;
+            const dx = u * u * (x1 - x0) + 2 * u * k * (x2 - x1) + k * k * (x3 - x2), dy = u * u * (y1 - y0) + 2 * u * k * (y2 - y1) + k * k * (y3 - y2);
+            const r = (width + (0.15 - width) * k) * (0.55 + 0.9 * Math.sin(Math.PI * (0.25 + k * 0.75))) / 2 / (Math.hypot(dx, dy) || 1); left.push([x - dy * r, y + dx * r]); right.unshift([x + dy * r, y - dx * r]);
+          }
+          g.beginPath(); for (const [x, y] of [...left, ...right]) g.lineTo(x, y); g.closePath(); g.fill();
+        };
+        const hand = (x, y, size, a) => { g.save(); g.translate(x, y); g.scale(size, size); fill(a, HAND); g.restore(); };
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h); g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.translate((w * 0.37 + 4.6 * far) * (1 - close) + w * 0.45 * close - 4.6 * s, (h + 139 * (h / 184) * 1.04 * 0.13 * turn + 3 * turn - FY * far) * (1 - close) + h * 0.54 * close + FY * s); g.scale(s, s); g.fillStyle = g.strokeStyle = "#000"; g.lineCap = g.lineJoin = "round";
+        hand(39, -94, 0.78, 0.44); fill(0.44, "M8 -97C14 -95 22 -94 35 -96C36 -86 35 -74 31 -63C28 -58 23 -60 21 -65C18 -74 12 -82 6 -86Z");
+        rub(1, 1.4, BODY); fill(0.64, BODY); fill(0.42, "M-11.5 -67C-4 -64.5 4 -64.5 10.5 -67.5L11 -53C4 -50 -5 -50 -12.5 -53Z"); // sash
+        rub(0.6, 0.8, "M4 -104C8 -98 10 -92 9 -84"); for (const d of ["M-1 -49C-3 -34 -10 -18 -26 -7", "M5 -50C5 -34 -2 -18 -14 -5", "M9 -50C10 -36 7 -24 0 -13"]) rub(0.34, 0.8, d);
+        hand(34, -85.5, 1, 0.90); rub(1, 1.5, SLEEVE); fill(0.76, SLEEVE); rub(0.40, 0.8, "M17 -85C22 -74 26 -60 25 -44"); rub(0.30, 0.7, "M27 -85C30 -74 30.5 -60 28.5 -46");
+        const HX = 4.6, at = (x, z) => HX + z * sin + x * cos, mixed = (a, b) => a + (b - a) * late;
+        const outline = (rows) => { g.beginPath(); for (const [y, l] of rows) g.lineTo(l, y); for (const [y, , r] of [...rows].reverse()) g.lineTo(r, y); g.closePath(); };
+        const hairs = [], skin = [], open = 1.42 - 0.40 * turn; // hair falls in from her temples as she faces you
+        for (let i = 0; i < HEAD.length - 1; i += 1) for (let j = 0; j < 4; j += 1) {
+          const [y, hw, hz, w, side, front, part, bump] = HEAD[i].map((v, k) => { const f = j / 4, a = (HEAD[i - 1] || HEAD[i])[k], c = HEAD[i + 1][k], d = (HEAD[i + 2] || HEAD[i + 1])[k]; return v + 0.5 * f * (c - a + f * (2 * a - 5 * v + 4 * c - d + f * (3 * (v - c) + d - a))); }), edge = open * Math.min(1, Math.max(0, part));
+          let l = 99, r = -99, a = 99, b = -99;
+          for (let k = 0; k <= 48; k += 1) { const p = edge + (2 * Math.PI - 2 * edge) * (k / 48), z = Math.cos(p), x = at(hw * Math.sin(p), z * (z > 0 ? hz : hw * 0.95)); l = Math.min(l, x); r = Math.max(r, x); }
+          hairs.push([y, l, r]);
+          if (edge > 0.05) { for (let k = 0; k <= 32; k += 1) { const p = edge * (k / 16 - 1), u = w * Math.sin(p), x = at(u, side + (front - side) * Math.cos(p) + bump * Math.exp(-u * u / 2.2)); if (k === 0) a = x; b = Math.max(b, x); } skin.push([y, a, b]); }
+        }
+        g.translate(HX, -106); g.rotate((0.27 - 0.20 * t) * (1 - turn) - (0.06 + 0.12 * Math.max(0, turn * 3 - 2)) * turn); g.translate(-HX, 106);
+        for (const [y, hw, hz] of NAPE) { const l = [], n = 1.42; for (let k = 0; k <= 24; k += 1) { const p = n + (2 * Math.PI - 2 * n) * (k / 24), z = Math.cos(p); l.push(at(hw * Math.sin(p), z * (z > 0 ? hz : hw * 0.95))); } hairs.push([y, Math.min(...l), Math.max(...l)]); }
+        g.globalAlpha = 1; outline(hairs); g.fill();
+        const come = Math.min(1, Math.max(0, (turn - 0.45) / 0.45)); if (come > 0) for (const [x0, y0, x1, y1, x2, y2, x3, y3, width, k] of FAR) { const f = (x) => HX + x * (0.45 + 0.55 * come); lock(f(x0 - HX), y0, f(x1 - HX) - draft * 0.3 * k, y1, f(x2 - HX) - draft * 0.8 * k, y2, f(x3 - HX) - draft * 1.7 * k, y0 + (y3 - y0) * (0.4 + 0.6 * come), width * come); }
+        const neck = `M${2.5 - 0.5 * turn} -113L${11 - 1.5 * turn} -113C${10 - turn} -108 ${9.4 - turn} -104 ${11.5 - turn} -99.5C7 -97.5 1 -98 ${-3 + turn} -101C${-0.5 + turn} -104 ${2 - turn} -108 ${2.5 - 0.5 * turn} -113Z`;
+        rub(1, 0.5, neck); fill(0.60, neck);
+        g.globalAlpha = 1;
+        for (const [x0, y0, x1, y1, x2, y2, x3, y3, width, k, ...to] of HAIR) { const p = [x0, y0, x1, y1, x2, y2, x3, y3].map((v, i) => mixed(v, to[i])), d = draft * k; lock(p[0], p[1], p[2] - d * 0.3, p[3], p[4] - d * 0.8, p[5] - d * 0.2, p[6] - d * 1.7, p[7] - d * 0.9, mixed(width, to[8])); }
+        g.save(); g.globalCompositeOperation = "destination-out"; outline(skin); g.fill(); g.lineWidth = 0.5; g.stroke(); g.restore(); g.globalAlpha = 0.60; outline(skin); g.fill();
+        const gaze = Math.min(1, Math.max(0, (turn - 0.6) / 0.35));
+        if (gaze > 0) { // one eye between the hair: a hollow, the white of it, and a pupil that follows you
+          const p = -0.45, x = at(8.7 * Math.sin(p), 1.1 + 12.3 * Math.cos(p)), wide = Math.max(0.15, Math.cos(yaw + p));
+          for (const r of [4.2, 3.3, 2.5]) { g.globalAlpha = 0.30 * gaze; g.beginPath(); g.ellipse(x, -120.3, r * wide, r * 0.80, 0, 0, 7); g.fill(); }
+          g.save(); g.translate(x, -120); g.scale(wide * (1 + 0.45 * close), gaze * (1 + 0.45 * close)); g.rotate(-0.12); rub(gaze, 0.2, "M-2.5 0.2C-1.4 -1.7 1.3 -1.8 2.5 0.1C1.4 1.3 -1.3 1.4 -2.5 0.2Z");
+          g.restore();
+        }
+        const fall = Math.min(1, Math.max(0, (turn - 0.35) / 0.5)); g.globalAlpha = 1; // her hair falls across the rest of her face
+        if (fall > 0) { g.beginPath(); g.ellipse(at(1.2, 12), -131.5, 3.4 * fall, 4 * fall, 0, 0, 7); g.fill(); }
+        if (fall > 0) for (const [x0, y0, x1, y1, x2, y2, x3, y3, width] of SHROUD) lock(at(x0, 12), y0, at(x1, 14), y1, at(x2, 13), y2, at(x3, 9) + draft * 0.5, y3, width * fall);
+        g.globalAlpha = 0.9; lock(at(0, 13), mixed(-134, -135), at(6 * turn, 20 - 4 * turn), mixed(-126, -129), at(9 * turn, 21 - 8 * turn), -112, at(10 * turn, 16 - 6 * turn) + draft * 1.3, mixed(-90, -97), 1);
+        g.restore();
+        const fade = g.createLinearGradient(0, h * 0.80, 0, h); fade.addColorStop(0, "rgba(0, 0, 0, 0)"); fade.addColorStop(1, "rgba(0, 0, 0, 0.85)"); g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1; g.fillStyle = fade; g.fillRect(0, h * 0.80, w, h * 0.20);
+      }
+      // Up close she is drawn anew, on two sheets: what touches the paper is dark and sharp, what stands behind it is dim and soft.
+      const seeded = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+      // index, middle, ring, little finger, thumb: root, direction, bend, length, width
+      const FINGERS = [[-5.9, -5.4, -0.17, 0.06, 23.4, 4.6], [-1.9, -6.6, -0.04, 0.03, 27, 4.7], [2.3, -6.4, 0.09, -0.05, 25, 4.5], [6.0, -4.4, 0.27, -0.10, 19.6, 3.8], [-4.6, 7.5, -1.02, 0.50, 22, 5.6]];
+      function press(g, x, y, lean, side, since, ink) { // a hand laid on the paper a finger at a time; where flesh bears on it the shadow deepens
+        g.save(); g.translate(x, y); g.rotate(lean); g.scale(side, 1); g.fillStyle = g.strokeStyle = "#000";
+        const landed = (n) => Math.min(1, Math.max(0, (since - n * 0.05) / 0.10)), whole = new Path2D("M-7.8 -6.6C-6.6 -8.6 -4 -9.6 -3.9 -10.4L-0.2 -10.8L4.2 -10.2C4.6 -9.2 7 -8 8 -5.8C9.2 -2.4 8.6 4 6.4 9.6C5.2 13 4.6 16 4.5 22L-4 22C-4.2 16 -6.6 12.4 -8 8C-9.4 3.4 -9.2 -3 -7.8 -6.6Z"), pads = [];
+        FINGERS.forEach(([fx, fy, way, bend, length, width], n) => {
+          const p = landed(n + 1), long = length * (0.84 + 0.16 * p), left = [], right = [], spine = []; let px = fx, py = fy;
+          for (let i = 0; i <= 36; i += 1) {
+            const u = i / 36, a = way + bend * u * 2, knob = 0.09 * Math.exp(-(((u - 0.50) / 0.07) ** 2)) + 0.06 * Math.exp(-(((u - 0.77) / 0.05) ** 2)), wide = (width / 2) * (1.06 - 0.38 * u) * (1 + knob) * (u > 0.91 ? Math.sqrt(Math.max(0, 1 - ((u - 0.91) / 0.09) ** 2)) : 1);
+            if (i) { px += Math.sin(a) * long / 36; py -= Math.cos(a) * long / 36; } left.push([px - Math.cos(a) * wide, py - Math.sin(a) * wide]); right.unshift([px + Math.cos(a) * wide, py + Math.sin(a) * wide]); spine.push([px, py, a, wide]);
+          }
+          const one = new Path2D(); for (const [lx, ly] of [...left, ...right]) one.lineTo(lx, ly); one.closePath(); whole.addPath(one);
+          for (const [at, size, a] of [[13, 0.13, 0.30], [23, 0.09, 0.34], [31, 0.085, 0.62]]) { const [cx, cy, turn, wide] = spine[at]; pads.push([a * p, cx, cy, wide * 0.95, long * size, turn]); }
+        });
+        const p = landed(1); g.globalAlpha = 0.70 * ink * landed(0); g.fill(whole); g.clip(whole);
+        pads.push([0.42 * p, -4.4, 7, 4.8, 9, -0.35], [0.36 * p, 4.8, 6, 3.6, 9, 0.12], [0.34 * p, 0, -6.6, 9, 3.4, 0.04]);
+        for (const [a, cx, cy, rx, ry, turn] of pads) { const s = g.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(0, "rgba(0,0,0,1)"); s.addColorStop(0.5, "rgba(0,0,0,0.7)"); s.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.translate(cx, cy); g.rotate(turn); g.scale(rx * 1.25, ry * 1.25); g.globalAlpha = a * ink; g.fillStyle = s; g.fillRect(-1, -1, 2, 2); g.restore(); }
+        g.globalCompositeOperation = "destination-out"; g.lineWidth = 0.35; g.globalAlpha = 0.28 * p; for (const d of ["M-7.6 -1.6C-3 -0.4 2 -1.6 5.6 -6", "M-8.4 0.6C-3 1.6 2.4 4 5 9.6", "M-6.8 -0.6C-2.4 2.6 -0.8 8 -1.8 15"]) g.stroke(new Path2D(d)); // the lines of the palm
+        const wrist = g.createLinearGradient(0, 12, 0, 22); wrist.addColorStop(0, "rgba(0,0,0,0)"); wrist.addColorStop(1, "rgba(0,0,0,1)"); g.globalAlpha = 1; g.fillStyle = wrist; g.fillRect(-12, 12, 24, 12);
+        g.restore();
+      }
+      const SLIVER = "M-3.4 22C-13 28 -17 41 -17 53C-17 64 -12.4 75 -5 81.6C-1.4 83.6 3 81 6 74C9 66 9 40 -3.4 22Z";
+      function wraith(g, w, h, s) {
+        const U = h / 100, hands = [[-49, 53, -0.13, -1, 0.02, 0], [45, 46 + 9 * s.slide, 0.15, 1, 0.17, s.slide]];
+        const sheet = (n, draw) => { g.save(); g.setTransform(1, 0, 0, 1, 0, n * h); g.beginPath(); g.rect(0, 0, w, h); g.clip(); g.scale(U, U); g.translate((w / U) * 0.44, 0); g.fillStyle = g.strokeStyle = "#000"; g.lineCap = g.lineJoin = "round"; draw(); g.restore(); };
+        const fill = (a, d) => { g.globalAlpha = a; g.fill(new Path2D(d)); }, bare = (a, width, d) => { g.save(); g.globalCompositeOperation = "destination-out"; g.globalAlpha = a; g.lineWidth = width; g.stroke(new Path2D(d)); g.restore(); };
+        g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.clearRect(0, 0, w, h * 2);
+        if (s.print > 0) return sheet(1, () => { for (const [x, y, lean, side] of hands) press(g, x, y, lean, side, 9, 0.42 * s.print); }); // she is gone; the damp of her hands dries slowly
+        const pop = 1 + 0.10 * Math.exp(-9 * s.since) * Math.cos(15 * s.since) + 0.004 * Math.sin(s.clock * 1.4), head = () => { g.translate(0, 66); g.rotate(s.tilt); g.scale(pop, pop); g.translate(0, -66); };
+        const wave = (x, y) => x + s.swing * Math.pow(Math.max(0, y - 14) / 90, 1.5) + 0.35 * Math.sin(s.clock * 1.1 + y * 0.05) * (y / 100) + 0.9 * Math.sin(y * 0.085 + x * 0.16) * (y / 100); // hair swings more the lower it hangs
+        const strand = (x0, y0, x1, y1, x2, y2, x3, y3, width, tip = 0.12) => {
+          const left = [], right = []; let ox = x0, oy = y0;
+          for (let i = 0; i <= 14; i += 1) { const k = i / 14, u = 1 - k, y = u * u * u * y0 + 3 * u * u * k * y1 + 3 * u * k * k * y2 + k * k * k * y3, x = wave(u * u * u * x0 + 3 * u * u * k * x1 + 3 * u * k * k * x2 + k * k * k * x3, y), l = Math.hypot(x - ox, y - oy) || 1, r = (width + (tip - width) * k * k) / 2, nx = (y - oy) / l * r, ny = (x - ox) / l * r; if (i) { left.push([x + nx, y - ny]); right.unshift([x - nx, y + ny]); } else { left.push([x, y]); } ox = x; oy = y; }
+          g.beginPath(); for (const [x, y] of [...left, ...right]) g.lineTo(x, y); g.closePath(); g.fill();
+        };
+        sheet(0, () => { // behind: arms, a white burial robe closed the way it is only for the dead, and the depth of her hair
+          for (const [x, y, lean, side, land] of hands) {
+            const arm = g.createLinearGradient(0, y + 10, 0, 104); arm.addColorStop(0, "rgba(0,0,0,0.66)"); arm.addColorStop(1, "rgba(0,0,0,0.30)"); g.fillStyle = arm; g.globalAlpha = Math.min(1, Math.max(0, (s.since - land) / 0.08));
+            const wx = x - Math.sin(lean) * 14, wy = y + 14, out = side * 4; g.beginPath(); g.moveTo(wx - 4.4, wy); g.bezierCurveTo(wx - 3.6 - out * 0.2, wy + 12, wx - 6.4 - out, 90, wx - 7.4 - out * 1.6, 106); g.lineTo(wx + 7.4 - out * 1.6, 106); g.bezierCurveTo(wx + 6.4 - out, 90, wx + 3.6 - out * 0.2, wy + 12, wx + 4.4, wy); g.fill(); g.fillStyle = "#000";
+            fill(0.34 * g.globalAlpha, `M${wx - 11 - out * 1.6} 106C${wx - 10 - out} 94 ${wx - 9 - out} 89 ${wx - 8 - out} 86C${wx - 2 - out} 89 ${wx + 3 - out} 89 ${wx + 8 - out} 85C${wx + 10 - out} 92 ${wx + 11 - out} 98 ${wx + 12 - out * 1.6} 106Z`);
+          }
+          fill(0.40, "M-56 106C-52 92 -40 86 -16 80L16 80C40 86 52 92 56 106Z"); bare(0.75, 1.1, "M-13 80C-8 90 2 98 14 106"); bare(0.75, 1.1, "M13 80C9 88 3 95 -4 101"); bare(0.4, 0.7, "M-17 82C-12 93 -4 100 6 107");
+          head(); g.globalAlpha = 0.80; g.beginPath(); g.moveTo(0, 6); for (const [x1, y1, x2, y2, x3, y3] of [[-21, 5, -31, 20, -31, 42], [-31, 62, -34, 84, -38, 108]]) g.bezierCurveTo(wave(x1, y1), y1, wave(x2, y2), y2, wave(x3, y3), y3); g.lineTo(wave(39, 108), 108); for (const [x1, y1, x2, y2, x3, y3] of [[35, 84, 32, 62, 31, 42], [31, 20, 21, 5, 0, 6]]) g.bezierCurveTo(wave(x1, y1), y1, wave(x2, y2), y2, wave(x3, y3), y3); g.fill();
+          g.save(); g.globalCompositeOperation = "destination-out"; g.globalAlpha = 1; g.lineWidth = 3; g.stroke(new Path2D(SLIVER)); g.fill(new Path2D(SLIVER)); g.restore();
+          for (let i = 0; i < 26; i += 1) { const side = i % 2 ? 1 : -1, a = seeded(i), b = seeded(i + 40); g.globalAlpha = 0.65; strand(side * (12 + 10 * a), 14 + 8 * a, side * (30 + 6 * b), 26, side * (33 + 5 * a), 66, side * (36 + 15 * b), 88 + 22 * a, 0.8 + 1.4 * b); }
+        });
+        sheet(1, () => { // against the paper: her brow, the hair over it, and her hands
+          g.save(); head();
+          const SKIN = new Path2D(SLIVER);
+          g.globalAlpha = 0.40; g.fill(SKIN); g.save(); g.clip(SKIN);
+          const pool = (a, x, y, rx, ry) => { const s2 = g.createRadialGradient(0, 0, 0, 0, 0, 1); s2.addColorStop(0, "rgba(0,0,0,1)"); s2.addColorStop(0.45, "rgba(0,0,0,0.72)"); s2.addColorStop(1, "rgba(0,0,0,0)"); g.save(); g.translate(x, y); g.scale(rx, ry); g.globalAlpha = a; g.fillStyle = s2; g.fillRect(-1, -1, 2, 2); g.restore(); };
+          pool(0.62, -5.6, 50.8, 9, 7.6); pool(0.55, 2.6, 60, 3.4, 12); pool(0.35, -12.6, 66, 4, 15); pool(0.42, -2.2, 73.4, 5.6, 4); pool(0.6, -4, 31, 9, 9);
+          g.globalAlpha = 0.55; g.fill(new Path2D("M-7.2 72C-5.4 71.4 -3.4 71.4 -1.8 71.8C-0.4 72 0.8 71.9 2 71.8L2 73C0 73.6 -2 73.7 -3.8 73.2C-5.2 72.9 -6.2 72.5 -7.2 72Z")); g.restore(); // lips a little apart
+          const open = 1 - s.blink; g.save(); g.translate(-5.6, 53); g.rotate(-0.05);
+          if (open > 0.05) {
+            g.save(); g.scale(1, open); const white = new Path2D("M-5.1 0.6C-3.4 -2.9 2.2 -3.7 5 -0.3C3.4 2.6 -2.4 3.5 -5.1 0.6Z"); g.save(); g.globalCompositeOperation = "destination-out"; g.fill(white); g.restore(); g.clip(white);
+            const ix = s.look[0] * 2.3, iy = -0.7 + s.look[1] * 0.9; g.globalAlpha = 0.72; g.beginPath(); g.arc(ix, iy, 1.75, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(ix, iy, 0.95, 0, 7); g.fill(); g.lineWidth = 0.3; g.beginPath(); g.arc(ix, iy, 1.75, 0, 7); g.stroke(); // small, with white all round
+            g.globalAlpha = 0.34; g.lineWidth = 0.16; for (const vein of ["M-4.9 0.6C-3.8 0.2 -3.4 0.9 -2.6 0.5", "M-4.4 1.4C-3.4 1.6 -3 1.1 -2.2 1.5", "M4.8 -0.2C4 0.4 3.5 0.1 2.9 0.7", "M3.8 1.2C3.1 1 2.7 1.6 2 1.5"]) g.stroke(new Path2D(vein));
+            const lid = g.createLinearGradient(0, -3.4, 0, 0.4); lid.addColorStop(0, "rgba(0,0,0,0.9)"); lid.addColorStop(1, "rgba(0,0,0,0)"); g.globalAlpha = 0.5; g.fillStyle = lid; g.fillRect(-6, -4, 12, 5); g.restore();
+          }
+          g.globalAlpha = 0.95; g.lineWidth = 0.75; g.stroke(new Path2D(`M-5.5 ${0.9}C-3.4 ${-2.9 * open + 0.6 * (1 - open)} 2.2 ${-3.7 * open + 0.9 * (1 - open)} 5.3 -0.2`)); g.globalAlpha = 0.5; g.lineWidth = 0.3; g.stroke(new Path2D("M-4.6 1.6C-2.4 3.9 2.8 3.2 4.8 0.4")); g.stroke(new Path2D("M-4.6 -3C-1.6 -5.6 3 -5.4 5.4 -2.6")); g.restore();
+          // hair: a parting left of the middle, falling over everything but one eye
+          const mass = (points) => { g.beginPath(); points.forEach((p, i) => { const q = []; for (let k = 0; k < p.length; k += 2) q.push(wave(p[k], p[k + 1]), p[k + 1]); if (i) g.bezierCurveTo(...q); else g.moveTo(...q); }); g.closePath(); g.fill(); };
+          g.globalAlpha = 0.94; mass([[-2.6, 9], [-15, 7, -26, 17, -27, 38], [-27.6, 58, -28, 82, -31, 108], [-24, 108, -20, 108, -14.6, 108], [-14, 92, -12.6, 76, -13.2, 60], [-13.6, 46, -9.4, 36, -3.2, 27], [-3, 20, -2.8, 14, -2.6, 9]]);
+          mass([[-2.6, 9], [14, 5, 26, 17, 27, 38], [27.6, 58, 28, 82, 31, 108], [22, 108, 12, 108, 3.4, 108], [2.6, 92, 0.8, 78, 1.2, 64], [1.6, 46, 0.6, 34, -3.4, 27], [-3.2, 20, -3, 14, -2.6, 9]]);
+          for (let i = 0; i < 74; i += 1) { const a = seeded(i + 90), b = seeded(i + 190), c = seeded(i + 290), left = i % 5 < 2, u = left ? 0.50 + 0.52 * a : a * 1.02, side = left ? -1 : 1; g.globalAlpha = 0.55 + 0.4 * b; strand(-2.6 + side * 4 * u * b, 9 + 5 * u * c, side * (8 + 19 * u), 8 + 9 * u, side * (4 + 24 * u) + 2 * (c - 0.5), 52, side * (2 + 29 * u) + 5 * (b - 0.5), 96 + 14 * c, 0.5 + 1.3 * c); }
+          g.save(); g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 34; i += 1) { const a = seeded(i + 400), b = seeded(i + 500), left = i % 5 < 2, u = left ? 0.60 + 0.34 * a : 0.10 + 0.84 * a, side = left ? -1 : 1; g.globalAlpha = 0.12 + 0.22 * b; strand(-2.6 + side * 5 * u, 13 + 6 * u, side * (8 + 18 * u), 14 + 8 * u, side * (4 + 23 * u), 54, side * (2 + 28 * u), 78 + 26 * b, 0.42, 0.1); } g.restore(); // light between the strands
+          for (let i = 0; i < 12; i += 1) { const a = seeded(i + 700), b = seeded(i + 800), side = i % 2 ? 1 : -1; g.globalAlpha = 0.75; strand(side * (20 + 5 * a), 16 + 12 * a, side * (28 + 3 * b), 34, side * (28 + 5 * b), 66, side * (30 + 12 * a), 84 + 24 * b, 0.5 + 0.7 * b); }
+          for (const [x1, x2, x3, y3, width] of [[-9, -10.6, -9.4, 92, 1], [-5.4, -8.6, -7.2, 78, 0.55], [-1.2, -1.4, -4.2, 88, 0.85], [-3.6, 0.6, -1.4, 100, 1.2], [-7, -11.8, -11.4, 104, 1.5]]) { g.globalAlpha = 0.9; strand(-2.8, 14, x1, 30, x2, 56, x3, y3, width); }
+          g.restore(); for (const [x, y, lean, side, land] of hands) press(g, x, y, lean, side, s.since - land, 1);
+        });
+      }
       // A red-crowned crane in flight, flying right; only its shadow is ever seen.
       function crane(c, m) {
         const f = Math.sin(m.beat), lag = Math.sin(m.beat - 0.75), s = (c.h / 184) * 0.80;

@@ -629,7 +629,6 @@ def test_weekly_note_priority_and_payload() -> None:
                 "titleNote",
                 "titleNoteCompact",
                 "titleNoteWarning",
-                "titleNoteStandalone",
             )
         ]
 
@@ -637,7 +636,7 @@ def test_weekly_note_priority_and_payload() -> None:
     early = reset_notes.note_row(
         replace(row, resets_at=now + 6 * DAY + 20 * 3600), event, "en", now
     )
-    assert note_values(early) == ["", "", False, False]
+    assert note_values(early) == ["", "", False]
     payload = _row_payload(early)
     assert [payload["resetNote"], payload["resetNoteCompact"], payload["resetNextText"]] == [
         "Reset early",
@@ -651,18 +650,15 @@ def test_weekly_note_priority_and_payload() -> None:
         "",
         "",
         False,
-        False,
     ]
     assert note_values(reset_notes.note_row(row, event, "en", now + DAY, credits)) == [
         "Usage reset expires 12/26",
-        "Expires 12/26",
-        True,
+        "Reset ×2",
         True,
     ]
     assert note_values(reset_notes.note_row(row, None, "en", soon, credits)) == [
         "Usage reset expires 12/28",
-        "Expires 12/28",
-        True,
+        "Reset ×1",
         True,
     ]
     assert note_values(
@@ -673,7 +669,7 @@ def test_weekly_note_priority_and_payload() -> None:
             now,
             codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
         )
-    ) == ["Usage reset ×1", "Reset ×1", False, True]
+    ) == ["Usage reset ×1", "Reset ×1", False]
     # Without usage near the limit, an unexpired reset is not worth a note.
     assert note_values(
         reset_notes.note_row(
@@ -684,20 +680,18 @@ def test_weekly_note_priority_and_payload() -> None:
             codex_reset_credits.ResetCredits(now, (codex_reset_credits.ResetCredit(later),)),
             nearly_out=False,
         )
-    ) == ["", "", False, False]
+    ) == ["", "", False]
     assert note_values(
         reset_notes.note_row(row, None, "en", soon - DAY, credits, nearly_out=False)
-    ) == ["Usage reset expires 12/26", "Expires 12/26", True, True]
+    ) == ["Usage reset expires 12/26", "Reset ×2", True]
     assert note_values(reset_notes.note_row(row, None, "en", later, credits)) == [
         "",
         "",
         False,
-        False,
     ]
     assert note_values(reset_notes.note_row(row, None, "en", now - DAY, credits)) == [
         "Usage reset expires 12/26",
-        "Expires 12/26",
-        True,
+        "Reset ×2",
         True,
     ]
 

@@ -119,8 +119,6 @@ class QuotaRowState:
     title_note: str = ""
     title_note_compact: str = ""
     title_note_warning: bool = False
-    # The note replaces the row title instead of following it (it is not about this week).
-    title_note_standalone: bool = False
     # A note about the reset itself (an early reset, a redeemed usage reset) leads the reset
     # line, which then says when the next one is instead of repeating "Resets in".
     reset_note: str = ""
