@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.28"
+__version__ = "1.29"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -600,21 +600,51 @@ def _claim_rate_limits(
         ):
             seen["at"] = now_ts
             return False
-    if (
+    known = seen.get("windows") if isinstance(seen, dict) else None
+    resend = (
         isinstance(seen, dict)
         and seen.get("account") == account
-        and seen.get("windows") == windows
+        and isinstance(known, dict)
+        and all(known.get(key) == pair for key, pair in windows.items())
+    )
+    if (
+        resend
+        and isinstance(seen, dict)
         and isinstance(existing, dict)
         and existing.get("_rate_limits_account_uuid") == account
         and isinstance(observer := existing.get("_rate_limits_session_id"), str)
         and observer != session_id
         and isinstance(cached := existing.get("rate_limits"), dict)
         and any(_window_used(cached.get(key)) for key in _RATE_WINDOWS)
+        and not _outranks_first_report(windows, cached, sessions.get(observer))
     ):
         seen["at"] = now_ts
         return False
+    if resend and isinstance(seen, dict):
+        seen["at"] = now_ts
+        return True
     sessions[session_id] = {"account": account, "windows": windows, "at": now_ts}
+    if not isinstance(seen, dict):
+        sessions[session_id]["first"] = True
     return True
+
+
+def _outranks_first_report(windows: Dict[str, Any], cached: Dict[str, Any], observer: Any) -> bool:
+    """True if a resend should replace a session's first report, which may itself be stale.
+
+    Usage never falls within a window, so the higher number is the newer one. Once the
+    observer's own number has changed, its report is live and may follow an early reset.
+    """
+    if not isinstance(observer, dict) or not observer.get("first"):
+        return False
+    pairs = [
+        (used, cached[key]["used_percentage"])
+        for key, (resets_at, used) in windows.items()
+        if isinstance(cached.get(key), dict)
+        and cached[key].get("resets_at") == resets_at
+        and isinstance(cached[key].get("used_percentage"), (int, float))
+    ]
+    return any(used > old for used, old in pairs) and all(used >= old for used, old in pairs)
 
 
 def _recent_sessions(value: Any) -> Dict[str, Any]:

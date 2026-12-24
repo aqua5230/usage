@@ -606,6 +606,38 @@ def test_save_ignores_same_account_resends_from_other_sessions(
         assert saved["_rate_limits_session_id"] == session
 
 
+def test_save_recovers_from_a_stale_report_by_an_unknown_session(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status_file = tmp_path / "usage-status.json"
+    monkeypatch.setattr(usage_statusline, "STATUS_FILE", str(status_file))
+    monkeypatch.setattr(usage_statusline, "_account_uuid", lambda: "same-account")
+    five_reset, week_reset = 9_000_000_000, 9_000_500_000
+    clock = iter(range(1_793_500_000, 1_793_500_100))
+
+    def save(session: str, five: int, week: int | None) -> tuple[int, int]:
+        limits = {"five_hour": {"used_percentage": five, "resets_at": five_reset}}
+        if week is not None:
+            limits["seven_day"] = {"used_percentage": week, "resets_at": week_reset}
+        usage_statusline.save(
+            {"session_id": session, "rate_limits": limits},
+            datetime.fromtimestamp(next(clock), UTC),
+        )
+        saved = json.loads(status_file.read_text(encoding="utf-8"))["rate_limits"]
+        return saved["five_hour"]["used_percentage"], saved["seven_day"]["used_percentage"]
+
+    assert save("A", 85, 20) == (85, 20)
+    # Nothing says yet whether a session seen for the first time is stale or follows a reset.
+    assert save("B", 40, 10) == (40, 10)
+    assert save("B", 40, 10) == (40, 10)
+    assert save("A", 85, 20) == (85, 20)
+    assert save("B", 40, 10) == (85, 20)
+    assert save("B", 40, None) == (85, 20)
+    # A known session whose number drops did see a reset, so older reports stay out.
+    assert save("B", 2, 10) == (2, 10)
+    assert save("A", 85, 20) == (2, 10)
+
+
 def test_save_tracks_a_bounded_number_of_sessions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

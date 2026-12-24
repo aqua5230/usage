@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import sys
 import tempfile
@@ -18,6 +19,11 @@ from typing import Any
 
 PREFERENCES_FILE = Path(os.path.expanduser("~/.claude/usage-preferences.json"))
 PREFERENCES_LOCK = threading.RLock()
+logger = logging.getLogger(__name__)
+
+
+class _UnreadPreferences(dict[str, Any]):
+    """Stands in for a file that exists but could not be read; never saved over it."""
 
 
 def _load_preferences(path: Path | None = None) -> dict[str, Any]:
@@ -33,7 +39,7 @@ def _load_preferences(path: Path | None = None) -> dict[str, Any]:
             return {}
         else:
             return data if isinstance(data, dict) else {}
-    return {}
+    return _UnreadPreferences()
 
 
 def _replace(source: str, target: Path) -> None:
@@ -48,6 +54,9 @@ def _replace(source: str, target: Path) -> None:
 
 
 def _save_preferences(data: dict[str, Any], path: Path | None = None) -> None:
+    if isinstance(data, _UnreadPreferences):
+        logger.warning("Preferences could not be read; this change was not saved")
+        return
     preferences_file = PREFERENCES_FILE if path is None else path
     preferences_file.parent.mkdir(parents=True, exist_ok=True)
     payload = json.dumps(data, indent=2, ensure_ascii=False) + "\n"

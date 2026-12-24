@@ -79,6 +79,30 @@ def test_windows_preference_read_retries_permission_error(
     assert prefs._load_preferences() == {**original, "language": "ja"}
 
 
+def test_preferences_survive_a_file_that_stays_locked(
+    monkeypatch: pytest.MonkeyPatch, _isolated_prefs: Path
+) -> None:
+    original = {"hide_claude_section": True, "tray_value_mode": "used"}
+    prefs._save_preferences(original)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(prefs, "time", SimpleNamespace(sleep=lambda _seconds: None))
+    read_text = type(_isolated_prefs).read_text
+    locked = True
+
+    def read(path: Path, *args: Any, **kwargs: Any) -> str:
+        if locked and path == _isolated_prefs:
+            raise PermissionError("preferences are in use")
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(type(_isolated_prefs), "read_text", read)
+    usage_lang.save_lang("ja")
+    locked = False
+    assert prefs._load_preferences() == original
+
+    usage_lang.save_lang("ja")
+    assert prefs._load_preferences() == {**original, "language": "ja"}
+
+
 def test_preference_writers_preserve_each_others_changes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
