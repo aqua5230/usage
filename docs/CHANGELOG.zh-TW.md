@@ -8,6 +8,11 @@
 
 ## [0.36.1] - 2026-12-25
 
+### 提醒
+- **🎄 聖誕快樂！** 謝謝你用 usage。
+- **Claude 送的額度重置，台灣時間 12/25 下午 3:59 前要用掉。** 到 Claude 的「設定 > 用量」按重置。只有一次，也不是每個人都有，[資格看這裡](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion)。
+- **想要什麼面板？告訴我，我免費幫你做。** 到 [GitHub 留言](https://github.com/aqua5230/usage/discussions/new?category=ideas)，寫下你喜歡的主題，附參考圖更好。
+
 ### 變更
 - **和室紙門面板更素了，額度快用完時會有幽靈。** 紙門不再整片變黃或變紅。用到 80%，只有那條額度條和數字變紅；到 90%，紙門後面會站著一個長髮的影子。滑鼠移到那張卡片上，她會轉頭看你，一直不移開，她會靠過來。開了「減少動態效果」，她就只站著不動。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.1/docs/changelog/v0.36.1-ghost.png" alt="和室紙門面板用到 92%：紙門後面站著長髮的影子，額度條變紅" width="364">
 - **預設面板的深色模式更深了。** 底色接近黑色，數字和進度條更清楚，淺色模式不變。靈感來自 Mynoush 做的 Frosted Glass 面板（#600）。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.1/docs/changelog/v0.36.1-dark.png" alt="預設面板深色模式，舊版和 0.36.1 的對照" width="560">

@@ -9,6 +9,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [0.36.1] - 2026-12-25
 
+### Heads-up
+- **🎄 Merry Christmas!** Thank you for using usage.
+- **Use your free Claude usage reset by December 24, 11:59pm PT.** Go to Settings > Usage in Claude. There's only one, and not everyone has it; [see who gets it](https://support.claude.com/en/articles/19096155-holiday-2026-usage-promotion).
+- **Want a panel of your own? Tell me what you like and I'll make it for free.** [Post your idea on GitHub](https://github.com/aqua5230/usage/discussions/new?category=ideas). A reference picture helps.
+
 ### Changed
 - **The Shoji panel is calmer, and a ghost appears when a quota is nearly gone.** Panes no longer turn yellow or red. From 80%, only the bar and its number turn red. From 90%, a long-haired shadow stands behind the paper. Point at that card and she turns to look at you; keep pointing and she comes closer. With Reduce Motion on, she stays still.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.1/docs/changelog/v0.36.1-ghost.en.png" alt="The Shoji panel at 92%: a long-haired shadow stands behind the paper and the bar is red" width="364">
 - **The default panel is darker in dark mode.** The background is close to black, so the numbers and bars stand out more. Light mode looks the same. Inspired by Mynoush's Frosted Glass panel (#600).<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.1/docs/changelog/v0.36.1-dark.en.png" alt="The default panel in dark mode, before and in 0.36.1" width="560">
