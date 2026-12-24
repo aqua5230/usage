@@ -15,12 +15,18 @@ on:
         required: false
         type: boolean
         default: false
+      windows_only:
+        description: 'Only build and upload the Windows bundle for this tag; skip tests and every other target'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: ${{ !inputs.windows_only }}
     runs-on: macos-latest
     steps:
       - name: Resolve ref
@@ -223,6 +229,9 @@ jobs:
 
   build-windows:
     needs: build
+    # windows_only skips test and build, so a tag whose macOS build already
+    # shipped can get its Windows bundle without waiting for a macOS runner.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.windows_only) }}
     runs-on: windows-latest
     permissions:
       contents: write
