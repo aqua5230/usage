@@ -24,7 +24,7 @@ from updates.checker import (
     _release_from_payload,
     compare_versions,
 )
-from usage_common.prefs import _load_preferences, _save_preferences
+from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -80,13 +80,14 @@ def fetch_release(version: str, *, timeout: float = 5.0) -> ReleaseCheckResult:
 
 def record_version(version: str) -> None:
     # Preserve preferences changed while the network request or dialog was pending.
-    preferences = _load_preferences()
-    preferences["last_launched_version"] = version
-    try:
-        _save_preferences(preferences)
-    except OSError:
-        # The notice still shows; the next launch retries the record.
-        logger.warning("Could not record launched version %s", version, exc_info=True)
+    with PREFERENCES_LOCK:
+        preferences = _load_preferences()
+        preferences["last_launched_version"] = version
+        try:
+            _save_preferences(preferences)
+        except OSError:
+            # The notice still shows; the next launch retries the record.
+            logger.warning("Could not record launched version %s", version, exc_info=True)
 
 
 def start_notice(

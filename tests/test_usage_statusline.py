@@ -563,6 +563,98 @@ def test_save_ignores_old_account_windows_from_sessions_open_before_a_login_swit
     assert save("A", "two", old)["rate_limits"] == old
 
 
+def test_save_ignores_same_account_resends_from_other_sessions(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status_file = tmp_path / "usage-status.json"
+    monkeypatch.setattr(usage_statusline, "STATUS_FILE", str(status_file))
+    monkeypatch.setattr(usage_statusline, "_account_uuid", lambda: "same-account")
+    reset = 9_000_000_000
+
+    def save(session: str, used: int, resets_at: int, timestamp: int) -> dict[str, Any]:
+        usage_statusline.save(
+            {
+                "session_id": session,
+                "rate_limits": {"five_hour": {"used_percentage": used, "resets_at": resets_at}},
+            },
+            datetime.fromtimestamp(timestamp, UTC),
+        )
+        saved: dict[str, Any] = json.loads(status_file.read_text(encoding="utf-8"))
+        return saved
+
+    start = 1_793_500_000
+    save("B", 40, reset, start)
+    latest = save("A", 85, reset, start + 1)
+    replay = save("B", 40, reset, start + 2)
+    for key in ("rate_limits", "_rate_limits_observed_at", "_rate_limits_session_id"):
+        assert replay[key] == latest[key]
+
+    for offset, session, used, resets_at in [
+        (3, "B", 86, reset),
+        (4, "A", 87, reset),
+        (5, "B", 12, reset),
+        (6, "A", 88, reset),
+        (7, "B", 12, reset + 3600),
+        (8, "B", 12, reset + 3600),
+    ]:
+        saved = save(session, used, resets_at, start + offset)
+        assert saved["rate_limits"]["five_hour"] == {
+            "used_percentage": used,
+            "resets_at": resets_at,
+        }
+        assert saved["_rate_limits_observed_at"] == {"five_hour": start + offset}
+        assert saved["_rate_limits_session_id"] == session
+
+
+def test_save_ignores_a_stale_first_report_until_the_number_moves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status_file = tmp_path / "usage-status.json"
+    account = "one"
+    monkeypatch.setattr(usage_statusline, "STATUS_FILE", str(status_file))
+    monkeypatch.setattr(usage_statusline, "_account_uuid", lambda: account)
+    five_reset, week_reset = 9_000_000_000, 9_000_500_000
+    clock = iter(range(1_793_500_000, 1_793_500_100))
+
+    def save(
+        session: str, five: int | None, week: int | None, week_at: int = week_reset
+    ) -> tuple[int | None, int | None]:
+        limits = {}
+        if five is not None:
+            limits["five_hour"] = {"used_percentage": five, "resets_at": five_reset}
+        if week is not None:
+            limits["seven_day"] = {"used_percentage": week, "resets_at": week_at}
+        usage_statusline.save(
+            {"session_id": session, "rate_limits": limits},
+            datetime.fromtimestamp(next(clock), UTC),
+        )
+        saved = json.loads(status_file.read_text(encoding="utf-8"))["rate_limits"]
+        used = [saved.get(key, {}).get("used_percentage") for key in ("five_hour", "seven_day")]
+        return used[0], used[1]
+
+    assert save("A", 85, 20) == (85, 20)
+    # A session never seen before, whole or window by window, cannot pull the numbers down.
+    assert save("B", 40, None) == (85, 20)
+    assert save("B", 40, 10) == (85, 20)
+    assert save("B", 40, 10) == (85, 20)
+    # Once its number moves it is live, even downwards after an early reset; older reports stay out.
+    assert save("B", 2, 10) == (2, 10)
+    assert save("A", 85, 20) == (2, 10)
+    assert save("A", 85, None) == (2, 10)
+    # A new weekly window is news from anyone, and the old one does not come back.
+    assert save("C", 2, 1, week_reset + 604_800) == (2, 1)
+    assert save("A", 85, 20) == (2, 1)
+
+    # After a switch only one window is known; a session that has the other one fills it in.
+    account = "two"
+    assert save("D", 32, 41) == (32, 41)
+    account = "three"
+    save("E", 7, 7)
+    account = "two"
+    assert save("F", 33, None) == (33, None)
+    assert save("D", 32, 41) == (33, 41)
+
+
 def test_save_tracks_a_bounded_number_of_sessions(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

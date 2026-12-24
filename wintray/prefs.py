@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from usage_common.prefs import _load_preferences, _save_preferences
+from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 
 type TrayProvider = Literal["claude", "codex"]
 # What the tray icon and taskbar label count: quota left (the default) or used.
@@ -21,9 +21,10 @@ def load_tray_provider() -> TrayProvider:
 def save_tray_provider(provider: object) -> bool:
     if not isinstance(provider, str) or provider not in ("claude", "codex"):
         return False
-    preferences = _load_preferences()
-    preferences["tray_provider"] = provider
-    _save_preferences(preferences)
+    with PREFERENCES_LOCK:
+        preferences = _load_preferences()
+        preferences["tray_provider"] = provider
+        _save_preferences(preferences)
     return True
 
 
@@ -34,7 +35,8 @@ def load_tray_value_mode() -> TrayValueMode:
 def save_tray_value_mode(mode: object) -> bool:
     if not isinstance(mode, str) or mode not in ("left", "used"):
         return False
-    preferences = _load_preferences()
-    preferences["tray_value_mode"] = mode
-    _save_preferences(preferences)
+    with PREFERENCES_LOCK:
+        preferences = _load_preferences()
+        preferences["tray_value_mode"] = mode
+        _save_preferences(preferences)
     return True

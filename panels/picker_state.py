@@ -46,15 +46,16 @@ class PickerState:
                 return False
             seen = self._seen | {panel_id}
             self._seen = seen
-            data = _preferences_for_update()
-            if data is None:
-                logger.warning("Cannot read preferences; panel seen marks stay in memory")
-                return True
-            data[SEEN_KEY] = sorted(seen)
-            try:
-                prefs._save_preferences(data)
-            except OSError:
-                logger.warning("Cannot save panel seen marks", exc_info=True)
+            with prefs.PREFERENCES_LOCK:
+                data = _preferences_for_update()
+                if data is None:
+                    logger.warning("Cannot read preferences; panel seen marks stay in memory")
+                    return True
+                data[SEEN_KEY] = sorted(seen)
+                try:
+                    prefs._save_preferences(data)
+                except OSError:
+                    logger.warning("Cannot save panel seen marks", exc_info=True)
             return True
 
     def is_new(self, panel_id: str) -> bool:
