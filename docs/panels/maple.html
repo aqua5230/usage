@@ -619,8 +619,8 @@
 
     .proj-bar {
       grid-column: 1 / -1;
-      height: 3px;
-      border-radius: 2px;
+      height: 4px;
+      box-shadow: 0 0 0 1px rgba(26, 18, 48, 0.4);
       background: var(--track);
       overflow: hidden;
       align-self: end;
@@ -629,17 +629,27 @@
     .proj-bar-fill {
       width: 0%;
       height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 72%, transparent), var(--accent));
+      background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 40%, #fff) 0 1px, var(--accent) 1px);
       opacity: 0.7;
-    }
-
-    .proj-row:first-child .proj-bar {
-      height: 3.5px;
     }
 
     .proj-row:first-child .proj-bar-fill {
       opacity: 1;
+    }
+
+    html:not(.scene-no-webgl) :is(.row + .row, .proj-row + .proj-row) {
+      border-top-color: transparent;
+    }
+
+    /* The shared colours come from the footer's own face, and here it has none. */
+    .footer .usage-today-share {
+      background: var(--button);
+      border-color: var(--button-border);
+    }
+
+    .footer .usage-today-share:hover {
+      background: var(--button-hover);
+      border-color: currentColor;
     }
 
     .footer {
@@ -1309,32 +1319,37 @@
       // A ninja and a princess, put together from parts so each pose moves something. Feet stand on the last row, between x 12 and 41.
       const POSES = ["rest", "breath", "blink", "crouch", "wave1", "wave2", "rise1", "rise2", "float1", "float2"], HERO_H = 54;
       // who: both, him or her. His own poses: guard (blade up), throw, slash. Hers: scared. dye recolours him into his rival.
-      function couple(pose, who = "both", dye = CAST) {
+      const HIS = { n: "#41539f", N: "#86a0f4", m: "#263068", k: "#1b2148", c: "#62e0ec", C: "#2f9fc0", d: "#1f6f96", i: "#eef2ff", I: "#93a2cc", h: "#c9d2f2", H: "#ffffff", j: "#8794c8", t: "#2f9fe8", W: "#cfd4ea" };
+      function couple(pose, who = "both", dye = HIS) {
         const shut = pose === "blink", beat = pose.endsWith("2") ? 1 : 0, rising = pose.startsWith("rise"), floating = pose.startsWith("float"), waving = pose.startsWith("wave"), crouch = pose === "crouch", breath = pose === "breath" ? 1 : 0, low = HERO_H - 1, cells = [], him = who !== "her", her = who !== "him", scared = pose === "scared";
-        const ninjaHead = ["     hhhhhh    ", "   hhhHHHhhhh  ", "  hhHHHhhhhhhh ", " hhHhhhhhhhhhh ", " hhhhhhhhhhhhhh", " iiiiiIIIiiiiiI", " iIiiiIiIiiiiII", " hhshhsssshhssh", " hhshhhssshhhss", shut ? " hhssssssssssss" : " hhsseessseesss", shut ? " hhsseessseesss" : " hhsswtssswtsss", shut ? " hhsssssssssssS" : " hhssetsssetssS", " NnnnnnnnnnnnnS", " NNnnnnnnnnnnm ", "  Nnnnnnnnnnmm ", "   mmnnnnmmm   "];
-        const ninjaBody = ["   ccccccccccc    ", "   Ccccccccccc    ", "  iINNnnnnnnnmiI  ", " iiINnnwwnnnnmiII ", " iINNnnnwwnnnnmII ", " NNNnnnnnwwnnnnmm ", " NNnmnnnnnnwnnmnnm", " NnmmnnnnnnnnnmmnM", " Nnm nnnnnnnnn mnn", " iIi gggggggGg iIi", " iIi gGgggGggG iIi", "  ss  nnngGnnm ss ", "     NnnngGnnnm   ", "     Nnnnm nnnnm  ", "    NNnnm   nnnnm ", "    Nnnnm   nnnnm ", "    nnnm     nnnm ", "     iIi     iIi  ", "     iIi     iIi  ", "     wwW     wwW  ", "    mmmmm   mmmmm "];
+        const ninjaHead = shut ? ["       h    h      ", "    h  hh  hh  h   ", "    hh hHh hHhhh   ", "   h hhHHhhHHhhhh  ", "   hhhHHHhHHhhhhjh ", "    hHHhhHhhhhhhjj ", "  hhhHhhhhhhhhhhj  ", "   hhHhhHhhhhhhjj  ", "   hhhhjhhhjhhhjj  ", "   hhjhsjhhsjhhj   ", "   hjsssshsssssj   ", "   jseeesseeessj   ", "   jsssssssssssj   ", "    nnnnnnnnnnm    ", "    nNnnnnnnnmm    ", "     nnnnnnnmm     "] : ["       h    h      ", "    h  hh  hh  h   ", "    hh hHh hHhhh   ", "   h hhHHhhHHhhhh  ", "   hhhHHHhHHhhhhjh ", "    hHHhhHhhhhhhjj ", "  hhhHhhhhhhhhhhj  ", "   hhHhhHhhhhhhjj  ", "   hhhhjhhhjhhhjj  ", "   hhjhsjhhsjhhj   ", "   hjeeesheeessj   ", "   jswtessewtssj   ", "   jssteSsstesSj   ", "    nnnnnnnnnnm    ", "    nNnnnnnnnmm    ", "     nnnnnnnmm     "];
+        const reaching = her || pose === "guard" || pose === "slash", ninjaBody = reaching ? ["    NNnnnnnnnnnm    ", "   NNnnnnnnnnnnnm   ", "  NNnnwnnnnnwnnnnM  ", "  NNmnnwnnnwnnmnnM  ", "  Nnm nnwnwnnm nnm  ", "  Nnm nnnwnnnm  nnm ", "  iIi  nnnnnm   iIi ", "  iIi  ggggGG    iIi", "  iIi  gGggGG     ss", "  ss   nngGnnm    ss", "      NnnngGnnm     ", "      Nnnnmnnnm     ", "      Nnnnmnnnm     ", "      Nnnm nnnm     ", "     Nnnm  nnnm     ", "     Nnnm   nnnm    ", "     Nnm    nnm     ", "     iIi    iIi     ", "     iIi    iIi     ", "     iIi    iIi     ", "     nnm    nnm     ", "     nnm    nnnm    ", "     kkkk   kkkkk   "] : ["    NNnnnnnnnnnm    ", "   NNnnnnnnnnnnnm   ", "  NNnnwnnnnnwnnnnM  ", "  NNmnnwnnnwnnmnnM  ", "  Nnm nnwnwnnm mnm  ", "  Nnm nnnwnnnm mnm  ", "  iIi  nnnnnm  iIi  ", "  iIi  ggggGG  iIi  ", "  iIi  gGggGG  iIi  ", "  ss   nngGnnm  ss  ", "      NnnngGnnm     ", "      Nnnnmnnnm     ", "      Nnnnmnnnm     ", "      Nnnm nnnm     ", "     Nnnm  nnnm     ", "     Nnnm   nnnm    ", "     Nnm    nnm     ", "     iIi    iIi     ", "     iIi    iIi     ", "     iIi    iIi     ", "     nnm    nnm     ", "     nnm    nnnm    ", "     kkkk   kkkkk   "];
         const ladyHead = ["     g g g     ", "    ggGfGgg    ", "    hhhhhhh    ", "  hhhHHHhhhhh  ", "  hHHHHhhhhhh  ", " hhHhhhhhhhhhh ", " hhhhhhhhhhhhh ", " hhhhhhhhhhhfh ", " hhsshssshssfpf", shut ? " hhssssssssshf " : " hhseessseeshf ", shut ? " hhseessseeshh " : " hhswvssswvshh ", shut ? " hhqssssssqshh " : " hhqvvsssvvqhh ", " hhsqsssssqshh ", " hhhsssRssshhh ", "  hh SsssS hh  "];
         const ladyBody = ["      wwRww      ", "    QpwRwRwpp    ", "   QppwwRwwppp   ", "  QpppLwwwLpppP  ", "  QpPppLwLppPpP  ", " QppPpppLpppPppP ", " QpPpgggggggpPpP ", " QpPgGGGfGGGgPpP ", " QwPggggfggggPwP ", "QpfPpgggfgggpPfpP", "QwwPQpppfppppPwwP", "QpfPQpppfwpppPfpP", "LppPQppppwpppPppL", " LL PQpppwpppP LL", "    PQpfpwwppP   ", "   PQpfwfpwpppP  ", "   PQppfppwwppP  ", "   PQppppppwppP  ", "  PQppppppfpwpppP", "  PQpppppfwfwwppP", " LLLLLLLLLLLwLLLLL", " wwwwwwwwwwwwwwwww"];
         const reach = (y) => (rising ? (low - 15 - y) * 0.17 : 0), up = Math.round(reach(low - 23)); // shoulders ahead of hips
-        if (rising) ninjaBody.splice(13, 8, "     NNnnm nnnnnm ", "   NNnnm   nnnnnm ", "  Nnnnm     nnnnm ", beat ? "iiInm      nnnm   " : "  nnm      nnnm   ", beat ? "iIi       iIi     " : " iIi      iIi     ", beat ? "wwW       iIi     " : " iIi      iIi     ", beat ? "mm        wwW     " : " wwW      wwW     ", beat ? "         mmmm     " : " mmm     mmmm     ");
-        if (floating) ninjaBody.splice(15, 6, "    nnnm    nnnm  ", beat ? "   nnm      nnm   " : "    nnm     nnm   ", beat ? "  iIi       iIi   " : "    iIi    iIi    ", beat ? "  wwW       iIi   " : "    iIi    iIi    ", beat ? "  mm        wwW   " : "    wwW    wwW    ", beat ? "           mmm    " : "    mm     mmm    ");
+        if (rising) ninjaBody.splice(13, 10, ...(beat ? ["     Nnnnm nnnnm    ", "    Nnnnm  nnnnnm   ", "  NNnnm     nnnnm   ", " Nnnnm      nnnm    ", "iInm        nnm     ", "iIi        iIi      ", "nkk        iIi      ", "kk        iIi       ", "          nnm       ", "          kkkk      "] : ["     Nnnnm nnnnm    ", "    Nnnnm   nnnnm   ", "   Nnnm      nnnm   ", "  Nnnm      nnnm    ", " iiIm       nnm     ", " iIi        iIi     ", "nnm         iIi     ", "kkm         iIi     ", "            nnm     ", "            kkkk    "]));
+        if (floating) ninjaBody.splice(13, 10, ...(beat ? ["      Nnnm nnnm     ", "     Nnnm  nnnm     ", "    Nnnm   nnnm     ", "    Nnm    nnm      ", "   iIi     iIi      ", "   iIi     iIi      ", "  iIi      iIi      ", "  nnm      nnm      ", "  kk       nnk      ", "            k       "] : ["      Nnnm nnnm     ", "     Nnnm  nnnm     ", "     Nnm   nnnm     ", "     Nnm    nnm     ", "     iIi    iIi     ", "    iIi     iIi     ", "    iIi     iIi     ", "    nnm    nnm      ", "    kkk    nnk      ", "     k      k       "]));
+        if (pose === "throw") ninjaBody.forEach((row, y) => { if (y > 2 && y < 10) ninjaBody[y] = row.slice(0, 15).padEnd(20); });
         const trail = (y) => (rising ? (y < low - 15 ? -reach(y) : (y - low + 15) * (0.75 + beat * 0.25)) : floating ? Math.max(0, y - low + 9) * (0.22 + beat * 0.34) : 0);
-        const shorter = (rows) => (crouch ? rows.filter((_, y) => y < 13 || y > 16) : rows), men = shorter(ninjaBody), lady = shorter(ladyBody), his = low - men.length, hers = low - lady.length;
+        const shorter = (rows) => (crouch ? rows.filter((_, y) => y < 13 || y > 16) : rows), men = shorter(ninjaBody), lady = shorter(ladyBody), his = low - men.length, hip = her ? 2 : 4, hers = low - lady.length;
         if (him) {
-          if (pose !== "guard" && pose !== "slash") for (let k = 0; k < 19; k += 1) for (const q of k === 6 ? [-2, -1, 0, 1, 2] : [0]) cells.push([2 + up + Math.round(k * 0.7) + q, his - 7 + k + breath - Math.round(q * 0.7), hex(k < 6 ? (k % 2 ? "#2fb8d8" : "#fffaf4") : k === 6 ? CAST.g : CAST.b)]); // sword on his back, gold guard
-          const tail = rising || pose === "slash" ? [-1, 0.18] : floating ? [-0.8, -0.35] : [-0.42, 0.9]; // a long ponytail
-          for (let k = 0; k < 15; k += 1) for (let q = 0; q < (k < 3 ? 3 : k < 10 ? 4 : 2); q += 1) cells.push([7 + up + Math.round(tail[0] * k + (Math.abs(tail[0]) < 0.6 ? q - 2 : 0)), his - 14 + breath + Math.round(tail[1] * k + (Math.abs(tail[0]) < 0.6 ? 0 : q - 1) + Math.sin(k * 0.6 + beat * 2) * 0.8), hex(q === 1 && k % 6 < 4 ? dye.H || CAST.H : dye.h || CAST.h)]);
+          const drawn = pose === "guard" || pose === "slash";
+          for (let k = drawn ? 9 : -1; k < 24; k += 1) { // sword on his back: hilt by his ear, gold guard, scabbard past the hip
+            const x = hip - 4 + up + Math.round(k * 0.62), y = his - 11 + k + breath;
+            if (k === 6) for (let q = -2; q < 4; q += 1) cells.push([x + q, y - Math.round(q * 0.6), hex(CAST.g)]);
+            else cells.push([x, y, hex(k < 6 ? (k % 2 ? "#fffaf4" : dye.c) : "#6a5a86")], [x + 1, y, hex(k < 6 ? (k % 2 ? "#fffaf4" : dye.c) : "#3a2c50")]);
+          }
         }
         if (her) for (let y = 0; y < 19; y += 1) for (let x = 1; x < 14; x += 1) if (y < 16 || (x + y) % 3) cells.push([24 + up + x - Math.round((rising ? 0.85 + beat * 0.2 : floating ? 0.3 : 0) * y), hers - 3 + y + breath, hex(CAST[x === 2 || (x === 12 && y % 7 < 5) ? "H" : "h"])]); // her long hair, behind her
-        if (him) lay(cells, men, 5, his, (y) => trail(y) * (rising && y > low - 15 ? 0.35 : 1), dye);
+        if (him) lay(cells, men, hip, his, (y) => trail(y) * (rising && y > low - 15 ? 0.35 : 1), dye);
         if (her) lay(cells, lady, 23, hers, trail);
-        if (him) lay(cells, ninjaHead, 7 + up, his - 15 + breath, undefined, dye);
+        if (him) { lay(cells, ninjaHead, hip + 1 + up, his - 16 + breath, undefined, dye); lay(cells, ["     ccccccccc      ", "    cccccccccCCC    ", "    ccccCCCCCCC     ", "      CCCCdd        "], hip + up, his - 2 + breath, undefined, dye); }
         if (her) lay(cells, ladyHead, 24 + up, hers - 14 + breath);
         if (scared) lay(cells, [" Qpp  ppP ", "QppPssPppP", "QpPPssPPpP", " LPPPPPPL "], 27, hers - 2);
-        if (pose === "throw") lay(cells, ["NNnnnmiIiss", " nnnnmiIis "], 18, his + 4, undefined, dye);
+        if (pose === "throw") lay(cells, ["nnnnnmiIiss", "nnnnnmiIis ", " mmmm      "], hip + 13, his + 2, undefined, dye);
         if (pose === "guard" || pose === "slash") { // the blade, drawn
-          const flat = pose === "slash"; lay(cells, ["nnmiIss", " nmiIss"], 17, his + 7, undefined, dye);
-          for (let k = 0; k < 20; k += 1) { const x = 25 + Math.round(k * (flat ? 1 : 0.62)), y = his + 7 + Math.round(k * (flat ? 0.12 : -0.85)); if (k === 0) cells.push([x, y - 1, hex(CAST.g)], [x, y, hex(CAST.g)], [x, y + 1, hex(CAST.g)], [x, y + 2, hex(CAST.g)]); else cells.push([x, y, hex("#ffffff")], [x, y + 1, hex("#a9bce4")]); }
+          const flat = pose === "slash"; 
+          for (let k = 0; k < 20; k += 1) { const x = hip + 20 + Math.round(k * (flat ? 1 : 0.62)), y = his + 7 + Math.round(k * (flat ? 0.12 : -0.85)); if (k === 0) cells.push([x, y - 1, hex(CAST.g)], [x, y, hex(CAST.g)], [x, y + 1, hex(CAST.g)], [x, y + 2, hex(CAST.g)]); else cells.push([x, y, hex("#ffffff")], [x, y + 1, hex("#a9bce4")]); }
         }
         if (waving) lay(cells, beat ? ["  ss ", "  ss ", " Qpp ", " QppP", "QppPP", "QpPPL", "PPLL "] : [" ss  ", " ss  ", " Qpp ", " QppP", "QppPP", "QpPPL", "PPLL "], 39, hers - 6);
         if (floating && who === "both") { // she holds a paper parasol over both of them
@@ -1342,7 +1357,6 @@
           for (let y = 0; y < 12; y += 1) { const half = 21 * Math.sqrt(1 - ((12 - y) / 12.6) ** 2); for (let x = -Math.floor(half); x <= half; x += 1) { const u = (x / half) * 4, edge = Math.abs(u - Math.round(u)) < 0.12, blossom = y > 5 && y < 9 && Math.abs(Math.abs(u) - 1.5) < 0.24; cells.push([33 + beat + x, 2 + y, shade(hex(blossom ? "#ff86ac" : y > 9 ? "#8a6ad0" : y === 3 ? "#e6d8f4" : "#fff6e2"), (edge ? 0.78 : 1) * (x > half * 0.45 ? 0.87 : 1))]); } }
           cells.push([33 + beat, 1, hex(CAST.G)], [33 + beat, 0, hex(CAST.G)]); lay(cells, ["ss", "ss"], 40, hers + 8);
         }
-        if (who === "both") lay(cells, ["nnnII", "  nss"], 21, his + 8);
         return ink(70, HERO_H, cells.map(([x, y, c]) => [x + 8, y, c]));
       }
       // The traveller on the jetty: waiting, startled, taking a picture, smitten, waving to the train.
@@ -1358,7 +1372,7 @@
       }
       const SIGNS = { wow: ["yyy", "yyy", "yyy", "yyy", " y ", "   ", "yyy", "yyy"], note: ["   ccc", "   c c", "   c  ", "   c  ", " ccc  ", "cccc  ", " cc   "], what: ["yyyy ", "yy yy", "   yy", " yyy ", " yy  ", "     ", " yy  "], sweat: ["  c  ", " cc  ", " cCc ", "cwccc", "ccccc", " ccc "], cross: ["  f f  ", "  f f  ", "fff fff", "       ", "fff fff", "  f f  ", "  f f  "] };
       function sign(rows) { const cells = []; lay(cells, rows, 1, 1); return ink(rows[0].length + 2, rows.length + 2, cells); }
-      const RIVAL = { n: "#3a3f58", N: "#7a84ac", m: "#1e2134", c: "#ff5a4c", C: "#c4303c", i: "#d8455a", I: "#8c2440", t: "#ff4a3c", h: "#24202e", H: "#544a68", g: "#d8345a", G: "#8c2440", s: "#f0cdb8" };
+      const RIVAL = { n: "#3a3f58", N: "#7a84ac", m: "#1e2134", k: "#12141f", c: "#ff5a4c", C: "#c4303c", d: "#7c1f2c", i: "#d8455a", I: "#8c2440", t: "#ff4a3c", h: "#2c2638", H: "#75689a", j: "#1a1624", g: "#d8345a", G: "#8c2440", s: "#f0cdb8" };
       const FIENDS = { M: "#2c3040", N: "#5a648c", a: "#5a9af0", A: "#3466b4", j: "#ffb52e", J: "#3a2418", l: "#5cc48a", L: "#2f8a62", v: "#6a3a9c", V: "#44246c", p: "#a86ad8", r: "#ff6a5c", b: "#7fd4ff", B: "#3a8ae0", x: "#e0406a" };
       // The demon woman Momiji of the old play about viewing the maples: horns, wild hair, a kimono the colour of dusk.
       function demoness() {
@@ -1466,7 +1480,7 @@
         horizon = Math.round((gaps.length ? gaps.reduce((a, b) => (Math.abs(b - aim) < Math.abs(a - aim) ? b : a)) : aim) + 9);
         // The jetty needs the empty corner under a quota card; the boat fits any gap.
         const lower = gaps.map((y, i) => ({ y, roomy: QUOTA.includes(rows[i].id) && rows[i].h > 150 })).filter((g) => g.y > horizon + 40), pier = lower.find((g) => g.roomy), last = lower[lower.length - 1];
-        quay = pier ? Math.round(pier.y) - 39 : null; sail = last && last !== pier ? Math.round(last.y) - 25 : null;
+        quay = pier ? Math.round(pier.y) - 39 : null; sail = last && last !== pier ? Math.round(last.y) - 21 : null;
         const cloud = (seed, w, h, x, bottom, speed, haze, peak) => ({ shape: cumulus(seed, w, Math.max(14, Math.round(h)), peak), x, y: Math.round(bottom - Math.max(14, Math.round(h))), speed, haze });
         clouds = [cloud(5, 250, horizon * 0.42, -128, horizon - 10, 0.5, 0.12, 0.46), cloud(9, 220, horizon * 0.37, 236, horizon - 12, 0.5, 0.26, 0.56)];
         flock = gaps[0] < horizon - 40 ? Math.round(gaps[0]) : null;
@@ -1572,7 +1586,7 @@
         }`;
       // The sea is short level strokes, longer toward the viewer, each reflecting one spot. That is what reads as water at this size.
       const WATER_FS = `${HEAD}
-        uniform sampler2D uAir, uNear; uniform float uHorizon, uSunX, uSunUp; uniform vec3 uSun, uDeep; uniform vec4 uLamps[5];
+        uniform sampler2D uAir, uNear; uniform float uHorizon, uSunX, uSunUp, uMoonY; uniform vec3 uSun, uDeep; uniform vec4 uLamps[5];
         void main() {
           vec2 q = floor(gl_FragCoord.xy);
           if (q.y < uHorizon) { o = vec4(texelFetch(uAir, ivec2(q), 0).rgb, 1.0); return; }
@@ -1582,11 +1596,17 @@
           float y = abs(uHorizon - 2.0 - d * 0.62 - 20.0 * (1.0 - exp(-d / 16.0)) + off.y);
           vec3 c = texelFetch(uAir, ivec2(clamp(q.x + off.x, 0.0, uSize.x - 1.0), min(y, uHorizon - 2.0)), 0).rgb;
           vec3 broad = textureLod(uAir, vec2(q.x / uSize.x, max(uHorizon - 20.0 - d * 0.62, 6.0) / uHorizon), 4.5).rgb;
+          vec2 disc = vec2(q.x + off.x - uSunX, y - uMoonY) / 19.0; c = mix(c, broad, step(1.0, uMoonY) * step(dot(disc, disc), 1.0));
           c = mix(uDeep, mix(c, broad, rise(10.0, 200.0, d) * 0.75), mix(0.94, 0.5, rise(0.0, 420.0, d)));
           c *= (1.0 - 0.05 * step(0.7, r) * rise(4.0, 60.0, d)) * mix(0.62, 1.0, rise(4.0, 50.0, d));
           vec4 near = texelFetch(uNear, ivec2(q + vec2(off.x * 0.7, off.y * 0.3)), 0); c = c * (1.0 - near.a) + near.rgb; // drawn onto nothing, so already weighed by its alpha
           float gx = (q.x - uSunX) / (4.0 + d * 0.065), on = step(1.0 - exp(-gx * gx) * mix(0.62, 0.24, rise(30.0, 240.0, d)) * uSunUp, fract(r * 5.7 + beat * 0.16));
-          c = mix(c, uSun, on * mix(0.95, mix(0.08, 0.13, uLamp), rise(0.0, 280.0, d)));
+          c = mix(c, uSun, on * mix(0.95, uMoonY > 0.0 ? 0.03 : 0.08, rise(0.0, uMoonY > 0.0 ? 210.0 : 280.0, d)));
+          if (uMoonY > 0.0) { // the moon itself, broken into level strokes
+            float line = floor(d / 3.0), k = hash(vec2(line, 9.0)), v = (uHorizon - 22.0 - line * 1.86 - uMoonY) / 10.5;
+            float half_ = 12.5 * sqrt(max(0.0, 1.0 - v * v)) * (0.3 + 0.8 * k), dx = abs(q.x - uSunX - (fract(k * 9.7) - 0.5) * 15.0 - 2.0 * sin(uTime * (0.4 + k) + k * 6.28));
+            c = mix(c, uSun, step(dx, half_) * step(mod(d, 3.0), 1.9 - step(k, 0.4)) * step(0.22, fract(k * 5.3)) * (0.62 - 0.22 * abs(v)));
+          }
           for (int i = 1; i < 5; i++) { // a lamp's own streak starts at the waterline below it
             float under = q.y - uLamps[i].y - (i < 3 ? 32.0 : i < 4 ? 25.0 : 17.0); vec2 e = vec2((q.x - uLamps[i].x + off.x * 1.5) / (3.5 + max(under, 0.0) * 0.12), under / 80.0);
             if (under > 0.0) c += vec3(1.0, 0.66, 0.28) * uLamp * min(uLamps[i].w, 1.0) * 0.8 * step(0.42, fract(r * 3.3 + beat * 0.14)) * exp(-e.x * e.x) * exp(-e.y * 2.2);
@@ -1730,7 +1750,7 @@
         if (ghost) { put(art.boat, x, line - 3, day, 0.42, 0, way, true); put(art.boatman[bow], man, line + 8, day, 0.3, 0, way, true); return; }
         const swing = ferry.v ? 0.34 * Math.sin(ferry.push) - 0.1 : -0.12, hx = 19, hy = 13; // the pole pivots in his hands
         const pole = (from, to) => { for (let k = from; k < to; k += 1) put(art.dot, onBoat(hx + (k - hy) * -swing), y + k, day.map((v, i) => v * [0.78, 0.6, 0.36][i]), 1, 0, false, false, 2, 1); };
-        pole(-12, 10); put(art.boatman[bow], man, y + 3, day, 1, 0, way); put(art.boat, x, y, day, 1, 0, way); pole(10, 38);
+        pole(5, 10); put(art.boatman[bow], man, y + 3, day, 1, 0, way); put(art.boat, x, y, day, 1, 0, way); pole(10, 38);
         if (fish) put(art.koi, fish.x + fish.dir * 22 * fish.age - 6, sail + 36 - Math.sin(Math.PI * fish.age) * 21, WHITE, 1, 0, fish.dir > 0, fish.age > 0.62);
       }
       const moonrise = () => (cards[0] ? cards[0].y : 12) + 108;
@@ -1812,10 +1832,10 @@
         if (play) { paintPlay(); return; }
         if (x < -46) return;
         if (rise) for (const k of [2, 1]) { const t = hero.t - k * 0.045; if (t > 0) lie(pose, ...along(t), 0.3 / k); } // a trace of where they just were
-        const scarf = unit(hex("#7fe0ea")), long = rise ? 32 : hero.to ? 30 : 26, low = pose === "crouch" ? 4 : 0;
+        const scarf = unit(hex("#7fe0ea")), long = rise ? 32 : hero.to ? 30 : hero.at === "boat" ? 13 : 26, low = pose === "crouch" ? 4 : 0;
         for (const tail of [0, 1]) for (let k = 0; k < long - tail * 5; k += 1) { // two ends of his scarf
           const wave = Math.sin(time * (hero.to ? 11 : 3.4) - k * 0.42 - tail * 1.3) * k * 0.12, fall = rise ? 0.5 : hero.to ? -0.12 : 0.42;
-          put(art.dot, x - way * (14 + k) - (way < 0 ? 1 : 0), y - 20 + low + tail * 2 + wave + k * fall, shade(scarf, tail ? 0.72 : 1), 1, 0, false, false, 1, k < long - 9 ? 3 : 2);
+          put(art.dot, x - way * (14 + k) - (way < 0 ? 1 : 0), y - 24 + low + tail * 2 + wave + k * fall, shade(scarf, tail ? 0.72 : 1), 1, 0, false, false, 1, k < long - 9 ? 3 : 2);
         }
         lie(pose, x, y);
         if (!hero.to && hero.at === "boat") put(art.boat, ...boatAt(), unit(light.day), 1, 0, ferry.dir < 0); // its near side hides their feet
@@ -1861,7 +1881,7 @@ if (hero.to) return;
         const cue = (at, act) => { if (t >= at && !play.done.has(at)) { play.done.add(at); act(); } };
         const idle = Math.sin(time * 2.4) > 0.2 ? "breath" : "rest", quake = Math.round(play.quake);
         const body = (cut, mid, x, y, left, alpha = 1) => put(cut, x - (left ? cut.w - 1 - mid : mid), y - cut.h + 1, light_, alpha, 0, left);
-        const scarfOf = (x, y, left, colour, fast) => { const way = left ? -1 : 1; for (let k = 0; k < (fast ? 24 : 13); k += 1) put(art.dot, x - way * (6 + k), y - 20 + Math.sin(time * (fast ? 13 : 3.4) - k * 0.42) * k * 0.12 + k * (fast ? 0.05 : 0.42), shade(colour, k % 5 === 4 ? 0.78 : 1), 1, 0, false, false, 1, k < 8 ? 3 : 2); };
+        const scarfOf = (x, y, left, colour, fast) => { const way = left ? -1 : 1; for (let k = 0; k < (fast ? 24 : 13); k += 1) put(art.dot, x - way * (6 + k), y - 24 + Math.sin(time * (fast ? 13 : 3.4) - k * 0.42) * k * 0.12 + k * (fast ? 0.05 : 0.42), shade(colour, k % 5 === 4 ? 0.78 : 1), 1, 0, false, false, 1, k < 8 ? 3 : 2); };
         const him = (pose, x, y = ground, left = false, alpha = 1) => { if (alpha === 1) scarfOf(x, y, left, unit(hex("#7fe0ea")), pose === "slash" || pose.startsWith("rise")); body(art.him[pose], 22, x, y, left, alpha); };
         const rival = (pose, x, y = ground, left = true, alpha = 1) => { if (alpha === 1) scarfOf(x, y, left, unit(hex("#e8485a")), pose === "slash"); body(art.rival[pose], 22, x, y, left, alpha); };
         const her = (pose, x = P, y = ground - quake, left = false) => body(art.her[pose], 39, x, y, left);
@@ -2017,7 +2037,7 @@ if (hero.to) return;
         if (!hero.to && (hero.at === "jetty" || hero.at === "boat")) lie(heroPose(), hero.x, 2 * (hero.at === "jetty" ? quay + 50 : boatY + 37) - hero.y, 0.22, true);
         for (const leaf of falling) { const up = leaf.land - leaf.y, s = falling.length && sizeOf(leaf); if (up < 60) put(art.leaf[s].air[(8 - Math.floor(leaf.turn)) & 7][0], leaf.x - 8, leaf.land + up * 0.8 - 8, leafTint(leaf.hue, 0.8), 0.4 * (1 - up / 60)); }
         flush("art");
-        pass("water", targets.main, { uAir: targets.air.tex, uNear: targets.near.tex }, { uHorizon: horizon, uSunX: sun.x, uSunUp: sun.day ? clamp((sun.y - 60) / (horizon - 60), 0.25, 1) : 0.38, uSun: unit(light.sun), uDeep: unit(light.deep) });
+        pass("water", targets.main, { uAir: targets.air.tex, uNear: targets.near.tex }, { uHorizon: horizon, uSunX: sun.x, uMoonY: sun.day ? 0 : sun.y, uSunUp: sun.day ? clamp((sun.y - 60) / (horizon - 60), 0.25, 1) : 0.38, uSun: unit(light.sun), uDeep: unit(light.deep) });
         begin("main");
         for (const r of rings) { const k = clamp(Math.floor(r.age * 2.7 * (0.5 + r.big)), 0, 3), s = art.rings[k]; put(s, r.x - s.w / 2, r.y - s.h / 2, unit(light.cloud[4]), 0.5 * (1 - r.age / 1.5)); }
         for (const leaf of floating) put(art.leaf[sizeAt(leaf.y)].water[leaf.turn], leaf.x - 8, leaf.y - 8 + Math.round(Math.sin(time * 1.2 + leaf.phase) * 0.6), leafTint(leaf.hue, 0.98), Math.min(1, (leaf.life - leaf.age) / 3));
