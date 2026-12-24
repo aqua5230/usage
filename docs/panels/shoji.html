@@ -1156,8 +1156,9 @@
       const DOOR = `
         uniform vec4 uBars[16], uMeta[16], uDisc; uniform float uCount, uTop[8], uUpright; uniform vec2 uPool; uniform vec3 uHand, uNear, uFar, uOrb; uniform sampler2D uInk, uVeil, uLeaves, uGrain; uniform float uLeaf, uFlick, uKeep; uniform vec3 uWraith; // how close she is, how far the light has failed, how hard she presses
         float flicker(float y) { return 0.96 + 0.05 * noise(vec2(uTime * 3.1, y)) + 0.03 * sin(uTime * 7.3 + y); }
-        float shade(vec2 p, float s) { float a = 0.0; for (int i = 0; i < 9; i++) { float t = float(i) * 2.4, r = sqrt(float(i) / 9.0) * s; a += texture(uInk, (p + r * vec2(cos(t), sin(t))) / uSize).a; } return a / 9.0; }
-        float shadeOf(vec2 p, vec4 b, float r, float sheet) { float a = 0.0; for (int i = 0; i < 12; i++) { float t = float(i) * 2.4; vec2 q = (p - b.xy + sqrt((float(i) + 0.3) / 12.0) * r * vec2(cos(t), sin(t))) / b.zw; a += texture(uVeil, vec2(q.x, (clamp(q.y, 0.004, 0.996) + sheet) * 0.5)).a; } return a / 12.0; }
+        float shade(vec2 p, float s) { float a = 0.0; for (int i = 0; i < 9; i++) { float t = float(i) * 2.4, r = sqrt(float(i) / 9.0) * s; a += textureLod(uInk, (p + r * vec2(cos(t), sin(t))) / uSize, 0.0).a; } return a / 9.0; }
+        vec3 warmth(vec2 p) { return vec3(0.42, 0.25, 0.09) * exp(-dot(p - uHand.xy, p - uHand.xy) / 2400.0) * uHand.z; } // the pointer is a small lamp behind the paper
+        float shadeOf(vec2 p, vec4 b, float r, float sheet) { float a = 0.0; for (int i = 0; i < 12; i++) { float t = float(i) * 2.4; vec2 q = (p - b.xy + sqrt((float(i) + 0.3) / 12.0) * r * vec2(cos(t), sin(t))) / b.zw; a += textureLod(uVeil, vec2(q.x, (clamp(q.y, 0.004, 0.996) + sheet) * 0.5), 0.0).a; } return a / 12.0; }
         float veil(vec2 p, vec4 b) { float back = shadeOf(p, b, mix(mix(0.4, 2.6, ramp(0.45, 1.0, (p.y - b.y) / b.w)), 3.4, uWraith.x), 0.0) * mix(1.0, 0.84, uWraith.x); return uWraith.x + uWraith.z > 0.0 ? 1.0 - (1.0 - back) * (1.0 - shadeOf(p, b, 0.45, 1.0)) : back; }
         vec4 develop(vec3 col) { col = col / (1.0 + max(col - 0.80, 0.0) * 0.55); return vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)) + dither(), 1.0); }
         vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
@@ -1192,7 +1193,7 @@
               if (detail > 0.5) { float leaves = uLeaf < 0.0 ? texture(uLeaves, gl_FragCoord.xy / vec2(textureSize(uGrain, 0))).r : uLeaf; l *= mix(vec3(1.0), vec3(0.60, 0.63, 0.70), leaves * 0.62); }
               vec2 q = (p - b.xy) / b.zw, k = (q - vec2(0.44, 0.74)) * vec2(b.z / b.w, 1.0); float flick = uFlick < 0.0 ? flicker(b.y) : uFlick, lamp = exp(-dot(k, k) * 1.55);
               vec3 fire = mix(lin(vec3(0.900, 0.640, 0.375)), vec3(1.22, 0.96, 0.60), lamp) * flick; l = mix(l, fire, s.x * mix(0.08, 0.30, ramp(0.25, 0.80, uNear.g))); // a hint of lamplight: strong color is kept for warnings
-              l += vec3(0.42, 0.25, 0.09) * exp(-dot(p - uHand.xy, p - uHand.xy) / 2400.0) * uHand.z;
+              l += warmth(p);
               if (detail > 0.5) {
                 if (uKeep < 0.5) { if (s.x > 0.002) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), shade(p, 1.1) * 0.86); if (s.y > 0.002) l *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), veil(p, b) * mix(0.86, 0.95, uWraith.x) * s.y); if (s.y > 0.002 && uWraith.x + uWraith.y + uWraith.z > 0.002) l *= (1.0 + 0.62 * uWraith.z * s.y * (shadeOf(p + vec2(2.4, 3.2), b, 4.6, 1.0) - shadeOf(p - vec2(2.4, 3.2), b, 4.6, 1.0))) * (1.0 - uWraith.y * s.y); } // only a lit or a haunted pane has a shadow on it
                 l *= grain;
@@ -1256,9 +1257,10 @@
             vec3 kept(sampler2D t) { vec3 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb; return c * c * 2.0; }
             void main() {
               vec3 bare = kept(uBare), col = mix(bare, kept(uShaded), texture(uLeaves, gl_FragCoord.xy / vec2(textureSize(uBare, 0))).r);
+              float sheet = texelFetch(uBare, ivec2(gl_FragCoord.xy), 0).a; if (uHand.z > 0.002) col += warmth(vUv * uSize) * (0.8 + 0.4 * texelFetch(uGrain, ivec2(gl_FragCoord.xy), 0).g) * sheet; // added here, so a moving pointer does not redraw the door
               if (uLit > 0.5) {
                 col += (kept(uBright) - bare) * (flicker(uPane) - ${LOW}) / ${(HIGH - LOW).toFixed(2)};
-                float sheet = texelFetch(uBare, ivec2(gl_FragCoord.xy), 0).a; if (sheet > 0.0) col *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), max(shade(vUv * uSize, 1.1), uLow > 0.002 ? veil(vUv * uSize, uBox) * uLow : 0.0) * mix(0.86, 0.95, uWraith.x) * sheet);
+                if (sheet > 0.0) col *= mix(vec3(1.0), vec3(0.30, 0.25, 0.24), max(shade(vUv * uSize, 1.1), uLow > 0.002 ? veil(vUv * uSize, uBox) * uLow : 0.0) * mix(0.86, 0.95, uWraith.x) * sheet);
                 if (uLow > 0.002 && uWraith.z > 0.002) { vec2 p = vUv * uSize; col *= 1.0 + 0.62 * uWraith.z * uLow * sheet * (shadeOf(p + vec2(2.4, 3.2), uBox, 4.6, 1.0) - shadeOf(p - vec2(2.4, 3.2), uBox, 4.6, 1.0)); } // paper swells under her hands
                 col *= 1.0 - uWraith.y * uLow * mix(0.45, 1.0, sheet);
               }
@@ -1300,12 +1302,12 @@
         },
         pointer(x, y) { hand = [x, y, 1.6]; },
         paint() {
-          let n = 0; bars.fill(0); meta.fill(-1); const top = new Float32Array(8).fill(1e5), now = new Date(), hour = now.getHours() + now.getMinutes() / 60; sky = skyAt(Math.max(0, Math.min(23.99, hour))); const shadows = []; let haunted = null, wraithy = [0, 0, 0];
+          let n = 0; bars.fill(0); meta.fill(-1); const top = new Float32Array(8).fill(1e5), now = new Date(), hour = now.getHours() + now.getMinutes() / 60; sky = skyAt(Math.max(0, Math.min(23.99, hour))); const shadows = []; let haunted = null, wraithy = [0, 0, 0]; if (reduced.matches) near = dusk = print = swing = rush = faced = reach = 0; // may be switched on while she is at the paper
           const drift = pool ? Math.min(1, Math.max(0, age - poolAge) * 1.4) : 1; pool = pool || [0, 0]; poolAge = age; for (const i of [0, 1]) pool[i] = Math.abs(sky.at[i] - pool[i]) < 0.05 ? sky.at[i] : pool[i] + (sky.at[i] - pool[i]) * drift; // the wash of light drifts after the moon instead of jumping
           for (const c of cards) c.el.classList.toggle("ink-light", sky.dark && c.id !== "footer");
           cards.forEach((c, ci) => {
             if (c.id === "projects" || c.id === "footer") return; const m = c.mem.door;
-            c.bars.forEach((b, i) => { if (n < 16) { bars.set([b.x, b.y + b.h / 2, b.w, m && m.shown[i] !== undefined ? m.shown[i] : b.used], n * 4); meta[n * 4] = ci; meta[n * 4 + 1] = b.used >= 0.8 ? 1 : 0; n += 1; } }); if (c.bars.length) top[ci] = c.bars[0].y;
+            c.bars.forEach((b, i) => { if (n < 16) { bars.set([b.x, b.y + b.h / 2, b.w, m && m.shown[i] !== undefined && !reduced.matches ? m.shown[i] : b.used], n * 4); meta[n * 4] = ci; meta[n * 4 + 1] = b.used >= 0.8 ? 1 : 0; n += 1; } }); if (c.bars.length) top[ci] = c.bars[0].y;
             if (!c.room) state[ci * 4 + 1] = 0; // compact cards have no room for a ghost
             if (c.room && c.low > 0) haunted = haunted || c; else if (m && m.x > -0.3 && m.x < 1.25) shadows.push([c, m]); // a ghost scares the crane away
           });
@@ -1314,7 +1316,7 @@
             const nod = reduced.matches ? 0 : age % 16, k = Math.min(1, Math.max(0, Math.min(nod - 9, 16 - nod) / 1.8)), tilt = k * k * (3 - 2 * k), turn = jerk(TURN, near), close = jerk(LUNGE, near), up = near > CUT, look = up ? [hand[0] - haunted.x - haunted.w * 0.42, hand[1] - haunted.y - haunted.h * 0.53].map((v) => Math.round(Math.max(-1, Math.min(1, v / 90)) * 12) / 12) : [0, 0];
             const since = near - CUT, blink = up && age % 5.3 < 0.16 && since > 1 ? 1 : 0, sag = -0.05 - 0.13 * jerk([[1.6, 0], [1.72, 0.55], [3.4, 0.6], [3.5, 1]], since) - (since > 5 && age % 4.7 < 0.1 ? 0.05 : 0);
             wraithy = [up ? 1 : 0, reduced.matches ? 0 : Math.max(jerk(DARK, near), dusk * dusk), up ? 1 : print * 0.35];
-            const pose = up ? "up" + (since < 10 ? age : [Math.floor(age * 10), look, blink]) : [haunted.w, haunted.h, tilt.toFixed(3), turn.toFixed(3), close.toFixed(3), swing.toFixed(2), Math.ceil(print * 25)].join();
+            const pose = up ? "up" + (since < 3.5 ? age : [Math.floor(age * (since < 10 ? 15 : 10)), blink]) : [haunted.w, haunted.h, tilt.toFixed(3), turn.toFixed(3), close.toFixed(3), swing.toFixed(2), Math.ceil(print * 25)].join();
             if (pose !== veiled) {
               veiled = pose; mist.width = Math.round(haunted.w * 2); mist.height = Math.round(haunted.h * 2) * 2; const g = mist.getContext("2d", { willReadFrequently: true }), tall = mist.height / 2;
               if (up || print > 0) wraith(g, mist.width, tall, { since, clock: age, look, blink, tilt: sag, swing, slide: up ? slide(since) : slid, print: up ? 0 : print });
@@ -1324,13 +1326,13 @@
           if (grainOf !== (grainOf = box.join())) pass(GRAIN, T.grain);
           pass(LEAF, T.leaves);
           const look = { uCount: n, uUpright: upright, uHand: [hand[0], hand[1], reach], uNear: sky.near, uFar: sky.far, uOrb: sky.disc, uDisc: sky.at, uPool: pool, uWraith: wraithy };
-          const door = (out, leaf, flick) => { gl.useProgram(P.p); gl.uniform4fv(P.u.uBars, bars); gl.uniform4fv(P.u.uMeta, meta); gl.uniform1fv(P.u.uTop, top); pass(P, out, { uInk: { tex: T.ink }, uVeil: { tex: T.veil }, uLeaves: T.leaves, uGrain: T.grain }, { ...look, uLeaf: leaf, uFlick: flick, uKeep: out ? 1 : 0 }); };
+          const door = (out, leaf, flick) => { gl.useProgram(P.p); gl.uniform4fv(P.u.uBars, bars); gl.uniform4fv(P.u.uMeta, meta); gl.uniform1fv(P.u.uTop, top); pass(P, out, { uInk: { tex: T.ink }, uVeil: { tex: T.veil }, uLeaves: T.leaves, uGrain: T.grain }, { ...look, uHand: out ? [0, 0, 0] : look.uHand, uLeaf: leaf, uFlick: flick, uKeep: out ? 1 : 0 }); };
           // A door at rest is drawn twice and kept; after that only the leaves and the lit panes cost anything.
-          const view = [box, state, bars, meta, top].map((a) => a.join()).join("|") + [n, upright, reach > 0 ? look.uHand : 0, sky.near, sky.far, sky.disc, sky.at, pool].join(), rest = view === still; still = view;
+          const view = [box, state, bars, meta, top].map((a) => a.join()).join("|") + [n, upright, sky.near, sky.far, sky.disc, sky.at, pool].join(), rest = view === still; still = view;
           if (!rest) return door(null, -1, -1);
           if (kept !== still) { door(T.bare, 0, LOW); door(T.shaded, 1, LOW); door(T.bright, 0, HIGH); kept = still; }
           const only = (x, y, w, h) => { const l = Math.floor(x * dpr), t = Math.floor(y * dpr); gl.scissor(l, canvas.height - t - Math.ceil(h * dpr), Math.ceil(w * dpr), Math.ceil(h * dpr)); };
-          const mix = (lit, pane, low = 0, at = [0, 0, 1, 1]) => pass(MIX, null, { uInk: { tex: T.ink }, uVeil: { tex: T.veil }, uBare: T.bare, uShaded: T.shaded, uBright: T.bright, uLeaves: T.leaves }, { uLit: lit, uPane: pane, uLow: low, uBox: at, uWraith: wraithy });
+          const mix = (lit, pane, low = 0, at = [0, 0, 1, 1]) => pass(MIX, null, { uInk: { tex: T.ink }, uVeil: { tex: T.veil }, uBare: T.bare, uShaded: T.shaded, uBright: T.bright, uLeaves: T.leaves, uGrain: T.grain }, { uHand: look.uHand, uLit: lit, uPane: pane, uLow: low, uBox: at, uWraith: wraithy });
           mix(0, 0); gl.enable(gl.SCISSOR_TEST);
           for (const c of cards) if ((c.heat > 0 || c.low > 0) && c.id !== "projects" && c.id !== "footer") {
             only(c.x - LIP, c.y - LIP, c.w + LIP * 2, c.h + LIP * 2); mix(1, c.y, c.room ? c.low : 0, [c.x, c.y, c.w, c.h]);
