@@ -7,21 +7,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.36.2] - 2026-12-26
+
 ### Changed
-- **The Maple Dusk panel has a new scene: a train crossing a still sea below hills of red maples.** After dark the maples are lit from below, under a full moon and the Milky Way, and lamps light the jetty and the water. Each AI has its own branch: bright leaves are the quota you have left, and they turn dark from the tip as you use it. The train waits at its stop until an AI starts working, then runs in that AI's color. From 80% used, a level-crossing signal flashes beside the number and what is left of the bar turns to hazard stripes; at 100% its lamps go out. A ninja and a princess leap between the branches and the jetty, float down under a paper parasol, and sometimes cross the moon. Everyone is a small jointed figure that turns and is lit as it moves, so hair, sleeves and scarves trail behind and swords leave an arc. When they land on the boat, its boatman poles them over the water and comes back alone. People notice the princess: the traveller on the jetty takes pictures, the boatman bows, the cat hops. On a branch whose quota is nearly spent, the ninja breaks into a sweat. Once in a while a villain comes for the princess. A tengu chases the two of them round the moon, a general in red armor and a gold-horned helmet marches up to the station for a duel, and a rival ninja comes alongside in a black boat; the demon woman Momiji, disguised as a second princess, and a blue ogre turn up on the deck below. She always comes to no harm. The sky follows the time of day.
-- **The Midnight Aquarium panel is now a living sea.** A whale, a manta ray, an old sea turtle and a diver with a lantern swim behind the cards, near and far, from the surface down to a sunken ship. Schools of yellow, pink and orange fish split around the whale, the jellyfish are nudged aside, and now and then someone slows down to look at you. The diver stops above the treasure chest and lights up the gold. The more quota you have used, the darker the water gets; when a quota refills, sunlight returns and a mother whale brings her calf, who swims a loop beside her. The light that swept across the quota bars is gone, so the empty part of a bar looks empty. With Reduce Motion on, only the quiet seabed and the jellyfish stay.
+- **The Maple Dusk panel is redrawn, with a train on the sea and hills of red maples.** The sky follows your local time, with a full moon and the Milky Way at night. Each AI has a branch, and its bright leaves are the quota you have left. When an AI starts working, the train leaves the station in that AI's color. From 80% used, a railway crossing light flashes next to the number. A ninja and a princess hop between the branches, the jetty and the boat, and sometimes a villain comes after her.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.2/docs/changelog/v0.36.2-maple.en.webp" alt="The Maple Dusk panel at dusk and at night" width="560">
+- **Whales, manta rays, sea turtles and a diver now swim through the Midnight Aquarium panel.** They pass behind the cards, and schools of small fish swim around the whale. The water gets darker as you use more quota. When a quota refills, the light comes back and a mother whale swims by with her calf. With Reduce Motion on, you only see the seabed and the jellyfish.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.2/docs/changelog/v0.36.2-aquarium.en.webp" alt="The Midnight Aquarium panel before and in 0.36.2, with a whale and her calf behind the cards" width="560">
 
 ### Fixed
-- **Animated panels no longer look laggy when left open.** After 30 seconds without the pointer on the panel, some scenes, such as Sky Lanterns, dropped to one frame a second instead of stopping, so they looked broken. Motion now keeps going for 5 minutes, then stops cleanly to save power. The numbers keep updating, and moving the pointer over the panel starts it again at once (#613).
-- **Black Hole: ships no longer freeze over the numbers.** This happened when an AI finished working while the panel was resting.
-- **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
-- **The app no longer holds on to hundreds of MB after its background analysis.** Once a day, usage reads your last 7 days of Claude Code sessions to prepare the health reminder, and it kept that memory until you restarted it: about 565 MB on a Mac with very long histories. That work, and the history save every 6 hours, now runs in a separate process that closes when it is done.
+These went wrong in older versions and are fixed once you update.
+
+- **Panels you leave open no longer turn choppy.** In older versions, 30 seconds after you moved the pointer away, panels such as Sky Lanterns dropped to one frame a second and looked frozen. The animation now runs for 5 minutes, then stops to save power. Move the pointer back and it starts again. The numbers update either way (#613).
+- **usage gives back the memory it needs for its daily check.** Once a day it reads your last 7 days of Claude Code conversations to prepare the health reminders. Older versions kept that memory until you restarted the app: about 565 MB on a Mac with a lot of history.
+- **Fighters in the Black Hole panel don't get stuck in front of the numbers.** This could happen when the animation paused.
+- **The percentage in Midnight Aquarium stops being red after a quota refills.** Once it had passed 80%, older versions left it red.
 
 ### Small fixes
-- **Codex weekly quota says plainly when it resets after you use a usage reset.** "Next in 6d 9h" is now "Resets in 6d 9h", with the date and time when there is room.
-- **The HTML report no longer crowns Claude if you only use Antigravity.** The yearly section shows your numbers without a winner.
-- **Hiding project names in an exported report no longer changes dates and numbers.** It happened when a project had a very short name, such as "2".
-- **The English report heading no longer says "worked on on".**
+- After you use a Codex usage reset, the weekly row says "Resets in 6d 9h" instead of "Next in 6d 9h". It adds the date and time if they fit.
+- If you only use Antigravity, the yearly section of the report only lists your numbers. It used to name Claude as the winner.
+- Hiding project names in a shared report leaves dates and numbers alone. A project with a name like "2" used to break them.
+- Removed a doubled "on" from a heading in the English report.
 
 ## [0.36.1] - 2026-12-25
 
