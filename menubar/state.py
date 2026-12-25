@@ -123,7 +123,6 @@ class QuotaRowState:
     # line, which then says when the next one is instead of repeating "Resets in".
     reset_note: str = ""
     reset_note_compact: str = ""
-    reset_next_text: str = ""
     paused_by_weekly: bool = field(default=False, kw_only=True)
     codex_limit_id: str = field(default="codex", kw_only=True)
     suppress_restored: bool = field(default=False, kw_only=True)

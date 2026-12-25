@@ -94,7 +94,6 @@ def test_state_payload_includes_agy_card_data(
             "titleNoteWarning": False,
             "resetNote": "",
             "resetNoteCompact": "",
-            "resetNextText": "",
         },
         "weekly": {
             "percent": 50.0,
@@ -114,7 +113,6 @@ def test_state_payload_includes_agy_card_data(
             "titleNoteWarning": False,
             "resetNote": "",
             "resetNoteCompact": "",
-            "resetNextText": "",
         },
         "groupName": "GEMINI MODELS",
         "groupSwitchable": False,
@@ -170,7 +168,6 @@ def test_state_payload_includes_available_grok_card_data() -> None:
         "titleNoteWarning",
         "resetNote",
         "resetNoteCompact",
-        "resetNextText",
     }
 
 

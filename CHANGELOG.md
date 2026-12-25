@@ -17,6 +17,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
 - **The app no longer holds on to hundreds of MB after its background analysis.** Once a day, usage reads your last 7 days of Claude Code sessions to prepare the health reminder, and it kept that memory until you restarted it: about 565 MB on a Mac with very long histories. That work, and the history save every 6 hours, now runs in a separate process that closes when it is done.
 
+### Small fixes
+- **Codex weekly quota says plainly when it resets after you use a usage reset.** "Next in 6d 9h" is now "Resets in 6d 9h", with the date and time when there is room.
+- **The HTML report no longer crowns Claude if you only use Antigravity.** The yearly section shows your numbers without a winner.
+- **Hiding project names in an exported report no longer changes dates and numbers.** It happened when a project had a very short name, such as "2".
+- **The English report heading no longer says "worked on on".**
+
 ## [0.36.1] - 2026-12-25
 
 ### Heads-up

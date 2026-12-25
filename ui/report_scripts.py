@@ -211,12 +211,20 @@ async function withShareableReport(maskProjects, callback) {
     });
     const names = Array.from(masks.keys()).sort((a, b) => b.length - a.length);
     if (names.length) {
-      const pattern = new RegExp(names.map((name) => name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')).join('|'), 'g');
+      const pattern = new RegExp(names.map((name) => {
+        // "app" must not match inside "apple", nor "2" inside a date.
+        const text = name.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
+        return (/^[A-Za-z0-9]/.test(name) ? '(?<![A-Za-z0-9])' : '') + text
+          + (/[A-Za-z0-9]$/.test(name) ? '(?![A-Za-z0-9])' : '');
+      }).join('|'), 'g');
+      // A name without letters looks like any other number, so it only counts on its own row.
+      const belongs = (el, name) => /\\p{L}/u.test(name)
+        || restores.some((item) => (item.original || '').trim() === name && el.contains(item.el));
       reportRoot.querySelectorAll('*').forEach((el) => {
         ['aria-label', 'aria-description', 'title', 'alt'].forEach((attribute) => {
           const original = el.getAttribute(attribute);
           if (original === null) return;
-          const masked = original.replace(pattern, (name) => masks.get(name));
+          const masked = original.replace(pattern, (name) => (belongs(el, name) ? masks.get(name) : name));
           if (masked !== original) {
             restores.push({el, attribute, original});
             el.setAttribute(attribute, masked);

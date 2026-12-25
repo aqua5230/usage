@@ -1316,16 +1316,22 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
     if not isinstance(wrapped, dict):
         return ""
 
-    beast = wrapped.get("beast")
-    if beast not in {"phoenix", "dragon"}:
+    if int(wrapped.get("total_tokens", 0)) <= 0:
         return ""
 
-    beast_name = _t(lang, f"wrapped_beast_{beast}_title")
-    claude = int(wrapped.get("claude_tokens", 0))
-    codex = int(wrapped.get("codex_tokens", 0))
-    winner, other = (claude, codex) if beast == "phoenix" else (codex, claude)
-    suffix = "_dominant" if winner > 0 and winner >= 2 * other else ""
-    beast_caption = _t(lang, f"wrapped_beast_{beast}_caption{suffix}")
+    # The beasts are Claude against Codex, so a year without either has no winner to show.
+    art = crown = ""
+    beast = wrapped.get("beast")
+    if beast in {"phoenix", "dragon"}:
+        beast_name = _escape(_t(lang, f"wrapped_beast_{beast}_title"))
+        claude = int(wrapped.get("claude_tokens", 0))
+        codex = int(wrapped.get("codex_tokens", 0))
+        winner, other = (claude, codex) if beast == "phoenix" else (codex, claude)
+        suffix = "_dominant" if winner > 0 and winner >= 2 * other else ""
+        caption = _escape(_t(lang, f"wrapped_beast_{beast}_caption{suffix}"))
+        sprite = _escape(_sprite_data_uri(str(beast)))
+        art = f'<div class="wrapped-art"><img src="{sprite}" alt="{beast_name}"></div>'
+        crown = f'<h3>{beast_name}</h3><p class="wrapped-beast-line">{caption}</p>'
     cost_note = (
         _t(lang, "wrapped_cost_scope", date=wrapped["cost_recorded_from"])
         if wrapped.get("cost_recorded_from")
@@ -1344,13 +1350,8 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
         (_t(lang, "wrapped_top_project"), _escape(top_project), ' data-mask="project"', ""),
     )
     body = (
-        '<div class="wrapped-card">'
-        '<div class="wrapped-art">'
-        f'<img src="{_escape(_sprite_data_uri(str(beast)))}" alt="{_escape(beast_name)}">'
-        "</div>"
-        '<div class="wrapped-copy">'
-        f"<h3>{_escape(beast_name)}</h3>"
-        f'<p class="wrapped-beast-line">{_escape(beast_caption)}</p>'
+        f'<div class="wrapped-card{"" if art else " no-art"}">{art}'
+        f'<div class="wrapped-copy">{crown}'
         f'<div class="wrapped-total">{_escape(_fmt_int(int(wrapped.get("total_tokens", 0))))}</div>'
         f'<p class="wrapped-total-label">{_escape(_t(lang, "wrapped_total_tokens"))}</p>'
         f'<p class="wrapped-hint">{_escape(_t(lang, "wrapped_books_hint"))}</p>'

@@ -885,6 +885,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 
 /* The year closes the page on the same ruler: emblem, title and total, then three facts. */
 .wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr) minmax(0,320px);gap:0;align-items:center;margin-top:20px;padding:0}
+.wrapped-card.no-art{grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+.no-art .wrapped-total{margin-top:0}
 .wrapped-art{place-items:center start}
 .wrapped-art img{width:164px}
 .wrapped-copy h3{margin:0;color:var(--text);font-size:var(--fs-7);letter-spacing:-.01em}
@@ -953,6 +955,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   .summary-band{grid-template-columns:minmax(0,1fr);gap:16px}
   .card{text-align:left}
   .wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr)}
+  .wrapped-card.no-art{grid-template-columns:minmax(0,1fr)}
   .wrapped-metrics{grid-column:1/-1;margin:24px 0 0}
 }
 @media (max-width:760px){
@@ -1293,12 +1296,20 @@ async function withShareableReport(maskProjects, callback) {
     });
     const names = Array.from(masks.keys()).sort((a, b) => b.length - a.length);
     if (names.length) {
-      const pattern = new RegExp(names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
+      const pattern = new RegExp(names.map((name) => {
+        // "app" must not match inside "apple", nor "2" inside a date.
+        const text = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return (/^[A-Za-z0-9]/.test(name) ? '(?<![A-Za-z0-9])' : '') + text
+          + (/[A-Za-z0-9]$/.test(name) ? '(?![A-Za-z0-9])' : '');
+      }).join('|'), 'g');
+      // A name without letters looks like any other number, so it only counts on its own row.
+      const belongs = (el, name) => /\p{L}/u.test(name)
+        || restores.some((item) => (item.original || '').trim() === name && el.contains(item.el));
       reportRoot.querySelectorAll('*').forEach((el) => {
         ['aria-label', 'aria-description', 'title', 'alt'].forEach((attribute) => {
           const original = el.getAttribute(attribute);
           if (original === null) return;
-          const masked = original.replace(pattern, (name) => masks.get(name));
+          const masked = original.replace(pattern, (name) => (belongs(el, name) ? masks.get(name) : name));
           if (masked !== original) {
             restores.push({el, attribute, original});
             el.setAttribute(attribute, masked);
@@ -1945,7 +1956,7 @@ document.addEventListener('click', async (e) => {
     const legend = [dot('var(--quota-past)'), range.toToday && summary.isToday
       ? text.quota_before_today : text.quota_other_days, dot('', 'is-range'), range.column];
     const heading = !range.hasUse ? text.quota_used_section : range.wholeWeek ? text.quota_week_section
-      : String(text.quota_range_section).replace('{when}', range.when).replace('， ', '，');
+      : String(text.quota_range_section).replace('{when}', range.when).replace(/([，、]) /, '$1');
     const aside = !range.hasUse ? [text.quota_past_note] : range.wholeWeek ? [text.quota_week_note] : legend;
     [['projects', heading, aside, drawQuotas],
       ['conversations', String(text.quota_conv_section).replace('{when}', range.when),

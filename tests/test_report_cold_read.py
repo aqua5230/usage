@@ -81,6 +81,7 @@ def test_wrapped_dominance(claude: int, codex: int, beast: str, dominant: bool) 
         {
             "wrapped": {
                 "beast": beast,
+                "total_tokens": claude + codex,
                 "claude_tokens": claude,
                 "codex_tokens": codex,
             }
@@ -88,6 +89,17 @@ def test_wrapped_dominance(claude: int, codex: int, beast: str, dominant: bool) 
         "zh-TW",
     )
     assert ("遙遙領先" in result) is dominant
+
+
+def test_wrapped_without_claude_or_codex_names_no_winner() -> None:
+    wrapped = {"beast": None, "claude_tokens": 0, "codex_tokens": 0, "total_tokens": 91_200}
+    result = html_report._render_wrapped_section({"wrapped": wrapped}, "zh-TW")
+    assert "91,200" in result
+    assert "wrapped-card no-art" in result
+    assert "Claude" not in result and "<img" not in result
+    assert (
+        html_report._render_wrapped_section({"wrapped": {**wrapped, "total_tokens": 0}}, "en") == ""
+    )
 
 
 @pytest.mark.parametrize(

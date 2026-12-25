@@ -638,14 +638,10 @@ def test_weekly_note_priority_and_payload() -> None:
     )
     assert note_values(early) == ["", "", False]
     payload = _row_payload(early)
-    assert [payload["resetNote"], payload["resetNoteCompact"], payload["resetNextText"]] == [
-        "Reset early",
-        "Early",
-        "Next in 6d 20h",
-    ]
+    assert [payload["resetNote"], payload["resetNoteCompact"]] == ["Reset early", "Early"]
     # Once the event is gone, a reused row drops the reset note again.
     cleared = _row_payload(reset_notes.note_row(early, None, "en", now))
-    assert [cleared["resetNote"], cleared["resetNextText"]] == ["", ""]
+    assert [cleared["resetNote"], cleared["resetNoteCompact"]] == ["", ""]
     assert note_values(reset_notes.note_row(row, event, "en", now, credits)) == [
         "",
         "",
