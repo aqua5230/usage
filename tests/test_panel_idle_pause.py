@@ -36,6 +36,12 @@ function target() {
     fire(type) { listeners[type](); },
   };
 }
+Object.defineProperty(global, "performance", { value: { now: () => now } });
+let mutate;
+global.MutationObserver = class {
+  constructor(fn) { mutate = fn; }
+  observe() {}
+};
 const nativeFrames = [];
 const window = Object.assign(target(), {
   requestAnimationFrame(cb) { nativeFrames.push(cb); return nativeFrames.length; },
@@ -45,6 +51,7 @@ const classes = new Set();
 let focused = false;
 const document = Object.assign(target(), {
   hidden: false,
+  body: {},
   hasFocus: () => focused,
   head: { appendChild() {} },
   createElement: () => ({}),
@@ -59,27 +66,51 @@ global.document = document;
 CHECKS = """
 const idle = () => classes.has("usage-idle");
 const out = {};
-advance(29999);
-out.beforeDelay = idle();
-advance(1);
+let ticks = 0;
+const loop = () => { ticks += 1; window.requestAnimationFrame(loop); };
+// Runs the frames a browser would in `ms`, and says how often the loop drew.
+function play(ms) {
+  const before = ticks;
+  for (const end = now + ms; now < end; ) {
+    advance(20);
+    nativeFrames.splice(0).forEach((frame) => frame(now));
+  }
+  return ticks - before;
+}
+const changed = (type, value, oldValue) => {
+  const target = { getAttribute: () => value };
+  mutate([{ type, oldValue, attributeName: "data-activity", target }]);
+};
+
+window.requestAnimationFrame(loop);
+out.beforeDelay = play(299980) > 0 && !idle();
+play(200);
 out.afterDelay = idle();
-const frames = nativeFrames.length;
-let ran = false;
-window.requestAnimationFrame(() => { ran = true; });
-out.parkedImmediately = nativeFrames.length === frames;
-advance(1000);
-out.releasedAfterSecond = nativeFrames.length === frames + 1;
-window.requestAnimationFrame(() => {});
+out.loopStops = play(60000) === 0;
+
+let landed = false;
+window.requestAnimationFrame(() => window.requestAnimationFrame(() => { landed = true; }));
+const update = play(5000);
+out.updateLands = landed && update > 0 && update <= 6 && play(5000) === 0;
+changed("childList");
+const text = play(5000);
+out.newTextRedraws = text > 0 && text <= 6;
+changed("attributes", "busy", "busy");
+out.sameValueIgnored = play(5000) === 0;
+changed("attributes", "busy", null);
+const reaction = play(10000);
+out.activityReacts = reaction > 250 && reaction <= 301 && idle();
+
 document.fire("mousemove");
-out.pointerWakes = !idle() && nativeFrames.length === frames + 2;
+out.pointerWakes = !idle() && play(1000) === 50;
 document.documentElement.fire("mouseleave");
-advance(30000);
+advance(300000);
 out.idleAfterLeave = idle();
 document.fire("visibilitychange");
 out.showWakes = !idle();
 focused = true;
 window.fire("focus");
-advance(120000);
+advance(1200000);
 out.focusKeepsAwake = !idle();
 console.log(JSON.stringify(out));
 """
@@ -99,13 +130,6 @@ def test_panel_motion_pauses_until_attended(tmp_path: Path) -> None:
     script = tmp_path / "idle_pause.cjs"
     script.write_text(HARNESS + _pause_block() + CHECKS, encoding="utf-8")
     result = subprocess.run([node, str(script)], check=True, capture_output=True, text=True)
-    assert json.loads(result.stdout) == {
-        "beforeDelay": False,
-        "afterDelay": True,
-        "parkedImmediately": True,
-        "releasedAfterSecond": True,
-        "pointerWakes": True,
-        "idleAfterLeave": True,
-        "showWakes": True,
-        "focusKeepsAwake": True,
-    }
+    checks = json.loads(result.stdout)
+    assert len(checks) == 11
+    assert [name for name, passed in checks.items() if not passed] == []

@@ -923,7 +923,7 @@ assert.equal(props["--ph-cycle-delay"], "0s");
     subprocess.run([node, "-e", script, code], check=True)
 
 
-def test_christmas_eve_idle_pauses_sleigh_and_countdown_but_advances_time() -> None:
+def test_christmas_eve_rests_when_idle_and_updates_do_not_advance_the_show() -> None:
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node is required to execute panel JavaScript")
@@ -976,7 +976,9 @@ const context = vm.createContext({
     addEventListener() {},
     createElement: () => ({}),
     head: { appendChild() {} },
+    body: {},
   },
+  MutationObserver: class { observe() {} },
   performance: { now: () => now },
   setTimeout: schedule,
   clearTimeout: (key) => timers.delete(key),
@@ -1000,14 +1002,17 @@ context.xmasRenderNow = (duration) => {
 context.xmasSyncMotionMode();
 vm.runInContext(idleJs, context);
 
-advance(30000);
+advance(301000);
 assert(classes.has("usage-idle"));
-const idleCountBefore = idleCalls.length;
+const drawnBefore = idleCalls.length;
 const timeBefore = context.xmasTime;
-advance(70000);
-assert(classes.has("usage-idle"));
-assert(idleCalls.length > idleCountBefore + 5);
+advance(371000);
+assert.equal(idleCalls.length, drawnBefore);
+assert.equal(context.xmasTime, timeBefore);
+context.window.requestAnimationFrame(() => {});
+advance(441000);
+const updates = idleCalls.length - drawnBefore;
+assert(updates > 0 && updates <= 6);
 assert(idleCalls.every((entry) => entry.dt === 0 && entry.sleighAlpha === 0));
-assert(context.xmasTime !== timeBefore);
 """
     subprocess.run([node, "-e", script, html, idle_js], check=True)

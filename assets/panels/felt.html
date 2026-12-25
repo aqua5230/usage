@@ -2003,6 +2003,7 @@ body {
     new Promise((done) => {
       if (p) p.body.classList.remove("idle", "dozing");
       const t0 = performance.now();
+      window.usageRunFrames?.(dur + 100);
       const tick = (now) => {
         if (cancelled?.()) return done();
         const k = Math.min(1, (now - t0) / dur);
@@ -2690,7 +2691,8 @@ body {
     });
   };
 
-  const motionActive = () => !hidden() && !still;
+  const resting = () => document.documentElement.classList.contains("usage-idle");
+  const motionActive = () => !hidden() && !still && !resting();
   let shiftTimer = null;
   let rotateTimer = null;
 
@@ -3229,6 +3231,13 @@ body {
     startMotion();
     welcome();
   });
+  let wasResting = resting();
+  new MutationObserver(() => {
+    if (resting() === wasResting) return;
+    wasResting = !wasResting;
+    if (wasResting) stopMotion();
+    else startMotion();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   reducedMotion.addEventListener("change", () => {
     still = reducedMotion.matches;
     if (still) {
