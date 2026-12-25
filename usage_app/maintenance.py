@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from typing import Any, cast
 
 from usage_app.self_command import self_command_argv
 from usage_common.subprocess_utils import hidden_console_kwargs
@@ -38,6 +39,7 @@ def run_in_child(task: str) -> None:
 
 def run_task(task: str) -> None:
     from analyzer import diagnosis_snapshot, history_persist
+    from loaders import agy_loader, codex_loader, history_loader
 
     if task == "diagnosis":
         diagnosis_snapshot.refresh_snapshot()
@@ -45,9 +47,17 @@ def run_task(task: str) -> None:
         history_persist.refresh_history()
     else:
         raise ValueError(f"unknown maintenance task: {task}")
+    # The loaders save at most every few minutes, so without this the next run would
+    # parse again what this process just parsed.
+    for loader in (history_loader, codex_loader, agy_loader):
+        loader.flush_caches_on_terminate()
 
 
 def main(argv: list[str]) -> int:
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            if stream is not None:
+                cast(Any, stream).reconfigure(encoding="utf-8")
     try:
         run_task(*argv)
     except Exception as exc:

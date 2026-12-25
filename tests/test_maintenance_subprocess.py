@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import subprocess
 import sys
 from typing import Any
@@ -84,6 +85,52 @@ def test_main_runs_the_named_task(
         "OSError: disk full",
         "ValueError: unknown maintenance task: other",
     ]
+
+
+def test_run_task_saves_what_the_loaders_parsed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from loaders import agy_loader, codex_loader, history_loader
+
+    calls: list[str] = []
+    monkeypatch.setattr(history_persist, "refresh_history", lambda: calls.append("history"))
+    for loader in (history_loader, codex_loader, agy_loader):
+        monkeypatch.setattr(
+            loader, "flush_caches_on_terminate", lambda name=loader.__name__: calls.append(name)
+        )
+    maintenance.run_task("history")
+    assert calls == [
+        "history",
+        "loaders.history_loader",
+        "loaders.codex_loader",
+        "loaders.agy_loader",
+    ]
+
+
+def test_main_writes_utf8_errors_on_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    stderr = io.TextIOWrapper(io.BytesIO(), encoding="cp950")
+
+    def fail() -> bool:
+        raise OSError("磁碟空間不足")
+
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "stdout", None)
+    monkeypatch.setattr(sys, "stderr", stderr)
+    monkeypatch.setattr(history_persist, "refresh_history", fail)
+    assert maintenance.main(["history"]) == 1
+    stderr.flush()
+    assert stderr.buffer.getvalue().decode("utf-8").strip() == "OSError: 磁碟空間不足"
+
+
+def test_failed_diagnosis_is_logged_and_can_run_again(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fail(_task: str) -> None:
+        raise RuntimeError("OSError: disk full")
+
+    monkeypatch.setattr(diagnosis_snapshot, "run_in_child", fail)
+    monkeypatch.setattr(diagnosis_snapshot, "_refresh_in_flight", True)
+    diagnosis_snapshot._refresh_in_background()
+    assert "Failed to refresh the usage diagnosis" in caplog.text
+    assert not diagnosis_snapshot._refresh_in_flight
 
 
 def test_app_entry_point_dispatches_before_logging(monkeypatch: pytest.MonkeyPatch) -> None:

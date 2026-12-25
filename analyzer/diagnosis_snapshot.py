@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -24,6 +25,7 @@ SNAPSHOT_PATH = Path(os.path.expanduser("~/.claude/usage-diagnosis.json"))
 _LOOKBACK_DAYS = 7
 _STALE_AFTER = timedelta(hours=24)
 _lock = threading.Lock()
+logger = logging.getLogger(__name__)
 _refresh_in_flight = False
 
 
@@ -45,6 +47,8 @@ def _refresh_in_background() -> None:
     global _refresh_in_flight
     try:
         run_in_child("diagnosis")
+    except Exception:
+        logger.warning("Failed to refresh the usage diagnosis", exc_info=True)
     finally:
         with _lock:
             _refresh_in_flight = False
