@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
+
+### Small fixes
 - **Codex weekly quota says plainly when it resets after you use a usage reset.** "Next in 6d 9h" is now "Resets in 6d 9h", with the date and time when there is room.
 - **The HTML report no longer crowns Claude if you only use Antigravity.** The yearly section shows your numbers without a winner.
 - **Hiding project names in an exported report no longer changes dates and numbers.** It happened when a project had a very short name, such as "2".
