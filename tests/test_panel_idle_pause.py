@@ -99,7 +99,7 @@ changed("attributes", "busy", "busy");
 out.sameValueIgnored = play(5000) === 0;
 changed("attributes", "busy", null);
 const reaction = play(10000);
-out.activityReacts = reaction > 100 && reaction <= 151 && idle();
+out.activityReacts = reaction > 250 && reaction <= 301 && idle();
 
 document.fire("mousemove");
 out.pointerWakes = !idle() && play(1000) === 50;

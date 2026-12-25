@@ -1066,7 +1066,6 @@
     let lastMainTime = -Infinity;
     let lastDeckDrawnAt = -Infinity;
     let battleLayoutDirty = true;
-    let pendingIdleRedraw = false;
     let currentZoom = 1;
     let lastInnerW = 0;
     let lastInnerH = 0;
@@ -1095,7 +1094,6 @@
       lastMainTime = -Infinity;
       lastDeckDrawnAt = -Infinity;
       battleLayoutDirty = true;
-      pendingIdleRedraw = true;
     }
 
     function syncViewportMetrics(force) {
@@ -3847,15 +3845,10 @@
       return !(item.maxX < win.left || item.minX > win.right || item.maxY < win.top || item.minY > win.bottom);
     }
 
-    function renderBattleWindows(snap, timeNow, forceIdleRedraw) {
-      const root = document.documentElement;
+    function renderBattleWindows(snap, timeNow) {
       const isReduced = Boolean(reduceMotionQuery && reduceMotionQuery.matches);
       if (isReduced) {
         clearAllBattleCanvases();
-        pendingIdleRedraw = false;
-        return;
-      }
-      if (root.classList.contains("usage-idle") && !forceIdleRedraw) {
         return;
       }
 
@@ -3936,7 +3929,6 @@
         }
         win.hadContent = true;
       }
-      pendingIdleRedraw = false;
     }
 
     function traceRoundedRect(target, x, y, w, h, r) {
@@ -3983,9 +3975,8 @@
     function stepBattleClock(timeMs) {
       const rawDt = lastBattleFrameMs === null ? 0 : Math.max(0, timeMs - lastBattleFrameMs);
       lastBattleFrameMs = timeMs;
-      const root = document.documentElement;
       const isReduced = Boolean(reduceMotionQuery && reduceMotionQuery.matches);
-      if (isReduced || root.classList.contains("usage-idle")) {
+      if (isReduced) {
         return battleClock;
       }
       battleClock += Math.min(rawDt, 50) * 0.001;
@@ -3999,7 +3990,6 @@
         battleLayoutDirty = true;
       }
       if (refreshBattleWindows(time, false)) {
-        pendingIdleRedraw = true;
         lastMainTime = -Infinity;
       }
 
@@ -4025,7 +4015,7 @@
         try {
           const tBattle = stepBattleClock(time);
           const snap = buildWorldSnapshot(tBattle, width, height);
-          renderBattleWindows(snap, tBattle, pendingIdleRedraw);
+          renderBattleWindows(snap, tBattle);
           if (mainDue) drawBattleGaps(snap, tBattle);
         } catch (_err) {
           battleDisabled = true;

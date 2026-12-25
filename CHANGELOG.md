@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Animated panels no longer look laggy when left open.** After 30 seconds without the pointer on the panel, some scenes, such as Sky Lanterns, dropped to one frame a second instead of stopping, so they looked broken. Motion now keeps going for 5 minutes, then stops cleanly to save power. The numbers keep updating, and moving the pointer over the panel starts it again at once (#613).
+- **Black Hole: ships no longer freeze over the numbers.** This happened when an AI finished working while the panel was resting.
 - **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
 
 ## [0.36.1] - 2026-12-25

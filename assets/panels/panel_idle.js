@@ -9,7 +9,7 @@
     (function pauseMotionWhileUnattended() {
       const IDLE_AFTER_MS = 300000;
       const UPDATE_FRAMES_MS = 100;
-      const REACTION_FRAMES_MS = 3000;
+      const REACTION_FRAMES_MS = 6000;
       const nativeRequestFrame = window.requestAnimationFrame.bind(window);
       const nativeCancelFrame = window.cancelAnimationFrame.bind(window);
       const parked = new Map();
@@ -87,7 +87,8 @@
         attend();
       }
 
-      // A scene reacts to work starting or a quota running low, so give it time to settle.
+      // A scene reacts to work starting or a quota changing, so give it time to settle:
+      // a bar stopped halfway would show a different number from the text beside it.
       new MutationObserver((records) => {
         if (!idle) return;
         const reacting = records.some(
@@ -103,7 +104,7 @@
         childList: true,
         attributes: true,
         attributeOldValue: true,
-        attributeFilter: ["data-activity", "data-critical"],
+        attributeFilter: ["data-activity", "data-critical", "data-percent"],
       });
 
       document.addEventListener("mousemove", pointerIn, { passive: true });

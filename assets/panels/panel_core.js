@@ -1048,6 +1048,7 @@
       );
       const color = colorFor(data.percent, accent);
       el.dataset.available = available ? "true" : "false";
+      el.dataset.percent = data.percentText || ""; // panel_idle.js watches this
       if (el.dataset.rowReady !== "true") {
         el.innerHTML = `
           <div class="row-head">
