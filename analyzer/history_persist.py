@@ -16,6 +16,7 @@ from pathlib import Path
 
 from adapters.registry import detect_agents
 from analyzer import diagnosis_snapshot, reporter, usage_snapshot
+from usage_app.maintenance import run_in_child
 from usage_common.time_utils import parse_optional_iso8601_utc
 
 STATE_PATH = Path.home() / ".usage" / "history_persist_state.json"
@@ -83,7 +84,7 @@ def maybe_schedule_refresh() -> None:
 def _refresh_in_background() -> None:
     global _refresh_in_flight
     try:
-        refresh_history()
+        run_in_child("history")
     except Exception:
         logger.warning("Failed to persist usage history", exc_info=True)
     finally:

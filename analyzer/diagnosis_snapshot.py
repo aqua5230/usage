@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from analyzer import diagnoser, reporter
+from usage_app.maintenance import run_in_child
 from usage_common.time_utils import parse_optional_iso8601_utc
 
 SNAPSHOT_PATH = Path(os.path.expanduser("~/.claude/usage-diagnosis.json"))
@@ -43,7 +44,7 @@ def maybe_schedule_refresh() -> None:
 def _refresh_in_background() -> None:
     global _refresh_in_flight
     try:
-        refresh_snapshot()
+        run_in_child("diagnosis")
     finally:
         with _lock:
             _refresh_in_flight = False

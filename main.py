@@ -212,6 +212,10 @@ def main() -> None:
         from usage_app import report as usage_report
 
         raise SystemExit(usage_report.main(sys.argv[2:]))
+    if sys.argv[1:2] == ["maintenance"]:
+        from usage_app import maintenance
+
+        raise SystemExit(maintenance.main(sys.argv[2:]))
     if sys.argv[1:2] == ["status"]:
         from usage_app import cli as usage_cli
 

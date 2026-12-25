@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
+- **The app no longer holds on to hundreds of MB after its background analysis.** Once a day, usage reads your last 7 days of Claude Code sessions to prepare the health reminder, and it kept that memory until you restarted it: about 565 MB on a Mac with very long histories. That work, and the history save every 6 hours, now runs in a separate process that closes when it is done.
 
 ## [0.36.1] - 2026-12-25
 
