@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The Midnight Aquarium panel is now a living sea.** A whale, a manta ray, an old sea turtle and a diver with a lantern swim behind the cards, near and far, from the surface down to a sunken ship. Schools of yellow, pink and orange fish split around the whale, the jellyfish are nudged aside, and now and then someone slows down to look at you. The diver stops above the treasure chest and lights up the gold. The more quota you have used, the darker the water gets; when a quota refills, sunlight returns and a mother whale brings her calf, who swims a loop beside her. The light that swept across the quota bars is gone, so the empty part of a bar looks empty. With Reduce Motion on, only the quiet seabed and the jellyfish stay.
 
 ### Fixed
+- **Animated panels no longer look laggy when left open.** After 30 seconds without the pointer on the panel, some scenes, such as Sky Lanterns, dropped to one frame a second instead of stopping, so they looked broken. Motion now keeps going for 5 minutes, then stops cleanly to save power. The numbers keep updating, and moving the pointer over the panel starts it again at once (#613).
 - **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
 
 ## [0.36.1] - 2026-12-25

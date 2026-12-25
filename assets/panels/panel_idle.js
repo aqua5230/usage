@@ -1,17 +1,21 @@
     // The panel window stays on screen after the user clicks into another app, and an
     // animated panel kept the GPU busy the whole time. Once the panel has gone a while
     // without being shown, pointed at or focused, CSS animations pause and
-    // requestAnimationFrame loops drop to one frame a second, so a data update that
-    // waits on a frame still lands. macOS rarely gives the page focus, so showing the
-    // panel and the pointer are what count there.
+    // requestAnimationFrame loops stop. They must stop outright: a loop let through at a
+    // low rate reads as a panel that lags (#613). Frames run again briefly when something
+    // other than a loop asks for one or the page content changes, so data updates still
+    // land. macOS rarely gives the page focus, so showing the panel and the pointer are
+    // what count there.
     (function pauseMotionWhileUnattended() {
-      const IDLE_AFTER_MS = 30000;
-      const IDLE_FRAME_MS = 1000;
+      const IDLE_AFTER_MS = 300000;
+      const UPDATE_FRAMES_MS = 100;
+      const REACTION_FRAMES_MS = 3000;
       const nativeRequestFrame = window.requestAnimationFrame.bind(window);
       const nativeCancelFrame = window.cancelAnimationFrame.bind(window);
       const parked = new Map();
       let nextParkedId = -1;
-      let flushTimer = 0;
+      let framesUntil = 0;
+      let inFrame = false;
       let idleTimer = 0;
       let idle = false;
       let hovered = false;
@@ -22,19 +26,37 @@
         " { animation-play-state: paused !important; }";
       document.head.appendChild(style);
 
-      function flushParked() {
-        clearTimeout(flushTimer);
-        flushTimer = 0;
-        const callbacks = [...parked.values()];
-        parked.clear();
-        callbacks.forEach((callback) => nativeRequestFrame(callback));
+      function requestNativeFrame(callback) {
+        return nativeRequestFrame((time) => {
+          inFrame = true;
+          try {
+            callback(time);
+          } finally {
+            inFrame = false;
+          }
+        });
       }
 
+      function flushParked() {
+        const callbacks = [...parked.values()];
+        parked.clear();
+        callbacks.forEach(requestNativeFrame);
+      }
+
+      function runFrames(ms) {
+        framesUntil = Math.max(framesUntil, performance.now() + ms);
+        flushParked();
+      }
+
+      // For an animation with an end, so a rest that starts midway lets it finish.
+      window.usageRunFrames = runFrames;
+
       window.requestAnimationFrame = function requestAnimationFrame(callback) {
-        if (!idle) return nativeRequestFrame(callback);
+        // A request from inside a frame is a loop continuing; any other is an update.
+        if (idle && !inFrame) runFrames(UPDATE_FRAMES_MS);
+        if (!idle || performance.now() < framesUntil) return requestNativeFrame(callback);
         const id = nextParkedId--;
         parked.set(id, callback);
-        if (!flushTimer) flushTimer = setTimeout(flushParked, IDLE_FRAME_MS);
         return id;
       };
       window.cancelAnimationFrame = function cancelAnimationFrame(id) {
@@ -64,6 +86,25 @@
         hovered = true;
         attend();
       }
+
+      // A scene reacts to work starting or a quota running low, so give it time to settle.
+      new MutationObserver((records) => {
+        if (!idle) return;
+        const reacting = records.some(
+          (record) =>
+            record.type === "attributes" &&
+            record.target.getAttribute(record.attributeName) !== record.oldValue,
+        );
+        const updated = records.some((record) => record.type === "childList");
+        if (reacting) runFrames(REACTION_FRAMES_MS);
+        else if (updated) runFrames(UPDATE_FRAMES_MS);
+      }).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeOldValue: true,
+        attributeFilter: ["data-activity", "data-critical"],
+      });
 
       document.addEventListener("mousemove", pointerIn, { passive: true });
       document.addEventListener("mouseover", pointerIn, { passive: true });
