@@ -327,6 +327,11 @@
       white-space: nowrap;
     }
 
+    /* A note makes the line longer than half a pitch in some languages. */
+    .reset-line div:has(.reset-note) {
+      white-space: normal;
+    }
+
     .reset-line div:last-child {
       text-align: right;
     }
@@ -872,8 +877,7 @@
         note.className = "reset-note";
         note.textContent = resetNote || titleNote;
         note.style.color = !resetNote && data.titleNoteWarning === true ? cssVar("--warn") : accentColor;
-        const rest = resetNote && data.warning !== true ? data.resetNextText || resetText : resetText;
-        node.replaceChildren(note, ` · ${rest}`);
+        node.replaceChildren(note, ` · ${resetText}`);
       } else {
         node.textContent = resetText;
       }

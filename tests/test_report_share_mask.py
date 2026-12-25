@@ -90,6 +90,46 @@ eval(__FUNCTION__);
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is unavailable")
+def test_project_mask_leaves_dates_and_longer_words_alone(tmp_path: Path) -> None:
+    start = REPORT_JS_TEMPLATE.index("async function withShareableReport(")
+    end = REPORT_JS_TEMPLATE.index("\nasync function downloadHtml", start)
+    script = r"""
+const assert = require('node:assert/strict');
+const make = (text, attributes = {}, children = []) => ({
+  textContent: text,
+  attributes,
+  getAttribute: (name) => attributes[name] ?? null,
+  setAttribute: (name, value) => { attributes[name] = value; },
+  closest: () => null,
+  contains(el) { return el === this || children.includes(el); },
+});
+const names = [make('2'), make('app'), make('寵物')];
+const row = make('', {'aria-label': 'Expand 2'}, [names[0]]);
+const others = ['2025-12-21 · 0 tokens', '255,700', '02:00 2', 'apple app', '開寵物的頁面']
+  .map((title) => make('', {title}));
+const document = {
+  querySelectorAll: (selector) => selector === '.project-section .rank-line .name' ? names : [],
+  querySelector: () => null,
+};
+const reportRoot = {querySelectorAll: () => [row, ...others]};
+const shareConfig = {maskProject: 'Project {n}'};
+const shareDialog = null;
+function closeShareModal() {}
+function stopSnakeAndRestore() {}
+eval(__FUNCTION__);
+withShareableReport(true, async () => {
+  assert.equal(row.attributes['aria-label'], 'Expand Project 1');
+  assert.deepEqual(others.map((el) => el.attributes.title),
+    ['2025-12-21 · 0 tokens', '255,700', '02:00 2', 'apple Project 2', '開Project 3的頁面']);
+}).catch((error) => { console.error(error); process.exit(1); });
+""".replace("__FUNCTION__", json.dumps(REPORT_JS_TEMPLATE[start:end]))
+    script_path = tmp_path / "mask-short.cjs"
+    script_path.write_text(script, encoding="utf-8")
+    subprocess.run(
+        [shutil.which("node") or "node", str(script_path)], check=True, capture_output=True
+    )
+
+
 def test_session_title_and_project_mask_removes_private_names_and_json_nodes(
     tmp_path: Path,
 ) -> None:

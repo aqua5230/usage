@@ -56,7 +56,7 @@ _YEAR_WEEKS = 53
 YEAR_CACHE_PATH = Path(os.path.expanduser("~/.usage/year_cache.json"))
 YEAR_LEDGER_PATH = YEAR_CACHE_PATH.with_name("year_ledger.json")
 YEAR_CACHE_TTL_SECONDS = 6 * 3600
-_YEAR_CACHE_SCHEMA = 13
+_YEAR_CACHE_SCHEMA = 14
 _YEAR_LEDGER_SCHEMA = 1
 _LEDGER_AGENT_VERSIONS: dict[str, int] = usage_snapshot.AGENT_VERSIONS
 _year_ledger_lock = threading.RLock()
@@ -920,7 +920,7 @@ def _build_year_output_from_ledger(
     claude_tokens = agent_tokens.get("claude-code", 0)
     codex_tokens = agent_tokens.get("codex", 0)
     beast = None
-    if total_tokens > 0:
+    if claude_tokens or codex_tokens:
         beast = "phoenix" if claude_tokens >= codex_tokens else "dragon"
 
     contribution: ContributionReportData = {

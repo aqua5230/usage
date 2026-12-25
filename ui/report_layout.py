@@ -152,6 +152,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 
 /* The year closes the page on the same ruler: emblem, title and total, then three facts. */
 .wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr) minmax(0,320px);gap:0;align-items:center;margin-top:20px;padding:0}
+.wrapped-card.no-art{grid-template-columns:minmax(0,1fr) minmax(0,320px)}
+.no-art .wrapped-total{margin-top:0}
 .wrapped-art{place-items:center start}
 .wrapped-art img{width:164px}
 .wrapped-copy h3{margin:0;color:var(--text);font-size:var(--fs-7);letter-spacing:-.01em}
@@ -220,6 +222,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   .summary-band{grid-template-columns:minmax(0,1fr);gap:16px}
   .card{text-align:left}
   .wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr)}
+  .wrapped-card.no-art{grid-template-columns:minmax(0,1fr)}
   .wrapped-metrics{grid-column:1/-1;margin:24px 0 0}
 }
 @media (max-width:760px){

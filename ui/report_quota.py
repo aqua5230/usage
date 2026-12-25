@@ -346,7 +346,7 @@ REPORT_QUOTA_JS = r"""(() => {
     const legend = [dot('var(--quota-past)'), range.toToday && summary.isToday
       ? text.quota_before_today : text.quota_other_days, dot('', 'is-range'), range.column];
     const heading = !range.hasUse ? text.quota_used_section : range.wholeWeek ? text.quota_week_section
-      : String(text.quota_range_section).replace('{when}', range.when).replace('， ', '，');
+      : String(text.quota_range_section).replace('{when}', range.when).replace(/([，、]) /, '$1');
     const aside = !range.hasUse ? [text.quota_past_note] : range.wholeWeek ? [text.quota_week_note] : legend;
     [['projects', heading, aside, drawQuotas],
       ['conversations', String(text.quota_conv_section).replace('{when}', range.when),

@@ -976,6 +976,7 @@
     }
 
     // Clocks show on every row or on none, so one narrow row never looks different.
+    // A row with a reset note is longer anyway, so it only decides for itself.
     function fitResetClocks() {
       const clocks = [...document.querySelectorAll(".reset-clock")]
         .filter((clock) => clock.closest(".row")?.getClientRects().length);
@@ -983,7 +984,7 @@
       for (const clock of clocks) clock.hidden = true;
       const before = clocks.map(height);
       for (const clock of clocks) clock.hidden = false;
-      const fits = clocks.every((clock, index) => {
+      const fits = clocks.map((clock, index) => {
         const row = clock.closest(".row").getBoundingClientRect();
         const text = document.createRange();
         text.selectNodeContents(clock.parentElement);
@@ -991,7 +992,9 @@
         return box.left >= row.left - 1 && box.right <= row.right + 1
           && height(clock) <= before[index] + 1;
       });
-      if (!fits) for (const clock of clocks) clock.hidden = true;
+      const noted = clocks.map((clock) => Boolean(clock.parentElement.querySelector(".reset-note")));
+      const shared = fits.every((fit, index) => fit || noted[index]);
+      clocks.forEach((clock, index) => { clock.hidden = !shared || !fits[index]; });
     }
 
     function queueTitleFit() {
@@ -1089,18 +1092,16 @@
         note.className = "reset-note";
         note.textContent = compact ? data.resetNoteCompact || data.resetNote : data.resetNote;
         note.style.color = window.PanelHooks.percentColor(accent);
-        // A burn warning outranks "next reset in", so it keeps its own wording.
-        const rest = data.warning === true ? resetText : data.resetNextText || resetText;
-        reset.replaceChildren(note, ` · ${rest}`);
+        reset.replaceChildren(note, ` · ${resetText}`);
       } else {
         reset.textContent = resetText;
-        if (available && data.warning !== true && data.resetsAt * 1000 > Date.now()
-          && data.resetText !== t("agy_quota_full")) {
-          const clock = document.createElement("span");
-          clock.className = "reset-clock";
-          clock.textContent = ` ${resetClockText(data.resetsAt)}`;
-          reset.append(clock);
-        }
+      }
+      if (available && data.warning !== true && data.resetsAt * 1000 > Date.now()
+        && data.resetText !== t("agy_quota_full")) {
+        const clock = document.createElement("span");
+        clock.className = "reset-clock";
+        clock.textContent = ` ${resetClockText(data.resetsAt)}`;
+        reset.append(clock);
       }
       reset.dataset.warning = data.warning === true ? "true" : "false";
       percent.style.color = available

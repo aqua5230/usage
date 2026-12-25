@@ -14,10 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "assets" / "panels" / "panel_core.js"
 
 HARNESS = """
-function row({ grows = false, wide = false, visible = true }) {
+function row({ grows = false, wide = false, visible = true, noted = false }) {
   const clock = { hidden: false };
   const line = {
     getBoundingClientRect: () => ({ height: grows && !clock.hidden ? 26 : 13 }),
+    querySelector: () => (noted ? {} : null),
   };
   clock.parentElement = line;
   clock.closest = () => ({
@@ -52,6 +53,8 @@ console.log(JSON.stringify({
   oneTooWide: fit({}, { wide: true }),
   oneWraps: fit({ grows: true }, {}),
   hiddenCard: fit({}, { wide: true, visible: false }),
+  notedTooWide: fit({}, { wide: true, noted: true }),
+  notedFits: fit({ noted: true }, { wide: true }),
 }));
 """
 
@@ -83,4 +86,6 @@ def test_reset_clock_text_and_all_or_none_fit() -> None:
         "oneTooWide": [False, False],
         "oneWraps": [False, False],
         "hiddenCard": [True, True],
+        "notedTooWide": [True, False],
+        "notedFits": [False, False],
     }
