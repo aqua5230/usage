@@ -103,6 +103,7 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     from loaders import cache_quarantine, claude_scratchpads, codex_reset_credits, history_loader
     from menubar import reset_notifications
     from quota import early_reset, model_registry, quota_snapshot
+    from usage_app import maintenance
     from usage_common import prefs, pricing, project_resolver, service_status
     from usage_hooks import usage_quota_aware, usage_session_resume
 
@@ -125,6 +126,9 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     monkeypatch.setattr(history_persist, "STATE_PATH", state_dir / "history_persist_state.json")
     monkeypatch.setattr(history_persist, "_schedule_next_locked", lambda _delay: None)
     monkeypatch.setattr(history_persist, "detect_agents", lambda: [])
+    # A child process would not see these patches and would work on the real home directory.
+    for module in (diagnosis_snapshot, history_persist):
+        monkeypatch.setattr(module, "run_in_child", maintenance.run_task)
     monkeypatch.setattr(
         report_habits_cache, "HABITS_CACHE_PATH", state_dir / "report_habits_cache.json"
     )

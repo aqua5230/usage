@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Animated panels no longer look laggy when left open.** After 30 seconds without the pointer on the panel, some scenes, such as Sky Lanterns, dropped to one frame a second instead of stopping, so they looked broken. Motion now keeps going for 5 minutes, then stops cleanly to save power. The numbers keep updating, and moving the pointer over the panel starts it again at once (#613).
 - **Black Hole: ships no longer freeze over the numbers.** This happened when an AI finished working while the panel was resting.
 - **Midnight Aquarium: the percentage turns back from red after a quota refills.** It used to stay red once it had passed 80%.
+- **The app no longer holds on to hundreds of MB after its background analysis.** Once a day, usage reads your last 7 days of Claude Code sessions to prepare the health reminder, and it kept that memory until you restarted it: about 565 MB on a Mac with very long histories. That work, and the history save every 6 hours, now runs in a separate process that closes when it is done.
 
 ## [0.36.1] - 2026-12-25
 
