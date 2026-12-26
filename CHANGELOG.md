@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **On Windows, the panel goes back to resting after a quota update.** If an update changed the panel's height, the animation kept running after you switched to another app. It used about 9% of the whole computer's CPU instead of 0.3%.
+
 ## [0.36.2] - 2026-12-26
 
 ### Changed
