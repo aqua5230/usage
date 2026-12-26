@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     :root {
-      --muse: #0082FB;
+      --muse: #6fb6ff;
       --bg: #0b2841;
       --paper: rgba(16, 49, 78, 0.62);
       --paper-soft: rgba(14, 44, 71, 0.92);
@@ -86,11 +86,27 @@
       pointer-events: none;
     }
 
+    /* The butterflies fly over the card backgrounds but under everything readable. */
     .specimen-drift {
       position: fixed;
       inset: 0;
       overflow: hidden;
-      z-index: 5;
+      z-index: 1;
+    }
+
+    .row-head, .track, .reset, .codex-credits, .proj-row,
+    [data-footer], .meta, .actions, .attribution {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Above the rows: the stale tooltip hangs down over them. */
+    .brand {
+      z-index: 3;
+    }
+
+    .row-title, .percent, .reset, .proj-row, .meta, .today {
+      text-shadow: 0 0 2px #0f2c47, 0 0 3px #0f2c47, 0 0 5px #0f2c47, 0 0 8px #0f2c47;
     }
 
     .dust {
@@ -118,16 +134,16 @@
     }
 
     .butterfly svg {
-      display: block;
+      position: absolute;
+      inset: 0;
       overflow: visible;
       filter: drop-shadow(0 0 4px rgba(120, 190, 240, 0.28));
     }
 
-    .butterfly .wing-left,
-    .butterfly .wing-right {
-      transform-box: fill-box;
-      transform-origin: left center;
+    /* Each wing is its own svg: animating it inside a shared one repaints every frame. */
+    .butterfly .wing {
       animation: wingBeat 1.9s ease-in-out infinite;
+      will-change: transform;
     }
 
     .butterfly-a {
@@ -148,8 +164,7 @@
       animation-delay: -9s;
     }
 
-    .butterfly-b .wing-left,
-    .butterfly-b .wing-right {
+    .butterfly-b .wing {
       animation-duration: 2.05s;
     }
 
@@ -164,32 +179,12 @@
       animation-delay: -5s;
     }
 
-    .butterfly-c .wing-left,
-    .butterfly-c .wing-right {
+    .butterfly-c .wing {
       animation-duration: 2.3s;
-    }
-
-    .bf-num {
-      position: absolute;
-      left: -16px;
-      bottom: -5px;
-      font-family: var(--mono);
-      font-size: 10px;
-      font-weight: 600;
-      color: rgba(174, 212, 239, 0.78);
-      letter-spacing: 0.04em;
-      text-transform: none;
-    }
-
-    .bf-num::before {
-      content: "FIG.";
-      margin-right: 2px;
-      opacity: 0.7;
     }
 
     .wrap {
       position: relative;
-      z-index: 1;
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -274,6 +269,10 @@
       color: rgba(150, 201, 236, 0.5);
       font-family: var(--mono);
       font-size: 13px;
+    }
+
+    .brand:has(> .switch, > .codex-stale:not([hidden]))::after {
+      content: none;
     }
 
     .brand img {
@@ -751,7 +750,7 @@
 
     .bp-title {
       position: absolute;
-      left: 1px;
+      left: 5px;
       top: 50%;
       transform-origin: left center;
       transform: rotate(-90deg) translate(-50%, 0);
@@ -936,28 +935,19 @@
     <span class="dust dust-b"></span>
     <span class="dust dust-c"></span>
     <div class="butterfly butterfly-a">
-      <svg viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg">
-        <use href="#engWing" class="wing-right"/>
-        <g transform="scale(-1,1)"><use href="#engWing" class="wing-left"/></g>
-        <use href="#engBody"/>
-      </svg>
-      <span class="bf-num">9</span>
+      <svg class="wing" viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engWing"/></svg>
+      <svg class="wing" viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engWing" transform="scale(-1,1)"/></svg>
+      <svg viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engBody"/></svg>
     </div>
     <div class="butterfly butterfly-b">
-      <svg viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg">
-        <use href="#engWing" class="wing-right"/>
-        <g transform="scale(-1,1)"><use href="#engWing" class="wing-left"/></g>
-        <use href="#engBody"/>
-      </svg>
-      <span class="bf-num">3</span>
+      <svg class="wing" viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engWing"/></svg>
+      <svg class="wing" viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engWing" transform="scale(-1,1)"/></svg>
+      <svg viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engBody"/></svg>
     </div>
     <div class="butterfly butterfly-c">
-      <svg viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg">
-        <use href="#engWing" class="wing-right"/>
-        <g transform="scale(-1,1)"><use href="#engWing" class="wing-left"/></g>
-        <use href="#engBody"/>
-      </svg>
-      <span class="bf-num">7</span>
+      <svg class="wing" viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engWing"/></svg>
+      <svg class="wing" viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engWing" transform="scale(-1,1)"/></svg>
+      <svg viewBox="-46 -50 92 92" xmlns="http://www.w3.org/2000/svg"><use href="#engBody"/></svg>
     </div>
   </div>
 
