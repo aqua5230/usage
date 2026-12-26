@@ -428,6 +428,11 @@
       flex: 1;
     }
 
+    /* Three buttons share the row now, and "[ REFRESH ]" must not break apart. */
+    .actions:has(.action[data-action="install"][data-visible="true"]) { gap: 8px; padding: 0; }
+    .actions:has(.action[data-action="install"][data-visible="true"]) .action { padding-inline: 4px; font-size: 12px; }
+    .action:is([data-action="refresh"], [data-action="quit"]) { flex-shrink: 0; min-width: max-content; white-space: nowrap; }
+
     .switch:hover {
       background: color-mix(in srgb, var(--accent) 10%, var(--button));
       border-color: color-mix(in srgb, var(--accent) 60%, var(--button-border));
@@ -520,7 +525,7 @@
       max-width: 260px;
       padding: 8px 10px;
       border-radius: 7px;
-      background: var(--panel);
+      background: #03130a;
       border: 1px solid var(--panel-border);
       color: var(--text);
       box-shadow: 0 0 12px rgba(0, 220, 90, 0.18);

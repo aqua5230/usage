@@ -44,6 +44,8 @@
         --button-hover: rgba(12, 18, 26, 0.10);
         --agy: #3f74e8;
         --grok: #1c1c1f;
+        --warn: #8f5c00;
+        --warning: #b4540a;
       }
     }
 
@@ -225,6 +227,10 @@
     /* Codex has no live report, so an old reading is normal, not a warning. */
     [data-codex-stale] {
       color: var(--muted);
+    }
+
+    @media (prefers-color-scheme: light) {
+      .service-alert { color: #a82a1c !important; }
     }
 
     .codex-credits {

@@ -176,6 +176,11 @@
         white-space: nowrap;
       }
       [data-card="grok"], [data-card="muse"] { cursor: grab; }
+      /* showNote() opens a copy of the note above the cards instead. */
+      .codex-stale-info .codex-stale-tooltip,
+      .stale-info .stale-tooltip {
+        display: none !important;
+      }
     `;
     document.head.appendChild(switchHostStyle);
     const compactCardsStyle = document.createElement("style");
@@ -188,6 +193,9 @@
       }
       .reset-clock {
         margin-left: 0.5em;
+      }
+      html.compact-cards .reset-clock {
+        margin-left: 0.3em;
       }
       html.compact-cards .card:is([data-card="claude"], [data-card="codex"], [data-card="agy"], [data-card="grok"], [data-card="muse"]) {
         padding: 9px 13px 10px;
@@ -955,6 +963,16 @@
       );
     }
 
+    // Next to the quota-group button there is not always room for both the name and the
+    // age. The name stays whole; the age is in the note behind the warning icons too.
+    function fitAgyName() {
+      const name = document.querySelector('[data-card="agy"] h1');
+      const age = document.querySelector("[data-agy-stale-age]");
+      if (!name || !age) return;
+      age.hidden = false;
+      age.hidden = name.scrollWidth > name.clientWidth;
+    }
+
     function fitTitleNotes() {
       for (const [title, note] of titleNotes) {
         const { base, long, short, percent, head } = note;
@@ -989,8 +1007,11 @@
         const text = document.createRange();
         text.selectNodeContents(clock.parentElement);
         const box = text.getBoundingClientRect();
+        // Compact rows end in "…" as soon as the text is any wider than its line.
+        const line = clock.parentElement.getBoundingClientRect();
         return box.left >= row.left - 1 && box.right <= row.right + 1
-          && height(clock) <= before[index] + 1;
+          && height(clock) <= before[index] + 1
+          && (!root.classList.contains("compact-cards") || box.width <= line.width + 0.01);
       });
       const noted = clocks.map((clock) => Boolean(clock.parentElement.querySelector(".reset-note")));
       const shared = fits.every((fit, index) => fit || noted[index]);
@@ -1027,6 +1048,7 @@
       if (titleFitFrame !== null) return;
       titleFitFrame = requestAnimationFrame(() => {
         titleFitFrame = null;
+        fitAgyName();
         fitTitleNotes();
         fitPaceWarnings();
         fitResetClocks();
@@ -1160,6 +1182,54 @@
         || isCriticalRow(rows && rows.weekly);
       cardEl.dataset.critical = critical ? "true" : "false";
     }
+
+    // A note opened inside its card gets covered by the rows and clipped at the card's
+    // edge, so a copy opens on top of the whole panel and stays within it.
+    const noteLayer = document.createElement("div");
+    noteLayer.setAttribute("aria-hidden", "true");
+    noteLayer.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none";
+    let noteIcon = null;
+
+    function showNote(icon) {
+      noteIcon = icon;
+      noteLayer.remove();
+      const source = icon?.querySelector(".codex-stale-tooltip, .stale-tooltip");
+      if (!source || !source.textContent) return;
+      const note = document.createElement("div");
+      note.textContent = source.textContent;
+      const look = getComputedStyle(source);
+      for (const name of look) {
+        if (/^(background|border|box-shadow|color$|font|letter|line-height|max-width|padding|text|white-space|width)/.test(name)) {
+          note.style.setProperty(name, look.getPropertyValue(name));
+        }
+      }
+      note.style.boxSizing = "border-box";
+      note.style.position = "absolute";
+      note.style.left = note.style.top = "0";
+      noteLayer.replaceChildren(note);
+      document.body.append(noteLayer);
+      const panel = noteLayer.getBoundingClientRect();
+      const at = icon.getBoundingClientRect();
+      const box = note.getBoundingClientRect();
+      // Rects may or may not include the panel's zoom, so measure what one CSS pixel comes to.
+      note.style.left = "100px";
+      const unit = (note.getBoundingClientRect().left - box.left) / 100 || 1;
+      const margin = 10 * unit;
+      const gap = 6 * unit;
+      const left = Math.max(panel.left + margin,
+        Math.min(at.right - box.width, panel.right - margin - box.width));
+      const below = at.bottom + gap;
+      const top = below + box.height <= panel.bottom - margin ? below
+        : Math.max(panel.top + margin, at.top - gap - box.height);
+      note.style.left = `${(left - box.left) / unit}px`;
+      note.style.top = `${(top - box.top) / unit}px`;
+    }
+
+    document.addEventListener("pointerover", (event) => {
+      const icon = event.target.closest?.(".codex-stale-info, .stale-info") || null;
+      if (icon !== noteIcon) showNote(icon);
+    });
+    root.addEventListener("pointerleave", () => showNote(null));
 
     function renderCodexStale(stale) {
       const staleEl = document.querySelector("[data-codex-stale]");
@@ -1398,10 +1468,12 @@
       renderGrok(state.grok);
       renderMuse(state.muse);
       markSingleRowCards();
+      fitAgyName();
       fitTitleNotes();
       fitPaceWarnings();
       fitResetClocks();
       renderHistoryLoadError(state.historyError);
+      if (noteIcon && !noteIcon.getClientRects().length) showNote(null);
       latestState = state;
       renderProjects(
         projectRange === "1d" ? state.projects

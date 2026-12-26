@@ -14,10 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 CORE = ROOT / "assets" / "panels" / "panel_core.js"
 
 HARNESS = """
-function row({ grows = false, wide = false, visible = true, noted = false }) {
+let compact = false;
+const root = { classList: { contains: () => compact } };
+function row({ grows = false, wide = false, visible = true, noted = false, over = 0 }) {
   const clock = { hidden: false };
   const line = {
-    getBoundingClientRect: () => ({ height: grows && !clock.hidden ? 26 : 13 }),
+    getBoundingClientRect: () => ({ height: grows && !clock.hidden ? 26 : 13, width: 180 }),
     querySelector: () => (noted ? {} : null),
   };
   clock.parentElement = line;
@@ -25,7 +27,9 @@ function row({ grows = false, wide = false, visible = true, noted = false }) {
     getClientRects: () => (visible ? [1] : []),
     getBoundingClientRect: () => ({ left: 0, right: 200 }),
   });
-  line.text = () => ({ left: wide && !clock.hidden ? -40 : 20, right: 200 });
+  line.text = () => ({
+    left: wide && !clock.hidden ? -40 : 20, right: 200, width: 180 + over,
+  });
   return clock;
 }
 let clocks = [];
@@ -55,6 +59,9 @@ console.log(JSON.stringify({
   hiddenCard: fit({}, { wide: true, visible: false }),
   notedTooWide: fit({}, { wide: true, noted: true }),
   notedFits: fit({ noted: true }, { wide: true }),
+  hairOver: fit({}, { over: 0.14 }),
+  compactHairOver: (compact = true, fit({}, { over: 0.14 })),
+  compactFits: fit({}, {}),
 }));
 """
 
@@ -88,4 +95,8 @@ def test_reset_clock_text_and_all_or_none_fit() -> None:
         "hiddenCard": [True, True],
         "notedTooWide": [True, False],
         "notedFits": [False, False],
+        "hairOver": [True, True],
+        # A compact row ends in "…" even then, which would cut the minutes off.
+        "compactHairOver": [False, False],
+        "compactFits": [True, True],
     }

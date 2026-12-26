@@ -878,7 +878,8 @@
       --grok: #2b2118;
       --muse: #1c66b8;
       --projects: #1d753b;
-      --warn: #b26d06;
+      --warn: #834b00;
+      --warning: #9c4200;
       --danger: #c8281e;
       --radius: 10px;
     }
@@ -1266,6 +1267,33 @@
       box-shadow: 0 0 8px rgba(200, 69, 44, 0.25);
     }
 
+    /* Vermilion is this theme's normal color, so a nearly spent quota is stamped with a
+       red seal and its bar loses the gold end. */
+    .row[data-low] .percent {
+      margin: -2px 0;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #a81d14;
+      color: #fff6e6 !important;
+      text-shadow: none;
+    }
+
+    .row[data-low] .fill {
+      background: #a81d14;
+    }
+
+    /* Short cards: the branch keeps to the edge and the text stays on top of it. */
+    html.compact-cards .card:not([data-card="projects"]) .card-topper {
+      top: -22px;
+      height: 34px;
+      z-index: 0;
+    }
+
+    html.compact-cards .card:not([data-card="projects"]) :is(.brand, .row) {
+      position: relative;
+      z-index: 1;
+    }
+
     .proj-bar-fill {
       background: linear-gradient(90deg, #c8452c 0%, #e4b445 100%);
     }
@@ -1510,6 +1538,11 @@
     window.PanelHooks = {
       percentColor() {
         return "#c8452c";
+      },
+      applyFillVisual(fillEl, { available, percent, color }) {
+        fillEl.style.width = available ? `${Math.max(0, Math.min(100, percent))}%` : "0%";
+        fillEl.style.setProperty("--fill-color", color);
+        fillEl.closest(".row").toggleAttribute("data-low", available && percent >= 80);
       },
     };
   </script>
