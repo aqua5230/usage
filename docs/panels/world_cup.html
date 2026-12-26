@@ -1871,6 +1871,12 @@
     let claudeSessionPercent = 0;
     let codexSessionPercent = 0;
     const flashes = [];
+    // One coach per team on the near touchline. They follow the match, and one whose
+    // 5-hour quota is nearly used up paces and keeps checking the time.
+    const coaches = [
+      { team: "claude", home: -0.3, coat: "#d8925a", coatShade: "#a5642f", scarf: "#fff0d8", hair: "#8f959e", bun: false },
+      { team: "codex", home: 0.3, coat: "#6f9cc9", coatShade: "#476f99", scarf: "#e8f6ff", hair: "#3b2a22", bun: true },
+    ].map((c) => ({ ...c, u: c.home, tu: c.home, v: 1, pose: "fold", timer: 0, stridePhase: 0, moveIntensity: 0, facing: attackSign(c.team) }));
 
     function clamp(value, min, max) {
       return Math.max(min, Math.min(max, value));
@@ -2282,6 +2288,41 @@
       }
     }
 
+    function drawGroundShadow(u) {
+      // Long angled stadium floodlight / sun shadows
+      const theme = currentTheme;
+      const shadowDx = u * theme.shadowPerspective + theme.shadowDx;
+      const shadowDy = theme.shadowDy;
+      if (theme.shadowAlpha > 0.005) {
+        ballCtx.fillStyle = rgbCss(theme.shadowColor, theme.shadowAlpha);
+        ballCtx.beginPath();
+        ballCtx.moveTo(-2.0, 0.3);
+        ballCtx.lineTo(2.0, 0.3);
+        ballCtx.lineTo(shadowDx + 1.8, shadowDy);
+        ballCtx.quadraticCurveTo(shadowDx + 0.2, shadowDy + 0.9, shadowDx - 1.4, shadowDy);
+        ballCtx.closePath();
+        ballCtx.fill();
+      }
+
+      if (theme.altShadowAlpha > 0.005) {
+        const altDx = u * theme.altShadowPerspective + theme.altShadowDx;
+        ballCtx.fillStyle = rgbCss(theme.altShadowColor, theme.altShadowAlpha);
+        ballCtx.beginPath();
+        ballCtx.moveTo(-1.8, 0.2);
+        ballCtx.lineTo(1.8, 0.2);
+        ballCtx.lineTo(altDx + 1.8, theme.altShadowDy);
+        ballCtx.lineTo(altDx - 1.8, theme.altShadowDy);
+        ballCtx.closePath();
+        ballCtx.fill();
+      }
+
+      // Grounded contact shadow under cleats
+      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.contactShadowAlpha})`;
+      ballCtx.beginPath();
+      ballCtx.ellipse(0, 0.6, 4.0, 1.5, 0, 0, Math.PI * 2);
+      ballCtx.fill();
+    }
+
     function drawPlayer(player) {
       const s = player.scale;
       const isClaude = player.team === "claude";
@@ -2301,38 +2342,7 @@
       ballCtx.translate(player.x, player.y);
       ballCtx.scale(s, s);
 
-      // Long angled stadium floodlight / sun shadows
-      const theme = currentTheme;
-      const shadowDx = player.u * theme.shadowPerspective + theme.shadowDx;
-      const shadowDy = theme.shadowDy;
-      if (theme.shadowAlpha > 0.005) {
-        ballCtx.fillStyle = rgbCss(theme.shadowColor, theme.shadowAlpha);
-        ballCtx.beginPath();
-        ballCtx.moveTo(-2.0, 0.3);
-        ballCtx.lineTo(2.0, 0.3);
-        ballCtx.lineTo(shadowDx + 1.8, shadowDy);
-        ballCtx.quadraticCurveTo(shadowDx + 0.2, shadowDy + 0.9, shadowDx - 1.4, shadowDy);
-        ballCtx.closePath();
-        ballCtx.fill();
-      }
-
-      if (theme.altShadowAlpha > 0.005) {
-        const altDx = player.u * theme.altShadowPerspective + theme.altShadowDx;
-        ballCtx.fillStyle = rgbCss(theme.altShadowColor, theme.altShadowAlpha);
-        ballCtx.beginPath();
-        ballCtx.moveTo(-1.8, 0.2);
-        ballCtx.lineTo(1.8, 0.2);
-        ballCtx.lineTo(altDx + 1.8, theme.altShadowDy);
-        ballCtx.lineTo(altDx - 1.8, theme.altShadowDy);
-        ballCtx.closePath();
-        ballCtx.fill();
-      }
-
-      // Grounded contact shadow under cleats
-      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.contactShadowAlpha})`;
-      ballCtx.beginPath();
-      ballCtx.ellipse(0, 0.6, 4.0, 1.5, 0, 0, Math.PI * 2);
-      ballCtx.fill();
+      drawGroundShadow(player.u);
 
       if (cheering) ballCtx.translate(0, -Math.abs(Math.sin(match.restartIn * 0.13 + player.pace * 9)) * 2.8);
       if (fallen > 0) ballCtx.rotate(dir * fallen * 1.3);
@@ -2403,7 +2413,7 @@
       ballCtx.fillRect(-dir * 2.5, -13.0, dir * 1.25, 4.4);
       ballCtx.fillStyle = "rgba(255, 255, 255, 0.72)";
       ballCtx.fillRect(-1.1, -13.4, 2.2, 0.9);
-      ballCtx.strokeStyle = `rgba(6, 10, 14, ${theme.jerseyOutlineAlpha})`;
+      ballCtx.strokeStyle = `rgba(6, 10, 14, ${currentTheme.jerseyOutlineAlpha})`;
       ballCtx.lineWidth = 0.55;
       ballCtx.beginPath();
       ballCtx.moveTo(-3.2, -13.3);
@@ -2442,20 +2452,128 @@
       ballCtx.restore();
     }
 
+    function updateCoach(coach, stepScale) {
+      const percent = coach.team === "claude" ? claudeSessionPercent : codexSessionPercent;
+      const worried = percent >= 80;
+      coach.timer -= stepScale;
+      if (match.scorer) {
+        coach.pose = match.scorer.team === coach.team ? "cheer" : "despair";
+        coach.tu = coach.u;
+        coach.timer = 0;
+      } else if (coach.timer <= 0) {
+        const poses = worried ? ["watch", "walk", "watch", "walk", "despair"] : ["fold", "walk", "hips", "walk", "point"];
+        coach.pose = poses[Math.floor(Math.random() * poses.length)];
+        coach.timer = worried ? random(50, 110) : random(110, 260);
+        if (coach.pose === "walk") coach.tu = coach.home + random(-0.13, 0.13);
+      }
+      const du = coach.tu - coach.u;
+      const step = Math.min(Math.abs(du), (worried ? 0.002 : 0.0011) * stepScale);
+      coach.u += Math.sign(du) * step;
+      const walking = coach.pose === "walk" && step > 0.0001;
+      if (walking) coach.facing = Math.sign(du);
+      else if (Math.abs(ball.u - coach.u) > 0.04) coach.facing = Math.sign(ball.u - coach.u);
+      coach.moveIntensity += ((walking ? 0.75 : 0) - coach.moveIntensity) * Math.min(1, 0.2 * stepScale);
+      coach.stridePhase += (worried ? 0.24 : 0.15) * stepScale;
+      Object.assign(coach, projectPitch(coach.u, coach.v));
+    }
+
+    function drawCoach(coach) {
+      const dir = coach.facing;
+      const stride = Math.sin(coach.stridePhase) * coach.moveIntensity;
+      const line = (color, lineWidth, ...points) => {
+        ballCtx.strokeStyle = color;
+        ballCtx.lineWidth = lineWidth;
+        ballCtx.beginPath();
+        points.forEach(([x, y], i) => (i ? ballCtx.lineTo(x, y) : ballCtx.moveTo(x, y)));
+        ballCtx.stroke();
+      };
+      const dot = (color, x, y, r) => {
+        ballCtx.fillStyle = color;
+        ballCtx.beginPath();
+        ballCtx.arc(x, y, r, 0, Math.PI * 2);
+        ballCtx.fill();
+      };
+      const skin = coach.bun ? "#d49c78" : "#e8bc9e";
+
+      ballCtx.save();
+      ballCtx.translate(coach.x, coach.y);
+      ballCtx.scale(coach.scale * 1.12, coach.scale * 1.12);
+      ballCtx.lineCap = "round";
+      ballCtx.lineJoin = "round";
+      drawGroundShadow(coach.u);
+      if (coach.pose === "cheer") ballCtx.translate(0, -Math.abs(Math.sin(match.restartIn * 0.12)) * 3.2);
+
+      // Trousers and shoes
+      for (const side of [-1, 1]) {
+        const footX = side * 1.2 + side * dir * stride * 2.6;
+        line("#262b36", 2.1, [side * 1.1, -6.6], [footX, -0.7]);
+        dot("#11161d", footX + dir * 0.6, -0.1, 1);
+      }
+
+      // Long coat, open over a shirt, with a scarf in the team color
+      const coatPath = () => {
+        ballCtx.beginPath();
+        ballCtx.moveTo(-3.3, -13.5);
+        ballCtx.lineTo(3.3, -13.5);
+        ballCtx.lineTo(3.7, -4.6);
+        ballCtx.lineTo(-3.7, -4.6);
+        ballCtx.closePath();
+      };
+      coatPath();
+      ballCtx.fillStyle = coach.coat;
+      ballCtx.fill();
+      ballCtx.fillStyle = coach.coatShade;
+      ballCtx.fillRect(-dir * 3.4, -13.2, dir * 1.5, 8.4);
+      ballCtx.strokeStyle = "rgba(6, 10, 14, 0.5)";
+      ballCtx.lineWidth = 0.5;
+      coatPath();
+      ballCtx.stroke();
+      line(coach.coatShade, 0.6, [0, -11.4], [0, -4.8]);
+      line(coach.scarf, 1.7, [-1.9, -13.4], [1.9, -13.4]);
+      line(coach.scarf, 1.5, [dir * 0.9, -13.2], [dir * 1.2, -8.9]);
+
+      // Each pose is a path from shoulder to hand for the back arm and the front arm
+      const swing = stride * 2;
+      const arms = {
+        walk: [[[-3, -12.6], [-3.6 + swing, -8.2]], [[3, -12.6], [3.6 - swing, -8.2]]],
+        fold: [[[-3, -12.6], [-4, -10], [1.8, -10.4]], [[3, -12.6], [4, -9.6], [-1.8, -9.5]]],
+        hips: [[[-3, -12.6], [-5.6, -10.4], [-3.2, -8]], [[3, -12.6], [5.6, -10.4], [3.2, -8]]],
+        point: [[[-dir * 3, -12.6], [-dir * 3.8, -8.2]], [[dir * 3, -12.6], [dir * 8.6, -14.2]]],
+        watch: [[[-dir * 3, -12.6], [-dir * 3.8, -8.2]], [[dir * 3, -12.6], [dir * 5, -10.2], [dir * 1.4, -12.2]]],
+        cheer: [[[-3, -12.6], [-4.8, -19]], [[3, -12.6], [4.8, -19]]],
+        despair: [[[-3, -12.6], [-5.4, -14.8], [-2.2, -17.2]], [[3, -12.6], [5.4, -14.8], [2.2, -17.2]]],
+      }[coach.pose];
+
+      // Head: silver hair for one coach, a dark bun for the other
+      const nod = coach.pose === "watch" ? 0.7 : 0;
+      if (coach.bun) dot(coach.hair, -dir * 2.3, -17.6 + nod, 1.35);
+      dot(skin, dir * nod * 0.6, -15.9 + nod, 2.4);
+      ballCtx.fillStyle = coach.hair;
+      ballCtx.beginPath();
+      ballCtx.arc(-dir * 0.3 + dir * nod * 0.6, -16.6 + nod, 2.35, Math.PI * 0.9, Math.PI * 2.1);
+      ballCtx.fill();
+
+      for (const arm of arms) {
+        line(coach.coatShade, 1.9, ...arm);
+        dot(skin, ...arm[arm.length - 1], 0.95);
+      }
+      if (coach.pose === "watch") dot("#f3f6fb", dir * 2.3, -11.7, 0.75);
+      ballCtx.restore();
+    }
+
     function updateAndDrawPlayers(stepScale = 1) {
       updatePlayers(stepScale);
       drawFlashes(stepScale);
 
       const drawables = players.map((p) => ({ kind: "player", y: p.y, item: p }));
       drawables.push({ kind: "ball", y: ball.y, item: ball });
+      for (const coach of coaches) {
+        updateCoach(coach, stepScale);
+        drawables.push({ kind: "coach", y: coach.y, item: coach });
+      }
       drawables.sort((a, b) => a.y - b.y);
-      drawables.forEach((entry) => {
-        if (entry.kind === "player") {
-          drawPlayer(entry.item);
-        } else {
-          drawBall();
-        }
-      });
+      const draw = { player: drawPlayer, coach: drawCoach, ball: drawBall };
+      drawables.forEach((entry) => draw[entry.kind](entry.item));
     }
 
     function sizeCanvas(canvas, ctx) {
