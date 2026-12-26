@@ -17,6 +17,11 @@
       --warn: #f6c453;
       --danger: #f06565;
       --shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
+      --card-scoreboard-bg: rgba(8, 11, 17, 0.74);
+      --card-standings-bg: rgba(8, 12, 18, 0.66);
+      --card-footer-bg: rgba(7, 10, 16, 0.84);
+      --vignette-top: rgba(3, 6, 12, 0.16);
+      --vignette-bot: rgba(2, 5, 10, 0.24);
     }
 
     * {
@@ -45,7 +50,7 @@
       inset: 0;
       z-index: 1;
       pointer-events: none;
-      background: linear-gradient(180deg, rgba(3, 6, 12, 0.16) 0%, transparent 45%, rgba(2, 5, 10, 0.24) 100%);
+      background: linear-gradient(180deg, var(--vignette-top) 0%, transparent 45%, var(--vignette-bot) 100%);
     }
 
     .pitch-canvas,
@@ -97,7 +102,7 @@
       flex: none;
       padding: 13px 14px 14px;
       border: 1px solid rgba(212, 175, 90, 0.26);
-      background: rgba(8, 11, 17, 0.74);
+      background: var(--card-scoreboard-bg);
       backdrop-filter: blur(11px);
       -webkit-backdrop-filter: blur(11px);
     }
@@ -444,7 +449,7 @@
       flex: none;
       padding: 13px 14px 14px;
       border: 1px solid rgba(255, 255, 255, 0.11);
-      background: rgba(8, 12, 18, 0.66);
+      background: var(--card-standings-bg);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
     }
@@ -592,7 +597,7 @@
       min-height: 54px;
       padding: 11px 12px 10px;
       border: 1px solid rgba(212, 175, 90, 0.24);
-      background: rgba(7, 10, 16, 0.84);
+      background: var(--card-footer-bg);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
@@ -1348,7 +1353,533 @@
     let pitchBottomY = 740;
     let lastPitchTopY = -1;
     let lastPitchBottomY = -1;
+    let lastSkyCacheKey = "";
     let lastFrameTime = 0;
+
+    function rgbCss(c, alpha) {
+      const r = Math.round(c[0]);
+      const g = Math.round(c[1]);
+      const b = Math.round(c[2]);
+      if (alpha === undefined) return `rgb(${r}, ${g}, ${b})`;
+      return `rgba(${r}, ${g}, ${b}, ${Number(alpha).toFixed(3).replace(/\.?0+$/, "")})`;
+    }
+
+    function lerpNum(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function lerpColor(a, b, t) {
+      return [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t,
+      ];
+    }
+
+    const THEME_NIGHT = {
+      isNight: true,
+      skyTop: [2, 5, 12],
+      skyMid: [6, 14, 28],
+      skyBot: [13, 27, 45],
+      starAlpha: 1.0,
+      skyHaloColor: [130, 175, 225],
+      skyHaloOuter: [10, 20, 35],
+      skyHaloAlpha: 0.14,
+      sunAlpha: 0.0,
+      sunXRatio: 0.22,
+      sunYOffset: -52,
+      sunColor: [255, 238, 198],
+      sunGlowColor: [255, 185, 130],
+      cloudAlpha: 0.0,
+      cloudColor: [255, 255, 255],
+      cloudShade: [215, 230, 246],
+      mistAlpha: 0.0,
+      mistColor: [222, 234, 242],
+      upperStandsAlpha: 1.0,
+      bowlTop: [8, 16, 28],
+      bowlMid: [13, 23, 38],
+      bowlBot: [8, 15, 24],
+      roofShadeTop: [4, 8, 15],
+      roofShadeTopA: 0.82,
+      roofShadeMid: [7, 13, 24],
+      roofShadeMidA: 0.45,
+      roofLineColor: [165, 195, 230],
+      roofLineA: 0.22,
+      concourseColor: [212, 175, 90],
+      concourseA: 0.16,
+      rowLineColor: [255, 255, 255],
+      rowLineA: 0.04,
+      aisleColor: [5, 9, 16],
+      aisleA: 0.75,
+      crowdFillExtra: 0.0,
+      crowdSizeBoost: 0.0,
+      crowdPaletteMix: 0.0,
+      crowdAlphaBoost: 0.0,
+      beamAlphaScale: 1.0,
+      towerHaloAlphaScale: 1.0,
+      towerLit: 1.0,
+      towerTrussColor: [42, 56, 78],
+      towerTrussA: 0.85,
+      towerHousing: [14, 21, 34],
+      towerBorderColor: [212, 175, 90],
+      towerBorderA: 0.36,
+      bulbOnColor: [248, 251, 255],
+      bulbOffColor: [74, 86, 104],
+      perimBackColor: [5, 9, 16],
+      perimBackA: 0.85,
+      perimBoardColor: [14, 23, 38],
+      perimLedA: 0.42,
+      surroundTop: [6, 12, 21],
+      surroundMid: [7, 17, 12],
+      surroundBot: [4, 8, 14],
+      apronTop: [9, 33, 19],
+      apronMid: [14, 48, 28],
+      apronBot: [8, 28, 16],
+      stripeEven: [15, 50, 29],
+      stripeOdd: [20, 62, 37],
+      turfGrainLightA: 0.025,
+      turfGrainDarkA: 0.06,
+      grassLightCenter: [215, 248, 225],
+      grassLightCenterA: 0.16,
+      grassLightMid: [180, 235, 200],
+      grassLightMidA: 0.06,
+      pitchWarmWashColor: [255, 190, 110],
+      pitchWarmWashAlpha: 0.0,
+      pitchVignetteColor: [2, 6, 10],
+      pitchVignetteA: 0.46,
+      lineColor: [242, 248, 244],
+      lineA: 0.62,
+      spotA: 0.72,
+      goalNetShadowA: 0.25,
+      goalMeshA: 0.20,
+      goalPostA: 0.85,
+      goalBackPostA: 0.45,
+      shadowColor: [2, 6, 4],
+      shadowAlpha: 0.34,
+      shadowDx: 6.0,
+      shadowDy: 9.8,
+      shadowPerspective: 12.0,
+      altShadowColor: [2, 6, 4],
+      altShadowAlpha: 0.16,
+      altShadowDx: -5.5,
+      altShadowDy: 8.2,
+      altShadowPerspective: 10.0,
+      contactShadowAlpha: 0.52,
+      jerseyOutlineAlpha: 0.42,
+      ballShadowPersp: 2.5,
+      ballShadowDx: 1.8,
+      ballShadowDy: 2.0,
+      ballShadowAlpha: 0.52,
+      cardScoreboardA: 0.74,
+      cardStandingsA: 0.66,
+      cardFooterA: 0.84,
+      vignetteTopA: 0.16,
+      vignetteBotA: 0.24,
+    };
+
+    const THEME_DAWN = {
+      isNight: false,
+      skyTop: [52, 84, 134],
+      skyMid: [198, 162, 182],
+      skyBot: [250, 214, 178],
+      starAlpha: 0.0,
+      skyHaloColor: [255, 208, 182],
+      skyHaloOuter: [198, 162, 182],
+      skyHaloAlpha: 0.34,
+      sunAlpha: 0.96,
+      sunXRatio: 0.22,
+      sunYOffset: -49,
+      sunColor: [255, 242, 205],
+      sunGlowColor: [252, 186, 158],
+      cloudAlpha: 0.42,
+      cloudColor: [255, 232, 226],
+      cloudShade: [204, 184, 204],
+      mistAlpha: 0.50,
+      mistColor: [228, 240, 246],
+      upperStandsAlpha: 0.0,
+      bowlTop: [50, 64, 84],
+      bowlMid: [64, 78, 98],
+      bowlBot: [44, 56, 74],
+      roofShadeTop: [36, 48, 66],
+      roofShadeTopA: 0.46,
+      roofShadeMid: [48, 62, 82],
+      roofShadeMidA: 0.24,
+      roofLineColor: [232, 224, 232],
+      roofLineA: 0.50,
+      concourseColor: [212, 175, 90],
+      concourseA: 0.28,
+      rowLineColor: [235, 242, 250],
+      rowLineA: 0.12,
+      aisleColor: [36, 48, 64],
+      aisleA: 0.78,
+      crowdFillExtra: 0.52,
+      crowdSizeBoost: 0.22,
+      crowdPaletteMix: 0.58,
+      crowdAlphaBoost: 0.24,
+      beamAlphaScale: 0.0,
+      towerHaloAlphaScale: 0.0,
+      towerLit: 0.0,
+      towerTrussColor: [74, 88, 108],
+      towerTrussA: 0.92,
+      towerHousing: [38, 48, 64],
+      towerBorderColor: [204, 178, 118],
+      towerBorderA: 0.48,
+      bulbOnColor: [248, 251, 255],
+      bulbOffColor: [84, 96, 114],
+      perimBackColor: [30, 42, 56],
+      perimBackA: 0.92,
+      perimBoardColor: [34, 48, 66],
+      perimLedA: 0.55,
+      surroundTop: [36, 52, 66],
+      surroundMid: [26, 70, 52],
+      surroundBot: [18, 44, 36],
+      apronTop: [22, 80, 60],
+      apronMid: [28, 98, 74],
+      apronBot: [20, 74, 56],
+      stripeEven: [27, 94, 70],
+      stripeOdd: [36, 114, 86],
+      turfGrainLightA: 0.03,
+      turfGrainDarkA: 0.045,
+      grassLightCenter: [216, 248, 238],
+      grassLightCenterA: 0.16,
+      grassLightMid: [195, 238, 226],
+      grassLightMidA: 0.07,
+      pitchWarmWashColor: [255, 214, 178],
+      pitchWarmWashAlpha: 0.07,
+      pitchVignetteColor: [14, 28, 32],
+      pitchVignetteA: 0.20,
+      lineColor: [246, 252, 250],
+      lineA: 0.80,
+      spotA: 0.86,
+      goalNetShadowA: 0.20,
+      goalMeshA: 0.28,
+      goalPostA: 0.90,
+      goalBackPostA: 0.52,
+      shadowColor: [8, 24, 22],
+      shadowAlpha: 0.40,
+      shadowDx: 14.2,
+      shadowDy: 7.4,
+      shadowPerspective: 3.5,
+      altShadowColor: [8, 24, 22],
+      altShadowAlpha: 0.0,
+      altShadowDx: 0.0,
+      altShadowDy: 4.0,
+      altShadowPerspective: 0.0,
+      contactShadowAlpha: 0.48,
+      jerseyOutlineAlpha: 0.48,
+      ballShadowPersp: 1.0,
+      ballShadowDx: 5.5,
+      ballShadowDy: 1.6,
+      ballShadowAlpha: 0.46,
+      cardScoreboardA: 0.85,
+      cardStandingsA: 0.85,
+      cardFooterA: 0.88,
+      vignetteTopA: 0.05,
+      vignetteBotA: 0.10,
+    };
+
+    const THEME_DAY_BASE = {
+      isNight: false,
+      skyTop: [34, 120, 214],
+      skyMid: [98, 178, 242],
+      skyBot: [186, 228, 252],
+      starAlpha: 0.0,
+      skyHaloColor: [232, 246, 255],
+      skyHaloOuter: [140, 200, 244],
+      skyHaloAlpha: 0.20,
+      sunAlpha: 0.0,
+      sunXRatio: 0.50,
+      sunYOffset: -64,
+      sunColor: [255, 252, 232],
+      sunGlowColor: [255, 240, 196],
+      cloudAlpha: 0.94,
+      cloudColor: [255, 255, 255],
+      cloudShade: [208, 226, 244],
+      mistAlpha: 0.0,
+      mistColor: [235, 244, 250],
+      upperStandsAlpha: 0.0,
+      bowlTop: [70, 86, 108],
+      bowlMid: [84, 100, 122],
+      bowlBot: [58, 72, 92],
+      roofShadeTop: [42, 54, 72],
+      roofShadeTopA: 0.42,
+      roofShadeMid: [56, 70, 90],
+      roofShadeMidA: 0.20,
+      roofLineColor: [232, 244, 254],
+      roofLineA: 0.62,
+      concourseColor: [218, 184, 104],
+      concourseA: 0.36,
+      rowLineColor: [255, 255, 255],
+      rowLineA: 0.15,
+      aisleColor: [46, 58, 76],
+      aisleA: 0.80,
+      crowdFillExtra: 1.0,
+      crowdSizeBoost: 0.50,
+      crowdPaletteMix: 1.0,
+      crowdAlphaBoost: 0.44,
+      beamAlphaScale: 0.0,
+      towerHaloAlphaScale: 0.0,
+      towerLit: 0.0,
+      towerTrussColor: [74, 88, 108],
+      towerTrussA: 0.95,
+      towerHousing: [46, 56, 72],
+      towerBorderColor: [204, 178, 118],
+      towerBorderA: 0.56,
+      bulbOnColor: [248, 251, 255],
+      bulbOffColor: [88, 100, 118],
+      perimBackColor: [34, 46, 62],
+      perimBackA: 0.94,
+      perimBoardColor: [40, 54, 72],
+      perimLedA: 0.74,
+      surroundTop: [52, 68, 86],
+      surroundMid: [38, 84, 52],
+      surroundBot: [26, 54, 36],
+      apronTop: [34, 120, 54],
+      apronMid: [46, 148, 68],
+      apronBot: [30, 108, 48],
+      stripeEven: [44, 142, 66],
+      stripeOdd: [60, 170, 82],
+      turfGrainLightA: 0.032,
+      turfGrainDarkA: 0.04,
+      grassLightCenter: [246, 255, 215],
+      grassLightCenterA: 0.18,
+      grassLightMid: [222, 248, 196],
+      grassLightMidA: 0.07,
+      pitchWarmWashColor: [255, 248, 210],
+      pitchWarmWashAlpha: 0.0,
+      pitchVignetteColor: [12, 32, 18],
+      pitchVignetteA: 0.12,
+      lineColor: [250, 255, 250],
+      lineA: 0.88,
+      spotA: 0.92,
+      goalNetShadowA: 0.22,
+      goalMeshA: 0.30,
+      goalPostA: 0.94,
+      goalBackPostA: 0.56,
+      shadowColor: [6, 20, 10],
+      shadowAlpha: 0.44,
+      shadowDx: 0.6,
+      shadowDy: 4.8,
+      shadowPerspective: 1.5,
+      altShadowColor: [6, 20, 10],
+      altShadowAlpha: 0.0,
+      altShadowDx: 0.0,
+      altShadowDy: 4.0,
+      altShadowPerspective: 0.0,
+      contactShadowAlpha: 0.54,
+      jerseyOutlineAlpha: 0.52,
+      ballShadowPersp: 0.8,
+      ballShadowDx: 0.3,
+      ballShadowDy: 1.6,
+      ballShadowAlpha: 0.52,
+      cardScoreboardA: 0.88,
+      cardStandingsA: 0.88,
+      cardFooterA: 0.90,
+      vignetteTopA: 0.02,
+      vignetteBotA: 0.08,
+    };
+
+    const THEME_DAY_MORNING = {
+      ...THEME_DAY_BASE,
+      sunXRatio: 0.22,
+      shadowDx: 3.2,
+      ballShadowDx: 1.1,
+    };
+
+    const THEME_DAY_AFTERNOON = {
+      ...THEME_DAY_BASE,
+      sunXRatio: 0.78,
+      shadowDx: -3.2,
+      ballShadowDx: -1.1,
+    };
+
+    const THEME_DUSK = {
+      isNight: false,
+      skyTop: [22, 34, 76],
+      skyMid: [148, 64, 88],
+      skyBot: [246, 118, 52],
+      starAlpha: 0.16,
+      skyHaloColor: [255, 132, 62],
+      skyHaloOuter: [148, 64, 88],
+      skyHaloAlpha: 0.38,
+      sunAlpha: 0.96,
+      sunXRatio: 0.78,
+      sunYOffset: -49,
+      sunColor: [255, 208, 120],
+      sunGlowColor: [255, 98, 40],
+      cloudAlpha: 0.56,
+      cloudColor: [255, 166, 110],
+      cloudShade: [122, 62, 86],
+      mistAlpha: 0.0,
+      mistColor: [220, 175, 160],
+      upperStandsAlpha: 0.0,
+      bowlTop: [30, 32, 54],
+      bowlMid: [46, 40, 60],
+      bowlBot: [26, 26, 42],
+      roofShadeTop: [18, 18, 34],
+      roofShadeTopA: 0.58,
+      roofShadeMid: [28, 26, 46],
+      roofShadeMidA: 0.30,
+      roofLineColor: [242, 178, 146],
+      roofLineA: 0.40,
+      concourseColor: [228, 168, 86],
+      concourseA: 0.28,
+      rowLineColor: [255, 218, 195],
+      rowLineA: 0.09,
+      aisleColor: [18, 18, 32],
+      aisleA: 0.80,
+      crowdFillExtra: 0.78,
+      crowdSizeBoost: 0.28,
+      crowdPaletteMix: 0.70,
+      crowdAlphaBoost: 0.24,
+      beamAlphaScale: 0.48,
+      towerHaloAlphaScale: 0.50,
+      towerLit: 0.82,
+      towerTrussColor: [52, 58, 78],
+      towerTrussA: 0.88,
+      towerHousing: [22, 26, 40],
+      towerBorderColor: [220, 174, 92],
+      towerBorderA: 0.44,
+      bulbOnColor: [255, 244, 224],
+      bulbOffColor: [74, 86, 104],
+      perimBackColor: [16, 18, 32],
+      perimBackA: 0.90,
+      perimBoardColor: [24, 26, 42],
+      perimLedA: 0.58,
+      surroundTop: [24, 26, 40],
+      surroundMid: [24, 44, 26],
+      surroundBot: [14, 20, 20],
+      apronTop: [30, 68, 30],
+      apronMid: [44, 88, 38],
+      apronBot: [26, 60, 28],
+      stripeEven: [42, 84, 36],
+      stripeOdd: [56, 102, 44],
+      turfGrainLightA: 0.025,
+      turfGrainDarkA: 0.055,
+      grassLightCenter: [255, 208, 144],
+      grassLightCenterA: 0.18,
+      grassLightMid: [245, 170, 105],
+      grassLightMidA: 0.08,
+      pitchWarmWashColor: [255, 134, 54],
+      pitchWarmWashAlpha: 0.18,
+      pitchVignetteColor: [16, 10, 18],
+      pitchVignetteA: 0.32,
+      lineColor: [255, 242, 228],
+      lineA: 0.74,
+      spotA: 0.82,
+      goalNetShadowA: 0.24,
+      goalMeshA: 0.24,
+      goalPostA: 0.88,
+      goalBackPostA: 0.48,
+      shadowColor: [18, 10, 14],
+      shadowAlpha: 0.42,
+      shadowDx: -14.2,
+      shadowDy: 7.4,
+      shadowPerspective: 3.5,
+      altShadowColor: [18, 10, 14],
+      altShadowAlpha: 0.0,
+      altShadowDx: 0.0,
+      altShadowDy: 4.0,
+      altShadowPerspective: 0.0,
+      contactShadowAlpha: 0.50,
+      jerseyOutlineAlpha: 0.48,
+      ballShadowPersp: 1.0,
+      ballShadowDx: -5.5,
+      ballShadowDy: 1.6,
+      ballShadowAlpha: 0.48,
+      cardScoreboardA: 0.85,
+      cardStandingsA: 0.85,
+      cardFooterA: 0.88,
+      vignetteTopA: 0.08,
+      vignetteBotA: 0.16,
+    };
+
+    const TIME_KEYFRAMES = [
+      { hour: 0.0, theme: THEME_NIGHT },
+      { hour: 4.5, theme: THEME_NIGHT },
+      { hour: 6.5, theme: THEME_DAWN },
+      { hour: 8.0, theme: THEME_DAY_MORNING },
+      { hour: 12.0, theme: THEME_DAY_BASE },
+      { hour: 16.0, theme: THEME_DAY_AFTERNOON },
+      { hour: 18.0, theme: THEME_DUSK },
+      { hour: 19.5, theme: THEME_NIGHT },
+      { hour: 24.0, theme: THEME_NIGHT },
+    ];
+
+    function interpolateThemes(a, b, t) {
+      if (t <= 0) return a;
+      if (t >= 1) return b;
+      const out = { isNight: false };
+      for (const key of Object.keys(a)) {
+        if (key === "isNight") continue;
+        const va = a[key];
+        const vb = b[key];
+        if (Array.isArray(va)) {
+          out[key] = lerpColor(va, vb, t);
+        } else {
+          out[key] = lerpNum(va, vb, t);
+        }
+      }
+      return out;
+    }
+
+    function getExplicitStadiumHour() {
+      const attr = document.documentElement.getAttribute("data-stadium-hour");
+      if (attr === null || attr.trim() === "") return null;
+      const parsed = Number(attr);
+      if (!Number.isFinite(parsed)) return null;
+      return ((parsed % 24) + 24) % 24;
+    }
+
+    function getQuantizedStadiumHour() {
+      const explicit = getExplicitStadiumHour();
+      if (explicit !== null) return explicit;
+      const now = new Date();
+      return Math.floor((now.getHours() * 60 + now.getMinutes()) / 5) / 12;
+    }
+
+    function getTimeTheme(hour) {
+      if (hour >= 19.5 || hour <= 4.5) return THEME_NIGHT;
+      for (let i = 0; i < TIME_KEYFRAMES.length - 1; i += 1) {
+        const k0 = TIME_KEYFRAMES[i];
+        const k1 = TIME_KEYFRAMES[i + 1];
+        if (hour >= k0.hour && hour <= k1.hour) {
+          const span = Math.max(0.0001, k1.hour - k0.hour);
+          return interpolateThemes(k0.theme, k1.theme, (hour - k0.hour) / span);
+        }
+      }
+      return THEME_NIGHT;
+    }
+
+    let currentTheme = THEME_NIGHT;
+
+    function applyThemeToDom(theme) {
+      const s = document.documentElement.style;
+      if (theme.isNight) {
+        s.removeProperty("--card-scoreboard-bg");
+        s.removeProperty("--card-standings-bg");
+        s.removeProperty("--card-footer-bg");
+        s.removeProperty("--vignette-top");
+        s.removeProperty("--vignette-bot");
+        return;
+      }
+      s.setProperty("--card-scoreboard-bg", `rgba(8, 11, 17, ${theme.cardScoreboardA.toFixed(3)})`);
+      s.setProperty("--card-standings-bg", `rgba(8, 12, 18, ${theme.cardStandingsA.toFixed(3)})`);
+      s.setProperty("--card-footer-bg", `rgba(7, 10, 16, ${theme.cardFooterA.toFixed(3)})`);
+      s.setProperty("--vignette-top", `rgba(3, 6, 12, ${theme.vignetteTopA.toFixed(3)})`);
+      s.setProperty("--vignette-bot", `rgba(2, 5, 10, ${theme.vignetteBotA.toFixed(3)})`);
+    }
+
+    // Runs every frame, so it stops here until the sky has actually moved on.
+    function refreshThemeState() {
+      const hour = getQuantizedStadiumHour();
+      const key = hour >= 19.5 || hour <= 4.5 ? "night" : String(hour);
+      if (key === lastSkyCacheKey) return false;
+      lastSkyCacheKey = key;
+      currentTheme = getTimeTheme(hour);
+      applyThemeToDom(currentTheme);
+      return true;
+    }
 
     const ball = {
       x: 0,
@@ -1593,30 +2124,42 @@
       ballCtx.translate(player.x, player.y);
       ballCtx.scale(s, s);
 
-      // Long angled stadium floodlight shadows (primary + subtle secondary cross shadow)
-      const shadowDx = player.u * 12 + 6.0;
-      const shadowDy = 9.8;
-      ballCtx.fillStyle = "rgba(2, 6, 4, 0.34)";
-      ballCtx.beginPath();
-      ballCtx.moveTo(-2.1, 0.2);
-      ballCtx.lineTo(2.1, 0.2);
-      ballCtx.lineTo(shadowDx + 2.4, shadowDy);
-      ballCtx.lineTo(shadowDx - 1.8, shadowDy);
-      ballCtx.closePath();
-      ballCtx.fill();
+      // Long angled stadium floodlight / sun shadows
+      const theme = currentTheme;
+      const shadowDx = player.u * theme.shadowPerspective + theme.shadowDx;
+      const shadowDy = theme.shadowDy;
+      if (theme.shadowAlpha > 0.005) {
+        ballCtx.fillStyle = rgbCss(theme.shadowColor, theme.shadowAlpha);
+        ballCtx.beginPath();
+        if (theme.isNight) {
+          ballCtx.moveTo(-2.1, 0.2);
+          ballCtx.lineTo(2.1, 0.2);
+          ballCtx.lineTo(shadowDx + 2.4, shadowDy);
+          ballCtx.lineTo(shadowDx - 1.8, shadowDy);
+        } else {
+          ballCtx.moveTo(-2.0, 0.3);
+          ballCtx.lineTo(2.0, 0.3);
+          ballCtx.lineTo(shadowDx + 1.8, shadowDy);
+          ballCtx.quadraticCurveTo(shadowDx + 0.2, shadowDy + 0.9, shadowDx - 1.4, shadowDy);
+        }
+        ballCtx.closePath();
+        ballCtx.fill();
+      }
 
-      const altDx = player.u * 10 - 5.5;
-      ballCtx.fillStyle = "rgba(2, 6, 4, 0.16)";
-      ballCtx.beginPath();
-      ballCtx.moveTo(-1.8, 0.2);
-      ballCtx.lineTo(1.8, 0.2);
-      ballCtx.lineTo(altDx + 1.8, 8.2);
-      ballCtx.lineTo(altDx - 1.8, 8.2);
-      ballCtx.closePath();
-      ballCtx.fill();
+      if (theme.altShadowAlpha > 0.005) {
+        const altDx = player.u * theme.altShadowPerspective + theme.altShadowDx;
+        ballCtx.fillStyle = rgbCss(theme.altShadowColor, theme.altShadowAlpha);
+        ballCtx.beginPath();
+        ballCtx.moveTo(-1.8, 0.2);
+        ballCtx.lineTo(1.8, 0.2);
+        ballCtx.lineTo(altDx + 1.8, theme.altShadowDy);
+        ballCtx.lineTo(altDx - 1.8, theme.altShadowDy);
+        ballCtx.closePath();
+        ballCtx.fill();
+      }
 
       // Grounded contact shadow under cleats
-      ballCtx.fillStyle = "rgba(0, 0, 0, 0.52)";
+      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.contactShadowAlpha})`;
       ballCtx.beginPath();
       ballCtx.ellipse(0, 0.6, 4.0, 1.5, 0, 0, Math.PI * 2);
       ballCtx.fill();
@@ -1686,7 +2229,7 @@
       ballCtx.fillRect(-dir * 2.5, -13.0, dir * 1.25, 4.4);
       ballCtx.fillStyle = "rgba(255, 255, 255, 0.72)";
       ballCtx.fillRect(-1.1, -13.4, 2.2, 0.9);
-      ballCtx.strokeStyle = "rgba(6, 10, 14, 0.42)";
+      ballCtx.strokeStyle = `rgba(6, 10, 14, ${theme.jerseyOutlineAlpha})`;
       ballCtx.lineWidth = 0.55;
       ballCtx.beginPath();
       ballCtx.moveTo(-3.2, -13.3);
@@ -1784,6 +2327,7 @@
     }
 
     function drawPerspectiveGoal(side) {
+      const theme = currentTheme;
       const uLine = side === "left" ? -0.5 : 0.5;
       const uBack = side === "left" ? -0.54 : 0.54;
       const vTop = 0.39;
@@ -1798,7 +2342,7 @@
       const backHBot = 10 * bBot.scale;
 
       // Net shadow
-      pitchCtx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      pitchCtx.fillStyle = `rgba(0, 0, 0, ${theme.goalNetShadowA})`;
       pitchCtx.beginPath();
       pitchCtx.moveTo(fTop.x, fTop.y);
       pitchCtx.lineTo(bTop.x, bTop.y);
@@ -1808,7 +2352,7 @@
       pitchCtx.fill();
 
       // Net mesh lines (vertical & horizontal)
-      pitchCtx.strokeStyle = "rgba(235, 244, 255, 0.20)";
+      pitchCtx.strokeStyle = `rgba(235, 244, 255, ${theme.goalMeshA})`;
       pitchCtx.lineWidth = 0.65;
       for (let i = 1; i <= 3; i += 1) {
         const t = i / 4;
@@ -1831,7 +2375,7 @@
       }
 
       // Goal frame (posts & crossbar)
-      pitchCtx.strokeStyle = "rgba(245, 249, 255, 0.85)";
+      pitchCtx.strokeStyle = `rgba(245, 249, 255, ${theme.goalPostA})`;
       pitchCtx.lineWidth = 1.6;
       pitchCtx.lineJoin = "round";
       pitchCtx.beginPath();
@@ -1841,7 +2385,7 @@
       pitchCtx.lineTo(fBot.x, fBot.y);
       pitchCtx.stroke();
 
-      pitchCtx.strokeStyle = "rgba(245, 249, 255, 0.45)";
+      pitchCtx.strokeStyle = `rgba(245, 249, 255, ${theme.goalBackPostA})`;
       pitchCtx.lineWidth = 1.0;
       pitchCtx.beginPath();
       pitchCtx.moveTo(fTop.x, fTop.y - postHTop);
@@ -1856,9 +2400,19 @@
     }
 
     function drawFloodlightTower(x, y, side) {
+      const theme = currentTheme;
       pitchCtx.save();
+      if (!theme.isNight) {
+        // Slim mast anchoring the floodlight bank into the stadium rim in open daylight
+        pitchCtx.strokeStyle = rgbCss(theme.towerTrussColor, theme.towerTrussA * 0.9);
+        pitchCtx.lineWidth = 2.6;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(x + side * -3, y + 4);
+        pitchCtx.lineTo(x + side * -3, y + 20);
+        pitchCtx.stroke();
+      }
       // Roof-mounted steel truss bracket
-      pitchCtx.strokeStyle = "rgba(42, 56, 78, 0.85)";
+      pitchCtx.strokeStyle = rgbCss(theme.towerTrussColor, theme.towerTrussA);
       pitchCtx.lineWidth = 2.2;
       pitchCtx.beginPath();
       pitchCtx.moveTo(x - 6, y + 4);
@@ -1870,8 +2424,8 @@
       // Bank housing
       const bankW = 24;
       const bankH = 10;
-      pitchCtx.fillStyle = "#0e1522";
-      pitchCtx.strokeStyle = "rgba(212, 175, 90, 0.36)";
+      pitchCtx.fillStyle = rgbCss(theme.towerHousing);
+      pitchCtx.strokeStyle = rgbCss(theme.towerBorderColor, theme.towerBorderA);
       pitchCtx.lineWidth = 0.8;
       pitchCtx.beginPath();
       pitchCtx.rect(x - bankW / 2, y - bankH / 2, bankW, bankH);
@@ -1879,88 +2433,251 @@
       pitchCtx.stroke();
 
       // Soft halo around tower
-      const halo = pitchCtx.createRadialGradient(x, y, 1, x, y, 78);
-      halo.addColorStop(0, "rgba(240, 248, 255, 0.56)");
-      halo.addColorStop(0.28, "rgba(195, 222, 252, 0.17)");
-      halo.addColorStop(1, "rgba(180, 212, 245, 0)");
-      pitchCtx.fillStyle = halo;
-      pitchCtx.fillRect(x - 78, y - 78, 156, 156);
+      if (theme.towerHaloAlphaScale > 0.005) {
+        const halo = pitchCtx.createRadialGradient(x, y, 1, x, y, 78);
+        halo.addColorStop(0, `rgba(240, 248, 255, ${(0.56 * theme.towerHaloAlphaScale).toFixed(3)})`);
+        halo.addColorStop(0.28, `rgba(195, 222, 252, ${(0.17 * theme.towerHaloAlphaScale).toFixed(3)})`);
+        halo.addColorStop(1, "rgba(180, 212, 245, 0)");
+        pitchCtx.fillStyle = halo;
+        pitchCtx.fillRect(x - 78, y - 78, 156, 156);
+      }
 
       // LED bulb matrix
+      const bulbColor = theme.isNight
+        ? "#f8fbff"
+        : rgbCss(lerpColor(theme.bulbOffColor, theme.bulbOnColor, theme.towerLit));
       for (let row = 0; row < 2; row += 1) {
         for (let col = 0; col < 5; col += 1) {
           const bx = x - 8.0 + col * 4.0;
           const by = y - 1.8 + row * 3.6;
-          pitchCtx.fillStyle = "#f8fbff";
+          pitchCtx.fillStyle = bulbColor;
           pitchCtx.beginPath();
           pitchCtx.arc(bx, by, 1.1, 0, Math.PI * 2);
           pitchCtx.fill();
+          if (!theme.isNight && theme.towerLit < 0.25) {
+            pitchCtx.fillStyle = "rgba(255, 255, 255, 0.24)";
+            pitchCtx.beginPath();
+            pitchCtx.arc(bx - 0.3, by - 0.3, 0.35, 0, Math.PI * 2);
+            pitchCtx.fill();
+          }
         }
       }
       pitchCtx.restore();
     }
 
+    function drawSoftCloud(ctx, cx, cy, scale, alpha, topCol, shadeCol) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      const puffs = [
+        { dx: -17, dy: 2.5, r: 13.5, sy: 0.56 },
+        { dx: -6, dy: -2.2, r: 16.5, sy: 0.62 },
+        { dx: 8, dy: -0.6, r: 15.0, sy: 0.58 },
+        { dx: 20, dy: 2.8, r: 11.5, sy: 0.54 },
+      ];
+      for (const p of puffs) {
+        const px = cx + p.dx * scale;
+        const py = cy + (p.dy + 2.2) * scale;
+        const pr = p.r * scale;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1, p.sy);
+        const g = ctx.createRadialGradient(0, 0, pr * 0.12, 0, 0, pr);
+        g.addColorStop(0, rgbCss(shadeCol, alpha * 0.48));
+        g.addColorStop(0.65, rgbCss(shadeCol, alpha * 0.22));
+        g.addColorStop(1, rgbCss(shadeCol, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const p of puffs) {
+        const px = cx + p.dx * scale;
+        const py = cy + p.dy * scale;
+        const pr = p.r * scale;
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.scale(1, p.sy);
+        const g = ctx.createRadialGradient(0, -pr * 0.18, pr * 0.15, 0, 0, pr);
+        g.addColorStop(0, rgbCss(topCol, alpha * 0.94));
+        g.addColorStop(0.55, rgbCss(topCol, alpha * 0.64));
+        g.addColorStop(1, rgbCss(topCol, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     function drawPitch() {
+      const theme = currentTheme;
       const rand = seededRandom(202607);
+      const dayRand = theme.isNight ? null : seededRandom(202608);
       const standsTopY = Math.round(clamp(pitchTopY - 210, 235, 315));
       const horizonY = pitchTopY - 8;
       const bowlHeight = Math.max(80, horizonY - standsTopY);
+      const roofRimY = pitchTopY - 52;
 
-      // 1. Deep night sky behind upper cards
-      const sky = pitchCtx.createLinearGradient(0, 0, 0, standsTopY + 30);
-      sky.addColorStop(0, "#02050c");
-      sky.addColorStop(0.6, "#060e1c");
-      sky.addColorStop(1, "#0d1b2d");
+      // 1. Sky gradient (night keeps exact upper stop; day/dawn/dusk extends to horizonY)
+      const skyEndY = theme.isNight ? standsTopY + 30 : horizonY;
+      const sky = pitchCtx.createLinearGradient(0, 0, 0, skyEndY);
+      sky.addColorStop(0, rgbCss(theme.skyTop));
+      sky.addColorStop(theme.isNight ? 0.6 : 0.72, rgbCss(theme.skyMid));
+      sky.addColorStop(1, rgbCss(theme.skyBot));
       pitchCtx.fillStyle = sky;
       pitchCtx.fillRect(0, 0, width, height);
 
-      // Sparse high stars strictly in upper night sky
+      // Sparse high stars strictly in upper sky (always consume rand in exact order)
       for (let i = 0; i < 24; i += 1) {
         const sx = rand() * width;
         const sy = rand() * Math.max(40, standsTopY - 24);
         const sr = 0.45 + rand() * 0.55;
-        pitchCtx.fillStyle = `rgba(225, 236, 255, ${(0.14 + rand() * 0.28).toFixed(2)})`;
-        pitchCtx.beginPath();
-        pitchCtx.arc(sx, sy, sr, 0, Math.PI * 2);
-        pitchCtx.fill();
+        const baseA = 0.14 + rand() * 0.28;
+        if (theme.starAlpha > 0.005) {
+          const starA = theme.isNight ? baseA.toFixed(2) : (baseA * theme.starAlpha).toFixed(3);
+          pitchCtx.fillStyle = `rgba(225, 236, 255, ${starA})`;
+          pitchCtx.beginPath();
+          pitchCtx.arc(sx, sy, sr, 0, Math.PI * 2);
+          pitchCtx.fill();
+        }
       }
 
-      // Soft upper stadium atmospheric glow above roofline
-      const skyHalo = pitchCtx.createRadialGradient(width * 0.5, standsTopY, 20, width * 0.5, standsTopY, width * 0.72);
-      skyHalo.addColorStop(0, "rgba(130, 175, 225, 0.14)");
-      skyHalo.addColorStop(1, "rgba(10, 20, 35, 0)");
+      // Soft upper stadium / horizon atmospheric glow
+      const haloX = theme.isNight || theme.sunAlpha < 0.05 ? width * 0.5 : width * theme.sunXRatio;
+      const haloY = theme.isNight ? standsTopY : roofRimY + 4;
+      const skyHalo = pitchCtx.createRadialGradient(haloX, haloY, 20, haloX, haloY, width * 0.72);
+      skyHalo.addColorStop(0, rgbCss(theme.skyHaloColor, theme.skyHaloAlpha));
+      skyHalo.addColorStop(1, rgbCss(theme.skyHaloOuter, 0));
       pitchCtx.fillStyle = skyHalo;
-      pitchCtx.fillRect(0, 0, width, standsTopY + 40);
+      pitchCtx.fillRect(0, 0, width, (theme.isNight ? standsTopY + 40 : horizonY));
 
-      // 2. Curved grandstands bowl (continuous behind cards down to far touchline)
-      const bowlGrad = pitchCtx.createLinearGradient(0, standsTopY, 0, horizonY);
-      bowlGrad.addColorStop(0, "#08101c");
-      bowlGrad.addColorStop(0.55, "#0d1726");
-      bowlGrad.addColorStop(1, "#080f18");
-      pitchCtx.fillStyle = bowlGrad;
-      pitchCtx.beginPath();
-      pitchCtx.moveTo(0, standsTopY + 14);
-      pitchCtx.quadraticCurveTo(width * 0.5, standsTopY - 10, width, standsTopY + 14);
-      pitchCtx.lineTo(width, pitchTopY);
-      pitchCtx.lineTo(0, pitchTopY);
-      pitchCtx.closePath();
-      pitchCtx.fill();
+      // Low sun & clouds (non-night only, using separate dayRand)
+      if (!theme.isNight) {
+        if (theme.cloudAlpha > 0.01) {
+          const skyClouds = [
+            { x: width * 0.18, y: 24, s: 0.75, a: 0.55 },
+            { x: width * 0.80, y: 36, s: 0.85, a: 0.55 },
+            { x: width * 0.29, y: pitchTopY - 56, s: 0.74, a: 0.90 },
+            { x: width * 0.63, y: pitchTopY - 52, s: 0.92, a: 0.96 },
+            { x: width * 0.47, y: pitchTopY - 47, s: 0.58, a: 0.80 },
+          ];
+          for (const cl of skyClouds) {
+            const jx = (dayRand() - 0.5) * 8;
+            const jy = (dayRand() - 0.5) * 2;
+            drawSoftCloud(
+              pitchCtx,
+              cl.x + jx,
+              cl.y + jy,
+              cl.s,
+              theme.cloudAlpha * cl.a,
+              theme.cloudColor,
+              theme.cloudShade
+            );
+          }
+        } else {
+          // Keep dayRand stable if clouds are hidden
+          for (let i = 0; i < 10; i += 1) dayRand();
+        }
 
-      // Stadium roof canopy & structural fascia mounted above the visible stands
-      const roofRimY = pitchTopY - 52;
-      const roofShade = pitchCtx.createLinearGradient(0, roofRimY - 22, 0, roofRimY + 12);
-      roofShade.addColorStop(0, "rgba(4, 8, 15, 0.82)");
-      roofShade.addColorStop(0.65, "rgba(7, 13, 24, 0.45)");
-      roofShade.addColorStop(1, "rgba(7, 13, 24, 0)");
-      pitchCtx.fillStyle = roofShade;
-      pitchCtx.fillRect(0, roofRimY - 22, width, 34);
+        if (theme.sunAlpha > 0.01) {
+          const sunX = width * theme.sunXRatio;
+          const sunY = pitchTopY + theme.sunYOffset;
+          const sunCorona = pitchCtx.createRadialGradient(sunX, sunY, 2, sunX, sunY, 64);
+          sunCorona.addColorStop(0, rgbCss(theme.sunColor, 0.85 * theme.sunAlpha));
+          sunCorona.addColorStop(0.22, rgbCss(theme.sunGlowColor, 0.46 * theme.sunAlpha));
+          sunCorona.addColorStop(0.6, rgbCss(theme.sunGlowColor, 0.14 * theme.sunAlpha));
+          sunCorona.addColorStop(1, rgbCss(theme.sunGlowColor, 0));
+          pitchCtx.fillStyle = sunCorona;
+          pitchCtx.fillRect(0, Math.max(0, sunY - 68), width, 136);
 
-      pitchCtx.strokeStyle = "rgba(165, 195, 230, 0.22)";
-      pitchCtx.lineWidth = 1.6;
-      pitchCtx.beginPath();
-      pitchCtx.moveTo(0, roofRimY + 5);
-      pitchCtx.quadraticCurveTo(width * 0.5, roofRimY - 6, width, roofRimY + 5);
-      pitchCtx.stroke();
+          pitchCtx.fillStyle = rgbCss(theme.sunColor, theme.sunAlpha);
+          pitchCtx.beginPath();
+          pitchCtx.arc(sunX, sunY, 8.2, 0, Math.PI * 2);
+          pitchCtx.fill();
+        }
+      }
+
+      // 2. Curved grandstands bowl
+      const openRimSideY = pitchTopY - 54;
+      const openRimCenterY = pitchTopY - 38;
+      const evalOpenRimY = (u) => {
+        const p0 = openRimSideY;
+        const p1 = 2 * openRimCenterY - openRimSideY;
+        const p2 = openRimSideY;
+        return (1 - u) * (1 - u) * p0 + 2 * (1 - u) * u * p1 + u * u * p2;
+      };
+
+      if (theme.isNight) {
+        const bowlGrad = pitchCtx.createLinearGradient(0, standsTopY, 0, horizonY);
+        bowlGrad.addColorStop(0, "#08101c");
+        bowlGrad.addColorStop(0.55, "#0d1726");
+        bowlGrad.addColorStop(1, "#080f18");
+        pitchCtx.fillStyle = bowlGrad;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(0, standsTopY + 14);
+        pitchCtx.quadraticCurveTo(width * 0.5, standsTopY - 10, width, standsTopY + 14);
+        pitchCtx.lineTo(width, pitchTopY);
+        pitchCtx.lineTo(0, pitchTopY);
+        pitchCtx.closePath();
+        pitchCtx.fill();
+
+        const roofShade = pitchCtx.createLinearGradient(0, roofRimY - 22, 0, roofRimY + 12);
+        roofShade.addColorStop(0, "rgba(4, 8, 15, 0.82)");
+        roofShade.addColorStop(0.65, "rgba(7, 13, 24, 0.45)");
+        roofShade.addColorStop(1, "rgba(7, 13, 24, 0)");
+        pitchCtx.fillStyle = roofShade;
+        pitchCtx.fillRect(0, roofRimY - 22, width, 34);
+
+        pitchCtx.strokeStyle = "rgba(165, 195, 230, 0.22)";
+        pitchCtx.lineWidth = 1.6;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(0, roofRimY + 5);
+        pitchCtx.quadraticCurveTo(width * 0.5, roofRimY - 6, width, roofRimY + 5);
+        pitchCtx.stroke();
+      } else {
+        // Optional fading upper stands during twilight transitions
+        if (theme.upperStandsAlpha > 0.01) {
+          pitchCtx.save();
+          pitchCtx.globalAlpha = theme.upperStandsAlpha;
+          const upperBowl = pitchCtx.createLinearGradient(0, standsTopY, 0, horizonY);
+          upperBowl.addColorStop(0, rgbCss(theme.bowlTop));
+          upperBowl.addColorStop(0.55, rgbCss(theme.bowlMid));
+          upperBowl.addColorStop(1, rgbCss(theme.bowlBot));
+          pitchCtx.fillStyle = upperBowl;
+          pitchCtx.beginPath();
+          pitchCtx.moveTo(0, standsTopY + 14);
+          pitchCtx.quadraticCurveTo(width * 0.5, standsTopY - 10, width, standsTopY + 14);
+          pitchCtx.lineTo(width, pitchTopY);
+          pitchCtx.lineTo(0, pitchTopY);
+          pitchCtx.closePath();
+          pitchCtx.fill();
+          pitchCtx.restore();
+        }
+
+        // Open-air curved lower stadium stands bowl (shows sky/sun/clouds above rim!)
+        const bowlGrad = pitchCtx.createLinearGradient(0, openRimSideY, 0, horizonY);
+        bowlGrad.addColorStop(0, rgbCss(theme.bowlTop));
+        bowlGrad.addColorStop(0.55, rgbCss(theme.bowlMid));
+        bowlGrad.addColorStop(1, rgbCss(theme.bowlBot));
+        pitchCtx.fillStyle = bowlGrad;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(0, openRimSideY);
+        pitchCtx.quadraticCurveTo(width * 0.5, 2 * openRimCenterY - openRimSideY, width, openRimSideY);
+        pitchCtx.lineTo(width, pitchTopY);
+        pitchCtx.lineTo(0, pitchTopY);
+        pitchCtx.closePath();
+        pitchCtx.fill();
+
+        // Crisp upper stadium rim coping / fascia
+        pitchCtx.strokeStyle = rgbCss(theme.roofLineColor, theme.roofLineA);
+        pitchCtx.lineWidth = 1.6;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(0, openRimSideY);
+        pitchCtx.quadraticCurveTo(width * 0.5, 2 * openRimCenterY - openRimSideY, width, openRimSideY);
+        pitchCtx.stroke();
+      }
 
       // Curved seating rows + radial stadium aisle stairways
       const rowCount = 22;
@@ -1972,27 +2689,66 @@
         rowYs.push({ ry, rt });
         const curve = (1 - rt * 0.5) * 8;
         const isConcourse = r === 12;
-        pitchCtx.strokeStyle = isConcourse ? "rgba(212, 175, 90, 0.16)" : "rgba(255, 255, 255, 0.04)";
-        pitchCtx.lineWidth = isConcourse ? 1.8 : 0.7;
-        pitchCtx.beginPath();
-        pitchCtx.moveTo(0, ry + curve);
-        pitchCtx.quadraticCurveTo(width * 0.5, ry - curve * 0.45, width, ry + curve);
-        pitchCtx.stroke();
+        if (theme.isNight || ry >= openRimSideY || theme.upperStandsAlpha > 0.05) {
+          pitchCtx.save();
+          if (!theme.isNight && ry < openRimSideY) pitchCtx.globalAlpha = theme.upperStandsAlpha;
+          pitchCtx.strokeStyle = isConcourse
+            ? rgbCss(theme.concourseColor, theme.concourseA)
+            : rgbCss(theme.rowLineColor, theme.rowLineA);
+          pitchCtx.lineWidth = isConcourse ? 1.8 : 0.7;
+          pitchCtx.beginPath();
+          pitchCtx.moveTo(0, ry + curve);
+          pitchCtx.quadraticCurveTo(width * 0.5, ry - curve * 0.45, width, ry + curve);
+          pitchCtx.stroke();
+          pitchCtx.restore();
+        }
+      }
+
+      // Additional fine daytime seating tier lines inside the visible open-air bowl
+      if (!theme.isNight) {
+        const openRows = 9;
+        for (let r = 1; r < openRows; r += 1) {
+          const ft = r / openRows;
+          const ySide = lerpNum(openRimSideY, horizonY, ft);
+          const yCenter = lerpNum(openRimCenterY, horizonY, ft);
+          const isWalkway = r === 5;
+          pitchCtx.strokeStyle = isWalkway
+            ? rgbCss(theme.concourseColor, theme.concourseA)
+            : rgbCss(theme.rowLineColor, theme.rowLineA * 0.85);
+          pitchCtx.lineWidth = isWalkway ? 1.5 : 0.65;
+          pitchCtx.beginPath();
+          pitchCtx.moveTo(0, ySide);
+          pitchCtx.quadraticCurveTo(width * 0.5, 2 * yCenter - ySide, width, ySide);
+          pitchCtx.stroke();
+        }
       }
 
       // Radial concrete aisle stairs dividing seating sections
-      pitchCtx.strokeStyle = "rgba(5, 9, 16, 0.75)";
+      pitchCtx.strokeStyle = rgbCss(theme.aisleColor, theme.aisleA);
       pitchCtx.lineWidth = 2.4;
       for (let a = 1; a < aisleCount; a += 1) {
         const axBottom = (a / aisleCount) * width;
         const axTop = width * 0.5 + (axBottom - width * 0.5) * 0.76;
+        const uTop = axTop / width;
+        const startY = theme.isNight
+          ? standsTopY + 6
+          : lerpNum(evalOpenRimY(uTop), standsTopY + 6, theme.upperStandsAlpha);
         pitchCtx.beginPath();
-        pitchCtx.moveTo(axTop, standsTopY + 6);
+        pitchCtx.moveTo(axTop, startY);
         pitchCtx.lineTo(axBottom, horizonY);
         pitchCtx.stroke();
       }
 
       // Seated crowd light specks aligned along the curved rows (skipping aisles)
+      const dayShirtPalette = [
+        [244, 162, 97],
+        [79, 195, 247],
+        [244, 247, 252],
+        [246, 196, 83],
+        [232, 106, 88],
+        [82, 183, 136],
+        [92, 136, 218],
+      ];
       for (let r = 1; r < rowCount - 1; r += 1) {
         if (r === 12) continue;
         const { ry, rt } = rowYs[r];
@@ -2013,71 +2769,137 @@
           const p2y = ry + curve;
           const cy = (1 - quadT) * (1 - quadT) * p0y + 2 * (1 - quadT) * quadT * p1y + quadT * quadT * p2y + (rand() - 0.5) * 1.4;
           const toneRoll = rand();
+          const aRoll = rand();
+          const rRoll = rand();
+          if (!theme.isNight && cy < evalOpenRimY(u) - 1 && theme.upperStandsAlpha < 0.05) {
+            continue;
+          }
           let col;
-          if (toneRoll < 0.58) {
-            col = `rgba(235, 242, 255, ${(0.18 + rand() * 0.40).toFixed(2)})`;
-          } else if (toneRoll < 0.76) {
-            col = `rgba(212, 175, 90, ${(0.20 + rand() * 0.34).toFixed(2)})`;
-          } else if (cx < width * 0.48) {
-            col = `rgba(244, 162, 97, ${(0.24 + rand() * 0.38).toFixed(2)})`;
+          if (theme.isNight) {
+            if (toneRoll < 0.58) {
+              col = `rgba(235, 242, 255, ${(0.18 + aRoll * 0.40).toFixed(2)})`;
+            } else if (toneRoll < 0.76) {
+              col = `rgba(212, 175, 90, ${(0.20 + aRoll * 0.34).toFixed(2)})`;
+            } else if (cx < width * 0.48) {
+              col = `rgba(244, 162, 97, ${(0.24 + aRoll * 0.38).toFixed(2)})`;
+            } else {
+              col = `rgba(79, 195, 247, ${(0.24 + aRoll * 0.38).toFixed(2)})`;
+            }
           } else {
-            col = `rgba(79, 195, 247, ${(0.24 + rand() * 0.38).toFixed(2)})`;
+            let baseRgb;
+            let baseA;
+            if (toneRoll < 0.58) {
+              baseRgb = [235, 242, 255];
+              baseA = 0.18 + aRoll * 0.40;
+            } else if (toneRoll < 0.76) {
+              baseRgb = [212, 175, 90];
+              baseA = 0.20 + aRoll * 0.34;
+            } else if (cx < width * 0.48) {
+              baseRgb = [244, 162, 97];
+              baseA = 0.24 + aRoll * 0.38;
+            } else {
+              baseRgb = [79, 195, 247];
+              baseA = 0.24 + aRoll * 0.38;
+            }
+            const shirt = dayShirtPalette[Math.floor(toneRoll * dayShirtPalette.length) % dayShirtPalette.length];
+            const finalRgb = lerpColor(baseRgb, shirt, theme.crowdPaletteMix);
+            let finalA = Math.min(0.95, baseA + theme.crowdAlphaBoost);
+            if (cy < evalOpenRimY(u) - 1) finalA *= theme.upperStandsAlpha;
+            col = rgbCss(finalRgb, finalA);
           }
           pitchCtx.fillStyle = col;
-          const dotR = 0.42 + rand() * 0.58;
+          const dotR = 0.42 + rRoll * 0.58 + (theme.isNight ? 0 : theme.crowdSizeBoost * 0.6);
           pitchCtx.beginPath();
           pitchCtx.arc(cx, cy, dotR, 0, Math.PI * 2);
           pitchCtx.fill();
         }
       }
 
+      // Packed colorful daytime spectators across the visible curved rows (dayRand only!)
+      if (!theme.isNight && theme.crowdFillExtra > 0.02) {
+        const denseRows = 9;
+        for (let r = 1; r < denseRows; r += 1) {
+          if (r === 5) continue;
+          const ft = r / denseRows;
+          const ySide = lerpNum(openRimSideY, horizonY, ft);
+          const yCenter = lerpNum(openRimCenterY, horizonY, ft);
+          const seats = 72;
+          for (let c = 0; c < seats; c += 1) {
+            const skipRoll = dayRand();
+            const u = (c + 0.15 + dayRand() * 0.7) / seats;
+            const shirtRoll = dayRand();
+            const jitterY = (dayRand() - 0.5) * 1.3;
+            const sizeRoll = dayRand();
+            if (skipRoll > 0.45 + theme.crowdFillExtra * 0.52) continue;
+            const aislePos = u * aisleCount;
+            if (Math.abs(aislePos - Math.round(aislePos)) < 0.11 && Math.round(aislePos) > 0 && Math.round(aislePos) < aisleCount) {
+              continue;
+            }
+            const cx = u * width;
+            const p1y = 2 * yCenter - ySide;
+            const cy = (1 - u) * (1 - u) * ySide + 2 * (1 - u) * u * p1y + u * u * ySide + jitterY;
+            const shirt = dayShirtPalette[Math.floor(shirtRoll * dayShirtPalette.length) % dayShirtPalette.length];
+            const alpha = (0.48 + theme.crowdFillExtra * 0.42) * Math.min(1, theme.crowdFillExtra * 2);
+            const dotR = 0.72 + sizeRoll * 0.55;
+            pitchCtx.fillStyle = rgbCss(shirt, alpha);
+            pitchCtx.beginPath();
+            pitchCtx.arc(cx, cy, dotR, 0, Math.PI * 2);
+            pitchCtx.fill();
+          }
+        }
+      }
+
       // 3. Visible floodlight towers mounted along the stadium roof fascia & volumetric light beams
       const leftTowerX = width * 0.085;
       const rightTowerX = width * 0.915;
-      const towerY = roofRimY - 2;
+      const towerY = roofRimY + 2 - 4 * theme.upperStandsAlpha;
       const upperHaloY = 58;
 
-      pitchCtx.save();
-      pitchCtx.globalCompositeOperation = "screen";
-      const pitchMid = projectPitch(0, 0.52);
-      // High-altitude beams descending from behind upper scoreboard
-      const highBeams = [
-        { sx: width * 0.08, sy: upperHaloY, tx1: -30, ty1: pitchTopY + 30, tx2: width * 0.78, ty2: pitchBottomY + 20 },
-        { sx: width * 0.92, sy: upperHaloY, tx1: width * 0.22, ty1: pitchBottomY + 20, tx2: width + 30, ty2: pitchTopY + 30 },
-      ];
-      highBeams.forEach((b) => {
-        const grad = pitchCtx.createLinearGradient(b.sx, b.sy, pitchMid.x, pitchMid.y);
-        grad.addColorStop(0, "rgba(210, 232, 255, 0.12)");
-        grad.addColorStop(0.55, "rgba(180, 215, 245, 0.05)");
-        grad.addColorStop(1, "rgba(150, 195, 235, 0)");
-        pitchCtx.fillStyle = grad;
-        pitchCtx.beginPath();
-        pitchCtx.moveTo(b.sx, b.sy);
-        pitchCtx.lineTo(b.tx1, b.ty1);
-        pitchCtx.lineTo(b.tx2, b.ty2);
-        pitchCtx.closePath();
-        pitchCtx.fill();
-      });
+      if (theme.beamAlphaScale > 0.005) {
+        pitchCtx.save();
+        pitchCtx.globalCompositeOperation = "screen";
+        const pitchMid = projectPitch(0, 0.52);
+        // High-altitude beams descending from behind upper scoreboard
+        const highBeams = [
+          { sx: width * 0.08, sy: upperHaloY, tx1: -30, ty1: pitchTopY + 30, tx2: width * 0.78, ty2: pitchBottomY + 20 },
+          { sx: width * 0.92, sy: upperHaloY, tx1: width * 0.22, ty1: pitchBottomY + 20, tx2: width + 30, ty2: pitchTopY + 30 },
+        ];
+        highBeams.forEach((b) => {
+          const grad = pitchCtx.createLinearGradient(b.sx, b.sy, pitchMid.x, pitchMid.y);
+          grad.addColorStop(0, `rgba(210, 232, 255, ${(0.12 * theme.beamAlphaScale).toFixed(3)})`);
+          grad.addColorStop(0.55, `rgba(180, 215, 245, ${(0.05 * theme.beamAlphaScale).toFixed(3)})`);
+          grad.addColorStop(1, "rgba(150, 195, 235, 0)");
+          pitchCtx.fillStyle = grad;
+          pitchCtx.beginPath();
+          pitchCtx.moveTo(b.sx, b.sy);
+          pitchCtx.lineTo(b.tx1, b.ty1);
+          pitchCtx.lineTo(b.tx2, b.ty2);
+          pitchCtx.closePath();
+          pitchCtx.fill();
+        });
 
-      // Crisp visible beams from the two stadium roof floodlight towers down onto the pitch
-      const towerBeams = [
-        { sx: leftTowerX, sy: towerY, tx1: width * 0.10, ty1: pitchBottomY - 10, tx2: width * 0.88, ty2: pitchTopY + 35 },
-        { sx: rightTowerX, sy: towerY, tx1: width * 0.12, ty1: pitchTopY + 35, tx2: width * 0.90, ty2: pitchBottomY - 10 },
-      ];
-      towerBeams.forEach((b) => {
-        const grad = pitchCtx.createLinearGradient(b.sx, b.sy, pitchMid.x, pitchMid.y + 30);
-        grad.addColorStop(0, "rgba(235, 246, 255, 0.24)");
-        grad.addColorStop(0.35, "rgba(210, 232, 255, 0.10)");
-        grad.addColorStop(1, "rgba(180, 215, 240, 0)");
-        pitchCtx.fillStyle = grad;
-        pitchCtx.beginPath();
-        pitchCtx.moveTo(b.sx, b.sy);
-        pitchCtx.lineTo(b.tx1, b.ty1);
-        pitchCtx.lineTo(b.tx2, b.ty2);
-        pitchCtx.closePath();
-        pitchCtx.fill();
-      });
-      pitchCtx.restore();
+        // Crisp visible beams from the two stadium roof floodlight towers down onto the pitch
+        const towerBeams = [
+          { sx: leftTowerX, sy: towerY, tx1: width * 0.10, ty1: pitchBottomY - 10, tx2: width * 0.88, ty2: pitchTopY + 35 },
+          { sx: rightTowerX, sy: towerY, tx1: width * 0.12, ty1: pitchTopY + 35, tx2: width * 0.90, ty2: pitchBottomY - 10 },
+        ];
+        towerBeams.forEach((b) => {
+          const grad = pitchCtx.createLinearGradient(b.sx, b.sy, pitchMid.x, pitchMid.y + 30);
+          const peakA = theme.isNight ? 0.24 : 0.28 * theme.beamAlphaScale;
+          const midA = theme.isNight ? 0.10 : 0.14 * theme.beamAlphaScale;
+          grad.addColorStop(0, `rgba(235, 246, 255, ${peakA.toFixed(3)})`);
+          grad.addColorStop(theme.isNight ? 0.35 : 0.45, `rgba(210, 232, 255, ${midA.toFixed(3)})`);
+          grad.addColorStop(1, "rgba(180, 215, 240, 0)");
+          pitchCtx.fillStyle = grad;
+          pitchCtx.beginPath();
+          pitchCtx.moveTo(b.sx, b.sy);
+          pitchCtx.lineTo(b.tx1, b.ty1);
+          pitchCtx.lineTo(b.tx2, b.ty2);
+          pitchCtx.closePath();
+          pitchCtx.fill();
+        });
+        pitchCtx.restore();
+      }
 
       drawFloodlightTower(leftTowerX, towerY, -1);
       drawFloodlightTower(rightTowerX, towerY, 1);
@@ -2085,23 +2907,23 @@
       // 4. Perimeter LED barrier contoured to the far touchline
       const farL = projectPitch(-0.56, 0);
       const farR = projectPitch(0.56, 0);
-      pitchCtx.fillStyle = "rgba(5, 9, 16, 0.85)";
+      pitchCtx.fillStyle = rgbCss(theme.perimBackColor, theme.perimBackA);
       pitchCtx.fillRect(farL.x - 10, horizonY, (farR.x - farL.x) + 20, pitchTopY - horizonY + 1);
-      pitchCtx.fillStyle = "#0e1726";
+      pitchCtx.fillStyle = rgbCss(theme.perimBoardColor);
       pitchCtx.fillRect(farL.x, horizonY + 1, farR.x - farL.x, 6.5);
       const midPerimX = width * 0.5;
-      pitchCtx.fillStyle = "rgba(244, 162, 97, 0.42)";
+      pitchCtx.fillStyle = `rgba(244, 162, 97, ${theme.perimLedA})`;
       pitchCtx.fillRect(farL.x + 2, horizonY + 3.2, midPerimX - farL.x - 16, 1.8);
-      pitchCtx.fillStyle = "rgba(212, 175, 90, 0.42)";
+      pitchCtx.fillStyle = `rgba(212, 175, 90, ${theme.perimLedA})`;
       pitchCtx.fillRect(midPerimX - 12, horizonY + 3.2, 24, 1.8);
-      pitchCtx.fillStyle = "rgba(79, 195, 247, 0.42)";
+      pitchCtx.fillStyle = `rgba(79, 195, 247, ${theme.perimLedA})`;
       pitchCtx.fillRect(midPerimX + 14, horizonY + 3.2, farR.x - midPerimX - 16, 1.8);
 
-      // 5. Dark stadium side surround + perspective turf field
+      // 5. Stadium side surround + perspective turf field
       const surroundGrad = pitchCtx.createLinearGradient(0, pitchTopY, 0, height);
-      surroundGrad.addColorStop(0, "#060c15");
-      surroundGrad.addColorStop(0.5, "#07110c");
-      surroundGrad.addColorStop(1, "#04080e");
+      surroundGrad.addColorStop(0, rgbCss(theme.surroundTop));
+      surroundGrad.addColorStop(0.5, rgbCss(theme.surroundMid));
+      surroundGrad.addColorStop(1, rgbCss(theme.surroundBot));
       pitchCtx.fillStyle = surroundGrad;
       pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
 
@@ -2110,6 +2932,41 @@
       const apronTR = projectPitch(0.57, -0.02);
       const apronBR = projectPitch(0.60, 1.04);
       const apronBL = projectPitch(-0.60, 1.04);
+      if (!theme.isNight && theme.crowdFillExtra > 0.05) {
+        for (let r = 0; r < 14; r += 1) {
+          const sy = pitchTopY + 12 + r * ((pitchBottomY - pitchTopY) * 0.70 / 14);
+          const vt = (sy - pitchTopY) / Math.max(1, pitchBottomY - pitchTopY);
+          const leftEdge = apronTL.x + (apronBL.x - apronTL.x) * vt - 5;
+          const rightEdge = apronTR.x + (apronBR.x - apronTR.x) * vt + 5;
+          pitchCtx.strokeStyle = rgbCss(theme.rowLineColor, theme.rowLineA * 0.55);
+          pitchCtx.lineWidth = 0.6;
+          pitchCtx.beginPath();
+          if (leftEdge > 4) {
+            pitchCtx.moveTo(0, sy);
+            pitchCtx.lineTo(leftEdge, sy + 2);
+          }
+          if (width - rightEdge > 4) {
+            pitchCtx.moveTo(rightEdge, sy + 2);
+            pitchCtx.lineTo(width, sy);
+          }
+          pitchCtx.stroke();
+          for (let c = 0; c < 6; c += 1) {
+            const jx = dayRand();
+            const jy = dayRand();
+            const sr = dayRand();
+            const sideLeft = c < 3;
+            const sx = sideLeft
+              ? jx * Math.max(2, leftEdge - 2)
+              : rightEdge + 2 + jx * Math.max(2, width - rightEdge - 4);
+            if ((sideLeft && leftEdge < 5) || (!sideLeft && width - rightEdge < 5)) continue;
+            const shirt = dayShirtPalette[Math.floor(sr * dayShirtPalette.length) % dayShirtPalette.length];
+            pitchCtx.fillStyle = rgbCss(shirt, 0.35 + theme.crowdFillExtra * 0.45);
+            pitchCtx.beginPath();
+            pitchCtx.arc(sx, sy + (jy - 0.5) * 2.2, 0.72 + sr * 0.42, 0, Math.PI * 2);
+            pitchCtx.fill();
+          }
+        }
+      }
       for (let i = 0; i < 110; i += 1) {
         const sy = pitchTopY + rand() * (pitchBottomY - pitchTopY) * 0.72;
         const vt = (sy - pitchTopY) / Math.max(1, pitchBottomY - pitchTopY);
@@ -2118,9 +2975,15 @@
         const onLeft = rand() < 0.5;
         const sx = onLeft ? rand() * Math.max(4, leftEdge) : rightEdge + rand() * Math.max(4, width - rightEdge);
         if ((onLeft && leftEdge < 6) || (!onLeft && width - rightEdge < 6)) continue;
-        pitchCtx.fillStyle = onLeft ? "rgba(244, 162, 97, 0.22)" : "rgba(79, 195, 247, 0.22)";
+        if (theme.isNight) {
+          pitchCtx.fillStyle = onLeft ? "rgba(244, 162, 97, 0.22)" : "rgba(79, 195, 247, 0.22)";
+        } else {
+          const teamCol = onLeft ? [244, 162, 97] : [79, 195, 247];
+          const sideCol = lerpColor(teamCol, dayShirtPalette[i % dayShirtPalette.length], theme.crowdPaletteMix * 0.45);
+          pitchCtx.fillStyle = rgbCss(sideCol, 0.22 + theme.crowdAlphaBoost * 0.9);
+        }
         pitchCtx.beginPath();
-        pitchCtx.arc(sx, sy, 0.55, 0, Math.PI * 2);
+        pitchCtx.arc(sx, sy, 0.55 + (theme.isNight ? 0 : theme.crowdSizeBoost * 0.5), 0, Math.PI * 2);
         pitchCtx.fill();
       }
 
@@ -2139,9 +3002,9 @@
       pitchCtx.clip();
 
       const apronGrad = pitchCtx.createLinearGradient(0, pitchTopY, 0, height);
-      apronGrad.addColorStop(0, "#092113");
-      apronGrad.addColorStop(0.5, "#0e301c");
-      apronGrad.addColorStop(1, "#081c10");
+      apronGrad.addColorStop(0, rgbCss(theme.apronTop));
+      apronGrad.addColorStop(0.5, rgbCss(theme.apronMid));
+      apronGrad.addColorStop(1, rgbCss(theme.apronBot));
       pitchCtx.fillStyle = apronGrad;
       pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
 
@@ -2154,7 +3017,7 @@
         const p1 = projectPitch(u1, 0);
         const p2 = projectPitch(u1, 1.06);
         const p3 = projectPitch(u0, 1.06);
-        pitchCtx.fillStyle = i % 2 === 0 ? "#0f321d" : "#143e25";
+        pitchCtx.fillStyle = i % 2 === 0 ? rgbCss(theme.stripeEven) : rgbCss(theme.stripeOdd);
         pitchCtx.beginPath();
         pitchCtx.moveTo(p0.x, pitchTopY);
         pitchCtx.lineTo(p1.x, pitchTopY);
@@ -2168,24 +3031,68 @@
       for (let i = 0; i < 1600; i += 1) {
         const gx = rand() * width;
         const gy = pitchTopY + rand() * (height - pitchTopY);
-        pitchCtx.fillStyle = rand() > 0.5 ? "rgba(255, 255, 255, 0.025)" : "rgba(0, 0, 0, 0.06)";
+        pitchCtx.fillStyle = rand() > 0.5
+          ? `rgba(255, 255, 255, ${theme.turfGrainLightA})`
+          : `rgba(0, 0, 0, ${theme.turfGrainDarkA})`;
         pitchCtx.fillRect(gx, gy, 1.2, 0.8);
       }
 
-      // Floodlight pools on the grass
+      // Directional sunlight / floodlight pools on the grass
+      const pitchMid = projectPitch(0, 0.52);
       pitchCtx.save();
       pitchCtx.translate(pitchMid.x, pitchMid.y);
       pitchCtx.scale(1.35, 0.68);
       const grassLight = pitchCtx.createRadialGradient(0, 0, 8, 0, 0, width * 0.44);
-      grassLight.addColorStop(0, "rgba(215, 248, 225, 0.16)");
-      grassLight.addColorStop(0.55, "rgba(180, 235, 200, 0.06)");
+      grassLight.addColorStop(0, rgbCss(theme.grassLightCenter, theme.grassLightCenterA));
+      grassLight.addColorStop(0.55, rgbCss(theme.grassLightMid, theme.grassLightMidA));
       grassLight.addColorStop(1, "rgba(0, 0, 0, 0)");
       pitchCtx.fillStyle = grassLight;
       pitchCtx.fillRect(-width, -height, width * 2, height * 2);
       pitchCtx.restore();
+
+      // Low-sun warm wash across the pitch (dawn / dusk)
+      if (!theme.isNight && theme.pitchWarmWashAlpha > 0.005) {
+        const sunSideX = theme.sunXRatio < 0.5 ? 0 : width;
+        const washGrad = pitchCtx.createLinearGradient(sunSideX, pitchTopY, width - sunSideX, height);
+        washGrad.addColorStop(0, rgbCss(theme.pitchWarmWashColor, theme.pitchWarmWashAlpha));
+        washGrad.addColorStop(0.65, rgbCss(theme.pitchWarmWashColor, theme.pitchWarmWashAlpha * 0.35));
+        washGrad.addColorStop(1, rgbCss(theme.pitchWarmWashColor, 0));
+        pitchCtx.fillStyle = washGrad;
+        pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
+      }
       pitchCtx.restore();
 
-      // Outer edge vignette to blend grass edges into stadium night shadow
+      // Morning mist hugging the stands and far touchline (Dawn)
+      if (!theme.isNight && theme.mistAlpha > 0.01) {
+        const mistGrad = pitchCtx.createLinearGradient(0, openRimSideY - 4, 0, pitchTopY + 36);
+        mistGrad.addColorStop(0, rgbCss(theme.mistColor, 0));
+        mistGrad.addColorStop(0.42, rgbCss(theme.mistColor, theme.mistAlpha * 0.78));
+        mistGrad.addColorStop(0.68, rgbCss(theme.mistColor, theme.mistAlpha * 0.52));
+        mistGrad.addColorStop(1, rgbCss(theme.mistColor, 0));
+        pitchCtx.fillStyle = mistGrad;
+        pitchCtx.fillRect(0, openRimSideY - 4, width, pitchTopY + 40 - openRimSideY);
+
+        // Two soft drifting mist ribbons hugging the far stands base
+        const mistBands = [
+          { cx: width * 0.28, cy: horizonY - 2, rx: width * 0.42, ry: 10, a: 0.36 },
+          { cx: width * 0.72, cy: pitchTopY + 6, rx: width * 0.46, ry: 12, a: 0.30 },
+        ];
+        for (const mb of mistBands) {
+          pitchCtx.save();
+          pitchCtx.translate(mb.cx, mb.cy);
+          pitchCtx.scale(1, mb.ry / mb.rx);
+          const mg = pitchCtx.createRadialGradient(0, 0, mb.rx * 0.1, 0, 0, mb.rx);
+          mg.addColorStop(0, rgbCss(theme.mistColor, theme.mistAlpha * mb.a));
+          mg.addColorStop(1, rgbCss(theme.mistColor, 0));
+          pitchCtx.fillStyle = mg;
+          pitchCtx.beginPath();
+          pitchCtx.arc(0, 0, mb.rx, 0, Math.PI * 2);
+          pitchCtx.fill();
+          pitchCtx.restore();
+        }
+      }
+
+      // Outer edge vignette to blend grass edges into stadium surround
       const pitchVignette = pitchCtx.createRadialGradient(
         pitchMid.x,
         pitchMid.y,
@@ -2195,13 +3102,13 @@
         width * 0.72
       );
       pitchVignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-      pitchVignette.addColorStop(1, "rgba(2, 6, 10, 0.46)");
+      pitchVignette.addColorStop(1, rgbCss(theme.pitchVignetteColor, theme.pitchVignetteA));
       pitchCtx.fillStyle = pitchVignette;
       pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
 
       // 6. Perspective Pitch Markings
       pitchCtx.save();
-      pitchCtx.strokeStyle = "rgba(242, 248, 244, 0.62)";
+      pitchCtx.strokeStyle = rgbCss(theme.lineColor, theme.lineA);
       pitchCtx.lineWidth = 1.4;
       pitchCtx.lineJoin = "round";
 
@@ -2233,7 +3140,7 @@
       pitchCtx.closePath();
       pitchCtx.stroke();
       const centerSpot = projectPitch(0, 0.5);
-      pitchCtx.fillStyle = "rgba(242, 248, 244, 0.72)";
+      pitchCtx.fillStyle = rgbCss(theme.lineColor, theme.spotA);
       pitchCtx.beginPath();
       pitchCtx.arc(centerSpot.x, centerSpot.y, 1.8, 0, Math.PI * 2);
       pitchCtx.fill();
@@ -2306,9 +3213,10 @@
       ballCtx.save();
 
       // Grounded shadow beneath ball
-      const shadowOffsetX = ball.u * 2.5 + 1.8 * pos.scale;
-      const shadowOffsetY = 2.0 * pos.scale;
-      ballCtx.fillStyle = "rgba(0, 0, 0, 0.52)";
+      const theme = currentTheme;
+      const shadowOffsetX = ball.u * theme.ballShadowPersp + theme.ballShadowDx * pos.scale;
+      const shadowOffsetY = theme.ballShadowDy * pos.scale;
+      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.ballShadowAlpha})`;
       ballCtx.beginPath();
       ballCtx.ellipse(ball.x + shadowOffsetX, ball.y + shadowOffsetY, r * 1.05, r * 0.55, 0, 0, Math.PI * 2);
       ballCtx.fill();
@@ -2408,17 +3316,21 @@
       if (pitchCanvas.clientWidth !== width || pitchCanvas.clientHeight !== height) resizeCanvases();
       if (width < 10 || height < 10) return;
       measurePitchBounds();
-      if (Math.abs(pitchTopY - lastPitchTopY) > 1 || Math.abs(pitchBottomY - lastPitchBottomY) > 1) {
+      const skyChanged = refreshThemeState();
+      const boundsChanged = Math.abs(pitchTopY - lastPitchTopY) > 1 || Math.abs(pitchBottomY - lastPitchBottomY) > 1;
+      if (boundsChanged || skyChanged) {
         drawPitch();
-        players.forEach((p) => {
-          const pos = projectPitch(p.u, p.v);
-          p.x = pos.x;
-          p.y = pos.y;
-          p.scale = pos.scale;
-        });
-        const bPos = projectPitch(ball.u, ball.v);
-        ball.x = bPos.x;
-        ball.y = bPos.y;
+        if (boundsChanged) {
+          players.forEach((p) => {
+            const pos = projectPitch(p.u, p.v);
+            p.x = pos.x;
+            p.y = pos.y;
+            p.scale = pos.scale;
+          });
+          const bPos = projectPitch(ball.u, ball.v);
+          ball.x = bPos.x;
+          ball.y = bPos.y;
+        }
       }
     }
 
@@ -2433,6 +3345,7 @@
       measurePitchBounds();
       sizeCanvas(pitchCanvas, pitchCtx);
       sizeCanvas(ballCanvas, ballCtx);
+      refreshThemeState();
       drawPitch();
       if (players.length === 0) initPlayers();
       if (ball.x === 0 && ball.y === 0) {
