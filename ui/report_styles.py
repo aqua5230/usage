@@ -628,8 +628,7 @@ REPORT_CSS += """
   .hchart::before{left:0;background-size:50% 100%}
   .haxis{margin-left:0}
   .haxis span:nth-child(2),.haxis span:nth-child(4){display:none}
-  .hchart .hlabel,.tools-section .hchart .tool-head{padding-left:10px}
-  .hchart .htail:has(small)>small{left:10px}
+  .hchart .htail:has(small)>small{left:0}
   .hchart .model-child .hlabel{padding-left:22px}
 }
 /* Rows that open and rows that do not share one height and one label edge. */

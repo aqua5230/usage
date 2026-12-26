@@ -1426,3 +1426,23 @@ def test_year_banner_centers_the_current_panel_thumbnail() -> None:
     preview_at = html.index("data-share-preview", dialog_at)
     assert "data-share-preview" not in html[html.index('<main class="wrap">') : dialog_at]
     assert preview_at < html.index("</dialog>", dialog_at)
+
+
+def test_estimate_labels_distinguish_billing_and_explain_unpriced_usage() -> None:
+    data = _full_report_data()
+    data["wrapped"]["cost_recorded_from"] = "2026-05-20"
+    assert (
+        "API estimate, last 12 months, not billed"
+        in html_report._render_wrapped_section(data, "en")[1]
+    )
+    report = html_report.generate_html(data, language="en")
+    assert "<span>API estimate, not billed</span>" in report
+    assert "From 2026-05-20, without usage that has no price" in report
+    assert 'data-label="API equivalent"' in report
+
+
+def test_desktop_work_table_reallocates_width_to_project_column() -> None:
+    from ui.report_layout import REPORT_LAYOUT_CSS
+
+    assert "minmax(0,1fr) 150px 80px 160px 168px 54px" in REPORT_LAYOUT_CSS
+    assert "minmax(0,1fr) 150px 50px 80px 138px 168px 50px" in REPORT_LAYOUT_CSS

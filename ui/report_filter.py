@@ -732,14 +732,26 @@ REPORT_FILTER_JS = (
     }
   }
 
+  function projectRowsWithOther(summary) {
+    const {ranked, unattributed} = projectSummaryRows(summary.rows);
+    const displayed = ranked.slice(0, 10)
+      .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
+    const namedOrUnattributed = [...displayed, ...unattributed];
+    const tokens = summary.tokens - namedOrUnattributed.reduce((sum, project) => sum + project.tokens, 0);
+    const cost = Math.max(0, summary.cost - namedOrUnattributed.reduce((sum, project) => sum + project.cost, 0));
+    const remaining = ranked.slice(displayed.length);
+    const other = tokens > 0 ? {
+      tokens, cost, costKnown: !remaining.length || remaining.some((project) => project.costKnown),
+    } : null;
+    return {displayed, unattributed, other};
+  }
+
   function rebuildProjects(summary) {
     if (!projectSection) return;
     const list = projectSection.querySelector('.rank-list');
     if (!list) return;
     list.replaceChildren();
-    const {ranked, unattributed} = projectSummaryRows(summary.rows);
-    const displayed = ranked.slice(0, 10)
-      .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
+    const {displayed, unattributed, other} = projectRowsWithOther(summary);
     const fold = displayed.length > SHOWN_PROJECTS + 1 ? document.createElement('details') : null;
     if (fold) {
       const folded = displayed.slice(SHOWN_PROJECTS);
@@ -762,14 +774,10 @@ REPORT_FILTER_JS = (
       bindProjectRow(row);
     });
     if (fold) list.append(fold);
-    const remaining = summary.tokens - [...displayed, ...unattributed].reduce((sum, project) => sum + project.tokens, 0);
-    if (remaining > 0) {
-      const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
-      const others = ranked.slice(displayed.length);
-      const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
-      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--color-rest)', {costKnown: otherCostKnown, showShare: true});
-      other.dataset.projectOther = 'true';
-      list.append(other);
+    if (other) {
+      const row = createRankRow(shareConfig.projectOthers, other, summary.tokens, 'var(--color-rest)', {showShare: true});
+      row.dataset.projectOther = 'true';
+      list.append(row);
     }
     if (unattributed.length) {
       const item = {
@@ -779,7 +787,7 @@ REPORT_FILTER_JS = (
       };
       list.append(createRankRow(shareConfig.unattributedProjects, item, summary.tokens, 'var(--color-rest)', {costKnown: item.costKnown, showShare: true}));
     }
-    if (!ranked.length && !unattributed.length && remaining <= 0) {
+    if (!displayed.length && !unattributed.length && !other) {
       const empty = document.createElement('div');
       empty.className = 'empty';
       empty.textContent = `→ ${shareConfig.emptyProjects}`;
@@ -852,10 +860,14 @@ REPORT_FILTER_JS = (
         ? String(shareConfig.kpiUsual || '').replace('{value}', formatTokens(roundHalfAway(summary.usualTokens)))
         : '')
       : deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious, summary.usualWeek);
+    const averageTemplate = summary.recordedFrom > summary.bounds.from
+      ? shareConfig.kpiAverageSince
+      : shareConfig.kpiAverage;
     const average = !summary.isSingleDay && summary.tokens > 0
-      ? String(shareConfig.kpiAverage || '').replace('{value}', formatTokens(roundHalfAway(
-        summary.tokens / daysBetween(summary.recordedFrom, summary.bounds.to)
-      )))
+      ? String(averageTemplate || '').replace('{date}', summary.recordedFrom.slice(5).replace('-', '/'))
+        .replace('{value}', formatTokens(roundHalfAway(
+          summary.tokens / daysBetween(summary.recordedFrom, summary.bounds.to)
+        )))
       : '';
     const tokenSub = [tokenDelta, average].filter(Boolean).join('\n');
     const costKnown = summary.cost > 0 || summary.unpricedTokens < summary.tokens || !summary.tokens;
@@ -997,7 +1009,8 @@ REPORT_FILTER_JS = (
   }
 
   function weekIsInProgress(week, dateTo) {
-    return isoWeekDate(week.year, week.week, 7) > dateTo;
+    const end = isoWeekDate(week.year, week.week, 7);
+    return end > dateTo || Boolean(cube.today && formatDate(end) >= cube.today);
   }
 
   function roundHalfAway(value) {
@@ -1017,9 +1030,7 @@ REPORT_FILTER_JS = (
   }
 
   function trendSummaryText(weekly, dateTo) {
-    const completed = weekly.length && weekIsInProgress(weekly[weekly.length - 1], dateTo)
-      ? weekly.slice(0, -1)
-      : weekly;
+    const completed = weekly.filter((week) => !weekIsInProgress(week, dateTo));
     if (completed.length < 2) return `→ ${shareConfig.trendCompareFirst}`;
     const last = completed[completed.length - 1];
     const week = formatDate(isoWeekDate(last.year, last.week, 1)).slice(5).replace('-', '/');
@@ -1133,7 +1144,7 @@ REPORT_FILTER_JS = (
       tokensNode.textContent = formatTokens(week.tokens);
       row.append(tokensNode);
       const delta = document.createElement('span');
-      if (idx === weekly.length - 1 && dateTo && weekIsInProgress(week, dateTo)) {
+      if (weekIsInProgress(week, dateTo)) {
         delta.className = 'delta flat';
         delta.textContent = shareConfig.trendWeekInProgress;
       } else if (idx > 0 && !(idx === 1 && firstPartial)) {
@@ -1385,27 +1396,26 @@ REPORT_FILTER_JS = (
     const lines = ['type,name,share_pct,tokens,cost_usd'];
     if (!summary) return `${lines[0]}\r\n`;
     const total = summary.tokens;
-    const {ranked, unattributed} = projectSummaryRows(summary.rows);
-    const displayed = ranked.slice(0, 10);
+    const {displayed, unattributed, other} = projectRowsWithOther(summary);
+    function writeProject(name, {tokens, cost, costKnown}) {
+      const share = total ? tokens / total * 100 : 0;
+      lines.push([
+        'project', csvField(name), formatPercent(share).slice(0, -1),
+        String(Math.round(tokens)), csvCost(cost, costKnown),
+      ].join(','));
+    }
     displayed.forEach((project, index) => {
       const shown = displayName(project.name);
       const name = !maskProjects ? shown : numberOf ? numberOf(shown) : `Project ${index + 1}`;
-      const share = total ? project.tokens / total * 100 : 0;
-      lines.push([
-        'project', csvField(name), formatPercent(share).slice(0, -1),
-        String(Math.round(project.tokens)), csvCost(project.cost, project.costKnown),
-      ].join(','));
+      writeProject(name, project);
     });
+    if (other) writeProject(shareConfig.projectOthers, other);
     if (unattributed.length) {
       const tokens = unattributed.reduce((sum, project) => sum + project.tokens, 0);
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
       const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
-      const share = total ? tokens / total * 100 : 0;
-      lines.push([
-        'project', csvField(shown), formatPercent(share).slice(0, -1),
-        String(Math.round(tokens)), csvCost(cost, costKnown),
-      ].join(','));
+      writeProject(shown, {tokens, cost, costKnown});
     }
     const models = Object.entries(aggregateRows(summary.rows, 2))
       .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
@@ -1418,7 +1428,7 @@ REPORT_FILTER_JS = (
       lines.push([
         'model', csvField(name), formatPercent(share).slice(0, -1),
         String(Math.round(item.tokens)),
-        csvCost(item.cost, Boolean(model && model.cost_known)),
+        csvCost(item.cost, item.costKnown),
       ].join(','));
     });
     return `${lines.join('\r\n')}\r\n`;

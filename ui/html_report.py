@@ -15,7 +15,7 @@ import csv
 import subprocess
 import sys
 import webbrowser
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, version
@@ -54,7 +54,7 @@ from ui.report_daily_chart import (
     daily_chart_days,
     daily_usage,
     first_token_date,
-    recorded_days,
+    recorded_start,
     pricing_usage,
     render_daily_chart,
     render_daily_chart_toggle,
@@ -216,7 +216,7 @@ def _report_heading(data: Mapping[str, Any], lang: str, kind: str) -> tuple[str,
         end_date = _parse_daily_date(end) if end else None
         has_background, _has_avg_line, has_weekly = _trend_context(data, end_date)
         if has_weekly and end_date is not None:
-            week = _peak_week(_recorded_daily(data, end_date), end_date)
+            week = _peak_week(_recorded_daily(data, end_date), _complete_through(data, end_date))
             if week is not None:
                 title = _t(lang, "title_trend_peak_week", date=week.strftime("%m/%d"))
         elif start and start == end and has_background:
@@ -365,8 +365,14 @@ def _week_start(week: Mapping[str, int | float]) -> date:
     return date.fromisocalendar(int(week["year"]), int(week["week"]), 1)
 
 
-def _week_is_in_progress(week: Mapping[str, int | float], date_to: date) -> bool:
-    return date.fromisocalendar(int(week["year"]), int(week["week"]), 7) > date_to
+def _complete_through(data: Mapping[str, Any], date_to: date) -> date:
+    cube = data.get("cube")
+    today = cube.get("today") if isinstance(cube, Mapping) else None
+    return min(date_to, date.fromisoformat(today) - timedelta(days=1)) if today else date_to
+
+
+def _week_is_in_progress(week: Mapping[str, int | float], complete_through: date) -> bool:
+    return date.fromisocalendar(int(week["year"]), int(week["week"]), 7) > complete_through
 
 
 def _round_half_away(value: float) -> int:
@@ -374,7 +380,7 @@ def _round_half_away(value: float) -> int:
 
 
 def _trend_summary(weekly: list[dict[str, int | float]], lang: str, date_to: date) -> str:
-    completed = weekly[:-1] if weekly and _week_is_in_progress(weekly[-1], date_to) else weekly
+    completed = [week for week in weekly if not _week_is_in_progress(week, date_to)]
     if len(completed) < 2:
         return f"→ {_t(lang, 'trend_compare_first')}"
 
@@ -451,7 +457,9 @@ def _is_today(data: Mapping[str, Any]) -> bool:
 def _trend_context(data: Mapping[str, Any], date_to: date | None) -> tuple[bool, bool, bool]:
     """Return whether the trend shows context bars, an average line, and weeks instead of days."""
     daily = _recorded_daily(data, date_to) if date_to is not None else []
-    has_weekly = date_to is not None and len(_complete_weeks(daily, date_to)) >= 2
+    has_weekly = (
+        date_to is not None and len(_complete_weeks(daily, _complete_through(data, date_to))) >= 2
+    )
     cube = data.get("cube")
     if isinstance(cube, Mapping):
         start = str(data.get("date_from", daily[0]["date"] if daily else ""))
@@ -467,12 +475,15 @@ def _trend_context(data: Mapping[str, Any], date_to: date | None) -> tuple[bool,
     return False, False, has_weekly
 
 
-def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
+def _trend_ascii(
+    daily: list[DailyTrendPoint], lang: str, date_to: date, *, complete_through: date | None = None
+) -> str:
+    complete_through = complete_through or date_to
     weekly = _weekly_trend(daily)
     step, ceiling = weekly_scale(max((int(week["tokens"]) for week in weekly), default=0))
     data_start = min((_parse_daily_date(day["date"]) for day in daily), default=None)
     first_partial = data_start is not None and data_start.weekday() != 0
-    complete = _complete_weeks(daily, date_to)
+    complete = _complete_weeks(daily, complete_through)
     if len(complete) < 2:
         return ""
     peak = max(complete, key=lambda i: int(weekly[i]["tokens"]), default=-1)
@@ -495,7 +506,7 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
         if data_start is not None:
             week_start = max(week_start, data_start)
         delta_html = '<span class="delta flat"></span>'
-        if idx == len(weekly) - 1 and _week_is_in_progress(week, date_to):
+        if _week_is_in_progress(week, complete_through):
             delta_html = (
                 f'<span class="delta flat">{_escape(_t(lang, "trend_week_in_progress"))}</span>'
             )
@@ -538,7 +549,7 @@ def _trend_ascii(daily: list[DailyTrendPoint], lang: str, date_to: date) -> str:
         f'<div class="weekly-columns" style="--weeks:{len(weekly)}">{"".join(rows)}</div>'
         f'<div class="weekly-xlabels" style="--weeks:{len(weekly)}" aria-hidden="true">{"".join(xlabels)}</div></div>'
         f'<div class="weekly-note">● {_escape(_t(lang, "trend_incomplete_week"))}</div>'
-        f'<div class="trend-summary">{_escape(_trend_summary(comparable, lang, date_to))}</div></div>'
+        f'<div class="trend-summary">{_escape(_trend_summary(comparable, lang, complete_through))}</div></div>'
     )
 
 
@@ -828,13 +839,19 @@ def _summary_cards(data: ReportData, lang: str) -> list[_Card]:
             cost_lines.append(_t(lang, "kpi_usual", value=usual_cost))
     cube = data.get("cube")
     if not is_single_day and total_tokens > 0:
-        days = (
-            recorded_days(cube, date_from, date_to)
+        start = (
+            recorded_start(cube, date_from, date_to)
             if isinstance(cube, Mapping) and date_from and date_to
             else None
         )
-        average = _round_half_away(total_tokens / (days or total_days))
-        tokens_lines.append(_t(lang, "kpi_average", value=_fmt_tokens(average)))
+        days = (date.fromisoformat(date_to) - start).days + 1 if start else total_days
+        average = _fmt_tokens(_round_half_away(total_tokens / days))
+        if start and start.isoformat() > date_from:
+            tokens_lines.append(
+                _t(lang, "kpi_average_since", date=start.strftime("%m/%d"), value=average)
+            )
+        else:
+            tokens_lines.append(_t(lang, "kpi_average", value=average))
     unpriced_tokens = (
         pricing_usage(cube)[1]
         if isinstance(cube, Mapping)
@@ -951,10 +968,10 @@ def _render_header(data: ReportData, lang: str, title: str, generated_at: str) -
   </header>"""
 
 
-def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
+def _project_rows_with_other(data: Mapping[str, Any], lang: str) -> list[dict[str, Any]]:
     projects = project_chart_rows(data)
     unattributed = [p for p in projects if p.get("is_unattributed")]
-    projects = [p for p in projects if not p.get("is_unattributed")]
+    projects = [p for p in projects if not (p.get("is_unattributed") or p.get("is_other"))]
     total = int(data.get("summary", {}).get("total_tokens", 0))
     projects = [
         project
@@ -962,7 +979,7 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
         if index < 3 or int(project["tokens"]) * 100 >= total
     ]
     remainder = total - sum(int(project["tokens"]) for project in projects + unattributed)
-    if remainder > 0:
+    if total > 0 and remainder > 0:
         cost = max(
             0.0,
             float(data.get("summary", {}).get("cost_usd", 0))
@@ -977,7 +994,12 @@ def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
                 "is_other": True,
             }
         )
-    projects.extend(unattributed)
+    return projects + unattributed
+
+
+def _render_project_section(data: Mapping[str, Any], lang: str) -> str:
+    projects = _project_rows_with_other(data, lang)
+    total = int(data.get("summary", {}).get("total_tokens", 0))
     cube = data.get("cube")
     cube_projects = cube.get("projects", []) if isinstance(cube, Mapping) else []
     project_indices = {str(project): index for index, project in enumerate(cube_projects)}
@@ -1112,7 +1134,12 @@ def _render_composition_section(data: Mapping[str, Any], lang: str) -> str:
 def _render_trend_section(data: Mapping[str, Any], lang: str, date_to: date) -> str:
     cube = data.get("cube")
     if _trend_context(data, date_to)[2] or not isinstance(cube, Mapping):
-        chart = _trend_ascii(_recorded_daily(data, date_to), lang, date_to)
+        chart = _trend_ascii(
+            _recorded_daily(data, date_to),
+            lang,
+            date_to,
+            complete_through=_complete_through(data, date_to),
+        )
     else:
         usual = usual_day(data)
         chart = render_daily_chart(
@@ -1538,6 +1565,7 @@ def _share_config_json(
                 "kpiEveryDay": _t(lang, "kpi_every_day"),
                 "kpiIdleDays": _t(lang, "kpi_idle_days", days="{days}"),
                 "kpiAverage": _t(lang, "kpi_average", value="{value}"),
+                "kpiAverageSince": _t(lang, "kpi_average_since", date="{date}", value="{value}"),
                 "kpiActiveValue": _t(lang, "kpi_active_value", active="{active}", total="{total}"),
                 "kpiUsual": _t(lang, "kpi_usual", value="{value}"),
                 "kpiSameAsPrev": _t(lang, "kpi_same_as_prev"),
@@ -1632,11 +1660,11 @@ def _build_csv_data(data: Mapping[str, Any], lang: str, *, mask_projects: bool =
     writer = csv.writer(out, lineterminator="\r\n")
     writer.writerow(["type", "name", "share_pct", "tokens", "cost_usd"])
     total = int(data.get("summary", {}).get("total_tokens", 0))
-    projects = [p for p in project_chart_rows(data) if not p.get("is_other")]
+    projects = _project_rows_with_other(data, lang)
     for idx, item in enumerate(projects, start=1):
         if item.get("is_unattributed"):
             name = _t(lang, "unattributed_projects")
-        elif mask_projects:
+        elif mask_projects and not item.get("is_other"):
             name = f"Project {idx}"
         else:
             name = _display_name(item.get("project"), lang)

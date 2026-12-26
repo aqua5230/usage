@@ -43,11 +43,16 @@ _TOKEN_UNITS = {
 
 def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
     units = _TOKEN_UNITS.get(lang, _TOKEN_UNITS["en"])
+    larger = None
     for scale, unit in units:
         if tokens >= scale:
             value = Decimal(tokens) / scale
             rounded = half_up(value, 0 if value >= 100 else 1)
+            # 999.9M rounds up to 1,000M, which reads better as 1B.
+            if larger and rounded * scale >= larger[0]:
+                return "1", larger[1]
             return (f"{rounded:,.1f}".removesuffix(".0"), unit)
+        larger = (scale, unit)
     return f"{tokens:,}", ""
 
 
@@ -148,12 +153,16 @@ def render_share_dialog(lang: str, picker: str = "") -> str:
     def text(key: str) -> str:
         return html.escape(_t(lang, f"report_share_{key}"))
 
-    def copy_button(kind: str) -> str:
+    def copy_button(kind: str, hint: str) -> str:
         return (
             f'<button class="share-action" type="button" data-share-file="{kind}">'
-            f"<b>{text(f'{kind}_title')}</b><small>{text(f'{kind}_hint')}</small></button>"
+            f"<b>{text(f'{kind}_title')}</b><small>{hint}</small></button>"
         )
 
+    html_hint = (
+        f"<span data-html-masked-hint>{text('html_hint')}</span>"
+        f"<span data-html-full-hint>{text('html_full_hint')}</span>"
+    )
     picker_row = f"\n          {picker}" if picker else ""
     return f"""<dialog class="share-dialog" data-share-dialog>
     <div class="share-modal">
@@ -166,8 +175,8 @@ def render_share_dialog(lang: str, picker: str = "") -> str:
           <button class="share-secondary" type="button" data-share-file="copy">{text("copy_image")}</button>{picker_row}
           <p class="share-or">{text("full_data")}</p>
           <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> {text("file_mask_toggle")}</label>
-          {copy_button("html")}
-          {copy_button("csv")}
+          {copy_button("html", html_hint)}
+          {copy_button("csv", text("csv_hint"))}
           <div class="share-toast" data-share-toast role="status" aria-live="polite"></div>
         </div>
       </div>

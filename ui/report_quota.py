@@ -36,6 +36,8 @@ _CONFIG_KEYS = {
     "quota_before_reset": ("quota", "time"),
     "quota_projects_note": (),
     "quota_conv_note": (),
+    "quota_conv_week_note": (),
+    "quota_conv_untitled": (),
     "quota_conv_more": ("count",),
     "quota_resets": ("time",),
     "quota_col_today": (),
@@ -305,7 +307,8 @@ REPORT_QUOTA_JS = r"""(() => {
   function drawConversation(item, position, singleDay) {
     const [[main, spent], ...others] = sorted(item.shares);
     const project = projectLabel(item.project_idx);
-    const title = el('span', '', item.title || projectLabel(item.project_idx));
+    const title = item.title ? el('span', '', item.title)
+      : el('span', 'work-untitled', text.quota_conv_untitled);
     if (item.title) {
       title.setAttribute('data-mask-as', String(text.mask_work).replace('{n}', String(position + 1)));
       title.title = item.title;
@@ -350,7 +353,7 @@ REPORT_QUOTA_JS = r"""(() => {
     const aside = !range.hasUse ? [text.quota_past_note] : range.wholeWeek ? [text.quota_week_note] : legend;
     [['projects', heading, aside, drawQuotas],
       ['conversations', String(text.quota_conv_section).replace('{when}', range.when),
-        [text.quota_conv_note], drawConversations]].forEach(([name, title, note, draw]) => {
+        [range.wholeWeek ? text.quota_conv_week_note : text.quota_conv_note], drawConversations]].forEach(([name, title, note, draw]) => {
       const section = document.querySelector(`[data-quota-section="${name}"]`);
       if (!section) return;
       section.hidden = !range.hasUse && name === 'conversations';

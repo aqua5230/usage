@@ -292,7 +292,20 @@ async function downloadHtml(maskProjects) {
       else delete dataset.exportShortcut;
     }
     // Without the data behind them these buttons would do nothing.
-    if (maskProjects) root.querySelectorAll('.date-filter').forEach((el) => { el.style.display = 'none'; });
+    if (maskProjects) {
+      root.querySelectorAll('.date-filter, .daily-chart-toggle, .project-model-detail, .daily-tooltip')
+        .forEach((el) => el.remove());
+      root.querySelectorAll('.project-section [data-project-index]').forEach((row) => {
+        ['data-project-index', 'tabindex', 'aria-expanded', 'aria-label', 'role']
+          .forEach((attr) => row.removeAttribute(attr));
+        row.querySelector('.arrow')?.remove();
+      });
+      root.querySelectorAll('.daily-chart-svg.is-hovering').forEach((chart) => chart.classList.remove('is-hovering'));
+      root.querySelectorAll('.daily-bar').forEach((bar) => {
+        bar.removeAttribute('tabindex');
+        bar.style.cursor = 'auto';
+      });
+    }
     return '<!doctype html>\\n' + root.outerHTML;
   });
   const blob = new Blob([html], {type: 'text/html'});
