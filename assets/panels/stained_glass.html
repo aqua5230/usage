@@ -708,20 +708,24 @@
         linear-gradient(180deg, #121429 0%, var(--bg) 100%);
     }
 
+    /* The panel is far taller than wide, so a layer its own size leaves the top and bottom
+       bare once turned. This one is larger and repeats the artwork; the middle copy keeps
+       the original size and place. */
     body::before {
       content: "";
       position: fixed;
-      inset: 0;
+      inset: -6% -120%;
       z-index: -2;
       pointer-events: none;
       background-color: var(--lead);
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 1000' preserveAspectRatio='none'%3E%3Cg stroke='%2305060b' stroke-width='8' stroke-linejoin='round'%3E%3Cpath fill='%23223d92' d='M180-18 360 86 180 190 0 86Z'/%3E%3Cpath fill='%23b82c78' d='m180 190 180-104v208L180 398 0 294V86Z'/%3E%3Cpath fill='%236538b6' d='m180 190 90 156-90 156-90-156Z'/%3E%3Cpath fill='%230a8a82' d='m0 294 90 52 90 156L0 606Z'/%3E%3Cpath fill='%23e38d25' d='m360 294-90 52-90 156 180 104Z'/%3E%3Cpath fill='%231e529b' d='m180 502 180 104-180 104L0 606Z'/%3E%3Cpath fill='%23cf3674' d='m180 710 90-156 90 156-90 156Z'/%3E%3Cpath fill='%236a43bd' d='m180 710-90-156L0 710l90 156Z'/%3E%3Cpath fill='%230b8178' d='m0 710 180 104L0 918Z'/%3E%3Cpath fill='%23de8c22' d='m360 710-180 104 180 104Z'/%3E%3Cpath fill='%2328529e' d='m180 814 90 156-90 156-90-156Z'/%3E%3C/g%3E%3Cg fill='none' stroke='%2305060b' stroke-width='3' opacity='.88'%3E%3Cpath d='M0 86h360M0 294h360M0 606h360M0 814h360M180 0v1000'/%3E%3C/g%3E%3C/svg%3E");
-      background-size: 100% 100%;
+      background-size: calc(100% / 3.4) calc(100% / 1.12);
+      background-position: center;
       opacity: 0.9;
       filter: saturate(0.92) brightness(0.76);
       transform: rotate(0deg) scale(1.16);
       transform-origin: center;
-      animation: kaleidoscopeTurn 18s var(--ease-in-out) infinite;
+      animation: kaleidoscopeTurn 18s var(--ease-in-out) infinite alternate;
     }
 
     body::after {
@@ -827,7 +831,8 @@
     .action:focus-visible, .switch:focus-visible { outline-color: var(--focus); }
 
     @media (prefers-reduced-motion: reduce) {
-      body::before, body::after { animation: none; opacity: 0; }
+      body::before, body::after { animation: none; }
+      body::after { opacity: 0; }
     }
 
 
