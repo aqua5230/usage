@@ -78,6 +78,7 @@
         inset 0 1px 0 rgba(46, 242, 114, 0.08),
         0 0 18px rgba(0, 220, 90, 0.08);
       overflow: hidden;
+      backdrop-filter: blur(1px);
     }
 
     .card {
@@ -694,20 +695,18 @@
 
   <script>
     const MATRIX_GREEN = "#2ef272";
-    const KANA = "ｦｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ";
-    // Far layer first, so the near one draws over it. Speeds are in cells per second.
-    // Digits stay in the far layer: a near one beside "27%" reads as part of the quota.
-    const RAIN_LAYERS = [
-      { chars: `${KANA}0123456789`, cellWidth: 9, cellHeight: 11, fontSize: 9, alpha: 0.5, speed: [3, 7], trail: [8, 20], gap: 40 },
-      { chars: KANA, cellWidth: 14, cellHeight: 16, fontSize: 14, alpha: 0.95, speed: [7, 15], trail: [8, 22], gap: 60, head: "#d2ffe1" },
-    ];
-    const RAIN_FRAME_MS = 50;
+    const MATRIX_CHARS = "ｦｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃ0123456789";
+    const MATRIX_COLUMNS = 26;
+    const COLUMN_WIDTH = 14;
+    const TRAIL_LENGTH = 10;
+    const MIN_SPEED = 2.0;
+    const MAX_SPEED = 4.0;
+    const GLYPH_HEIGHT = 14;
     const canvas = document.getElementById("matrix-rain");
     const ctx = canvas.getContext("2d");
     let logicalWidth = 0;
     let logicalHeight = 0;
-    let lastRainFrame = 0;
-    const rain = RAIN_LAYERS.map((layer) => ({ ...layer, rows: 0, drops: [] }));
+    let columns = [];
 
     window.PanelHooks = {
       accentFallback(cardEl, computedAccent) {
@@ -720,21 +719,32 @@
       projectRankLabels: ["①", "②", "③"],
     };
 
-    function randomChar(chars) {
-      return chars[Math.floor(Math.random() * chars.length)];
+    function randomChar() {
+      return MATRIX_CHARS[Math.floor(Math.random() * MATRIX_CHARS.length)];
     }
 
-    function randomBetween([min, max]) {
-      return min + (Math.random() * (max - min));
+    function randomSpeed() {
+      return MIN_SPEED + (Math.random() * (MAX_SPEED - MIN_SPEED));
     }
 
-    function createDrop(layer, head) {
+    function createColumn(index) {
       return {
-        head,
-        speed: randomBetween(layer.speed),
-        trail: Math.round(randomBetween(layer.trail)),
-        glyphs: [],
+        x: 0,
+        speed: randomSpeed(),
+        y: Math.random() * -logicalHeight,
+        lastStep: -1,
+        glyphs: Array.from({ length: TRAIL_LENGTH }, randomChar),
+        index,
       };
+    }
+
+    function updateColumnPositions() {
+      const totalWidth = MATRIX_COLUMNS * COLUMN_WIDTH;
+      const offsetX = Math.max(0, Math.floor((logicalWidth - totalWidth) / 2));
+      columns.forEach((column, index) => {
+        column.index = index;
+        column.x = offsetX + (index * COLUMN_WIDTH);
+      });
     }
 
     function resetCanvas() {
@@ -745,59 +755,44 @@
       canvas.width = Math.max(1, Math.round(logicalWidth * dpr));
       canvas.height = Math.max(1, Math.round(logicalHeight * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.font = "14px 'Courier New', 'SF Mono', Menlo, monospace";
       ctx.textBaseline = "top";
-      ctx.textAlign = "center";
-      rain.forEach((layer) => {
-        layer.rows = Math.ceil(logicalHeight / layer.cellHeight);
-        layer.drops.length = Math.min(layer.drops.length, Math.ceil(logicalWidth / layer.cellWidth));
-        while (layer.drops.length < Math.ceil(logicalWidth / layer.cellWidth)) {
-          layer.drops.push(createDrop(layer, randomBetween([-layer.gap, layer.rows + layer.trail[1]])));
+      ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+      if (columns.length === 0) {
+        columns = Array.from({ length: MATRIX_COLUMNS }, (_, index) => createColumn(index));
+      }
+      updateColumnPositions();
+    }
+
+    function drawRain() {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.18)";
+      ctx.fillRect(0, 0, logicalWidth, logicalHeight);
+      columns.forEach((column) => {
+        column.y += column.speed;
+        const step = Math.floor(column.y / GLYPH_HEIGHT);
+        if (step > column.lastStep) {
+          const delta = step - column.lastStep;
+          for (let i = 0; i < delta; i += 1) {
+            column.glyphs.unshift(randomChar());
+          }
+          column.glyphs = column.glyphs.slice(0, TRAIL_LENGTH);
+          column.lastStep = step;
+        }
+        for (let i = 0; i < TRAIL_LENGTH; i += 1) {
+          const y = column.y - (i * GLYPH_HEIGHT);
+          if (y < -GLYPH_HEIGHT || y > logicalHeight) continue;
+          const alpha = i === 0 ? 1.0 : 1 - ((i / (TRAIL_LENGTH - 1)) * 0.95);
+          ctx.fillStyle = `rgba(46, 242, 114, ${alpha.toFixed(3)})`;
+          ctx.fillText(column.glyphs[i] || randomChar(), column.x, y);
+        }
+        if ((column.y - ((TRAIL_LENGTH - 1) * GLYPH_HEIGHT)) > logicalHeight + GLYPH_HEIGHT) {
+          column.y = (-Math.random() * logicalHeight) - (TRAIL_LENGTH * GLYPH_HEIGHT);
+          column.speed = randomSpeed();
+          column.lastStep = Math.floor(column.y / GLYPH_HEIGHT);
+          column.glyphs = Array.from({ length: TRAIL_LENGTH }, randomChar);
         }
       });
-      // Resizing wipes the canvas, and a resting panel has no next frame to repaint it.
-      drawRain();
-    }
-
-    function advanceRain(seconds) {
-      rain.forEach((layer) => {
-        layer.drops.forEach((drop, column) => {
-          drop.head += drop.speed * seconds;
-          if (drop.head - drop.trail > layer.rows) {
-            layer.drops[column] = createDrop(layer, -Math.random() * layer.gap);
-          } else if (Math.random() < 0.12) {
-            drop.glyphs[Math.floor(drop.head - (Math.random() * drop.trail))] = randomChar(layer.chars);
-          }
-        });
-      });
-    }
-
-    // A glyph keeps its cell and only its brightness changes. Sliding the glyphs down
-    // drew each one over its own afterimage and smeared the rain into solid bars.
-    function drawRain() {
-      ctx.clearRect(0, 0, logicalWidth, logicalHeight);
-      rain.forEach((layer) => {
-        ctx.font = `${layer.fontSize}px "Courier New", "SF Mono", Menlo, monospace`;
-        layer.drops.forEach((drop, column) => {
-          const headRow = Math.floor(drop.head);
-          const x = (column + 0.5) * layer.cellWidth;
-          for (let row = Math.max(0, headRow - drop.trail + 1); row <= Math.min(headRow, layer.rows - 1); row += 1) {
-            drop.glyphs[row] ??= randomChar(layer.chars);
-            ctx.globalAlpha = layer.alpha * (1 - ((drop.head - row) / (drop.trail + 1)));
-            ctx.fillStyle = row === headRow && layer.head ? layer.head : MATRIX_GREEN;
-            ctx.fillText(drop.glyphs[row], x, row * layer.cellHeight);
-          }
-        });
-      });
-      ctx.globalAlpha = 1;
-    }
-
-    function rainLoop(now) {
-      window.requestAnimationFrame(rainLoop);
-      const elapsed = now - lastRainFrame;
-      if (elapsed < RAIN_FRAME_MS - 4) return;
-      lastRainFrame = now;
-      advanceRain(Math.min(elapsed, 100) / 1000);
-      drawRain();
+      window.requestAnimationFrame(drawRain);
     }
 
     new ResizeObserver(() => {
@@ -805,7 +800,7 @@
     }).observe(document.body);
 
     resetCanvas();
-    window.requestAnimationFrame(rainLoop);
+    window.requestAnimationFrame(drawRain);
   </script>
   <script>
 {{CORE_SCRIPT}}  </script>
