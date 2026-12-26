@@ -24,7 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
     reason="opt-in browser test using the macOS demo generator",
 )
 @pytest.mark.parametrize(
-    "script", ["panel_footer_layout.cjs", "panel_height_feedback.cjs", "panel_today_share.cjs"]
+    "script",
+    [
+        "panel_footer_layout.cjs",
+        "panel_height_feedback.cjs",
+        "panel_notes.cjs",
+        "panel_today_share.cjs",
+    ],
 )
 def test_footer_layout(tmp_path: Path, script: str) -> None:
     node = shutil.which("node")

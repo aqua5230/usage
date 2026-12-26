@@ -1260,6 +1260,22 @@
       transform: scaleX(-1) translateX(-4px);
     }
 
+    /* Short cards: the vine keeps to the edge and the text stays on top of it. */
+    html.compact-cards .card:not([data-card="projects"]) .card-topper {
+      top: -20px;
+      z-index: 0;
+    }
+
+    html.compact-cards .card:not([data-card="projects"]) .card-topper i {
+      aspect-ratio: auto;
+      height: 52px;
+    }
+
+    html.compact-cards .card:not([data-card="projects"]) :is(.brand, .row) {
+      position: relative;
+      z-index: 1;
+    }
+
     /* Footer sits nestled in the mossy ground */
     .footer {
       min-height: 142px;
