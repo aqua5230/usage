@@ -193,7 +193,10 @@ assert.deepEqual(legend(many), [
   ['Codex', '18%', '#879a39'],
   [expected.other, '22%', '#6f6e69'],
 ]);
-assert.equal(content(many, 'footer'), 'getusage.app');
+const footer = many.querySelector('footer');
+assert.equal(footer.textContent.replace(content(many, 'small'), ''), 'getusage.app');
+assert.match(content(many, 'small'), /^2025\/05–2026\/05/);
+assert.equal(content(draw(configs.noData), 'small'), '');
 assert.doesNotMatch(many.textContent, /Secret|unknown/);
 
 window.usageReportFilter.applyBounds({from: '2026-05-19', to: '2026-05-19'});
