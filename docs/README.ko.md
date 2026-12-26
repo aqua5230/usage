@@ -111,7 +111,7 @@ macOS와 Windows에서 Codex 0.172 이상을 쓰면 이 스위치는 usage를 Co
 
 ### 보고서 및 기타
 
-- **HTML 보고서:** 일간 및 주간 token 추세, 프로젝트 순위, 비용, 기여 히트맵이 포함된 Year in Review를 제공합니다. 완전히 오프라인에서 .html, .csv 또는 .png로 내보낼 수 있으며 프로젝트 이름 마스킹도 지원합니다. Claude Code에서 Codex나 Antigravity로 작업을 맡기면, 어떤 대화가 각 도구의 주간 할당량을 얼마나 썼는지도 보여 줍니다.
+- **HTML 보고서:** 일간 및 주간 token 추세, 프로젝트 순위, 비용, 기여 히트맵이 포함된 Year in Review를 제공합니다. 완전히 오프라인에서 .html, .csv 또는 .png로 내보낼 수 있으며 프로젝트 이름 마스킹도 지원합니다. 지난 1년의 사용량을 공유 이미지로 만들 수도 있으며, 패널에 맞춘 27가지 디자인 중에서 고를 수 있습니다. Claude Code에서 Codex나 Antigravity로 작업을 맡기면, 어떤 대화가 각 도구의 주간 할당량을 얼마나 썼는지도 보여 줍니다.
 - **터미널 통합:** `usage status --json`은 Claude Code, Codex, Antigravity, Grok, Muse 할당량을 Starship, tmux 또는 자체 스크립트에 전달합니다. [미리 준비된 스니펫](DEVELOPMENT.md#quota-status-for-other-tools-usage-status).
 - **AI 도구 릴리스 노트:** 매일 업데이트되는 공개 [웹 페이지](https://getusage.app/blog/updates/)에서 Claude Code, Codex, Antigravity, Grok Build, Muse Code, GitHub CLI 및 usage 자체의 변경 사항을 영어와 번체 중국어의 알기 쉬운 요약으로 제공합니다.
 - **자유로운 레이아웃:** 패널을 원하는 위치로 옮기고 할당량 카드를 드래그해 순서를 바꿀 수 있습니다. **⚙ 설정 → 패널 전환…**을 선택하면 패널 옆에 이름 목록이 열립니다. 이름을 클릭하거나 위아래 방향키를 누르면 패널이 바로 바뀝니다. 아직 보지 않은 새 패널은 **신규**로 표시되며 목록 맨 앞에 나옵니다. UI는 시스템 언어(번체 중국어, 간체 중국어, 영어, 일본어, 한국어)를 따르며, **언어** 메뉴에서 직접 고를 수도 있습니다. 할당량 카드가 4개 이상이면 모두 간결한 레이아웃으로 바뀌며, 3개 이하면 기존 레이아웃을 유지합니다.

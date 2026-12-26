@@ -111,7 +111,7 @@ uvx usage-cli
 
 ### 报告与更多
 
-- **HTML 报告：** 每日和每周 token 趋势、项目排名、费用，以及带有贡献热图的年度回顾。完全离线导出为 .html、.csv 或 .png，支持可选的项目名称遮蔽。如果你从 Claude Code 把工作派给 Codex 或 Antigravity，报告会列出哪些对话用掉了各家多少每周额度。
+- **HTML 报告：** 每日和每周 token 趋势、项目排名、费用，以及带有贡献热图的年度回顾。完全离线导出为 .html、.csv 或 .png，支持可选的项目名称遮蔽。还能把你这一年的用量做成一张分享图，有 27 款，与面板风格一致。如果你从 Claude Code 把工作派给 Codex 或 Antigravity，报告会列出哪些对话用掉了各家多少每周额度。
 - **终端集成：** `usage status --json` 会将你的 Claude Code、Codex、Antigravity、Grok 和 Muse 额度交给 Starship、tmux 或你自己的脚本。[现成的片段](DEVELOPMENT.md#quota-status-for-other-tools-usage-status)。
 - **AI 工具版本更新：** 每日更新的公开[网页](https://getusage.app/zh-TW/blog/updates/)，涵盖 Claude Code、Codex、Antigravity、Grok Build、Muse Code、GitHub CLI 以及 usage 本身的变更，并提供繁体中文与英文的白话摘要。
 - **个性布局：** 面板可自由拖动到任意位置，配额卡也能拖动排序。“⚙ 设置 → 切换面板…”会在面板旁打开名称列表。点击名称或按上下方向键，主面板就会切换。没看过的新面板会标为“新”，并排在最前面。界面默认匹配系统语言（繁体中文、简体中文、英语、日语或韩语），也可以从“语言”菜单自行选择。同时显示四张以上额度卡时，全部自动改用精简布局；三张以下保持原样。

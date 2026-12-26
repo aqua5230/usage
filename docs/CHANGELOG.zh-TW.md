@@ -4,7 +4,7 @@
 
 本檔記錄 usage 所有重要變更。格式參考 [Keep a Changelog](https://keepachangelog.com/)。
 
-## [Unreleased]
+## [0.36.3] - 2026-12-27
 
 ### 變更
 - **報告的分享圖改成你跟 AI 的這一年，有 27 款可以挑。** 打開報告，按「做一張分享圖」，會先給你跟目前面板同一款的圖，想換再挑。圖上有過去一年的 tokens、目前連續用了幾天，還有各家工具各用多少。專案和工作名稱不會放上去。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.3/docs/changelog/v0.36.3-share.webp" alt="27 款分享圖裡的 9 款" width="560">

@@ -5,7 +5,7 @@
 All notable changes to usage are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.36.3] - 2026-12-27
 
 ### Changed
 - **The share image in the report now sums up your year with AI and comes in 27 designs.** Open the report and click "Make a share image". It starts with the design that matches the panel you use, and you can choose another. It shows your tokens for the past year, your current streak and how you split your work across tools. Project and task names are left out.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.3/docs/changelog/v0.36.3-share.en.webp" alt="Nine of the 27 share images" width="560">
