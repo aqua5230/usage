@@ -186,6 +186,7 @@ REPORT_SHARE_JS = r"""(() => {
   if (!preview) return;
   const text = shareConfig.sharePicture || {};
   const WIDTH = 1080;
+  const SCALE = 2;
   const HEIGHT = 1350;
   let picture = null;
   let pictureId = 'classic';
@@ -355,18 +356,89 @@ REPORT_SHARE_JS = r"""(() => {
     }
   }
 
+  // Safari leaves pictures out when a page is turned into an image, so paint them directly.
+  async function paintPictures(card, context) {
+    const origin = card.getBoundingClientRect();
+    const box = (item) => {
+      const {left, top, width, height} = item.getBoundingClientRect();
+      return [left - origin.left, top - origin.top, width, height];
+    };
+    const takeBackground = async (item) => {
+      const image = new Image();
+      image.src = item.style.backgroundImage.slice(5, -2);
+      await image.decode();
+      item.style.background = 'none';
+      return image;
+    };
+    context.drawImage(await takeBackground(card), 0, 0, WIDTH, HEIGHT);
+
+    const number = card.querySelector('.skin-number.is-felt');
+    if (!number) return;
+    const digits = Array.from(number.querySelectorAll('img'));
+    const patch = number.querySelector('span');
+    let cloth;
+    if (patch) {
+      const width = parseFloat(getComputedStyle(patch).backgroundSize);
+      const image = await takeBackground(patch);
+      const [x, y] = box(patch);
+      cloth = context.createPattern(image, 'repeat');
+      cloth.setTransform(new DOMMatrix().translate(x, y).scale(width / image.naturalWidth));
+    }
+    const paint = () => {
+      digits.forEach((image) => context.drawImage(image, ...box(image)));
+      if (!patch) return;
+      context.fillStyle = cloth;
+      context.beginPath();
+      context.roundRect(...box(patch), parseFloat(getComputedStyle(patch).borderTopLeftRadius));
+      context.fill();
+    };
+    // The same shadow as the page. The second pass keeps it off the neighbouring digits.
+    context.save();
+    context.shadowColor = '#0007';
+    context.shadowOffsetY = 10 * SCALE;
+    context.shadowBlur = 16 * SCALE;
+    paint();
+    context.restore();
+    paint();
+    if (patch) {
+      const [x, y, width, height] = box(patch);
+      const {outlineColor, outlineWidth, outlineOffset, borderTopLeftRadius} = getComputedStyle(patch);
+      const thread = parseFloat(outlineWidth);
+      const inset = -parseFloat(outlineOffset) - thread / 2;
+      context.strokeStyle = outlineColor;
+      context.lineWidth = thread;
+      context.setLineDash([thread * 2.4, thread * 2]);
+      context.beginPath();
+      context.roundRect(x + inset, y + inset, width - inset * 2, height - inset * 2,
+        parseFloat(borderTopLeftRadius) - inset);
+      context.stroke();
+      patch.style.outline = 'none';
+    }
+    number.style.filter = 'none';
+    digits.forEach((image) => { image.style.visibility = 'hidden'; });
+  }
+
   async function toBlob() {
-    if (!picture || !window.htmlToImage?.toBlob) throw new Error('html-to-image unavailable');
+    if (!picture || !window.htmlToImage?.toCanvas) throw new Error('html-to-image unavailable');
     // Keep the export mounted while the preview can switch to a different card.
     const card = picture.cloneNode(true);
+    card.style.transform = 'none';
     const holder = el('div', 'share-image-export', card);
     holder.setAttribute('aria-hidden', 'true');
     preview.parentNode.append(holder);
     try {
       await Promise.all(Array.from(card.querySelectorAll('img'), (image) => image.decode()));
-      const blob = await window.htmlToImage.toBlob(card, {
-        cacheBust: false, pixelRatio: 2, width: WIDTH, height: HEIGHT, style: {transform: 'none'},
+      const canvas = el('canvas');
+      canvas.width = WIDTH * SCALE;
+      canvas.height = HEIGHT * SCALE;
+      const context = canvas.getContext('2d');
+      context.scale(SCALE, SCALE);
+      if (card.classList.contains('skin')) await paintPictures(card, context);
+      const words = await window.htmlToImage.toCanvas(card, {
+        cacheBust: false, pixelRatio: SCALE, width: WIDTH, height: HEIGHT,
       });
+      context.drawImage(words, 0, 0, WIDTH, HEIGHT);
+      const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
       if (!blob) throw new Error('PNG export returned an empty blob');
       return blob;
     } finally {
