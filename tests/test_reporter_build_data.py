@@ -252,9 +252,11 @@ def test_report_uses_corrected_agy_day_in_both_details_and_year_cache(
         data = reporter.build_report_data([agent], "all")
         assert data["summary"]["total_tokens"] == data["contribution"]["total_tokens"] == 20_000
         assert data["wrapped"]["total_tokens"] == 20_000
+        assert data["wrapped"]["agent_tokens"] == {"antigravity": 20_000}
 
     cached = reporter._read_year_cache([agent])
     assert cached is not None and cached["wrapped"]["total_tokens"] == 20_000
+    assert cached["wrapped"]["agent_tokens"] == {"antigravity": 20_000}
 
 
 def test_year_report_timeout_merges_new_usage_without_caching(
@@ -1731,7 +1733,7 @@ def test_read_year_ledger_accepts_days_without_agent_versions_and_persists_new_d
     )
     assert year_data["wrapped"]["total_tokens"] == 6700
     assert reporter._YEAR_LEDGER_SCHEMA == 1
-    assert reporter._YEAR_CACHE_SCHEMA == 14
+    assert reporter._YEAR_CACHE_SCHEMA == 15
 
     persisted = json.loads(reporter.YEAR_LEDGER_PATH.read_text(encoding="utf-8"))
     assert "agent_versions" not in persisted["days"]["2026-11-01"]

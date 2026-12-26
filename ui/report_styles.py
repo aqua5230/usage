@@ -343,7 +343,7 @@ td:first-child{color:var(--muted)}
 """)
     + """
 .share-modal{position:relative;padding:24px;display:grid;gap:18px;align-content:start}
-.share-modal h2{margin:0 40px 0 0;font-size:var(--fs-5);line-height:1.35;letter-spacing:0;font-weight:700}
+.share-modal>h2{margin:0 40px 0 0;font-size:var(--fs-5);line-height:1.35;letter-spacing:0;font-weight:700}
 .share-close{
   position:absolute;top:16px;right:16px;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--card-border);border-radius:8px;background:rgba(255,255,255,.06);color:var(--text);cursor:pointer;font-size:var(--fs-5);line-height:1;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease,opacity .2s ease
 }

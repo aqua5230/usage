@@ -1434,7 +1434,13 @@ def _render_session_section(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
-def _share_config_json(lang: str, *, interactive: bool = False) -> str:
+def _share_config_json(
+    lang: str, data: Mapping[str, Any] | None = None, *, interactive: bool = False
+) -> str:
+    data = data if data is not None else {}
+    histogram = (data.get("persona") or {}).get("hour_histogram", [])
+    peak = max(range(len(histogram[:24])), key=histogram.__getitem__, default=None)
+    peak_time = _t(lang, _time_of_day(peak)) if peak is not None and histogram[peak] > 0 else ""
     share_config: dict[str, Any] = {
         "collapse": _t(lang, "collapse"),
         "copied": _t(lang, "share_copied"),
@@ -1445,7 +1451,7 @@ def _share_config_json(lang: str, *, interactive: bool = False) -> str:
         "unattributedProjects": _t(lang, "unattributed_projects"),
         "unattributedTools": _t(lang, "unattributed_tools"),
         "maskProject": _t(lang, "mask_project", n="{n}"),
-        "sharePicture": picture_config(lang),
+        "sharePicture": picture_config(lang, data, peak_time),
     }
     if interactive:
         heading_keys = (
@@ -1676,7 +1682,7 @@ def generate_html(
         and int(report_data["summary"]["messages"]) <= 0
     )
     has_cube = isinstance(report_data.get("cube"), Mapping)
-    share_config_json = _share_config_json(lang, interactive=has_cube)
+    share_config_json = _share_config_json(lang, report_data, interactive=has_cube)
     csv_data_json = script_json(_build_csv_data(report_data, lang))
     masked_csv_data_json = script_json(_build_csv_data(report_data, lang, mask_projects=True))
     cube_data_node = ""

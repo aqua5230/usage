@@ -380,6 +380,7 @@ def _full_report_data() -> dict[str, Any]:
         "wrapped": {
             "year_label": "2026",
             "total_tokens": 2345678,
+            "agent_tokens": {"claude-code": 1466049, "codex": 879629},
             "total_cost": 45.6789,
             "active_days": 118,
             "total_sessions": 252,

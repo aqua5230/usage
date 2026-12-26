@@ -316,7 +316,7 @@ document.querySelector('[data-share-open]')?.addEventListener('click', () => {
     shareDialog.setAttribute('open', '');
   }
   window.usageReportShare?.refresh();
-  shareFileMask.focus();
+  shareDialog.querySelector('[data-share-file="png"]').focus();
 });
 
 document.querySelector('[data-share-close]')?.addEventListener('click', () => {

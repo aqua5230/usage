@@ -278,11 +278,11 @@ REPORT_QUOTA_JS = r"""(() => {
     return bar;
   }
 
-  function quotaLegend(quota, label = projectLabel) {
+  function quotaLegend(quota) {
     const counted = quota.parts.filter((part) => part.shown > 0);
     const visible = counted.length ? counted : quota.parts.filter((part) => part.project !== null);
     return el('div', 'quota-legend', ...visible.map((part) => el('span', '', dot(part.color),
-        part.project === null ? text.chart_other : label(part.project), ' ',
+        part.project === null ? text.chart_other : projectLabel(part.project), ' ',
         el('b', '', part.shown ? `${part.shown}%` : '<1%'))));
   }
 
@@ -359,9 +359,8 @@ REPORT_QUOTA_JS = r"""(() => {
       section.querySelector('[data-quota-body]').replaceChildren(
         ...(section.hidden ? [] : draw(data, range)));
     });
-    window.usageReportQuota.current = {...data, range};
   }
 
-  window.usageReportQuota = {rebuild, quotaBar, quotaLegend, roundParts, spentText, percent, projectName, projectColor, sorted, dot, el, current: null};
+  window.usageReportQuota = {rebuild, roundParts};
 })();
 """
