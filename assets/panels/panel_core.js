@@ -997,11 +997,38 @@
       clocks.forEach((clock, index) => { clock.hidden = !shared || !fits[index]; });
     }
 
+    // A pace warning too long for its row drops "at this pace" and keeps both times.
+    const paceWarnings = new Map();
+
+    function trackPaceWarning(reset, warning) {
+      const node = reset.lastChild;
+      const leadOf = (key) => t(key, { empty: "\n" }).split("\n")[0];
+      const lead = leadOf("burn_warning");
+      if (warning && node.data.includes(lead)) {
+        const short = node.data.replace(lead, leadOf("burn_warning_short"));
+        paceWarnings.set(reset, { node, long: node.data, short });
+      } else {
+        paceWarnings.delete(reset);
+      }
+    }
+
+    function fitPaceWarnings() {
+      for (const [reset, { node, long, short }] of paceWarnings) {
+        node.data = long;
+        const row = reset.closest(".row").getBoundingClientRect();
+        const text = document.createRange();
+        text.selectNodeContents(reset);
+        const box = text.getBoundingClientRect();
+        if (box.left < row.left - 1 || box.right > row.right + 1) node.data = short;
+      }
+    }
+
     function queueTitleFit() {
       if (titleFitFrame !== null) return;
       titleFitFrame = requestAnimationFrame(() => {
         titleFitFrame = null;
         fitTitleNotes();
+        fitPaceWarnings();
         fitResetClocks();
       });
     }
@@ -1097,6 +1124,7 @@
       } else {
         reset.textContent = resetText;
       }
+      trackPaceWarning(reset, data.warning === true);
       if (available && data.warning !== true && data.resetsAt * 1000 > Date.now()
         && data.resetText !== t("agy_quota_full")) {
         const clock = document.createElement("span");
@@ -1371,6 +1399,7 @@
       renderMuse(state.muse);
       markSingleRowCards();
       fitTitleNotes();
+      fitPaceWarnings();
       fitResetClocks();
       renderHistoryLoadError(state.historyError);
       latestState = state;
