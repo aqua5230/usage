@@ -11,6 +11,7 @@
       --text: #eafff3; --muted: #8abda0; --track: #0b1d14;
       --claude: #f49164; --codex: #58d6e6; --agy: #6b9aff;
       --grok: #e9e9ee; --projects: #30d158; --warn: #ffc439; --danger: #ff453a;
+      --readout: 84px;
       --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
     }
@@ -22,11 +23,6 @@
         repeating-linear-gradient(90deg, rgba(0,120,70,.13) 0 1px, transparent 1px 28px);
       font-family: inherit; -webkit-font-smoothing: antialiased;
     }
-    /* Room for the longest reset line plus its clock, so every trace is the same width. */
-    :root { --side: 160px; }
-    :root:lang(en) { --side: 166px; }
-    :root:lang(ko) { --side: 174px; }
-    :root:lang(ja) { --side: 200px; }
     .wrap { display: flex; flex-direction: column; gap: 8px; width: 100%; }
     .card, .footer {
       position: relative; padding: 9px 11px 10px; border: 1px solid var(--line);
@@ -63,41 +59,51 @@
     .codex-stale-info:hover .codex-stale-tooltip { display: block; }
     .codex-credits { color: var(--muted); font-size: 11px; }
     [hidden] { display: none !important; }
+    /* A bedside monitor: one screen per quota, with the trace on the left and its reading on the right.
+       The reset time shares the title's line, so a long pace warning never narrows the trace. */
     .row {
-      --pct: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(var(--side), auto);
-      grid-template-rows: auto minmax(0,1fr) auto 9px; align-items: center;
-      column-gap: 8px; row-gap: 2px; min-width: 0; margin-top: 7px;
+      --pct: 0; display: grid; align-items: center; column-gap: 8px; row-gap: 4px; min-width: 0; margin-top: 7px;
+      grid-template: "title reset reset" "screen screen reading" "track track track" / minmax(min-content,1fr) auto var(--readout);
+    }
+    /* A note and a pace warning do not fit on one line, so the warning gets its own. */
+    .row:has(.title-note, .reset-note):has(.reset[data-warning="true"]) {
+      grid-template: "title title title" "reset reset reset" "screen screen reading" "track track track" / minmax(0,1fr) auto var(--readout);
     }
     .row + .row { padding-top: 8px; border-top: 1px solid var(--line); }
     .row-head { display: contents; }
-    .row-title { grid-column: 1 / -1; grid-row: 1; color: var(--muted); font-size: 12px; letter-spacing: .11em; }
+    .row-title { grid-area: title; align-self: baseline; position: relative; color: var(--muted); font-size: 12px; line-height: 15px; letter-spacing: .11em; white-space: nowrap; }
+    /* Out of flow, so only the row's own name holds its width and the note shortens to make room. */
+    html:not(.compact-cards) .title-note { position: absolute; letter-spacing: 0; }
     .percent {
-      grid-column: 2; grid-row: 2; justify-self: end; color: var(--trace-color, var(--accent));
-      font: 700 29px/22px var(--mono); white-space: nowrap; text-align: right;
+      grid-area: reading; position: relative; z-index: 1; color: var(--trace-color, var(--accent));
+      font: 700 29px/27px var(--mono); white-space: nowrap; text-align: center;
       font-variant-numeric: tabular-nums; text-shadow: 0 0 10px var(--trace-color, var(--accent));
     }
-    .row[data-paused] .percent { font-size: 21px; }
-    .percent small { font: 600 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; }
+    .row[data-paused] .percent { font-size: 17px; }
+    .percent small { display: block; font: 600 11px/13px -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif; }
     .reset {
-      grid-column: 2; grid-row: 3; justify-self: end; color: var(--muted);
-      font-size: 11px; line-height: 13px; white-space: nowrap; text-align: right;
+      grid-area: reset; align-self: baseline; min-width: 0; color: var(--muted);
+      font-size: 11px; line-height: 15px; white-space: nowrap; text-align: right;
     }
+    /* Text that is too long runs off the right edge, where the shared script looks before shortening it. */
+    html:not(.compact-cards) .reset { justify-self: start; margin-left: auto; }
     .reset[data-warning="true"] { color: var(--warn); }
-    /* A pace warning or a pause wraps under the number instead of squeezing the trace. */
-    html:not(.compact-cards) .reset[data-warning="true"],
-    html:not(.compact-cards) .row[data-paused] .reset { max-width: var(--side); white-space: normal; text-wrap: balance; }
     .ecg-wave {
       --beat: calc(47px / 32 * (.3 + var(--pct) * .007)); --sweep: calc(8.4s - var(--pct) * 61ms);
-      grid-column: 1; grid-row: 2 / 4; height: 49px; position: relative;
+      grid-area: screen / 1 / auto / -1; height: 49px; position: relative;
       min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 5px;
       background: repeating-linear-gradient(0deg, transparent 0 11px, rgba(64,255,170,.055) 11px 12px) 0 5px,
         repeating-linear-gradient(90deg, transparent 0 11px, rgba(64,255,170,.055) 11px 12px), rgba(0,8,5,.9);
     }
     /* The trace stops at the dot, and older beats fade out toward the left. */
-    .ecg-screen { position: absolute; inset: 0 11px 0 0; overflow: hidden; }
+    .ecg-screen { position: absolute; inset: 0 calc(var(--readout) + 11px) 0 0; overflow: hidden; }
     .ecg-wave::after {
-      content: ""; position: absolute; inset: 0 64% 0 0; pointer-events: none;
+      content: ""; position: absolute; inset: 0 74% 0 0; pointer-events: none;
       background: linear-gradient(90deg, #010805 4%, rgba(1,8,5,0));
+    }
+    .ecg-wave::before {
+      content: ""; position: absolute; inset: 0 0 0 auto; width: var(--readout); border-left: 1px solid var(--line);
+      background: color-mix(in srgb, var(--trace-color, var(--accent)) 9%, #010805);
     }
     /* Three beats, one of them waiting past the dot: a loop never runs out of line. */
     .ecg-trace {
@@ -112,13 +118,13 @@
     }
     .ecg-flat { opacity: 0; fill: none; stroke: var(--muted); stroke-width: 1; }
     .ecg-dot {
-      position: absolute; right: 8px; top: calc(50% - 3px); width: 6px; height: 6px;
+      position: absolute; right: calc(var(--readout) + 8px); top: calc(50% - 3px); width: 6px; height: 6px;
       border-radius: 50%; background: var(--trace-color, var(--accent));
       box-shadow: 0 0 7px var(--trace-color, var(--accent));
       animation: ecg-ride var(--sweep) linear infinite;
     }
     .track {
-      grid-column: 1 / -1; grid-row: 4; position: relative; height: 5px; margin-top: 4px;
+      grid-area: track; position: relative; height: 5px;
       border-radius: 3px; background: var(--track); overflow: visible;
     }
     .fill { width: 0; height: 100%; border-radius: inherit; background: var(--trace-color, var(--accent)); }
@@ -126,6 +132,7 @@
     .row[data-available="false"] .ecg-trace, .row[data-available="false"] .ecg-dot { animation: none; }
     .row[data-available="false"] .ecg-heartbeat, .row[data-available="false"] .ecg-dot { opacity: 0; }
     .row[data-available="false"] .ecg-flat { opacity: 1; }
+    .row[data-available="false"] .ecg-wave::before { background: none; }
     /* Nothing left: the trace goes flat. */
     .row[data-spent] .ecg-heartbeat { opacity: 0; }
     .row[data-spent] .ecg-flat { opacity: 1; stroke: currentColor; stroke-width: 2; filter: drop-shadow(0 0 3px currentColor); }
