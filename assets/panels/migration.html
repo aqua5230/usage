@@ -794,7 +794,7 @@
 
     .brand { display: flex; align-items: center; min-height: 32px; height: auto; gap: 8px; margin: 0 0 7px; padding: 4px 0 6px; background: none; color: var(--text); font-weight: 700; border: 0; border-bottom: 1px solid var(--line); position: relative; }
     .brand::after { content: "+"; position: absolute; right: 0; top: -2px; color: rgba(255, 207, 169, 0.50); font-family: var(--mono); font-size: 13px; }
-    .card[data-card="claude"] .brand::after { content: none; }
+    .brand:has(> .switch, > .codex-stale:not([hidden]))::after { content: none; }
     .brand img { width: 24px; height: 24px; object-fit: cover; flex: none; border-radius: 5px; filter: saturate(1.05) contrast(1.02); box-shadow: 0 0 0 1px rgba(255, 207, 169, 0.55), 0 0 7px rgba(255, 171, 116, 0.35); opacity: 1; }
     .brand-icon { width: 22px; height: 22px; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--text); line-height: 1; border-radius: 0; background: none; box-shadow: none; }
     .brand-icon svg, .card[data-card="agy"] .brand-icon svg { width: 22px; height: 22px; }
