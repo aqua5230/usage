@@ -703,7 +703,8 @@
       --grok: #f5ece7;
       --projects: #ffd5a1;
       --warn: #ffd166;
-      --danger: #ff8a70;
+      --danger: #ff5f6d;
+      --muse: #6fb6ff;
       --mono: "SFMono-Regular", "JetBrains Mono", "Menlo", "Consolas", monospace;
     }
 
@@ -749,7 +750,13 @@
     }
 
     .migration-drift, .migration-drift * { pointer-events: none; }
-    .migration-drift { position: fixed; inset: 0; overflow: hidden; z-index: 5; }
+    /* The birds fly over the card backgrounds but under everything readable, and stay dim. */
+    .migration-drift { position: fixed; inset: 0; overflow: hidden; z-index: 1; opacity: 0.50; }
+    .row-head, .track, .reset, .codex-credits, .proj-row, [data-footer], .meta, .actions, .attribution { position: relative; z-index: 2; }
+    /* Above the rows: the stale tooltip hangs down over them. */
+    .brand { z-index: 3; }
+    .row-title, .percent, .reset { text-shadow: 0 0 2px #3a1d49, 0 0 3px #3a1d49, 0 0 5px #3a1d49, 0 0 8px #3a1d49; }
+    .proj-row, .meta, .today { text-shadow: 0 0 2px #3a1d49, 0 0 4px #3a1d49, 0 0 7px #3a1d49; }
     .cloud {
       position: absolute; width: 140px; height: 140px; border-radius: 50%;
       background: radial-gradient(ellipse, rgba(255, 221, 202, 0.20) 0%, rgba(245, 174, 195, 0.06) 42%, transparent 72%);
@@ -760,17 +767,15 @@
     .cloud-b { bottom: 56px; left: 8px; width: 110px; height: 110px; animation-duration: 22s; }
     .cloud-c { top: 142px; left: 118px; width: 90px; height: 90px; animation-duration: 20s; animation-delay: -8s; }
     .flock { position: absolute; opacity: 0.70; transform: translate3d(0, 0, 0); animation: flockDriftA 18s linear infinite; will-change: transform, opacity; }
-    .flock svg { display: block; overflow: visible; filter: drop-shadow(0 0 4px rgba(255, 181, 120, 0.30)); }
-    .flock .bird { transform-box: fill-box; transform-origin: center; animation: wingBeat 1.9s ease-in-out infinite; }
+    /* Flap the whole svg: animating a group inside it repaints the svg on every frame. */
+    .flock svg { display: block; overflow: visible; filter: drop-shadow(0 0 4px rgba(255, 181, 120, 0.30)); animation: wingBeat 1.9s ease-in-out infinite; will-change: transform; }
     .flock-a { top: 34px; left: 24px; width: 104px; height: 84px; }
     .flock-b { right: 12px; bottom: 132px; width: 90px; height: 74px; opacity: 0.58; animation-name: flockDriftB; animation-duration: 21s; animation-delay: -9s; }
-    .flock-b .bird { animation-duration: 2.05s; }
+    .flock-b svg { animation-duration: 2.05s; }
     .flock-c { top: 196px; left: 188px; width: 82px; height: 66px; opacity: 0.50; animation-name: flockDriftC; animation-duration: 24s; animation-delay: -5s; }
-    .flock-c .bird { animation-duration: 2.3s; }
-    .flock-num { position: absolute; left: -16px; bottom: -5px; font-family: var(--mono); font-size: 10px; font-weight: 600; color: rgba(255, 218, 185, 0.78); letter-spacing: 0.04em; }
-    .flock-num::before { content: "ROUTE."; margin-right: 2px; opacity: 0.70; }
+    .flock-c svg { animation-duration: 2.3s; }
 
-    .wrap { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 10px; height: 100%; width: 100%; }
+    .wrap { position: relative; display: flex; flex-direction: column; gap: 10px; height: 100%; width: 100%; }
     .wrap::before { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(246, 190, 143, 0.22); pointer-events: none; }
     .wrap::after { content: "+"; position: absolute; top: 0; left: 50%; transform: translateX(-50%); color: rgba(255, 213, 177, 0.70); font-family: var(--mono); font-size: 15px; line-height: 1; pointer-events: none; }
 
@@ -789,6 +794,7 @@
 
     .brand { display: flex; align-items: center; min-height: 32px; height: auto; gap: 8px; margin: 0 0 7px; padding: 4px 0 6px; background: none; color: var(--text); font-weight: 700; border: 0; border-bottom: 1px solid var(--line); position: relative; }
     .brand::after { content: "+"; position: absolute; right: 0; top: -2px; color: rgba(255, 207, 169, 0.50); font-family: var(--mono); font-size: 13px; }
+    .card[data-card="claude"] .brand::after { content: none; }
     .brand img { width: 24px; height: 24px; object-fit: cover; flex: none; border-radius: 5px; filter: saturate(1.05) contrast(1.02); box-shadow: 0 0 0 1px rgba(255, 207, 169, 0.55), 0 0 7px rgba(255, 171, 116, 0.35); opacity: 1; }
     .brand-icon { width: 22px; height: 22px; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--text); line-height: 1; border-radius: 0; background: none; box-shadow: none; }
     .brand-icon svg, .card[data-card="agy"] .brand-icon svg { width: 22px; height: 22px; }
@@ -819,6 +825,7 @@
     .fill { width: 0%; height: 100%; min-width: 0; position: relative; z-index: 1; border-radius: inherit; background: linear-gradient(90deg, rgba(255, 202, 163, 0.50), var(--fill-color, var(--accent)) 34%, var(--fill-color, var(--accent)) 100%); box-shadow: inset 0 0 0 1px rgba(255, 232, 208, 0.22), 0 0 8px rgba(255, 176, 116, 0.34); transition: width 140ms ease-out, background-color 140ms ease-out; }
     .fill::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(180deg, rgba(255,255,255,0.26), transparent 70%); opacity: 0.70; }
     .reset { margin-top: 4px; padding-right: 2px; color: var(--muted); font-family: var(--mono); font-size: 11px; line-height: 1.3; font-weight: 400; text-align: right; white-space: nowrap; }
+    .reset[data-warning="true"] { color: #ff8088; }
 
     .proj-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; column-gap: 6px; padding: 6px 2px; font-size: 14px; line-height: 1.3; }
     .proj-rank { width: 18px; height: auto; color: var(--muted); font-family: var(--mono); font-weight: 700; flex: none; background: none; }
@@ -847,7 +854,7 @@
     .sky-corner.tr { top: 5px; right: 5px; border-top: 1.5px solid rgba(255, 213, 177, 0.62); border-right: 1.5px solid rgba(255, 213, 177, 0.62); }
     .sky-corner.bl { bottom: 5px; left: 5px; border-bottom: 1.5px solid rgba(255, 213, 177, 0.62); border-left: 1.5px solid rgba(255, 213, 177, 0.62); }
     .sky-corner.br { bottom: 5px; right: 5px; border-bottom: 1.5px solid rgba(255, 213, 177, 0.62); border-right: 1.5px solid rgba(255, 213, 177, 0.62); }
-    .sky-title { position: absolute; left: 1px; top: 50%; transform-origin: left center; transform: rotate(-90deg) translate(-50%, 0); font-family: var(--mono); font-size: 8px; letter-spacing: 0.32em; color: rgba(255, 210, 174, 0.50); white-space: nowrap; }
+    .sky-title { position: absolute; left: 5px; top: 50%; transform-origin: left center; transform: rotate(-90deg) translate(-50%, 0); font-family: var(--mono); font-size: 8px; letter-spacing: 0.32em; color: rgba(255, 210, 174, 0.50); white-space: nowrap; }
 
     @keyframes wingBeat { 0%, 100% { transform: scaleY(0.82) rotate(2deg); } 50% { transform: scaleY(1.18) rotate(-3deg); } }
     @keyframes flockDriftA { 0% { transform: translate3d(-6px,0,0) rotate(-5deg); opacity: .18; } 12% { opacity: .85; } 24% { transform: translate3d(58px,20px,0) rotate(3deg); } 48% { transform: translate3d(166px,-10px,0) rotate(-6deg); } 72% { transform: translate3d(228px,38px,0) rotate(4deg); } 88% { opacity: .85; } 100% { transform: translate3d(302px,14px,0) rotate(-4deg); opacity: .12; } }
@@ -913,9 +920,9 @@
   </div>
   <div class="migration-drift" aria-hidden="true">
     <span class="cloud cloud-a"></span><span class="cloud cloud-b"></span><span class="cloud cloud-c"></span>
-    <div class="flock flock-a"><svg viewBox="0 0 104 84" xmlns="http://www.w3.org/2000/svg"><g class="bird" fill="none" stroke="#ffe6d1" stroke-width="1.5" stroke-linecap="round"><path d="M8 41Q15 31 22 41Q29 31 36 41M35 30Q42 20 49 30Q56 20 63 30M62 42Q69 32 76 42Q83 32 90 42"/><path d="M24 58Q30 50 36 58Q42 50 48 58M56 62Q62 54 68 62Q74 54 80 62" opacity=".74"/></g><path d="M12 69H92" stroke="#ffd1a4" stroke-width=".7" stroke-dasharray="3 4" opacity=".55"/></svg><span class="flock-num">9</span></div>
-    <div class="flock flock-b"><svg viewBox="0 0 90 74" xmlns="http://www.w3.org/2000/svg"><g class="bird" fill="none" stroke="#ffe6d1" stroke-width="1.45" stroke-linecap="round"><path d="M7 35Q13 26 19 35Q25 26 31 35M28 24Q34 15 40 24Q46 15 52 24M49 37Q55 28 61 37Q67 28 73 37M24 52Q30 44 36 52Q42 44 48 52"/></g><path d="M9 62H79" stroke="#ffd1a4" stroke-width=".7" stroke-dasharray="3 4" opacity=".55"/></svg><span class="flock-num">3</span></div>
-    <div class="flock flock-c"><svg viewBox="0 0 82 66" xmlns="http://www.w3.org/2000/svg"><g class="bird" fill="none" stroke="#ffe6d1" stroke-width="1.35" stroke-linecap="round"><path d="M5 31Q11 23 17 31Q23 23 29 31M27 20Q33 12 39 20Q45 12 51 20M47 34Q53 26 59 34Q65 26 71 34M17 48Q23 41 29 48Q35 41 41 48"/></g><path d="M7 57H74" stroke="#ffd1a4" stroke-width=".7" stroke-dasharray="3 4" opacity=".55"/></svg><span class="flock-num">7</span></div>
+    <div class="flock flock-a"><svg viewBox="0 0 104 84" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#ffe6d1" stroke-width="1.5" stroke-linecap="round"><path d="M8 41Q15 31 22 41Q29 31 36 41M35 30Q42 20 49 30Q56 20 63 30M62 42Q69 32 76 42Q83 32 90 42"/><path d="M24 58Q30 50 36 58Q42 50 48 58M56 62Q62 54 68 62Q74 54 80 62" opacity=".74"/></g><path d="M12 69H92" stroke="#ffd1a4" stroke-width=".7" stroke-dasharray="3 4" opacity=".55"/></svg></div>
+    <div class="flock flock-b"><svg viewBox="0 0 90 74" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#ffe6d1" stroke-width="1.45" stroke-linecap="round"><path d="M7 35Q13 26 19 35Q25 26 31 35M28 24Q34 15 40 24Q46 15 52 24M49 37Q55 28 61 37Q67 28 73 37M24 52Q30 44 36 52Q42 44 48 52"/></g><path d="M9 62H79" stroke="#ffd1a4" stroke-width=".7" stroke-dasharray="3 4" opacity=".55"/></svg></div>
+    <div class="flock flock-c"><svg viewBox="0 0 82 66" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#ffe6d1" stroke-width="1.35" stroke-linecap="round"><path d="M5 31Q11 23 17 31Q23 23 29 31M27 20Q33 12 39 20Q45 12 51 20M47 34Q53 26 59 34Q65 26 71 34M17 48Q23 41 29 48Q35 41 41 48"/></g><path d="M7 57H74" stroke="#ffd1a4" stroke-width=".7" stroke-dasharray="3 4" opacity=".55"/></svg></div>
   </div>
 
   <main class="wrap">
