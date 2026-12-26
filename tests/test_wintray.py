@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import shutil
 import subprocess
 import sys
 import threading
@@ -520,6 +521,39 @@ def test_panel_position_is_clamped_and_persisted_on_hide(
     assert prefs._load_preferences()["usage.windowPosition"] == {"x": 123, "y": 234}
 
 
+def test_windows_page_remeasures_on_pixel_ratio_changes() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is needed to run the Windows panel script")
+    script = wintray.JS_SHIM.split("<script>", 1)[1].split("</script>", 1)[0]
+    harness = """
+const assert = require('node:assert/strict');
+let listener, query;
+const reports = [];
+global.document = { addEventListener() {} };
+global.window = {
+  devicePixelRatio: 1,
+  matchMedia(value) {
+    query = value;
+    return {
+      addEventListener(event, callback) { assert.equal(event, 'change'); listener = callback; },
+      removeEventListener() { listener = undefined; }
+    };
+  },
+  usageRequestContentHeight() { reports.push(this.devicePixelRatio); }
+};
+eval(process.argv[1]);
+assert.equal(query, '(resolution: 1dppx)');
+for (const dpr of [1.25, 1]) {
+  window.devicePixelRatio = dpr;
+  listener();
+  assert.equal(query, `(resolution: ${dpr}dppx)`);
+}
+assert.deepEqual(reports, [1.25, 1]);
+"""
+    subprocess.run([node, "-e", harness, script], check=True)
+
+
 def test_panel_position_is_saved_as_native_physical_pixels(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -807,7 +841,6 @@ def test_visible_panel_placement_applies_changed_native_geometry(
         move=lambda x, y: mutations.append(("move", x, y)),
     )
     controller._content_height = 400
-    controller._positioned_this_show = True
     monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
     monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: (0, 0, 1000, 800))
     monkeypatch.setattr(controller, "_window_dpi_scale", lambda: 1.0)
@@ -877,11 +910,11 @@ def test_panel_placement_uses_user_drag_after_clamping(
     controller, native = _scaled_placement_controller(monkeypatch, scale, 700)
     controller._content_height = 400
     controller._place_window_on_ui_thread()
-    native.Left = int(500 * scale)
+    native.Left = int(250 * scale)
     controller._content_height = 1200
     controller._place_window_on_ui_thread()
 
-    assert native.Left == int(500 * scale)
+    assert native.Left == int(250 * scale)
 
 
 def test_save_panel_position_uses_unclamped_anchor(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -896,6 +929,136 @@ def test_save_panel_position_uses_unclamped_anchor(monkeypatch: pytest.MonkeyPat
     controller._save_window_position()
 
     assert saved == [{"usage.windowPosition": {"x": 1050, "y": 18}}]
+
+
+@pytest.fixture
+def live_panel(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    native = _form(Left=0, Top=0, Width=0, Height=0)
+    pending: list[Callable[[], None]] = []
+
+    class DpiEvent:
+        def __init__(self) -> None:
+            self.handlers: list[Callable[..., None]] = []
+
+        def __iadd__(self, handler: Callable[..., None]) -> DpiEvent:
+            self.handlers.append(handler)
+            return self
+
+    native.DpiChanged = DpiEvent()
+    native.BeginInvoke = pending.append
+    native.browser = SimpleNamespace(webview=SimpleNamespace(ExecuteScriptAsync=lambda _js: None))
+    panel = SimpleNamespace(controller=controller, native=native, scale=1.0)
+    controller.window = _window(native=native, load_url=lambda _url: None)
+    controller.active_panel_id = "world_cup"
+    controller._content_height = 650
+    monkeypatch.setitem(sys.modules, "System", SimpleNamespace(Action=lambda callback: callback))
+    monkeypatch.setattr(controller, "_window_dpi_scale", lambda: panel.scale)
+    monkeypatch.setattr(
+        controller,
+        "_native_work_area_for_point",
+        lambda _point: (0, 0, round(1920 / panel.scale), round(1040 / panel.scale)),
+    )
+
+    def apply_geometry(width: int, height: int, x: int, y: int) -> bool:
+        native.Left, native.Top, native.Width, native.Height = (
+            round(value * panel.scale) for value in (x, y, width, height)
+        )
+        return True
+
+    monkeypatch.setattr(controller, "_apply_geometry_without_showing", apply_geometry)
+    panel.pending = pending
+    return panel
+
+
+def test_visible_panel_refits_on_native_dpi_change_without_web_height_message(
+    live_panel: SimpleNamespace,
+) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    controller.on_loaded()
+    controller.visible = True
+    controller.handle_panel_message({"action": "content_height", "height": 650, "dpr": 1.0})
+    original = (native.Left, native.Top, native.Width, native.Height)
+    assert original == (1528, 378, 380, 650)
+
+    for scale in (1.25, 1.0):
+        live_panel.scale = scale
+        for handler in native.DpiChanged.handlers:
+            handler(native, None)
+        assert live_panel.pending, "a native DPI change must schedule a refit"
+        # Windows can change the form's bounds after dispatching DpiChanged.
+        native.Left -= 60
+        native.Height = round(650 * scale)
+        while live_panel.pending:
+            live_panel.pending.pop(0)()
+        assert 0 <= native.Top < native.Top + native.Height <= 1040
+        assert native.Width == round(380 * scale)
+        assert native.Left + native.Width == 1920 - round(12 * scale)
+
+    assert (native.Left, native.Top, native.Width, native.Height) == original
+
+
+@pytest.mark.parametrize("scale", [1.25, 1.5])
+def test_switch_panel_holds_remembered_right_edge_through_repeated_switches(
+    live_panel: SimpleNamespace, scale: float
+) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    live_panel.scale = scale
+    prefs._save_preferences({"usage.windowPosition": {"x": 1300, "y": 50}})
+    controller.visible = True
+    controller._place_window()
+    origin = (native.Left, native.Top)
+    right = native.Left + native.Width
+    wide = native.Width
+    assert abs(origin[0] - 1300) <= 1  # An x/y-only preference still restores its left edge.
+
+    for _ in range(3):
+        controller.switch_panel("cloud_observation")
+        controller.on_loaded()
+        controller.handle_panel_message({"action": "content_height", "height": 1050})
+        assert native.Width < wide
+        assert native.Left + native.Width == right
+        controller.switch_panel("world_cup")
+        controller.on_loaded()
+        controller.handle_panel_message({"action": "content_height", "height": 650})
+        assert (native.Left, native.Top) == origin
+
+
+def test_dragging_from_left_to_right_reanchors_the_next_switch(live_panel: SimpleNamespace) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    prefs._save_preferences({"usage.windowPosition": {"x": 200, "y": 40}})
+    controller.visible = True
+    controller._place_window()
+
+    controller.switch_panel("cloud_observation")
+    controller.on_loaded()
+    controller.handle_panel_message({"action": "content_height", "height": 1300})
+    assert native.Left == 200
+    native.Left = 1300  # Drag the narrower panel to the right side.
+    right = native.Left + native.Width
+    controller.switch_panel("world_cup")
+    controller.on_loaded()
+    controller.handle_panel_message({"action": "content_height", "height": 650})
+
+    assert native.Left + native.Width == right
+
+
+def test_saved_right_edge_survives_restart_at_a_new_dpi(live_panel: SimpleNamespace) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    prefs._save_preferences({"usage.windowPosition": {"x": 1300, "y": 40}})
+    controller._place_window()
+    right = native.Left + native.Width
+    controller._save_window_position()
+    saved = prefs._load_preferences()["usage.windowPosition"]
+    # An older build still reads usable physical left/top coordinates.
+    assert (saved["x"], saved["y"]) == (1300, 40)
+
+    live_panel.scale = 1.25
+    controller._positioned_this_show = False
+    controller._place_window()
+
+    assert native.Width == 475
+    assert native.Left + native.Width == right
 
 
 def test_panel_placement_captures_content_scale_before_dpi_change(
@@ -1293,6 +1456,9 @@ def test_panel_rechecks_native_work_area_before_final_move(
     controller.window = _window(
         x=0,
         y=0,
+        native=_form(
+            browser=SimpleNamespace(webview=SimpleNamespace(ExecuteScriptAsync=evaluate_js))
+        ),
         evaluate_js=evaluate_js,
         resize=lambda width, height: geometry.update(width=width, height=height),
         move=lambda x, y: geometry.update(x=x, y=y),
@@ -2453,11 +2619,19 @@ def test_run_app_wires_pystray_and_pywebview(
     # A tray may genuinely be running on the machine executing the tests.
     monkeypatch.setattr(wintray, "_acquire_single_instance_lock", lambda: True)
     monkeypatch.setattr(wintray, "_active_panel_id", lambda: "felt")
+    monkeypatch.setattr(
+        wintray,
+        "_user32",
+        SimpleNamespace(
+            SetProcessDpiAwarenessContext=lambda context: events.append(("dpi", context))
+        ),
+    )
 
     wintray.run_app(mock=True, interval=60)
 
     assert wintray._WEBVIEW_STORAGE_DIR.name == "webview"
     assert events == [
+        ("dpi", -4),
         ("window", "usage", True, "#eef2f7"),
         "loaded_handler",
         ("icon", "usage"),
@@ -4987,6 +5161,7 @@ def test_native_watcher_pending_lifetime(
 
 def test_native_run_app_rejects_missing_window(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(wintray, "_acquire_single_instance_lock", lambda: True)
+    monkeypatch.setattr(wintray, "_user32", None)
     monkeypatch.setattr(wintray, "panel_html", lambda _filename: "")
     monkeypatch.setattr(wintray, "_system_background_color", lambda: "#ffffff")
     monkeypatch.setitem(
