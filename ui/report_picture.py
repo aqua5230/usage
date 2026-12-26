@@ -189,7 +189,11 @@ function drawSkin(skin, text, glyphs) {
       inner.append(suffix);
     }
   }
-  inner.style.setProperty('--digit', `${skin.hero[3]}px`);
+  // A comma hangs below the digits. Where the next line is close, make room for it.
+  const size = skin.hero[3];
+  const crowded = !skin.digits && number.includes(',') && skin.streak[1] - skin.hero[1] - size < size * 0.3;
+  inner.style.setProperty('--digit', `${crowded ? size * 0.88 : size}px`);
+  if (crowded) inner.style.marginBottom = `${size * 0.12}px`;
   hero.append(inner);
   card.append(hero);
 
