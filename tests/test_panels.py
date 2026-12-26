@@ -830,6 +830,8 @@ assert.deepEqual([100, 120].map(bookingFor), ["red", "red"]);
 """
     result = subprocess.run([node, "-e", booking + script], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+    # A resting panel pauses animations; a card shown then must still fade in.
+    assert "html.usage-idle .booking" in html
     # "GOAL!" used to cover the numbers whenever a quota ran low. Only the match may call it now.
     assert "goal-overlay" not in html
     assert html.count('fillText("GOAL!"') == 1

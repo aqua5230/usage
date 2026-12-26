@@ -236,6 +236,11 @@
       background: #f03e3e;
     }
 
+    /* A resting panel pauses every animation, which would leave a new card invisible. */
+    html.usage-idle .booking {
+      animation-play-state: running !important;
+    }
+
     @keyframes booked {
       from {
         opacity: 0;
@@ -1967,10 +1972,11 @@
         const squad = players.filter((p) => p.team === team && !p.leaving);
         const target = targetCount(team === "claude" ? claudeSessionPercent : codexSessionPercent);
         for (let i = squad.length; i < target; i += 1) players.push(createPlayer(team, i, !opening));
-        for (const p of squad.slice(target)) {
-          p.leaving = true;
-          if (match.owner === p) passBall(p, attackSign(team));
-        }
+        const off = squad.slice(target);
+        for (const p of off) p.leaving = true;
+        if (off.includes(match.owner)) passBall(match.owner, attackSign(team));
+        // A resting panel would freeze them on the touchline, so let the change play out.
+        if (!opening && squad.length !== target) window.usageRunFrames(5000);
       }
     }
 
@@ -3574,6 +3580,7 @@
         console.error("STOP: 2 - Canvas has invalid dimensions", width, height);
         return;
       }
+      fitPercentColumns();
       measurePitchBounds();
       sizeCanvas(pitchCanvas, pitchCtx);
       sizeCanvas(ballCanvas, ballCtx);
@@ -3596,8 +3603,8 @@
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
       const stepScale = dt * 60;
 
+      syncPitchLayoutIfNeeded();
       if (width >= 10 && height >= 10) {
-        syncPitchLayoutIfNeeded();
         ballCtx.clearRect(0, 0, width, height);
         updateBall(stepScale);
         updateAndDrawPlayers(stepScale);
