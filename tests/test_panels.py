@@ -814,6 +814,27 @@ def test_world_cup_canvas_works_on_old_webkit_and_when_zoomed() -> None:
     assert "window.innerWidth" not in html
 
 
+def test_world_cup_cards_warn_about_quota_and_goals_do_not() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    from panels.payload import _load_panel_html
+
+    html = _load_panel_html("world_cup.html")
+    start = html.index("    function bookingFor(")
+    booking = html[start : html.index("    function updateScoreboard(", start)]
+    script = """
+const assert = require("node:assert/strict");
+assert.deepEqual([0, 84.9, 85, 99.9].map(bookingFor), ["", "", "yellow", "yellow"]);
+assert.deepEqual([100, 120].map(bookingFor), ["red", "red"]);
+"""
+    result = subprocess.run([node, "-e", booking + script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    # "GOAL!" used to cover the numbers whenever a quota ran low. Only the match may call it now.
+    assert "goal-overlay" not in html
+    assert html.count('fillText("GOAL!"') == 1
+
+
 def test_world_cup_sky_follows_the_local_hour() -> None:
     node = shutil.which("node")
     if node is None:
