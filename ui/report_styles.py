@@ -619,7 +619,7 @@ REPORT_CSS += """
   .weekly-column strong{font-size:var(--fs-0);writing-mode:vertical-rl;bottom:calc(100% + 5px)}
   .weekly-xlabels{font-size:var(--fs-0)}
 }
-@media(max-width:560px){
+@media(max-width:700px){
   .hchart,.haxis{--label:0px;--hgap:0px;--reserve:64px}
   .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{grid-template-columns:minmax(0,1fr);gap:6px;min-height:0;padding:9px 0}
   .hchart .hlabel,.tools-section .hchart .tool-head{grid-column:1;width:calc(100% + var(--reserve));text-align:left}

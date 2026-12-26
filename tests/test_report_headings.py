@@ -268,7 +268,7 @@ def test_axis_and_legend_emitted_text() -> None:
     ]
     assert "--label:200px" in REPORT_CSS
     assert "min-height:36px;padding:9px 0" in REPORT_CSS
-    assert "@media(max-width:560px)" in REPORT_CSS
+    assert "@media(max-width:700px){\n  .hchart,.haxis{--label:0px" in REPORT_CSS
     assert ".hchart .sub-since{display:inline-block;white-space:nowrap}" in REPORT_CSS
 
 

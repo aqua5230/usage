@@ -1296,6 +1296,14 @@ def test_python_single_day_narrative_and_cards_match_usual_day_rules() -> None:
         html_report._narrative(make_data(84, is_today=False), "en", False)
         == "05/16 is 84% of a usual day. Biggest project: demo."
     )
+    # A day kept only by the ledger has no recorded cost, which is not the same as $0.00.
+    unrecorded = make_data(0)
+    unrecorded["summary"]["total_tokens"] = 100
+    unrecorded["cube"]["rows"].append([15, 0, 0, 0, 100, 0, 0, 0, 0, 1, 1])
+    assert html_report._summary_cards(unrecorded, "en")[1][2:4] == (
+        "—",
+        html_report._t("en", "kpi_cost_unpriced", pct="100"),
+    )
     cards = html_report._summary_cards(make_data(115, cache_read=23), "en")
     assert [c[0] for c in cards] == ["tokens", "cost"]
     assert cards[0][3] == "usual day: about 100"

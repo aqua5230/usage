@@ -268,6 +268,8 @@ function projectNameNodes() {
 function projectNumbers() {
   const numbers = new Map();
   const number = (name) => {
+    // "No project recorded" is not a project, so there is nothing to hide.
+    if (name === shareConfig.unattributedProjects) return name;
     if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
     return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
   };

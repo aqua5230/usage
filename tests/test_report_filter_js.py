@@ -542,6 +542,10 @@ const noToolsCube = {
 env = run(makeEnvironment(noToolsCube));
 window.usageReportFilter.applyBounds({from: '2026-05-21', to: '2026-05-21'});
 assert.equal(env.tools.children.filter((row) => row.classList.contains('tool-row')).length, 0);
+assert.deepEqual(
+  env.tools.children.filter((row) => row.classList.contains('empty')).map((row) => row.textContent),
+  ['→ No usage in this period.']
+);
 console.log('no tools: empty tool list stays safe');
 
 const zeroShareCube = {
@@ -1399,15 +1403,18 @@ const cube = {
   dates: ['2026-10-01'],
   agents: [{id: 'codex', name: 'Codex'}],
   models: [{name: 'unpriced', cost_known: false}, {name: 'free', cost_known: true}],
-  projects: ['demo', 'sample'],
-  rows: [[0, 0, 0, 0, 100, 0, 0, 0, 0, 1], [0, 0, 1, 1, 100, 0, 0, 0, 0, 1]],
+  projects: ['demo', 'sample', 'old'],
+  // The last row comes from the ledger, which kept its tokens but not its cost.
+  rows: [[0, 0, 0, 0, 100, 0, 0, 0, 0, 1], [0, 0, 1, 1, 100, 0, 0, 0, 0, 1],
+    [0, 0, 1, 2, 50, 0, 0, 0, 0, 1, 1]],
 };
 run(makeEnvironment(cube));
 for (const masked of [false, true]) {
-  const projects = window.usageReportFilter.buildCsv(masked).split('\r\n').slice(1, 3);
+  const projects = window.usageReportFilter.buildCsv(masked).split('\r\n').slice(1, 4);
   assert.deepEqual(projects, [
-    `project,${masked ? 'Project 1' : 'demo'},50.0,100,—`,
-    `project,${masked ? 'Project 2' : 'sample'},50.0,100,0.00`,
+    `project,${masked ? 'Project 1' : 'demo'},40.0,100,—`,
+    `project,${masked ? 'Project 2' : 'sample'},40.0,100,0.00`,
+    `project,${masked ? 'Project 3' : 'old'},20.0,50,—`,
   ]);
 }
 """
@@ -1467,7 +1474,10 @@ def test_csv_excludes_unattributed_from_top_ten_and_appends_it_last(tmp_path: Pa
     masked_projects = [
         row for row in csv_module.DictReader(masked_text.splitlines()) if row["type"] == "project"
     ]
-    assert [row["name"] for row in masked_projects] == [f"Project {i}" for i in range(1, 12)]
+    assert [row["name"] for row in masked_projects] == [
+        *[f"Project {i}" for i in range(1, 11)],
+        "No project recorded",
+    ]
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2082,6 +2092,17 @@ assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 1);
 env.trendSection.querySelectorAll('[data-daily-mode]')
   .find((b) => b.dataset.dailyMode === 'cost').fire('click');
 assert.equal(env.trendSection.querySelectorAll('.daily-avg-line').length, 1);
+
+// A day kept only by the ledger has no recorded cost, which is not the same as $0.00.
+const unrecorded = makeCube(0);
+unrecorded.rows.push([15, 0, 0, 0, 100, 0, 0, 0, 0, 1, 1]);
+env = setupEnv(unrecorded);
+window.usageReportFilter.applyBounds({{from: '2026-05-16', to: '2026-05-16'}});
+assert.equal(env.cardsSection.children[1].querySelector('b').textContent, '—');
+assert.equal(
+  env.cardsSection.children[1].querySelector('i').textContent,
+  shareConfig.costUnpriced.replace('{{pct}}', '100')
+);
 
 // 2. Ratio just below 1.15 (1.14) and exact 0.85 -> near usual day
 for (const tok of [114, 85]) {{
@@ -2800,9 +2821,9 @@ const top = (from, to) => {
 };
 assert.deepEqual(top('2026-10-01', '2026-10-01'), ['No project', 900]);
 assert.deepEqual(top('2026-10-01', '2026-10-02'), ['big', 950]);
-const numbers = {tiny: 'P7', big: 'P2', 'No project': 'P4'};
+const numbers = {tiny: 'P7', big: 'P2'};
 assert.deepEqual(buildCsv(true, (name) => numbers[name]).split('\r\n').slice(1, 4)
-  .map((line) => line.split(',')[1]), ['P2', 'P7', 'P4']);
+  .map((line) => line.split(',')[1]), ['P2', 'P7', 'No project']);
 """
     path = tmp_path / "unattributed.cjs"
     path.write_text(script, encoding="utf-8")

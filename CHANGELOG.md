@@ -23,11 +23,13 @@ These went wrong in older versions and are fixed once you update.
 - **Heart Monitor draws its line across the whole card.** The line used to run out before the dot did. A quota with nothing left now shows a flat line.
 - **Long warnings such as "At this pace, empty in 2h 12m" fit inside the card.** The end was cut off in Migration, Matrix, Vintage Newspaper, Lepidoptera and Catppuccin.
 - **Notes about old data and Codex are no longer hidden behind cards.** Warnings are also easier to read on light panels.
+- **The report shows "—" instead of $0.00 for old days whose cost was never recorded.** It looked as if those days were free.
 - **The Stained Glass pattern fills the whole panel as it turns.** Older versions left the top and bottom bare and then jumped back to the start.
 
 ### Small fixes
 - Matrix has cleaner icons, and its numbers stand out from the rain.
 - Sketchbook gauges stay level when a warning takes two lines, and the unused part of its small bars no longer looks used.
+- Report: in a window about 600 pixels wide, project names no longer break over several lines. Your tools section says so when a day has no usage. Usage without a project keeps that label when you hide project names.
 - "Antigravity" keeps its full name when its numbers are out of date.
 
 ## [0.36.2] - 2026-12-26

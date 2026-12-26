@@ -823,9 +823,9 @@ def _summary_cards(data: ReportData, lang: str) -> list[_Card]:
         tokens_lines.append(
             _t(lang, "kpi_usual", value=_fmt_tokens(_round_half_away(usual.tokens)))
         )
-        cost_lines.append(
-            _t(lang, "kpi_usual", value=_fmt_cost(_round_half_away(usual.cost * 10_000) / 10_000))
-        )
+        if usual.cost > 0:
+            usual_cost = _fmt_cost(_round_half_away(usual.cost * 10_000) / 10_000)
+            cost_lines.append(_t(lang, "kpi_usual", value=usual_cost))
     cube = data.get("cube")
     if not is_single_day and total_tokens > 0:
         days = (
@@ -844,6 +844,9 @@ def _summary_cards(data: ReportData, lang: str) -> list[_Card]:
             if not model.get("cost_known", True) and int(model["tokens"]) > 0
         )
     )
+    if total_tokens and unpriced_tokens >= total_tokens and cost_usd <= 0:
+        cost_main = _fmt_cost(None)
+        cost_lines.clear()
     unpriced_pct = format_percent(unpriced_tokens / total_tokens * 100, 0) if total_tokens else "0%"
     if unpriced_pct != "0%":
         cost_lines.append(_t(lang, "kpi_cost_unpriced", pct=unpriced_pct.removesuffix("%")))
@@ -1631,10 +1634,10 @@ def _build_csv_data(data: Mapping[str, Any], lang: str, *, mask_projects: bool =
     total = int(data.get("summary", {}).get("total_tokens", 0))
     projects = [p for p in project_chart_rows(data) if not p.get("is_other")]
     for idx, item in enumerate(projects, start=1):
-        if mask_projects:
-            name = f"Project {idx}"
-        elif item.get("is_unattributed"):
+        if item.get("is_unattributed"):
             name = _t(lang, "unattributed_projects")
+        elif mask_projects:
+            name = f"Project {idx}"
         else:
             name = _display_name(item.get("project"), lang)
         if name.startswith(("=", "+", "-", "@", "\t", "\r")):
