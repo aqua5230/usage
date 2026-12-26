@@ -260,6 +260,22 @@
       grid-column: 2;
     }
 
+    /* The read-error note hangs from its own line, so its text stays inside the panel. */
+    .card[data-card="projects"] .codex-stale {
+      position: relative;
+      grid-column: 1 / 3;
+      justify-self: start;
+    }
+
+    .card[data-card="projects"] .codex-stale-info {
+      position: static;
+    }
+
+    .card[data-card="projects"] .codex-stale-tooltip {
+      right: auto;
+      left: 0;
+    }
+
     .project-actions {
       grid-column: 1 / 3;
       display: grid;
@@ -615,9 +631,11 @@
       --codex: #2f729f;
       --agy: #174b73;
       --grok: #12222c;
-      --projects: #3c83ad;
+      --projects: #26658c;
       --warn: #286e9d;
-      --danger: #174b73;
+      --danger: #ae2c1c;
+      --warning: #ae2c1c;
+      --table: #f4f1e9;
       --radius: 0;
     }
 
@@ -645,88 +663,72 @@
       isolation: isolate;
     }
 
-    .wrap::before,
-    .wrap::after {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      pointer-events: none;
-      opacity: 0.62;
-      transform-origin: 72% 32%;
-      animation: origami-unfold 760ms cubic-bezier(.2, .85, .3, 1) both;
-    }
-
-    .wrap::before {
-      width: 170px;
-      height: 170px;
-      right: -68px;
-      top: 34%;
-      background: linear-gradient(135deg, #b8d5e7 0 49.6%, #6e9fbd 49.8% 72%, #d8e9f2 72.2%);
-      clip-path: polygon(0 0, 100% 30%, 58% 100%);
-    }
-
-    .wrap::after {
-      width: 82px;
-      height: 82px;
-      left: -40px;
-      bottom: 17%;
-      background: linear-gradient(45deg, #cbdfea 0 49.5%, #4b85aa 50% 72%, #ecf5f8 72.3%);
-      clip-path: polygon(0 18%, 100% 0, 67% 100%);
-      opacity: 0.48;
-      animation-delay: 110ms;
-    }
-
     .card,
     .footer {
+      --fold-1: 122deg; --at-1: 26%;
+      --fold-2: 32deg; --at-2: 56%; --to-2: 75%;
+      --fold-3: 146deg; --at-3: 67%;
+      --ear: 21px;
       position: relative;
       z-index: 1;
-      overflow: hidden;
+      overflow: visible;
       border: 1px solid var(--panel-border);
       border-radius: 0;
       box-shadow: none;
       background-color: var(--panel);
+      /* Paper grain, then three folds. Each fold has a lit edge and a shaded one. */
       background-image:
-        linear-gradient(122deg, rgba(255, 255, 255, 0.78) 0 26%, transparent 26.2%),
-        linear-gradient(32deg, transparent 0 56%, rgba(119, 163, 190, 0.20) 56.2% 75%, transparent 75.2%),
-        linear-gradient(146deg, transparent 0 67%, rgba(32, 85, 120, 0.11) 67.2%);
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .24 0 0 0 0 .36 0 0 0 .9 -.42'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='.4'/%3E%3C/svg%3E"),
+        linear-gradient(var(--fold-1), rgba(255, 255, 255, 0.8) var(--at-1), #fff calc(var(--at-1) + 0.1%) calc(var(--at-1) + 0.35%), rgba(40, 90, 125, 0.24) calc(var(--at-1) + 0.45%) calc(var(--at-1) + 0.7%), transparent calc(var(--at-1) + 0.8%)),
+        linear-gradient(var(--fold-2), transparent var(--at-2), rgba(255, 255, 255, 0.8) calc(var(--at-2) + 0.1%) calc(var(--at-2) + 0.4%), rgba(119, 163, 190, 0.2) calc(var(--at-2) + 0.5%) var(--to-2), rgba(40, 90, 125, 0.24) calc(var(--to-2) + 0.1%) calc(var(--to-2) + 0.35%), transparent calc(var(--to-2) + 0.45%)),
+        linear-gradient(var(--fold-3), transparent var(--at-3), rgba(255, 255, 255, 0.75) calc(var(--at-3) + 0.1%) calc(var(--at-3) + 0.4%), rgba(32, 85, 120, 0.1) calc(var(--at-3) + 0.5%));
     }
 
-    .card[data-card="codex"],
-    .card[data-card="agy"] {
-      overflow: visible;
-    }
+    /* No two sheets are folded alike. */
+    .card[data-card="codex"] { --fold-1: 113deg; --at-1: 35%; --fold-2: 26deg; --at-2: 45%; --to-2: 66%; --fold-3: 154deg; --at-3: 72%; }
+    .card[data-card="agy"] { --fold-1: 133deg; --at-1: 20%; --fold-2: 39deg; --at-2: 62%; --to-2: 82%; --fold-3: 138deg; --at-3: 60%; }
+    .card[data-card="grok"] { --fold-1: 117deg; --at-1: 30%; --fold-2: 24deg; --at-2: 52%; --to-2: 70%; --fold-3: 150deg; --at-3: 64%; }
+    .card[data-card="muse"] { --fold-1: 128deg; --at-1: 24%; --fold-2: 35deg; --at-2: 48%; --to-2: 72%; --fold-3: 142deg; --at-3: 70%; }
+    .card[data-card="projects"] { --fold-1: 126deg; --at-1: 17%; --fold-2: 41deg; --at-2: 50%; --to-2: 71%; --fold-3: 149deg; --at-3: 74%; }
+    .footer { --fold-1: 116deg; --at-1: 24%; --fold-2: 30deg; --at-2: 60%; --to-2: 78%; --fold-3: 151deg; --at-3: 63%; }
 
+    /* The sheet's shadow starts where the turned-up corner ends. */
     .card::before,
+    .footer::before {
+      content: "";
+      position: absolute;
+      inset: calc(100% + 1px) 0 auto var(--ear);
+      width: auto;
+      height: 6px;
+      pointer-events: none;
+      background: linear-gradient(rgba(20, 50, 74, 0.26), transparent);
+      opacity: 1;
+    }
+
+    /* A corner turned up, clear of the reset time. It shows red on a card that is nearly used up. */
     .card::after,
-    .footer::before,
     .footer::after {
+      --back: #174b73;
       content: "";
       position: absolute;
       z-index: 0;
+      left: -1px;
+      bottom: -1px;
+      width: var(--ear);
+      height: var(--ear);
       pointer-events: none;
-      opacity: 1;
-      transform-origin: 100% 0;
+      background: linear-gradient(45deg, var(--table) 49%, #dcecf4 50% 52%, color-mix(in srgb, var(--back) 70%, #fff) 53%, var(--back));
+      box-shadow: 2px -1px 3px rgba(20, 50, 74, 0.32);
+      transform-origin: 0 100%;
       animation: origami-unfold 760ms cubic-bezier(.2, .85, .3, 1) both;
     }
 
-    .card::before,
-    .footer::before {
-      inset: 0 auto auto 0;
-      width: 58px;
-      height: 58px;
-      background: linear-gradient(135deg, #f8fcfd 0 49.5%, #8cb6cf 50% 70%, #3f779e 70.4%);
-      clip-path: polygon(0 0, 100% 0, 0 100%);
+    .card[data-critical="true"]::after {
+      --back: var(--danger);
     }
 
-    .card::after,
-    .footer::after {
-      right: 0;
-      bottom: 0;
-      width: 56px;
-      height: 40px;
-      background: linear-gradient(40deg, #dcecf4 0 34%, #79a8c4 34.4% 62%, #205779 62.4%);
-      clip-path: polygon(100% 0, 100% 100%, 0 100%);
-      animation-delay: 110ms;
+    html.compact-cards .card {
+      --ear: 16px;
     }
 
     .card > *,
@@ -735,10 +737,19 @@
       z-index: 1;
     }
 
+    /* Keeps the ⓘ note above this card's rows and above the next card. */
+    .card > .brand {
+      z-index: 2;
+    }
+
+    .card:hover {
+      z-index: 3;
+    }
+
     .card[data-card="claude"] { --accent: #245e87 !important; }
-    .card[data-card="codex"] { --accent: #347ba5 !important; }
+    .card[data-card="codex"] { --accent: #2c6f99 !important; }
     .card[data-card="agy"] { --accent: #174b73 !important; }
-    .card[data-card="projects"] { --accent: #4a8db4 !important; }
+    .card[data-card="projects"] { --accent: #26658c !important; }
 
     .brand img,
     .brand-icon {
@@ -747,14 +758,35 @@
       clip-path: polygon(0 0, 100% 0, 100% 68%, 68% 100%, 0 100%);
     }
 
-    .brand img {
+    .brand img,
+    .brand-icon {
       outline: 1px solid #235a80;
       outline-offset: -1px;
     }
 
     .brand-icon {
-      background: linear-gradient(135deg, #f8fcfd 0 43%, #a7c8db 43.3% 70%, #457fa5 70.3%);
+      background: linear-gradient(135deg, #fbfdfe 52%, #dbe8f0 52.6%);
       color: #174b73;
+    }
+
+    .brand {
+      --icon: 30px;
+      --icon-top: 1px;
+    }
+
+    .card[data-card="projects"] .brand {
+      --icon-top: 0px;
+    }
+
+    /* The icon's missing corner, folded over. */
+    .brand::before {
+      content: "";
+      position: absolute;
+      left: calc(var(--icon) * 0.68);
+      top: calc(var(--icon-top) + var(--icon) * 0.68);
+      width: calc(var(--icon) * 0.32);
+      height: calc(var(--icon) * 0.32);
+      background: linear-gradient(135deg, #f4f9fb, #a9c6d7 44%, #235a80 46% 54%, transparent 55%);
     }
 
     .brand h1 {
@@ -765,22 +797,35 @@
 
     .track,
     .proj-bar {
+      position: relative;
+      overflow: visible;
       border-radius: 0;
-      background: #c7d9e4;
+      background: none;
       box-shadow: none;
+    }
+
+    .track::before,
+    .proj-bar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(20, 50, 74, 0.17);
       clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
     }
 
     .track {
-      height: 7px;
+      height: 8px;
     }
 
+    /* A pleated strip: every pleat keeps the tool's color, so the used part starts at the edge. */
     .fill,
     .proj-bar-fill {
+      --ink: var(--fill-color, var(--accent));
+      position: relative;
       border-radius: 0;
       box-shadow: none;
-      background: linear-gradient(135deg, #d9edf6 0 19%, var(--fill-color, var(--accent)) 19.4% 65%, #174b73 65.4%);
-      clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+      background: repeating-linear-gradient(108deg, color-mix(in srgb, var(--ink) 78%, #fff), var(--ink) 11px, color-mix(in srgb, var(--ink) 86%, #0b2a40) 11.5px, var(--ink) 22px);
+      clip-path: polygon(0 0, 100% 0, max(0px, calc(100% - 4px)) 100%, 0 100%);
       transition: width 140ms linear, background-color 140ms linear;
     }
 
@@ -794,10 +839,28 @@
       z-index: 1;
       margin-top: 2px;
       color: #14324a;
-      text-shadow:
-        0 0 3px #eef6fa,
-        0 0 3px #eef6fa,
-        0 0 6px #eef6fa;
+    }
+
+    .reset[data-warning="true"] {
+      color: var(--danger);
+    }
+
+    .percent {
+      font-size: 17px;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .percent small {
+      font-size: 11.5px;
+      line-height: 1;
+      font-weight: 700;
+    }
+
+    /* The line between two rows is a crease: a shaded edge and a lit one. */
+    html:not(.compact-cards) .row + .row {
+      border-top-color: rgba(49, 93, 125, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
     }
 
     .proj-rank {
@@ -816,54 +879,73 @@
       color: var(--accent);
     }
 
-    .proj-bar-fill {
-      background: linear-gradient(135deg, #d5eaf4 0 25%, #3b7fa7 25.4% 67%, #1c5278 67.4%);
-    }
-
+    /* Paper with two cut corners. The outline is the layer below, so it follows the cuts. */
     .switch,
     .action,
     .meta > div,
-    .service-alert {
+    .service-alert,
+    .card[data-card="agy"] .agy-group-toggle {
+      --cut: 5px;
+      --edge: #4d7897;
+      --paper: linear-gradient(135deg, #f9fcfd 40%, #dceaf2 40.4% 71%, #bfd5e2 71.4%);
+      position: relative;
+      isolation: isolate;
+      border: 1px solid transparent;
       border-radius: 0;
       box-shadow: none;
-      clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+      background: var(--edge) border-box;
+      color: #15364e;
+      clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
     }
 
-    .switch,
-    .action {
-      border-color: #4d7897;
-      background: linear-gradient(135deg, #f7fbfc 0 40%, #c3dce9 40.4% 71%, #92b8cf 71.4%);
-      color: #15364e;
+    .switch::before,
+    .action::before,
+    .meta > div::before,
+    .service-alert::before,
+    .card[data-card="agy"] .agy-group-toggle::before {
+      --in: calc(var(--cut) - 0.6px);
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 0;
+      background: var(--paper);
+      clip-path: polygon(var(--in) 0, 100% 0, 100% calc(100% - var(--in)), calc(100% - var(--in)) 100%, 0 100%, 0 var(--in));
     }
 
     .switch:hover,
-    .action:hover {
-      border-color: #174b73;
-      background: linear-gradient(135deg, #ffffff 0 36%, #a8cbde 36.4% 68%, #4e87aa 68.4%);
+    .action:not(.primary):hover {
+      --edge: #174b73;
+      --paper: linear-gradient(135deg, #ffffff 34%, #c4dae6 34.4% 68%, #9dbfd1 68.4%);
+      background: var(--edge) border-box;
       color: #15364e;
     }
 
     .action.primary {
-      border-color: #174b73;
-      background: linear-gradient(135deg, #d8edf6 0 35%, #397aa2 35.4% 70%, #174b73 70.4%);
+      --edge: #113c5d;
+      --paper: linear-gradient(135deg, #2f6f99 38%, #245e87 38.4% 70%, #174b73 70.4%);
+      border-color: transparent;
+      background: var(--edge) border-box;
       color: white;
       box-shadow: none;
     }
 
     .action.primary:hover {
+      --paper: linear-gradient(135deg, #3a7da8 38%, #2c6a95 38.4% 70%, #1d5681 70.4%);
+      border-color: transparent;
+      background: var(--edge) border-box;
       color: white;
     }
 
     .meta > div {
-      background: #dceaf1;
-      border-color: #8bafc4;
-      color: #416981;
+      --edge: #8bafc4;
+      --paper: #e3eef4;
+      color: #34596f;
     }
 
     .service-alert {
-      background: #d9e9f1;
-      border-color: #4d7897;
-      color: #174b73;
+      --edge: var(--danger);
+      --paper: #f7e6e1;
+      color: #8f2214;
     }
 
     .codex-stale-tooltip {
@@ -896,11 +978,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .wrap::before,
-      .wrap::after,
-      .card::before,
       .card::after,
-      .footer::before,
       .footer::after {
         animation-duration: 0.01ms;
       }
@@ -913,12 +991,9 @@
     }
 
     .card[data-card="agy"] .agy-group-toggle {
+      --cut: 4px;
       flex: 0 0 auto;
-      border: 1px solid color-mix(in srgb, var(--agy) 60%, transparent);
-      border-radius: 999px;
       padding: 3px 6px;
-      background: color-mix(in srgb, var(--agy) 12%, transparent);
-      color: var(--agy);
       font-family: inherit;
       font-size: 10px;
       font-weight: 600;
@@ -934,7 +1009,8 @@
     }
     .card[data-card="agy"] .agy-group-toggle:hover,
     .card[data-card="agy"] .agy-group-toggle:focus-visible {
-      background: color-mix(in srgb, var(--agy) 25%, transparent);
+      --edge: #174b73;
+      --paper: #c4dae6;
     }
 
     .card[data-card="muse"] .brand-icon svg {
@@ -955,6 +1031,8 @@
       column-gap: 8px;
     }
     html.compact-cards body .card[data-card] .brand-icon svg { width: 20px; height: 20px; }
+    html.compact-cards body .card[data-card] .brand { --icon: 24px; }
+    html.compact-cards body .card[data-card] .brand :is(img, .brand-icon) { border-radius: 0; }
 
     /* Codex has no live report, so an old reading is normal, not a warning. */
     [data-codex-stale] {
@@ -1068,7 +1146,20 @@
   </main>
 
   <script>
-    window.PanelHooks = {};
+    window.PanelHooks = {
+      applyFillVisual(fillEl, { available, percent, color }) {
+        fillEl.style.width = available ? `${Math.max(0, Math.min(100, percent))}%` : "0%";
+        fillEl.style.setProperty("--fill-color", color);
+        // The number is what people look for; the word after it can be quieter.
+        const percentEl = fillEl.closest(".row").querySelector(".percent");
+        const parts = /^(\S*%)(\s*\S.*)$/.exec(percentEl.textContent);
+        if (parts) {
+          const unit = document.createElement("small");
+          unit.textContent = parts[2];
+          percentEl.replaceChildren(parts[1], unit);
+        }
+      },
+    };
   </script>
   <script>
 {{CORE_SCRIPT}}  </script>
