@@ -703,11 +703,13 @@
     const MIN_SPEED = 2.0;
     const MAX_SPEED = 4.0;
     const GLYPH_HEIGHT = 14;
+    const RAIN_FRAME_MS = 1000 / 60;
     const canvas = document.getElementById("matrix-rain");
     const ctx = canvas.getContext("2d");
     let logicalWidth = 0;
     let logicalHeight = 0;
     let columns = [];
+    let lastRainFrame = 0;
 
     window.PanelHooks = {
       accentFallback(cardEl, computedAccent) {
@@ -793,7 +795,16 @@
           column.glyphs = Array.from({ length: TRAIL_LENGTH }, randomChar);
         }
       });
-      window.requestAnimationFrame(drawRain);
+    }
+
+    // Each draw moves the rain a fixed step, so a 144 Hz display would run it 2.4 times
+    // too fast. Carrying the remainder keeps the average at 60 draws a second.
+    function rainLoop(now) {
+      window.requestAnimationFrame(rainLoop);
+      const elapsed = now - lastRainFrame;
+      if (elapsed < RAIN_FRAME_MS - 1) return;
+      lastRainFrame = elapsed > 100 ? now : lastRainFrame + RAIN_FRAME_MS;
+      drawRain();
     }
 
     new ResizeObserver(() => {
@@ -801,7 +812,7 @@
     }).observe(document.body);
 
     resetCanvas();
-    window.requestAnimationFrame(drawRain);
+    window.requestAnimationFrame(rainLoop);
   </script>
   <script>
     // The panel window stays on screen after the user clicks into another app, and an
