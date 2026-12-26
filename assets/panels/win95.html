@@ -248,18 +248,28 @@
       padding: 1px;
     }
 
-    .fill {
-      width: 0%;
+    /* Whole blocks only, as in Windows 95. The fill ends with its last block, so 100% fills the bar. */
+    .fill,
+    .proj-bar-fill {
+      --gap: 2px;
+      width: calc((100% + var(--gap)) * var(--blocks, 0) / 25 - var(--gap));
       height: 100%;
+      /* Not a tiled background: WebKit rounds tile sizes, which cuts the last block. */
+      background: repeating-linear-gradient(
+        to right,
+        var(--fill-color) 0 calc((100% + var(--gap)) / var(--blocks, 1) - var(--gap)),
+        transparent 0 calc((100% + var(--gap)) / var(--blocks, 1))
+      );
+    }
+
+    .fill {
       min-width: 0;
       position: relative;
       z-index: 1;
-      background: repeating-linear-gradient(
-        to right,
-        var(--fill-color, var(--accent)) 0 10px,
-        transparent 10px 12px
-      );
-      transition: width 140ms ease-out;
+    }
+
+    .proj-bar-fill {
+      --fill-color: var(--projects);
     }
 
     /* The elapsed-time mark is a slider pointer: a line through the bar and an arrow below it. */
@@ -345,16 +355,6 @@
       border: 1px solid;
       border-color: #808080 #ffffff #ffffff #808080;
       box-shadow: inset 1px 1px 0 #404040;
-    }
-
-    .proj-bar-fill {
-      width: 0%;
-      height: 100%;
-      background: repeating-linear-gradient(
-        to right,
-        var(--projects) 0 10px,
-        transparent 10px 12px
-      );
     }
 
     .proj-row:last-child .proj-bar {
@@ -628,6 +628,7 @@
     }
     html.compact-cards body .card[data-card] .brand h1 { font-size: 13px; }
     html.compact-cards body .card[data-card="projects"] .brand h1 { font-size: 13px; }
+    html.compact-cards body .card[data-card]:not([data-compact-single="true"]) .fill { --gap: 1px; }
     /* Room for the time pointer's arrow. */
     html.compact-cards body .card[data-card] .reset { margin-top: 8px; }
     /* Stale warnings need their own light surface on the blue title bar (all sizes). */
@@ -744,9 +745,20 @@
   </main>
 
   <script>
+    const BLOCK_COUNT = 25;
+
+    // Any usage lights one block, and only 100% lights them all.
+    function setBlocks(fillEl, percent) {
+      const blocks = Math.round((percent / 100) * BLOCK_COUNT);
+      const lit = percent <= 0 ? 0
+        : percent >= 100 ? BLOCK_COUNT
+        : Math.max(1, Math.min(BLOCK_COUNT - 1, blocks));
+      fillEl.style.setProperty("--blocks", lit);
+    }
+
     window.PanelHooks = {
       applyFillVisual(fillEl, { available, percent, color }) {
-        fillEl.style.width = available ? `${Math.max(0, Math.min(100, percent))}%` : "0%";
+        setBlocks(fillEl, available ? percent : 0);
         fillEl.style.setProperty("--fill-color", color);
       },
       percentColor() {
@@ -757,5 +769,15 @@
   </script>
   <script>
 {{CORE_SCRIPT}}  </script>
+  <script>
+    const renderProjectRow = window.PanelHooks.renderProjectRow;
+    window.PanelHooks.renderProjectRow = (project, index, ranks) => {
+      const row = renderProjectRow(project, index, ranks);
+      const fill = row.querySelector(".proj-bar-fill");
+      fill.style.width = "";
+      setBlocks(fill, project.sharePercent);
+      return row;
+    };
+  </script>
 </body>
 </html>
