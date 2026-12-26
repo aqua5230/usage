@@ -73,6 +73,10 @@
       to { transform: translateX(220%); }
     }
 
+    @keyframes continueBlink {
+      65%, 100% { opacity: 0.25; }
+    }
+
     .prism-canvas {
       position: fixed;
       inset: 0;
@@ -398,6 +402,31 @@
     .reset[data-warning="true"] {
       color: var(--danger);
       font-weight: 600;
+    }
+
+    /* An arcade cabinet's continue prompt, beside the countdown it is waiting for. */
+    .row[data-out="true"] .reset::before {
+      content: "CONTINUE?";
+      float: left;
+      color: #ffd83a;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-weight: 800;
+      text-shadow: 0 0 8px rgba(255, 216, 58, 0.55);
+      animation: continueBlink 1.2s steps(1) infinite;
+    }
+
+    /* Two columns leave no room for it without cutting off the reset time. */
+    html.compact-cards .card:not([data-compact-single="true"]) .row[data-out="true"] .reset::before {
+      content: none;
+    }
+
+    /* Resting pauses animations, which could leave the prompt stuck at its dim step. */
+    html.usage-idle .row[data-out="true"] .reset::before {
+      animation: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .row[data-out="true"] .reset::before { animation: none; }
     }
 
     .row[data-available="false"] .percent,
@@ -922,6 +951,7 @@
       applyFillVisual(fillEl, { available, percent, color }) {
         fillEl.style.setProperty("--value", available ? `${Math.max(0, Math.min(100, percent))}%` : "0%");
         fillEl.style.filter = available && color ? "saturate(1.25) brightness(1.12)" : "";
+        fillEl.closest(".row").dataset.out = available && percent >= 100 ? "true" : "false";
       },
       renderProjectRow(project, index) {
         const row = document.createElement("div");
