@@ -1629,10 +1629,9 @@ class _WindowsTrayController:
                 self._remember_placement(position, placement_scale)
                 self.panel_picker.reposition()
                 return
-        geometry_applied = (not self._positioned_this_show or self.panel_picker.is_open) and (
-            self._apply_geometry_without_showing(width, height, x, y)
-        )
-        if not geometry_applied:
+        # pywebview's resize()/move() activate the window. The page then reports focus
+        # while another app is in front, and its idle timer never starts.
+        if not self._apply_geometry_without_showing(width, height, x, y):
             # pywebview multiplies by the display scale itself; pass values that
             # land on the same physical pixels the page is rendered at.
             ratio = self._pywebview_scale_ratio()

@@ -12,6 +12,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The report shows your yearly numbers at the top and combines the three annual cards into one.**
 - **The report now says which Gemini quota it means, and lists the big quotas first.** "Gemini" is now "Antigravity Gemini". Antigravity's Claude/GPT quota is tiny, and a few calls can use up half of it, so it now comes last and no longer leads the report.
 
+### Fixed
+- **On Windows, the panel goes back to resting after a quota update.** If an update changed the panel's height, the animation kept running after you switched to another app. It used about 9% of the whole computer's CPU instead of 0.3%.
+
 ## [0.36.2] - 2026-12-26
 
 ### Changed
