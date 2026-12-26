@@ -802,6 +802,18 @@ def test_web_panel_reload_falls_back_to_reload_without_html() -> None:
     assert view.reloads == 1
 
 
+def test_world_cup_canvas_works_on_old_webkit_and_when_zoomed() -> None:
+    from panels.payload import _load_panel_html
+
+    html = _load_panel_html("world_cup.html")
+    # macOS 12 ships a WebKit without roundRect; calling it would leave the pitch blank.
+    assert "roundRect(" not in html
+    # window.innerWidth ignores the CSS zoom used on small screens, which shifts the pitch
+    # away from the cards, so the scene is sized from the canvas box instead.
+    assert "width = pitchCanvas.clientWidth;" in html
+    assert "window.innerWidth" not in html
+
+
 def test_world_cup_puts_each_teams_notes_on_its_reset_line() -> None:
     # The duel label is shared by both teams, so a note about one team's quota must not
     # replace it; each note leads that team's own reset line instead.

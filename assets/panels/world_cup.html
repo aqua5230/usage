@@ -5,18 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
     :root {
-      --pitch: #2e7d32;
-      --pitch-alt: #388e3c;
-      --broadcast: rgba(4, 12, 4, 0.9);
-      --glass: rgba(0, 18, 0, 0.28);
-      --gold: #c9a227;
-      --text: #ffffff;
-      --muted: rgba(255, 255, 255, 0.68);
+      --pitch: #08120c;
+      --pitch-alt: #0f2417;
+      --broadcast: rgba(8, 11, 17, 0.78);
+      --glass: rgba(8, 12, 18, 0.70);
+      --gold: #d4af5a;
+      --text: #f3f6fb;
+      --muted: rgba(243, 246, 251, 0.66);
       --claude: #f4a261;
       --codex: #4fc3f7;
-      --warn: #ffd36a;
-      --danger: #ff6b6b;
-      --shadow: 0 18px 42px rgba(0, 0, 0, 0.42);
+      --warn: #f6c453;
+      --danger: #f06565;
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
     }
 
     * {
@@ -32,7 +32,7 @@
       margin: 0;
       overflow: hidden;
       color: var(--text);
-      background: var(--pitch);
+      background: #04070e;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
@@ -45,9 +45,7 @@
       inset: 0;
       z-index: 1;
       pointer-events: none;
-      background:
-        radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.10), transparent 60%),
-        linear-gradient(180deg, rgba(0, 0, 0, 0.03), rgba(0, 0, 0, 0.18));
+      background: linear-gradient(180deg, rgba(3, 6, 12, 0.16) 0%, transparent 45%, rgba(2, 5, 10, 0.24) 100%);
     }
 
     .pitch-canvas,
@@ -91,17 +89,17 @@
     .footer {
       position: relative;
       overflow: hidden;
-      border-radius: 10px;
+      border-radius: 11px;
       box-shadow: var(--shadow);
     }
 
     .scoreboard {
       flex: none;
-      padding: 12px 14px;
-      border: 1px solid rgba(201, 162, 39, 0.45);
-      background: var(--broadcast);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      padding: 13px 14px 14px;
+      border: 1px solid rgba(212, 175, 90, 0.26);
+      background: rgba(8, 11, 17, 0.74);
+      backdrop-filter: blur(11px);
+      -webkit-backdrop-filter: blur(11px);
     }
 
     .scoreboard::before,
@@ -110,9 +108,7 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background:
-        linear-gradient(90deg, rgba(201, 162, 39, 0.13), transparent 24%, transparent 76%, rgba(201, 162, 39, 0.1)),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 38%);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 32%);
     }
 
     .broadcast-top {
@@ -122,19 +118,30 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      min-height: 20px;
+      min-height: 22px;
     }
 
     .event-title {
       min-width: 0;
-      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
       line-height: 1.15;
-      font-weight: 900;
-      letter-spacing: 0.03em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
+      color: #eef2f8;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    .event-icon {
+      flex: none;
+      width: 13px;
+      height: 13px;
+      color: var(--gold);
     }
 
     .live {
@@ -142,19 +149,35 @@
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      color: #ffefef;
-      font-size: 11px;
+      color: rgba(255, 240, 240, 0.9);
+      font-size: 10px;
       line-height: 1;
-      font-weight: 900;
-      letter-spacing: 0.06em;
+      font-weight: 800;
+      letter-spacing: 0.08em;
     }
 
     .live-dot {
-      width: 8px;
-      height: 8px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: #ff2e2e;
-      box-shadow: 0 0 12px rgba(255, 46, 46, 0.95);
+      background: #ef4444;
+      box-shadow: 0 0 6px rgba(239, 68, 68, 0.75);
+    }
+
+    .settings-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid rgba(212, 175, 90, 0.34);
+      background: rgba(255, 255, 255, 0.06);
+      color: #f3f6fb;
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      min-height: 24px;
+      border-radius: 999px;
+      padding: 0 9px;
+      white-space: nowrap;
     }
 
     .scoreboard-main {
@@ -164,7 +187,7 @@
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 10px;
-      padding: 10px 0 8px;
+      padding: 12px 0 11px;
     }
 
     .team {
@@ -176,10 +199,10 @@
     }
 
     .team-name {
-      font-size: 11px;
-      font-weight: 900;
-      letter-spacing: 0.04em;
-      color: rgba(255, 255, 255, 0.60);
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.07em;
+      color: rgba(243, 246, 251, 0.56);
       text-transform: uppercase;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -188,11 +211,19 @@
 
     .team-pct {
       margin-top: 2px;
-      font-size: 38px;
-      font-weight: 900;
+      font-size: 36px;
+      font-weight: 800;
       line-height: 1;
-      letter-spacing: 0;
+      letter-spacing: -0.02em;
       font-variant-numeric: tabular-nums;
+    }
+
+    .team-pct .score-unit {
+      font-size: 17px;
+      font-weight: 700;
+      margin-left: 2px;
+      opacity: 0.78;
+      letter-spacing: 0;
     }
 
     .team-pct.claude {
@@ -206,49 +237,50 @@
     }
 
     .score-sep {
-      width: 2px;
-      height: 48px;
+      width: 1px;
+      height: 40px;
       margin: 0 auto;
-      background: rgba(201, 162, 39, 0.7);
-      box-shadow: 0 0 14px rgba(201, 162, 39, 0.45);
+      background: linear-gradient(180deg, transparent, rgba(212, 175, 90, 0.58) 50%, transparent);
     }
 
     .duel {
       position: relative;
       z-index: 1;
       display: grid;
-      gap: 5px;
-      padding-top: 8px;
-      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      gap: 6px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     .duel + .duel {
-      margin-top: 8px;
+      margin-top: 10px;
     }
 
     .duel-label {
-      color: rgba(255, 255, 255, 0.72);
-      font-size: 11px;
-      font-weight: 900;
+      color: rgba(243, 246, 251, 0.64);
+      font-size: 10.5px;
+      font-weight: 800;
       line-height: 1;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
     }
 
     .duel-line {
       display: grid;
-      grid-template-columns: minmax(48px, auto) minmax(0, 1fr) minmax(48px, auto);
+      grid-template-columns: var(--pct-col, 65px) minmax(0, 1fr) var(--pct-col, 65px);
       align-items: center;
       gap: 7px;
     }
 
     .duel-pct {
       color: var(--muted);
-      font-size: 13px;
+      font-size: 12px;
       line-height: 1;
-      font-weight: 900;
+      font-weight: 800;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .duel-pct.right {
@@ -258,66 +290,102 @@
     .duel-track {
       position: relative;
       min-width: 0;
-      height: 20px;
+      height: 16px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr);
+      align-items: center;
+      overflow: visible;
+    }
+
+    .duel-half {
+      position: relative;
+      height: 12px;
+      min-width: 0;
+    }
+
+    .duel-half-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
-      border-radius: 999px;
-      background: rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.42);
+      background: rgba(2, 5, 10, 0.68);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.72);
+    }
+
+    .duel-half.left .duel-half-inner {
+      border-radius: 999px 2px 2px 999px;
+      border: 1px solid rgba(244, 162, 97, 0.30);
+      border-right: 2px solid rgba(244, 162, 97, 0.78);
+    }
+
+    .duel-half.right .duel-half-inner {
+      border-radius: 2px 999px 999px 2px;
+      border: 1px solid rgba(79, 195, 247, 0.30);
+      border-left: 2px solid rgba(79, 195, 247, 0.78);
     }
 
     .duel-fill {
       position: absolute;
       top: 0;
+      bottom: 0;
       width: 0%;
       min-width: 0;
-      max-width: 50%;
-      height: 100%;
+      max-width: 100%;
       transition: width 200ms ease-out, background 200ms ease-out;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
     }
 
     .duel-fill.left {
-      right: calc(50% + 1px);
+      right: 0;
       border-radius: 999px 0 0 999px;
       background: var(--claude);
     }
 
-    .duel-center {
-      position: absolute;
-      top: 0;
-      left: calc(50% - 1px);
-      width: 2px;
-      height: 100%;
-      background: rgba(201, 162, 39, 0.85);
-    }
-
     .duel-fill.right {
-      left: calc(50% + 1px);
+      left: 0;
       border-radius: 0 999px 999px 0;
       background: var(--codex);
     }
 
-    .duel-track > .time-mark {
-      position: absolute;
-      inset-block: 2px;
-      width: 2px;
-      border-radius: 1px;
-      background: linear-gradient(90deg, #17191c 50%, #f9fafb 50%);
-      z-index: 1;
-      pointer-events: none;
-      --time-position: clamp(50% + 1px, 50% + var(--time-offset) - 1px, 100% - 2px);
+    .duel-center {
+      width: 3px;
+      height: 14px;
+      margin: 0 auto;
+      border-radius: 999px;
+      background: rgba(212, 175, 90, 0.55);
     }
-    .duel-track > .time-mark.left { right: var(--time-position); }
-    .duel-track > .time-mark.right { left: var(--time-position); }
+
+    .duel-half > .time-mark {
+      position: absolute;
+      top: -1px;
+      bottom: -1px;
+      width: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 0 1px rgba(4, 7, 13, 0.78);
+      z-index: 2;
+      pointer-events: none;
+      --mark-pos: clamp(4px, var(--time-offset, 0%), calc(100% - 5px));
+    }
+
+    .duel-half > .time-mark.left {
+      right: var(--mark-pos);
+      transform: translateX(50%);
+    }
+
+    .duel-half > .time-mark.right {
+      left: var(--mark-pos);
+      transform: translateX(-50%);
+    }
 
     .reset-line {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      color: rgba(255, 255, 255, 0.58);
-      font-size: 11px;
+      color: rgba(243, 246, 251, 0.54);
+      font-size: 10.5px;
       line-height: 1.15;
-      font-weight: 650;
+      font-weight: 600;
     }
 
     .reset-line div {
@@ -350,8 +418,8 @@
       pointer-events: none;
       opacity: 0;
       background:
-        radial-gradient(circle at 50% 50%, rgba(255, 215, 0, 0.45), rgba(255, 200, 0, 0.18) 46%, transparent 72%);
-      transition: opacity 0.4s ease;
+        radial-gradient(circle at 50% 50%, rgba(212, 175, 90, 0.34), rgba(10, 14, 22, 0.42) 55%, rgba(6, 9, 15, 0.65) 100%);
+      transition: opacity 0.35s ease;
     }
 
     .goal-overlay[data-visible="true"] {
@@ -360,20 +428,25 @@
     }
 
     .goal-text {
-      color: #ffd700;
-      font-size: 30px;
+      padding: 6px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 175, 90, 0.72);
+      background: rgba(8, 11, 17, 0.88);
+      color: #f3d98b;
+      font-size: 24px;
       font-weight: 900;
-      line-height: 1;
-      text-shadow: 0 0 20px gold;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
     }
 
     .standings {
       flex: none;
-      padding: 12px 14px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: var(--glass);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      padding: 13px 14px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(8, 12, 18, 0.66);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
 
     .standings::before {
@@ -381,9 +454,7 @@
       position: absolute;
       inset: 0;
       pointer-events: none;
-      background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 34%),
-        repeating-linear-gradient(90deg, transparent 0 34px, rgba(255, 255, 255, 0.035) 34px 35px);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 28%);
     }
 
     .section-head {
@@ -392,17 +463,17 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
+      gap: 8px;
+      margin-bottom: 13px;
     }
 
     .section-title {
       min-width: 0;
       color: var(--gold);
-      font-size: 11px;
-      font-weight: 900;
+      font-size: 10.5px;
+      font-weight: 800;
       line-height: 1.2;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -410,15 +481,15 @@
     }
 
     button {
-      border: 1px solid rgba(201, 162, 39, 0.38);
+      border: 1px solid rgba(212, 175, 90, 0.30);
       border-radius: 999px;
-      min-height: 28px;
-      padding: 0 11px;
+      min-height: 26px;
+      padding: 0 10px;
       color: var(--text);
-      background: rgba(4, 12, 4, 0.72);
+      background: rgba(255, 255, 255, 0.06);
       font: inherit;
-      font-size: 12px;
-      font-weight: 850;
+      font-size: 11.5px;
+      font-weight: 700;
       white-space: nowrap;
     }
 
@@ -428,15 +499,15 @@
 
     .range-chip {
       flex: none;
-      min-height: 26px;
-      padding: 0 10px;
+      min-height: 24px;
+      padding: 0 9px;
     }
 
     [data-project-list] {
       position: relative;
       z-index: 1;
       display: grid;
-      gap: 10px;
+      gap: 11px;
     }
 
     .project-row {
@@ -450,14 +521,14 @@
     .rank {
       display: grid;
       place-items: center;
-      width: 20px;
-      height: 20px;
+      width: 19px;
+      height: 19px;
       border-radius: 50%;
-      color: #08220b;
-      background: rgba(255, 255, 255, 0.95);
-      font-size: 11px;
-      font-weight: 900;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      color: #f3d98b;
+      background: rgba(212, 175, 90, 0.14);
+      border: 1px solid rgba(212, 175, 90, 0.36);
+      font-size: 10.5px;
+      font-weight: 800;
     }
 
     .project-name {
@@ -465,20 +536,18 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 850;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+      color: #f3f6fb;
+      font-size: 12.5px;
+      font-weight: 700;
     }
 
     .project-meter {
       position: relative;
-      height: 7px;
+      height: 5px;
       min-width: 56px;
       overflow: hidden;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.10);
     }
 
     .project-meter span {
@@ -487,32 +556,31 @@
       max-width: 100%;
       height: 100%;
       border-radius: inherit;
-      background: linear-gradient(90deg, #c9a227, #f0c94a);
-      box-shadow: 0 0 8px rgba(201, 162, 39, 0.65);
+      background: linear-gradient(90deg, #b58d38, #e0bd66);
     }
 
     .project-tokens {
-      color: #ffffff;
+      color: #f3f6fb;
       font-size: 12px;
-      font-weight: 900;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
       text-align: right;
       white-space: nowrap;
-      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
     }
 
     .project-unit {
       font-size: 0.72em;
-      font-weight: 400;
-      opacity: 0.7;
+      font-weight: 500;
+      opacity: 0.65;
     }
 
     .empty-state {
       position: relative;
       z-index: 1;
       padding: 12px 0 2px;
-      color: rgba(255, 255, 255, 0.68);
-      font-size: 13px;
-      font-weight: 700;
+      color: rgba(243, 246, 251, 0.62);
+      font-size: 12.5px;
+      font-weight: 600;
     }
 
     .footer {
@@ -522,23 +590,23 @@
       gap: 10px;
       align-items: center;
       min-height: 54px;
-      padding: 10px 12px;
-      border: 1px solid rgba(201, 162, 39, 0.25);
-      background: rgba(4, 12, 4, 0.85);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      padding: 11px 12px 10px;
+      border: 1px solid rgba(212, 175, 90, 0.24);
+      background: rgba(7, 10, 16, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     .service-alert {
       padding: 3px 8px;
       border-radius: 6px;
-      background: rgba(255, 107, 107, 0.18);
-      border: 1px solid rgba(255, 107, 107, 0.6);
-      color: #ffd36a;
-      font-size: 12px;
-      line-height: 16px;
+      background: rgba(240, 101, 101, 0.16);
+      border: 1px solid rgba(240, 101, 101, 0.52);
+      color: #f6c453;
+      font-size: 11.5px;
+      line-height: 15px;
       font-weight: 600;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
     [data-footer="service-alerts"] {
@@ -558,13 +626,13 @@
       position: relative;
       z-index: 1;
       display: flex;
-      flex-wrap: wrap;
-      gap: 4px 9px;
+      flex-direction: column;
+      gap: 3px;
       min-width: 0;
       overflow-wrap: anywhere;
-      color: rgba(255, 255, 255, 0.72);
-      font-size: 12px;
-      font-weight: 750;
+      color: rgba(243, 246, 251, 0.72);
+      font-size: 11.5px;
+      font-weight: 650;
       line-height: 1.2;
     }
 
@@ -577,8 +645,8 @@
       z-index: 1;
       grid-column: 1 / -1;
       margin: 0;
-      color: var(--muted);
-      font-size: 10px;
+      color: rgba(243, 246, 251, 0.44);
+      font-size: 9.5px;
       line-height: 12px;
       text-align: center;
     }
@@ -617,11 +685,11 @@
       }
 
       .team-pct {
-        font-size: 36px;
+        font-size: 34px;
       }
 
       .duel-line {
-        grid-template-columns: 34px minmax(0, 1fr) 34px;
+        grid-template-columns: var(--pct-col, 58px) minmax(0, 1fr) var(--pct-col, 58px);
         gap: 6px;
       }
 
@@ -630,7 +698,6 @@
         gap: 6px;
       }
     }
-
 
     .hide-codex .team.codex,
     .hide-codex .score-sep,
@@ -642,6 +709,12 @@
     .hide-claude .duel-fill.left,
     .hide-claude .duel-pct.left,
     .hide-claude [id^="claude-"] { display: none; }
+    .hide-codex .duel-line { grid-template-columns: var(--pct-col, 65px) minmax(0, 1fr); }
+    .hide-claude .duel-line { grid-template-columns: minmax(0, 1fr) var(--pct-col, 65px); }
+    .hide-claude .team.codex { grid-column: 3; }
+    .hide-claude .reset-line div:last-child { grid-column: 2; }
+    .hide-codex .duel-half.right .duel-half-inner { border-color: rgba(255, 255, 255, 0.12); opacity: 0.42; }
+    .hide-claude .duel-half.left .duel-half-inner { border-color: rgba(255, 255, 255, 0.12); opacity: 0.42; }
     /* The English controls crowd out MATCH STATS in this single-layout panel. */
     .section-head { flex-wrap: wrap; }
     .section-title { flex-basis: 100%; }
@@ -655,14 +728,14 @@
     <main class="wrap">
       <section class="scoreboard">
         <div class="goal-overlay" data-goal-overlay>
-          <div class="goal-text">⚽ GOAL!</div>
+          <div class="goal-text">GOAL!</div>
         </div>
 
         <div class="broadcast-top">
-          <div class="event-title">⚽ USAGE 2026</div>
+          <div class="event-title"><svg class="event-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3"/><polygon points="8,4.8 10.6,6.7 9.6,9.8 6.4,9.8 5.4,6.7" fill="currentColor" opacity="0.9"/><path d="M8 1.5v3.3M14.2 6l-3.6.7M11.8 13.3L9.6 9.8M4.2 13.3l2.2-3.5M1.8 6l3.6.7" stroke="currentColor" stroke-width="1.1"/></svg><span>USAGE 2026</span></div>
           <div style="display:flex;align-items:center;gap:8px;flex:none;">
             <div class="live"><span class="live-dot"></span><span>LIVE</span></div>
-            <button style="border:1px solid rgba(201,162,39,0.55);background:rgba(4,12,4,0.72);color:#fff;font:inherit;font-size:12px;font-weight:700;min-height:26px;border-radius:999px;padding:0 10px;white-space:nowrap;" data-action="switch" data-i18n="settings_button">⚙ Settings</button>
+            <button class="settings-btn" data-action="switch" data-i18n="settings_button">⚙ Settings</button>
           </div>
         </div>
 
@@ -683,11 +756,19 @@
           <div class="duel-line">
             <div class="duel-pct left" id="claude-session-percent">--</div>
             <div class="duel-track">
-              <div class="duel-fill left" id="claude-session-fill"></div>
+              <div class="duel-half left">
+                <div class="duel-half-inner">
+                  <div class="duel-fill left" id="claude-session-fill"></div>
+                </div>
+                <span class="time-mark left" id="claude-session-time" aria-hidden="true" hidden></span>
+              </div>
               <div class="duel-center"></div>
-              <div class="duel-fill right" id="codex-session-fill"></div>
-              <span class="time-mark left" id="claude-session-time" aria-hidden="true" hidden></span>
-              <span class="time-mark right" id="codex-session-time" aria-hidden="true" hidden></span>
+              <div class="duel-half right">
+                <div class="duel-half-inner">
+                  <div class="duel-fill right" id="codex-session-fill"></div>
+                </div>
+                <span class="time-mark right" id="codex-session-time" aria-hidden="true" hidden></span>
+              </div>
             </div>
             <div class="duel-pct right" id="codex-session-percent">--</div>
           </div>
@@ -702,11 +783,19 @@
           <div class="duel-line">
             <div class="duel-pct left" id="claude-weekly-percent">--</div>
             <div class="duel-track">
-              <div class="duel-fill left" id="claude-weekly-fill"></div>
+              <div class="duel-half left">
+                <div class="duel-half-inner">
+                  <div class="duel-fill left" id="claude-weekly-fill"></div>
+                </div>
+                <span class="time-mark left" id="claude-weekly-time" aria-hidden="true" hidden></span>
+              </div>
               <div class="duel-center"></div>
-              <div class="duel-fill right" id="codex-weekly-fill"></div>
-              <span class="time-mark left" id="claude-weekly-time" aria-hidden="true" hidden></span>
-              <span class="time-mark right" id="codex-weekly-time" aria-hidden="true" hidden></span>
+              <div class="duel-half right">
+                <div class="duel-half-inner">
+                  <div class="duel-fill right" id="codex-weekly-fill"></div>
+                </div>
+                <span class="time-mark right" id="codex-weekly-time" aria-hidden="true" hidden></span>
+              </div>
             </div>
             <div class="duel-pct right" id="codex-weekly-percent">--</div>
           </div>
@@ -732,7 +821,6 @@
         <div data-footer="service-alerts" hidden></div>
         <div class="meta">
           <span data-footer="rate">Rate: --</span>
-          <span>|</span>
           <span data-footer="status">Status: Loading</span>
         </div>
         <div class="actions">
@@ -859,11 +947,33 @@
       }
     };
 
+    function renderBigScore(node, text, active, color) {
+      if (!node) return;
+      if (!active) {
+        node.textContent = "--";
+        node.style.color = "";
+        return;
+      }
+      const value = cleanScore(text);
+      if (value === "--") {
+        node.textContent = "--";
+        node.style.color = "";
+        return;
+      }
+      const unit = document.createElement("span");
+      unit.className = "score-unit";
+      unit.textContent = "%";
+      node.replaceChildren(value, unit);
+      node.style.color = color || "";
+    }
+
     function updateScoreboard(claudeText, codexText, claudeActive, codexActive) {
       const claudeScore = document.getElementById("score-claude");
       const codexScore = document.getElementById("score-codex");
-      if (claudeScore) claudeScore.textContent = claudeActive ? cleanScore(claudeText) : "--";
-      if (codexScore) codexScore.textContent = codexActive ? cleanScore(codexText) : "--";
+      const claudeColor = claudeActive ? colorFor(clampPercent(claudeSessionPercent), cssVar("--claude")) : "";
+      const codexColor = codexActive ? colorFor(clampPercent(codexSessionPercent), cssVar("--codex")) : "";
+      renderBigScore(claudeScore, claudeText, claudeActive, claudeColor);
+      renderBigScore(codexScore, codexText, codexActive, codexColor);
     }
 
     // The duel label is shared by both teams, so each team's note leads its own reset line:
@@ -888,7 +998,7 @@
       const mark = document.getElementById(id);
       if (!mark) return;
       mark.hidden = !available || !Number.isFinite(timePercent) || timePercent < 0 || timePercent > 100;
-      if (!mark.hidden) mark.style.setProperty("--time-offset", `${timePercent / 2}%`);
+      if (!mark.hidden) mark.style.setProperty("--time-offset", `${timePercent}%`);
     }
 
     function updateDuel(key, claudeRow, codexRow) {
@@ -912,8 +1022,8 @@
       const codexAccent = cssVar("--codex");
       const claudeColor = colorFor(safeClaude, claudeAccent);
       const codexColor = colorFor(safeCodex, codexAccent);
-      claudeFill.style.width = `${claudeActive ? (safeClaude / 100) * 50 : 0}%`;
-      codexFill.style.width = `${codexActive ? (safeCodex / 100) * 50 : 0}%`;
+      claudeFill.style.width = `${claudeActive ? safeClaude : 0}%`;
+      codexFill.style.width = `${codexActive ? safeCodex : 0}%`;
       claudeFill.style.background = claudeColor;
       codexFill.style.background = codexColor;
       updateDuelTimeMark(`claude-${key}-time`, claude.timePercent, claudeActive);
@@ -924,6 +1034,17 @@
       codexPercent.style.color = codexActive ? codexColor : "";
       renderResetLine(claudeResetNode, claude, claudeAccent);
       renderResetLine(codexResetNode, codex, codexAccent);
+    }
+
+    // Japanese and Korean percentages outgrow the default column. One shared width keeps
+    // both rows' tracks the same length.
+    function fitPercentColumns() {
+      const rootStyle = document.documentElement.style;
+      rootStyle.removeProperty("--pct-col");
+      const cells = [...document.querySelectorAll(".duel-pct")];
+      if (cells.some((cell) => cell.scrollWidth > cell.clientWidth)) {
+        rootStyle.setProperty("--pct-col", `${Math.max(...cells.map((cell) => cell.scrollWidth)) + 1}px`);
+      }
     }
 
     function checkGoal(claudePct, codexPct) {
@@ -1055,6 +1176,7 @@
       );
       updateDuel("session", claudeSession, codexSession);
       updateDuel("weekly", claudeWeekly, codexWeekly);
+      fitPercentColumns();
 
       checkGoal(claudeSession.percent ?? 0, codexSession.percent ?? 0);
       latestState = state;
@@ -1095,13 +1217,23 @@
     const ballCtx = ballCanvas.getContext("2d");
     let width = 0;
     let height = 0;
-    let pixelRatio = 1;
+    let pixelRatio = 2;
+    let pitchTopY = 486;
+    let pitchBottomY = 740;
+    let lastPitchTopY = -1;
+    let lastPitchBottomY = -1;
+    let lastFrameTime = 0;
+
     const ball = {
       x: 0,
       y: 0,
-      r: 14,
+      u: 0,
+      v: 0.5,
+      r: 5.8,
       vx: 0.55,
       vy: 0.42,
+      vu: 0.0022,
+      vv: 0.0024,
       angle: 0,
     };
 
@@ -1118,17 +1250,55 @@
     let lastClaudeCount = -1;
     let lastCodexCount = -1;
 
-    function playerBounds(team) {
-      return {
-        minX: team === "claude" ? 0 : width * 0.45,
-        maxX: team === "claude" ? width * 0.55 : width,
-        minY: height * PLAYER_TOP_RATIO,
-        maxY: height - 72,
-      };
-    }
-
     function clamp(value, min, max) {
       return Math.max(min, Math.min(max, value));
+    }
+
+    function measurePitchBounds() {
+      const standingsEl = document.querySelector(".standings");
+      const footerEl = document.querySelector(".footer");
+      if (!standingsEl || !footerEl || height < 100) return;
+      // The native side shrinks the panel with CSS zoom, and engines disagree on whether
+      // client rects include it, so read the cards' position relative to the canvas.
+      const frame = pitchCanvas.getBoundingClientRect();
+      const toCanvasY = (y) => (y - frame.top) * (height / frame.height);
+      const standingsBottom = toCanvasY(standingsEl.getBoundingClientRect().bottom);
+      const footerTop = toCanvasY(footerEl.getBoundingClientRect().top);
+      const top = Math.round(clamp(standingsBottom + 62, height * 0.50, height * 0.70));
+      const bottom = Math.round(clamp(footerTop - 6, top + 120, height - 48));
+      pitchTopY = top;
+      pitchBottomY = bottom;
+    }
+
+    function pitchMetrics() {
+      const pitchH = Math.max(120, pitchBottomY - pitchTopY);
+      const dist0 = pitchH * 1.48;
+      const dist1 = dist0 + pitchH;
+      const vpX = width * 0.5;
+      const vpY = pitchTopY - dist0;
+      const halfW0 = width * 0.285;
+      const midDist = (dist0 + dist1) * 0.5;
+      return { pitchH, dist0, dist1, vpX, vpY, halfW0, midDist };
+    }
+
+    function projectPitch(u, v) {
+      const m = pitchMetrics();
+      const invDist = (1 - v) / m.dist0 + v / m.dist1;
+      const dist = 1 / invDist;
+      const y = m.vpY + dist;
+      const halfW = m.halfW0 * (dist / m.dist0);
+      const x = m.vpX + u * 2 * halfW;
+      const scale = (dist / m.midDist) * 1.08;
+      return { x, y, scale, halfW };
+    }
+
+    function playerBounds(team) {
+      return {
+        minX: team === "claude" ? -0.46 : -0.05,
+        maxX: team === "claude" ? 0.05 : 0.46,
+        minY: 0.07,
+        maxY: 0.93,
+      };
     }
 
     // 陣型槽位：沿用原本 specs 的 hx/hy 比例，依「後場→前場」排序；取前 N 個即得該人數的散布
@@ -1150,15 +1320,17 @@
     function pushedHomeX(team, baseHxRatio) {
       const pct = team === "claude" ? claudeSessionPercent : codexSessionPercent;
       const pushFactor = clamp(pct / 100, 0, 1) * PUSH_STRENGTH;
-      const centerX = width * 0.5;
-      const baseX = baseHxRatio * width;
-      return baseX + (centerX - baseX) * pushFactor;
+      const baseU = baseHxRatio - 0.5;
+      return baseU * (1 - pushFactor);
     }
 
     function applyFormationPush() {
       for (const p of players) {
         const bounds = playerBounds(p.team);
-        p.hx = clamp(pushedHomeX(p.team, p.bxr), bounds.minX + 6, bounds.maxX - 6);
+        p.hu = clamp(pushedHomeX(p.team, p.bxr), bounds.minX + 0.02, bounds.maxX - 0.02);
+        const proj = projectPitch(p.hu, p.hv);
+        p.hx = proj.x;
+        p.hy = proj.y;
       }
     }
 
@@ -1174,11 +1346,10 @@
       lastClaudeCount = claudeCount;
       lastCodexCount = codexCount;
       players.length = 0;
-      const zt = height * PLAYER_TOP_RATIO;
-      const zb = height - 72;
-      const zh = Math.max(10, zb - zt);
       const slotsByTeam = { claude: CLAUDE_SLOTS, codex: CODEX_SLOTS };
       const counts = { claude: claudeCount, codex: codexCount };
+      const skinTones = ["#e8bc9e", "#d49c78", "#f0cab0", "#b87c58", "#e2ae8c"];
+      const hairTones = ["#1a1817", "#2e2219", "#151922", "#3b2c20", "#111318"];
       for (const team of ["claude", "codex"]) {
         const slots = slotsByTeam[team];
         const count = counts[team];
@@ -1186,21 +1357,37 @@
           const s = slots[i];
           const bxr = s.hx;
           const byr = s.hy;
-          const hx = pushedHomeX(team, bxr);
-          const hy = zt + byr * zh;
+          const hu = pushedHomeX(team, bxr);
+          const hv = 0.08 + byr * 0.84;
           const bounds = playerBounds(team);
+          const u = clamp(hu + (Math.random() - 0.5) * 0.05, bounds.minX + 0.02, bounds.maxX - 0.02);
+          const v = clamp(hv + (Math.random() - 0.5) * 0.06, bounds.minY + 0.02, bounds.maxY - 0.02);
+          const pos = projectPitch(u, v);
+          const homePos = projectPitch(hu, hv);
           players.push({
             team,
             bxr,
             byr,
-            x: clamp(hx + (Math.random() - 0.5) * 16, bounds.minX + 6, bounds.maxX - 6),
-            y: clamp(hy + (Math.random() - 0.5) * 16, bounds.minY + 6, bounds.maxY - 6),
-            hx: clamp(hx, bounds.minX + 6, bounds.maxX - 6),
-            hy: clamp(hy, bounds.minY + 6, bounds.maxY - 6),
-            tx: clamp(hx, bounds.minX + 6, bounds.maxX - 6),
-            ty: clamp(hy, bounds.minY + 6, bounds.maxY - 6),
-            speed: 0.2 + Math.random() * 0.2,
+            u,
+            v,
+            hu: clamp(hu, bounds.minX + 0.02, bounds.maxX - 0.02),
+            hv: clamp(hv, bounds.minY + 0.02, bounds.maxY - 0.02),
+            tu: clamp(hu, bounds.minX + 0.02, bounds.maxX - 0.02),
+            tv: clamp(hv, bounds.minY + 0.02, bounds.maxY - 0.02),
+            x: pos.x,
+            y: pos.y,
+            scale: pos.scale,
+            hx: homePos.x,
+            hy: homePos.y,
+            tx: homePos.x,
+            ty: homePos.y,
+            speed: 0.0012 + Math.random() * 0.0010,
             timer: Math.random() * 90,
+            stridePhase: Math.random() * Math.PI * 2,
+            moveIntensity: 0,
+            facing: team === "claude" ? 1 : -1,
+            skin: skinTones[(i + (team === "codex" ? 2 : 0)) % skinTones.length],
+            hair: hairTones[(i + (team === "codex" ? 3 : 0)) % hairTones.length],
           });
         }
       }
@@ -1211,7 +1398,7 @@
       let closestDistance = Infinity;
       players.forEach((player) => {
         if (player.team !== team) return;
-        const distance = Math.hypot(ball.x - player.x, ball.y - player.y);
+        const distance = Math.hypot(ball.u - player.u, (ball.v - player.v) * 0.72);
         if (distance < closestDistance) {
           closest = player;
           closestDistance = distance;
@@ -1222,133 +1409,758 @@
 
     function setRoamTarget(player) {
       const bounds = playerBounds(player.team);
-      const spreadX = player.team === "claude" || player.team === "codex" ? 30 : 24;
-      player.tx = clamp(player.hx + (Math.random() - 0.5) * spreadX * 2, bounds.minX + 6, bounds.maxX - 6);
-      player.ty = clamp(player.hy + (Math.random() - 0.5) * 32, bounds.minY + 6, bounds.maxY - 6);
+      player.tu = clamp(player.hu + (Math.random() - 0.5) * 0.16, bounds.minX + 0.02, bounds.maxX - 0.02);
+      player.tv = clamp(player.hv + (Math.random() - 0.5) * 0.18, bounds.minY + 0.02, bounds.maxY - 0.02);
+      const targetPos = projectPitch(player.tu, player.tv);
+      player.tx = targetPos.x;
+      player.ty = targetPos.y;
       player.timer = 80 + Math.random() * 140;
-      player.speed = 0.2 + Math.random() * 0.2;
+      player.speed = 0.0011 + Math.random() * 0.0010;
     }
 
-    function movePlayerToward(player, tx, ty, speed) {
+    function movePlayerToward(player, tu, tv, speed, stepScale) {
       const bounds = playerBounds(player.team);
-      const dx = tx - player.x;
-      const dy = ty - player.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > 0.1) {
-        const step = Math.min(speed, distance);
-        player.x += (dx / distance) * step;
-        player.y += (dy / distance) * step;
+      const du = tu - player.u;
+      const dv = tv - player.v;
+      const distance = Math.hypot(du, dv * 0.75);
+      let moved = 0;
+      if (distance > 0.002) {
+        const step = Math.min(speed * stepScale, distance);
+        const stepU = (du / distance) * step;
+        const stepV = (dv / distance) * step;
+        player.u += stepU;
+        player.v += stepV;
+        moved = step / Math.max(0.0001, stepScale);
+        if (Math.abs(du) > 0.005) player.facing = du > 0 ? 1 : -1;
       }
-      player.x = clamp(player.x, bounds.minX + 4, bounds.maxX - 4);
-      player.y = clamp(player.y, bounds.minY + 4, bounds.maxY - 4);
+      player.u = clamp(player.u, bounds.minX + 0.015, bounds.maxX - 0.015);
+      player.v = clamp(player.v, bounds.minY + 0.015, bounds.maxY - 0.015);
+      const pos = projectPitch(player.u, player.v);
+      player.x = pos.x;
+      player.y = pos.y;
+      player.scale = pos.scale;
+      const targetIntensity = clamp(moved / 0.0032, 0, 1);
+      player.moveIntensity += (targetIntensity - player.moveIntensity) * Math.min(1, 0.2 * stepScale);
+      player.stridePhase += (0.04 + player.moveIntensity * 0.26) * stepScale;
     }
 
     function kickBall(player) {
-      if (kickCooldown > 0 || Math.abs(player.x - ball.x) >= 10 || Math.abs(player.y - ball.y) >= 10) return;
+      if (kickCooldown > 0 || Math.abs(player.u - ball.u) >= 0.036 || Math.abs(player.v - ball.v) >= 0.06) return;
       const direction = player.team === "claude" ? 1 : -1;
-      ball.vx = direction * (1.2 + Math.random() * 0.8);
-      ball.vy = (Math.random() < 0.5 ? -1 : 1) * (0.8 + Math.random() * 0.5);
-      kickCooldown = 60;
+      ball.vu = direction * (0.0046 + Math.random() * 0.0030);
+      ball.vv = (Math.random() < 0.5 ? -1 : 1) * (0.0036 + Math.random() * 0.0025);
+      kickCooldown = 55;
     }
 
-    function drawStickPlayer(player) {
-      const color = player.team === "claude" ? "#f4a261" : "#4fc3f7";
+    function drawPlayer(player) {
+      const s = player.scale;
+      const isClaude = player.team === "claude";
+      const jerseyMain = isClaude ? "#f4a261" : "#4fc3f7";
+      const jerseyShade = isClaude ? "#c97434" : "#248ec2";
+      const shortsColor = isClaude ? "#231a15" : "#14202e";
+      const sockColor = isClaude ? "#f29a56" : "#45b8ec";
+      const dir = player.facing;
+      const stride = Math.sin(player.stridePhase) * player.moveIntensity;
+      const armSwing = -stride;
+
       ballCtx.save();
-      ballCtx.globalAlpha = 0.85;
-      ballCtx.strokeStyle = color;
-      ballCtx.fillStyle = color;
-      ballCtx.lineWidth = 1.2;
-      ballCtx.lineCap = "round";
-      ballCtx.lineJoin = "round";
+      ballCtx.translate(player.x, player.y);
+      ballCtx.scale(s, s);
+
+      // Long angled stadium floodlight shadows (primary + subtle secondary cross shadow)
+      const shadowDx = player.u * 12 + 6.0;
+      const shadowDy = 9.8;
+      ballCtx.fillStyle = "rgba(2, 6, 4, 0.34)";
       ballCtx.beginPath();
-      ballCtx.arc(player.x, player.y - 8, 3, 0, Math.PI * 2);
+      ballCtx.moveTo(-2.1, 0.2);
+      ballCtx.lineTo(2.1, 0.2);
+      ballCtx.lineTo(shadowDx + 2.4, shadowDy);
+      ballCtx.lineTo(shadowDx - 1.8, shadowDy);
+      ballCtx.closePath();
       ballCtx.fill();
+
+      const altDx = player.u * 10 - 5.5;
+      ballCtx.fillStyle = "rgba(2, 6, 4, 0.16)";
       ballCtx.beginPath();
-      ballCtx.moveTo(player.x, player.y - 5);
-      ballCtx.lineTo(player.x, player.y + 1);
-      ballCtx.moveTo(player.x - 3, player.y - 2);
-      ballCtx.lineTo(player.x + 3, player.y - 2);
-      ballCtx.moveTo(player.x, player.y + 1);
-      ballCtx.lineTo(player.x - 3, player.y + 5);
-      ballCtx.moveTo(player.x, player.y + 1);
-      ballCtx.lineTo(player.x + 3, player.y + 5);
+      ballCtx.moveTo(-1.8, 0.2);
+      ballCtx.lineTo(1.8, 0.2);
+      ballCtx.lineTo(altDx + 1.8, 8.2);
+      ballCtx.lineTo(altDx - 1.8, 8.2);
+      ballCtx.closePath();
+      ballCtx.fill();
+
+      // Grounded contact shadow under cleats
+      ballCtx.fillStyle = "rgba(0, 0, 0, 0.52)";
+      ballCtx.beginPath();
+      ballCtx.ellipse(0, 0.6, 4.0, 1.5, 0, 0, Math.PI * 2);
+      ballCtx.fill();
+
+      // Back leg + cleat
+      const backFootX = -dir * stride * 3.4 - 0.7;
+      const backFootY = -Math.max(0, stride * 1.4);
+      ballCtx.strokeStyle = sockColor;
+      ballCtx.lineWidth = 1.6;
+      ballCtx.lineCap = "round";
+      ballCtx.beginPath();
+      ballCtx.moveTo(-0.8, -6.0);
+      ballCtx.lineTo(backFootX, backFootY - 0.6);
       ballCtx.stroke();
+      ballCtx.fillStyle = "#11161d";
+      ballCtx.beginPath();
+      ballCtx.ellipse(backFootX + dir * 0.5, backFootY, 1.5, 0.85, 0, 0, Math.PI * 2);
+      ballCtx.fill();
+
+      // Back arm
+      ballCtx.strokeStyle = player.skin;
+      ballCtx.lineWidth = 1.3;
+      ballCtx.beginPath();
+      ballCtx.moveTo(-dir * 2.5, -12.3);
+      ballCtx.lineTo(-dir * 2.5 - armSwing * 2.2, -8.8);
+      ballCtx.stroke();
+
+      // Front leg + cleat
+      const frontFootX = dir * stride * 3.6 + 0.7;
+      const frontFootY = -Math.max(0, -stride * 1.4);
+      ballCtx.strokeStyle = sockColor;
+      ballCtx.lineWidth = 1.7;
+      ballCtx.beginPath();
+      ballCtx.moveTo(0.8, -6.0);
+      ballCtx.lineTo(frontFootX, frontFootY - 0.6);
+      ballCtx.stroke();
+      ballCtx.fillStyle = "#11161d";
+      ballCtx.beginPath();
+      ballCtx.ellipse(frontFootX + dir * 0.6, frontFootY, 1.6, 0.85, 0, 0, Math.PI * 2);
+      ballCtx.fill();
+
+      // Shorts
+      ballCtx.fillStyle = shortsColor;
+      ballCtx.beginPath();
+      ballCtx.moveTo(-2.5, -8.6);
+      ballCtx.lineTo(2.5, -8.6);
+      ballCtx.lineTo(2.8, -5.6);
+      ballCtx.lineTo(0.3, -5.6);
+      ballCtx.lineTo(0, -6.4);
+      ballCtx.lineTo(-0.3, -5.6);
+      ballCtx.lineTo(-2.8, -5.6);
+      ballCtx.closePath();
+      ballCtx.fill();
+
+      // Jersey torso
+      ballCtx.fillStyle = jerseyMain;
+      ballCtx.beginPath();
+      ballCtx.moveTo(-3.2, -13.3);
+      ballCtx.lineTo(3.2, -13.3);
+      ballCtx.lineTo(2.5, -8.4);
+      ballCtx.lineTo(-2.5, -8.4);
+      ballCtx.closePath();
+      ballCtx.fill();
+
+      // Jersey side shading, crisp collar & subtle rim highlight
+      ballCtx.fillStyle = jerseyShade;
+      ballCtx.fillRect(-dir * 2.5, -13.0, dir * 1.25, 4.4);
+      ballCtx.fillStyle = "rgba(255, 255, 255, 0.72)";
+      ballCtx.fillRect(-1.1, -13.4, 2.2, 0.9);
+      ballCtx.strokeStyle = "rgba(6, 10, 14, 0.42)";
+      ballCtx.lineWidth = 0.55;
+      ballCtx.beginPath();
+      ballCtx.moveTo(-3.2, -13.3);
+      ballCtx.lineTo(3.2, -13.3);
+      ballCtx.lineTo(2.5, -8.4);
+      ballCtx.lineTo(-2.5, -8.4);
+      ballCtx.closePath();
+      ballCtx.stroke();
+
+      // Front arm + short sleeve
+      const handX = dir * 2.6 + armSwing * 2.4;
+      const handY = -8.6;
+      ballCtx.strokeStyle = player.skin;
+      ballCtx.lineWidth = 1.3;
+      ballCtx.beginPath();
+      ballCtx.moveTo(dir * 2.6, -12.3);
+      ballCtx.lineTo(handX, handY);
+      ballCtx.stroke();
+      ballCtx.strokeStyle = jerseyMain;
+      ballCtx.lineWidth = 2.0;
+      ballCtx.beginPath();
+      ballCtx.moveTo(dir * 2.6, -12.7);
+      ballCtx.lineTo(dir * 2.6 + armSwing * 0.9, -11.0);
+      ballCtx.stroke();
+
+      // Head & hair
+      ballCtx.fillStyle = player.skin;
+      ballCtx.beginPath();
+      ballCtx.arc(0, -15.4, 2.35, 0, Math.PI * 2);
+      ballCtx.fill();
+      ballCtx.fillStyle = player.hair;
+      ballCtx.beginPath();
+      ballCtx.arc(-dir * 0.25, -16.1, 2.25, Math.PI * 0.92, Math.PI * 2.08);
+      ballCtx.fill();
+
       ballCtx.restore();
     }
 
-    function updateAndDrawPlayers() {
+    function updateAndDrawPlayers(stepScale = 1) {
       syncPlayers();
       applyFormationPush();
       const claudeChaser = closestPlayer("claude");
       const codexChaser = closestPlayer("codex");
-      if (kickCooldown > 0) kickCooldown -= 1;
+      if (kickCooldown > 0) kickCooldown = Math.max(0, kickCooldown - stepScale);
 
       players.forEach((p) => {
         if (p === claudeChaser || p === codexChaser) {
-          movePlayerToward(p, ball.x, ball.y, 0.8);
+          movePlayerToward(p, ball.u, ball.v, 0.0030, stepScale);
           kickBall(p);
         } else {
-          movePlayerToward(p, p.tx, p.ty, p.speed);
-          p.timer -= 1;
-          if (Math.hypot(p.tx - p.x, p.ty - p.y) < 1 || p.timer <= 0) {
+          movePlayerToward(p, p.tu, p.tv, p.speed, stepScale);
+          p.timer -= stepScale;
+          if (Math.hypot(p.tu - p.u, p.tv - p.v) < 0.006 || p.timer <= 0) {
             setRoamTarget(p);
           }
         }
-        drawStickPlayer(p);
+      });
+
+      const drawables = players.map((p) => ({ kind: "player", y: p.y, item: p }));
+      drawables.push({ kind: "ball", y: ball.y, item: ball });
+      drawables.sort((a, b) => a.y - b.y);
+      drawables.forEach((entry) => {
+        if (entry.kind === "player") {
+          drawPlayer(entry.item);
+        } else {
+          drawBall();
+        }
       });
     }
 
     function sizeCanvas(canvas, ctx) {
       canvas.width = Math.floor(width * pixelRatio);
       canvas.height = Math.floor(height * pixelRatio);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
       ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     }
 
-    function cornerArc(x, y, start, end) {
+    function seededRandom(seed) {
+      let s = seed % 2147483647;
+      if (s <= 0) s += 2147483646;
+      return () => {
+        s = (s * 16807) % 2147483647;
+        return (s - 1) / 2147483646;
+      };
+    }
+
+    function cornerArc(u0, v0, uR, vR, start, end) {
       pitchCtx.beginPath();
-      pitchCtx.arc(x, y, 16, start, end);
+      for (let i = 0; i <= 10; i += 1) {
+        const a = start + (end - start) * (i / 10);
+        const pt = projectPitch(u0 + Math.cos(a) * uR, v0 + Math.sin(a) * vR);
+        if (i === 0) pitchCtx.moveTo(pt.x, pt.y);
+        else pitchCtx.lineTo(pt.x, pt.y);
+      }
       pitchCtx.stroke();
     }
 
-    function drawPitch() {
-      for (let y = 0; y < height; y += 40) {
-        pitchCtx.fillStyle = Math.floor(y / 40) % 2 === 0 ? "#2e7d32" : "#388e3c";
-        pitchCtx.fillRect(0, y, width, 40);
+    function drawPerspectiveGoal(side) {
+      const uLine = side === "left" ? -0.5 : 0.5;
+      const uBack = side === "left" ? -0.54 : 0.54;
+      const vTop = 0.39;
+      const vBot = 0.61;
+      const fTop = projectPitch(uLine, vTop);
+      const fBot = projectPitch(uLine, vBot);
+      const bTop = projectPitch(uBack, vTop + 0.02);
+      const bBot = projectPitch(uBack, vBot - 0.02);
+      const postHTop = 13 * fTop.scale;
+      const postHBot = 13 * fBot.scale;
+      const backHTop = 10 * bTop.scale;
+      const backHBot = 10 * bBot.scale;
+
+      // Net shadow
+      pitchCtx.fillStyle = "rgba(0, 0, 0, 0.25)";
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(fTop.x, fTop.y);
+      pitchCtx.lineTo(bTop.x, bTop.y);
+      pitchCtx.lineTo(bBot.x, bBot.y);
+      pitchCtx.lineTo(fBot.x, fBot.y);
+      pitchCtx.closePath();
+      pitchCtx.fill();
+
+      // Net mesh lines (vertical & horizontal)
+      pitchCtx.strokeStyle = "rgba(235, 244, 255, 0.20)";
+      pitchCtx.lineWidth = 0.65;
+      for (let i = 1; i <= 3; i += 1) {
+        const t = i / 4;
+        const fx = fTop.x + (fBot.x - fTop.x) * t;
+        const fy = fTop.y + (fBot.y - fTop.y) * t - (postHTop + (postHBot - postHTop) * t);
+        const bx = bTop.x + (bBot.x - bTop.x) * t;
+        const by = bTop.y + (bBot.y - bTop.y) * t;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(fx, fy);
+        pitchCtx.lineTo(bx, by - (backHTop + (backHBot - backHTop) * t));
+        pitchCtx.lineTo(bx, by);
+        pitchCtx.stroke();
+      }
+      for (let j = 1; j <= 2; j += 1) {
+        const hRatio = j / 3;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(bTop.x, bTop.y - backHTop * hRatio);
+        pitchCtx.lineTo(bBot.x, bBot.y - backHBot * hRatio);
+        pitchCtx.stroke();
       }
 
+      // Goal frame (posts & crossbar)
+      pitchCtx.strokeStyle = "rgba(245, 249, 255, 0.85)";
+      pitchCtx.lineWidth = 1.6;
+      pitchCtx.lineJoin = "round";
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(fTop.x, fTop.y);
+      pitchCtx.lineTo(fTop.x, fTop.y - postHTop);
+      pitchCtx.lineTo(fBot.x, fBot.y - postHBot);
+      pitchCtx.lineTo(fBot.x, fBot.y);
+      pitchCtx.stroke();
+
+      pitchCtx.strokeStyle = "rgba(245, 249, 255, 0.45)";
+      pitchCtx.lineWidth = 1.0;
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(fTop.x, fTop.y - postHTop);
+      pitchCtx.lineTo(bTop.x, bTop.y - backHTop);
+      pitchCtx.lineTo(bTop.x, bTop.y);
+      pitchCtx.moveTo(fBot.x, fBot.y - postHBot);
+      pitchCtx.lineTo(bBot.x, bBot.y - backHBot);
+      pitchCtx.lineTo(bBot.x, bBot.y);
+      pitchCtx.moveTo(bTop.x, bTop.y - backHTop);
+      pitchCtx.lineTo(bBot.x, bBot.y - backHBot);
+      pitchCtx.stroke();
+    }
+
+    function drawFloodlightTower(x, y, side) {
       pitchCtx.save();
-      pitchCtx.globalAlpha = 0.1;
-      pitchCtx.translate(width / 2, height * 0.45);
-      pitchCtx.scale(1.15, 0.76);
-      const light = pitchCtx.createRadialGradient(0, 0, 0, 0, 0, Math.max(width, height) * 0.5);
-      light.addColorStop(0, "#ffffff");
-      light.addColorStop(1, "rgba(255, 255, 255, 0)");
-      pitchCtx.fillStyle = light;
-      pitchCtx.fillRect(-width, -height, width * 2, height * 2);
+      // Roof-mounted steel truss bracket
+      pitchCtx.strokeStyle = "rgba(42, 56, 78, 0.85)";
+      pitchCtx.lineWidth = 2.2;
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(x - 6, y + 4);
+      pitchCtx.lineTo(x + side * -4, y + 14);
+      pitchCtx.moveTo(x + 6, y + 4);
+      pitchCtx.lineTo(x + side * -4, y + 14);
+      pitchCtx.stroke();
+
+      // Bank housing
+      const bankW = 24;
+      const bankH = 10;
+      pitchCtx.fillStyle = "#0e1522";
+      pitchCtx.strokeStyle = "rgba(212, 175, 90, 0.36)";
+      pitchCtx.lineWidth = 0.8;
+      pitchCtx.beginPath();
+      pitchCtx.rect(x - bankW / 2, y - bankH / 2, bankW, bankH);
+      pitchCtx.fill();
+      pitchCtx.stroke();
+
+      // Soft halo around tower
+      const halo = pitchCtx.createRadialGradient(x, y, 1, x, y, 78);
+      halo.addColorStop(0, "rgba(240, 248, 255, 0.56)");
+      halo.addColorStop(0.28, "rgba(195, 222, 252, 0.17)");
+      halo.addColorStop(1, "rgba(180, 212, 245, 0)");
+      pitchCtx.fillStyle = halo;
+      pitchCtx.fillRect(x - 78, y - 78, 156, 156);
+
+      // LED bulb matrix
+      for (let row = 0; row < 2; row += 1) {
+        for (let col = 0; col < 5; col += 1) {
+          const bx = x - 8.0 + col * 4.0;
+          const by = y - 1.8 + row * 3.6;
+          pitchCtx.fillStyle = "#f8fbff";
+          pitchCtx.beginPath();
+          pitchCtx.arc(bx, by, 1.1, 0, Math.PI * 2);
+          pitchCtx.fill();
+        }
+      }
       pitchCtx.restore();
+    }
+
+    function drawPitch() {
+      const rand = seededRandom(202607);
+      const standsTopY = Math.round(clamp(pitchTopY - 210, 235, 315));
+      const horizonY = pitchTopY - 8;
+      const bowlHeight = Math.max(80, horizonY - standsTopY);
+
+      // 1. Deep night sky behind upper cards
+      const sky = pitchCtx.createLinearGradient(0, 0, 0, standsTopY + 30);
+      sky.addColorStop(0, "#02050c");
+      sky.addColorStop(0.6, "#060e1c");
+      sky.addColorStop(1, "#0d1b2d");
+      pitchCtx.fillStyle = sky;
+      pitchCtx.fillRect(0, 0, width, height);
+
+      // Sparse high stars strictly in upper night sky
+      for (let i = 0; i < 24; i += 1) {
+        const sx = rand() * width;
+        const sy = rand() * Math.max(40, standsTopY - 24);
+        const sr = 0.45 + rand() * 0.55;
+        pitchCtx.fillStyle = `rgba(225, 236, 255, ${(0.14 + rand() * 0.28).toFixed(2)})`;
+        pitchCtx.beginPath();
+        pitchCtx.arc(sx, sy, sr, 0, Math.PI * 2);
+        pitchCtx.fill();
+      }
+
+      // Soft upper stadium atmospheric glow above roofline
+      const skyHalo = pitchCtx.createRadialGradient(width * 0.5, standsTopY, 20, width * 0.5, standsTopY, width * 0.72);
+      skyHalo.addColorStop(0, "rgba(130, 175, 225, 0.14)");
+      skyHalo.addColorStop(1, "rgba(10, 20, 35, 0)");
+      pitchCtx.fillStyle = skyHalo;
+      pitchCtx.fillRect(0, 0, width, standsTopY + 40);
+
+      // 2. Curved grandstands bowl (continuous behind cards down to far touchline)
+      const bowlGrad = pitchCtx.createLinearGradient(0, standsTopY, 0, horizonY);
+      bowlGrad.addColorStop(0, "#08101c");
+      bowlGrad.addColorStop(0.55, "#0d1726");
+      bowlGrad.addColorStop(1, "#080f18");
+      pitchCtx.fillStyle = bowlGrad;
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(0, standsTopY + 14);
+      pitchCtx.quadraticCurveTo(width * 0.5, standsTopY - 10, width, standsTopY + 14);
+      pitchCtx.lineTo(width, pitchTopY);
+      pitchCtx.lineTo(0, pitchTopY);
+      pitchCtx.closePath();
+      pitchCtx.fill();
+
+      // Stadium roof canopy & structural fascia mounted above the visible stands
+      const roofRimY = pitchTopY - 52;
+      const roofShade = pitchCtx.createLinearGradient(0, roofRimY - 22, 0, roofRimY + 12);
+      roofShade.addColorStop(0, "rgba(4, 8, 15, 0.82)");
+      roofShade.addColorStop(0.65, "rgba(7, 13, 24, 0.45)");
+      roofShade.addColorStop(1, "rgba(7, 13, 24, 0)");
+      pitchCtx.fillStyle = roofShade;
+      pitchCtx.fillRect(0, roofRimY - 22, width, 34);
+
+      pitchCtx.strokeStyle = "rgba(165, 195, 230, 0.22)";
+      pitchCtx.lineWidth = 1.6;
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(0, roofRimY + 5);
+      pitchCtx.quadraticCurveTo(width * 0.5, roofRimY - 6, width, roofRimY + 5);
+      pitchCtx.stroke();
+
+      // Curved seating rows + radial stadium aisle stairways
+      const rowCount = 22;
+      const aisleCount = 8;
+      const rowYs = [];
+      for (let r = 0; r < rowCount; r += 1) {
+        const rt = r / (rowCount - 1);
+        const ry = standsTopY + 12 + rt * (bowlHeight - 16);
+        rowYs.push({ ry, rt });
+        const curve = (1 - rt * 0.5) * 8;
+        const isConcourse = r === 12;
+        pitchCtx.strokeStyle = isConcourse ? "rgba(212, 175, 90, 0.16)" : "rgba(255, 255, 255, 0.04)";
+        pitchCtx.lineWidth = isConcourse ? 1.8 : 0.7;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(0, ry + curve);
+        pitchCtx.quadraticCurveTo(width * 0.5, ry - curve * 0.45, width, ry + curve);
+        pitchCtx.stroke();
+      }
+
+      // Radial concrete aisle stairs dividing seating sections
+      pitchCtx.strokeStyle = "rgba(5, 9, 16, 0.75)";
+      pitchCtx.lineWidth = 2.4;
+      for (let a = 1; a < aisleCount; a += 1) {
+        const axBottom = (a / aisleCount) * width;
+        const axTop = width * 0.5 + (axBottom - width * 0.5) * 0.76;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(axTop, standsTopY + 6);
+        pitchCtx.lineTo(axBottom, horizonY);
+        pitchCtx.stroke();
+      }
+
+      // Seated crowd light specks aligned along the curved rows (skipping aisles)
+      for (let r = 1; r < rowCount - 1; r += 1) {
+        if (r === 12) continue;
+        const { ry, rt } = rowYs[r];
+        const curve = (1 - rt * 0.5) * 8;
+        const dotsInRow = 46;
+        for (let c = 0; c < dotsInRow; c += 1) {
+          if (rand() < 0.22) continue;
+          const u = (c + 0.2 + rand() * 0.6) / dotsInRow;
+          const cx = u * width;
+          // Skip concrete stair aisles
+          const aislePos = u * aisleCount;
+          if (Math.abs(aislePos - Math.round(aislePos)) < 0.11 && Math.round(aislePos) > 0 && Math.round(aislePos) < aisleCount) {
+            continue;
+          }
+          const quadT = u;
+          const p0y = ry + curve;
+          const p1y = ry - curve * 0.45;
+          const p2y = ry + curve;
+          const cy = (1 - quadT) * (1 - quadT) * p0y + 2 * (1 - quadT) * quadT * p1y + quadT * quadT * p2y + (rand() - 0.5) * 1.4;
+          const toneRoll = rand();
+          let col;
+          if (toneRoll < 0.58) {
+            col = `rgba(235, 242, 255, ${(0.18 + rand() * 0.40).toFixed(2)})`;
+          } else if (toneRoll < 0.76) {
+            col = `rgba(212, 175, 90, ${(0.20 + rand() * 0.34).toFixed(2)})`;
+          } else if (cx < width * 0.48) {
+            col = `rgba(244, 162, 97, ${(0.24 + rand() * 0.38).toFixed(2)})`;
+          } else {
+            col = `rgba(79, 195, 247, ${(0.24 + rand() * 0.38).toFixed(2)})`;
+          }
+          pitchCtx.fillStyle = col;
+          const dotR = 0.42 + rand() * 0.58;
+          pitchCtx.beginPath();
+          pitchCtx.arc(cx, cy, dotR, 0, Math.PI * 2);
+          pitchCtx.fill();
+        }
+      }
+
+      // 3. Visible floodlight towers mounted along the stadium roof fascia & volumetric light beams
+      const leftTowerX = width * 0.085;
+      const rightTowerX = width * 0.915;
+      const towerY = roofRimY - 2;
+      const upperHaloY = 58;
 
       pitchCtx.save();
-      pitchCtx.globalAlpha = 0.55;
-      pitchCtx.strokeStyle = "#ffffff";
-      pitchCtx.lineWidth = 2;
-      const midY = height * 0.76;
-      const midX = width / 2;
-      pitchCtx.beginPath();
-      pitchCtx.moveTo(0, midY);
-      pitchCtx.lineTo(width, midY);
-      pitchCtx.stroke();
-      pitchCtx.beginPath();
-      pitchCtx.arc(midX, midY, 56, 0, Math.PI * 2);
-      pitchCtx.stroke();
-      pitchCtx.strokeRect(0, midY - 80, 70, 160);
-      pitchCtx.strokeRect(width - 70, midY - 80, 70, 160);
-      cornerArc(0, 0, 0, Math.PI / 2);
-      cornerArc(width, 0, Math.PI / 2, Math.PI);
-      cornerArc(width, height, Math.PI, Math.PI * 1.5);
-      cornerArc(0, height, Math.PI * 1.5, Math.PI * 2);
+      pitchCtx.globalCompositeOperation = "screen";
+      const pitchMid = projectPitch(0, 0.52);
+      // High-altitude beams descending from behind upper scoreboard
+      const highBeams = [
+        { sx: width * 0.08, sy: upperHaloY, tx1: -30, ty1: pitchTopY + 30, tx2: width * 0.78, ty2: pitchBottomY + 20 },
+        { sx: width * 0.92, sy: upperHaloY, tx1: width * 0.22, ty1: pitchBottomY + 20, tx2: width + 30, ty2: pitchTopY + 30 },
+      ];
+      highBeams.forEach((b) => {
+        const grad = pitchCtx.createLinearGradient(b.sx, b.sy, pitchMid.x, pitchMid.y);
+        grad.addColorStop(0, "rgba(210, 232, 255, 0.12)");
+        grad.addColorStop(0.55, "rgba(180, 215, 245, 0.05)");
+        grad.addColorStop(1, "rgba(150, 195, 235, 0)");
+        pitchCtx.fillStyle = grad;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(b.sx, b.sy);
+        pitchCtx.lineTo(b.tx1, b.ty1);
+        pitchCtx.lineTo(b.tx2, b.ty2);
+        pitchCtx.closePath();
+        pitchCtx.fill();
+      });
+
+      // Crisp visible beams from the two stadium roof floodlight towers down onto the pitch
+      const towerBeams = [
+        { sx: leftTowerX, sy: towerY, tx1: width * 0.10, ty1: pitchBottomY - 10, tx2: width * 0.88, ty2: pitchTopY + 35 },
+        { sx: rightTowerX, sy: towerY, tx1: width * 0.12, ty1: pitchTopY + 35, tx2: width * 0.90, ty2: pitchBottomY - 10 },
+      ];
+      towerBeams.forEach((b) => {
+        const grad = pitchCtx.createLinearGradient(b.sx, b.sy, pitchMid.x, pitchMid.y + 30);
+        grad.addColorStop(0, "rgba(235, 246, 255, 0.24)");
+        grad.addColorStop(0.35, "rgba(210, 232, 255, 0.10)");
+        grad.addColorStop(1, "rgba(180, 215, 240, 0)");
+        pitchCtx.fillStyle = grad;
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(b.sx, b.sy);
+        pitchCtx.lineTo(b.tx1, b.ty1);
+        pitchCtx.lineTo(b.tx2, b.ty2);
+        pitchCtx.closePath();
+        pitchCtx.fill();
+      });
       pitchCtx.restore();
+
+      drawFloodlightTower(leftTowerX, towerY, -1);
+      drawFloodlightTower(rightTowerX, towerY, 1);
+
+      // 4. Perimeter LED barrier contoured to the far touchline
+      const farL = projectPitch(-0.56, 0);
+      const farR = projectPitch(0.56, 0);
+      pitchCtx.fillStyle = "rgba(5, 9, 16, 0.85)";
+      pitchCtx.fillRect(farL.x - 10, horizonY, (farR.x - farL.x) + 20, pitchTopY - horizonY + 1);
+      pitchCtx.fillStyle = "#0e1726";
+      pitchCtx.fillRect(farL.x, horizonY + 1, farR.x - farL.x, 6.5);
+      const midPerimX = width * 0.5;
+      pitchCtx.fillStyle = "rgba(244, 162, 97, 0.42)";
+      pitchCtx.fillRect(farL.x + 2, horizonY + 3.2, midPerimX - farL.x - 16, 1.8);
+      pitchCtx.fillStyle = "rgba(212, 175, 90, 0.42)";
+      pitchCtx.fillRect(midPerimX - 12, horizonY + 3.2, 24, 1.8);
+      pitchCtx.fillStyle = "rgba(79, 195, 247, 0.42)";
+      pitchCtx.fillRect(midPerimX + 14, horizonY + 3.2, farR.x - midPerimX - 16, 1.8);
+
+      // 5. Dark stadium side surround + perspective turf field
+      const surroundGrad = pitchCtx.createLinearGradient(0, pitchTopY, 0, height);
+      surroundGrad.addColorStop(0, "#060c15");
+      surroundGrad.addColorStop(0.5, "#07110c");
+      surroundGrad.addColorStop(1, "#04080e");
+      pitchCtx.fillStyle = surroundGrad;
+      pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
+
+      // Subtle side stand dots outside the grass apron
+      const apronTL = projectPitch(-0.57, -0.02);
+      const apronTR = projectPitch(0.57, -0.02);
+      const apronBR = projectPitch(0.60, 1.04);
+      const apronBL = projectPitch(-0.60, 1.04);
+      for (let i = 0; i < 110; i += 1) {
+        const sy = pitchTopY + rand() * (pitchBottomY - pitchTopY) * 0.72;
+        const vt = (sy - pitchTopY) / Math.max(1, pitchBottomY - pitchTopY);
+        const leftEdge = apronTL.x + (apronBL.x - apronTL.x) * vt - 6;
+        const rightEdge = apronTR.x + (apronBR.x - apronTR.x) * vt + 6;
+        const onLeft = rand() < 0.5;
+        const sx = onLeft ? rand() * Math.max(4, leftEdge) : rightEdge + rand() * Math.max(4, width - rightEdge);
+        if ((onLeft && leftEdge < 6) || (!onLeft && width - rightEdge < 6)) continue;
+        pitchCtx.fillStyle = onLeft ? "rgba(244, 162, 97, 0.22)" : "rgba(79, 195, 247, 0.22)";
+        pitchCtx.beginPath();
+        pitchCtx.arc(sx, sy, 0.55, 0, Math.PI * 2);
+        pitchCtx.fill();
+      }
+
+      const tl = projectPitch(-0.5, 0);
+      const tr = projectPitch(0.5, 0);
+      const br = projectPitch(0.5, 1);
+      const bl = projectPitch(-0.5, 1);
+
+      pitchCtx.save();
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(apronTL.x, pitchTopY);
+      pitchCtx.lineTo(apronTR.x, pitchTopY);
+      pitchCtx.lineTo(apronBR.x, apronBR.y);
+      pitchCtx.lineTo(apronBL.x, apronBL.y);
+      pitchCtx.closePath();
+      pitchCtx.clip();
+
+      const apronGrad = pitchCtx.createLinearGradient(0, pitchTopY, 0, height);
+      apronGrad.addColorStop(0, "#092113");
+      apronGrad.addColorStop(0.5, "#0e301c");
+      apronGrad.addColorStop(1, "#081c10");
+      pitchCtx.fillStyle = apronGrad;
+      pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
+
+      // Perspective mowed grass stripes (10 vertical bands converging to vanishing point)
+      const stripeCount = 10;
+      for (let i = 0; i < stripeCount; i += 1) {
+        const u0 = -0.54 + (i / stripeCount) * 1.08;
+        const u1 = -0.54 + ((i + 1) / stripeCount) * 1.08;
+        const p0 = projectPitch(u0, 0);
+        const p1 = projectPitch(u1, 0);
+        const p2 = projectPitch(u1, 1.06);
+        const p3 = projectPitch(u0, 1.06);
+        pitchCtx.fillStyle = i % 2 === 0 ? "#0f321d" : "#143e25";
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(p0.x, pitchTopY);
+        pitchCtx.lineTo(p1.x, pitchTopY);
+        pitchCtx.lineTo(p2.x, p2.y);
+        pitchCtx.lineTo(p3.x, p3.y);
+        pitchCtx.closePath();
+        pitchCtx.fill();
+      }
+
+      // Subtle turf grain texture
+      for (let i = 0; i < 1600; i += 1) {
+        const gx = rand() * width;
+        const gy = pitchTopY + rand() * (height - pitchTopY);
+        pitchCtx.fillStyle = rand() > 0.5 ? "rgba(255, 255, 255, 0.025)" : "rgba(0, 0, 0, 0.06)";
+        pitchCtx.fillRect(gx, gy, 1.2, 0.8);
+      }
+
+      // Floodlight pools on the grass
+      pitchCtx.save();
+      pitchCtx.translate(pitchMid.x, pitchMid.y);
+      pitchCtx.scale(1.35, 0.68);
+      const grassLight = pitchCtx.createRadialGradient(0, 0, 8, 0, 0, width * 0.44);
+      grassLight.addColorStop(0, "rgba(215, 248, 225, 0.16)");
+      grassLight.addColorStop(0.55, "rgba(180, 235, 200, 0.06)");
+      grassLight.addColorStop(1, "rgba(0, 0, 0, 0)");
+      pitchCtx.fillStyle = grassLight;
+      pitchCtx.fillRect(-width, -height, width * 2, height * 2);
+      pitchCtx.restore();
+      pitchCtx.restore();
+
+      // Outer edge vignette to blend grass edges into stadium night shadow
+      const pitchVignette = pitchCtx.createRadialGradient(
+        pitchMid.x,
+        pitchMid.y,
+        width * 0.18,
+        pitchMid.x,
+        pitchMid.y,
+        width * 0.72
+      );
+      pitchVignette.addColorStop(0, "rgba(0, 0, 0, 0)");
+      pitchVignette.addColorStop(1, "rgba(2, 6, 10, 0.46)");
+      pitchCtx.fillStyle = pitchVignette;
+      pitchCtx.fillRect(0, pitchTopY, width, height - pitchTopY);
+
+      // 6. Perspective Pitch Markings
+      pitchCtx.save();
+      pitchCtx.strokeStyle = "rgba(242, 248, 244, 0.62)";
+      pitchCtx.lineWidth = 1.4;
+      pitchCtx.lineJoin = "round";
+
+      // Outer touchlines & goal lines
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(tl.x, tl.y);
+      pitchCtx.lineTo(tr.x, tr.y);
+      pitchCtx.lineTo(br.x, br.y);
+      pitchCtx.lineTo(bl.x, bl.y);
+      pitchCtx.closePath();
+      pitchCtx.stroke();
+
+      // Halfway line
+      const midTop = projectPitch(0, 0);
+      const midBot = projectPitch(0, 1);
+      pitchCtx.beginPath();
+      pitchCtx.moveTo(midTop.x, midTop.y);
+      pitchCtx.lineTo(midBot.x, midBot.y);
+      pitchCtx.stroke();
+
+      // Perspective center circle & center spot
+      pitchCtx.beginPath();
+      for (let i = 0; i <= 48; i += 1) {
+        const a = (i / 48) * Math.PI * 2;
+        const pt = projectPitch(Math.cos(a) * 0.115, 0.5 + Math.sin(a) * 0.19);
+        if (i === 0) pitchCtx.moveTo(pt.x, pt.y);
+        else pitchCtx.lineTo(pt.x, pt.y);
+      }
+      pitchCtx.closePath();
+      pitchCtx.stroke();
+      const centerSpot = projectPitch(0, 0.5);
+      pitchCtx.fillStyle = "rgba(242, 248, 244, 0.72)";
+      pitchCtx.beginPath();
+      pitchCtx.arc(centerSpot.x, centerSpot.y, 1.8, 0, Math.PI * 2);
+      pitchCtx.fill();
+
+      // Left & right penalty boxes + 6-yard boxes + penalty spots
+      const drawPenaltyArea = (side) => {
+        const sign = side === "left" ? 1 : -1;
+        const uEdge = side === "left" ? -0.5 : 0.5;
+        const uBox = uEdge + sign * 0.155;
+        const uSix = uEdge + sign * 0.055;
+        const p1 = projectPitch(uEdge, 0.21);
+        const p2 = projectPitch(uBox, 0.21);
+        const p3 = projectPitch(uBox, 0.79);
+        const p4 = projectPitch(uEdge, 0.79);
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(p1.x, p1.y);
+        pitchCtx.lineTo(p2.x, p2.y);
+        pitchCtx.lineTo(p3.x, p3.y);
+        pitchCtx.lineTo(p4.x, p4.y);
+        pitchCtx.stroke();
+
+        const s1 = projectPitch(uEdge, 0.36);
+        const s2 = projectPitch(uSix, 0.36);
+        const s3 = projectPitch(uSix, 0.64);
+        const s4 = projectPitch(uEdge, 0.64);
+        pitchCtx.beginPath();
+        pitchCtx.moveTo(s1.x, s1.y);
+        pitchCtx.lineTo(s2.x, s2.y);
+        pitchCtx.lineTo(s3.x, s3.y);
+        pitchCtx.lineTo(s4.x, s4.y);
+        pitchCtx.stroke();
+
+        const spot = projectPitch(uEdge + sign * 0.105, 0.5);
+        pitchCtx.beginPath();
+        pitchCtx.arc(spot.x, spot.y, 1.4, 0, Math.PI * 2);
+        pitchCtx.fill();
+      };
+      drawPenaltyArea("left");
+      drawPenaltyArea("right");
+
+      // Corner arcs
+      cornerArc(-0.5, 0, 0.028, 0.045, 0, Math.PI / 2);
+      cornerArc(0.5, 0, 0.028, 0.045, Math.PI / 2, Math.PI);
+      cornerArc(0.5, 1, 0.028, 0.045, Math.PI, Math.PI * 1.5);
+      cornerArc(-0.5, 1, 0.028, 0.045, Math.PI * 1.5, Math.PI * 2);
+
+      // 3D Goals
+      drawPerspectiveGoal("left");
+      drawPerspectiveGoal("right");
+      pitchCtx.restore();
+
+      lastPitchTopY = pitchTopY;
+      lastPitchBottomY = pitchBottomY;
     }
 
     function drawPentagon(ctx, cx, cy, r, startAngle) {
@@ -1363,87 +2175,136 @@
     }
 
     function drawBall() {
-      const r = ball.r;
+      const pos = projectPitch(ball.u, ball.v);
+      const r = ball.r * pos.scale;
       ballCtx.save();
-      ballCtx.globalAlpha = 0.5;
+
+      // Grounded shadow beneath ball
+      const shadowOffsetX = ball.u * 2.5 + 1.8 * pos.scale;
+      const shadowOffsetY = 2.0 * pos.scale;
+      ballCtx.fillStyle = "rgba(0, 0, 0, 0.52)";
+      ballCtx.beginPath();
+      ballCtx.ellipse(ball.x + shadowOffsetX, ball.y + shadowOffsetY, r * 1.05, r * 0.55, 0, 0, Math.PI * 2);
+      ballCtx.fill();
+
+      // Crisp 3D-lit soccer ball
       ballCtx.translate(ball.x, ball.y);
-      ballCtx.rotate(ball.angle);
+      const sphereGrad = ballCtx.createRadialGradient(-r * 0.32, -r * 0.35, r * 0.1, 0, 0, r);
+      sphereGrad.addColorStop(0, "#ffffff");
+      sphereGrad.addColorStop(0.68, "#e6ecf3");
+      sphereGrad.addColorStop(1, "#8d9aae");
       ballCtx.beginPath();
       ballCtx.arc(0, 0, r, 0, Math.PI * 2);
-      ballCtx.fillStyle = "#f0f0f0";
+      ballCtx.fillStyle = sphereGrad;
       ballCtx.fill();
-      ballCtx.strokeStyle = "rgba(0,0,0,0.55)";
-      ballCtx.lineWidth = 0.8;
-      ballCtx.stroke();
+
+      ballCtx.save();
       ballCtx.beginPath();
-      ballCtx.arc(0, 0, r - 0.5, 0, Math.PI * 2);
+      ballCtx.arc(0, 0, r - 0.3, 0, Math.PI * 2);
       ballCtx.clip();
-      ballCtx.fillStyle = "#111";
-      drawPentagon(ballCtx, 0, 0, r * 0.40, -Math.PI / 2);
+      ballCtx.rotate(ball.angle);
+      ballCtx.fillStyle = "#141a22";
+      drawPentagon(ballCtx, 0, 0, r * 0.38, -Math.PI / 2);
       ballCtx.fill();
       for (let i = 0; i < 5; i += 1) {
         const a = -Math.PI / 2 + i * (Math.PI * 2 / 5);
-        const dist = r * 0.78;
-        drawPentagon(ballCtx, Math.cos(a) * dist, Math.sin(a) * dist, r * 0.32, a - Math.PI / 2);
+        const dist = r * 0.80;
+        drawPentagon(ballCtx, Math.cos(a) * dist, Math.sin(a) * dist, r * 0.30, a - Math.PI / 2);
         ballCtx.fill();
       }
+      ballCtx.restore();
+
+      // Crisp rim outline
+      ballCtx.strokeStyle = "rgba(10, 16, 24, 0.65)";
+      ballCtx.lineWidth = 0.7;
+      ballCtx.beginPath();
+      ballCtx.arc(0, 0, r, 0, Math.PI * 2);
+      ballCtx.stroke();
       ballCtx.restore();
     }
 
     function resetBall() {
-      ball.x = width / 2 + (Math.random() - 0.5) * 60;
-      ball.y = height * 0.76 + (Math.random() - 0.5) * 36;
-      ball.vx = (Math.random() < 0.5 ? -1 : 1) * 0.55;
-      ball.vy = (Math.random() < 0.5 ? -1 : 1) * 0.42;
+      ball.u = (Math.random() - 0.5) * 0.14;
+      ball.v = 0.5 + (Math.random() - 0.5) * 0.16;
+      const pos = projectPitch(ball.u, ball.v);
+      ball.x = pos.x;
+      ball.y = pos.y;
+      ball.vu = (Math.random() < 0.5 ? -1 : 1) * 0.0022;
+      ball.vv = (Math.random() < 0.5 ? -1 : 1) * 0.0024;
       stuckFrames = 0;
       lastBallX = ball.x;
       lastBallY = ball.y;
     }
 
-    function updateBall() {
-      const top = height * BALL_TOP_RATIO;
-      ball.x += ball.vx;
-      ball.y += ball.vy;
-      if (ball.x <= ball.r) {
-        ball.x = ball.r;
-        ball.vx = Math.abs(ball.vx);
+    function updateBall(stepScale = 1) {
+      ball.u += ball.vu * stepScale;
+      ball.v += ball.vv * stepScale;
+
+      if (ball.u <= -0.46) {
+        ball.u = -0.46;
+        ball.vu = Math.abs(ball.vu);
       }
-      if (ball.x >= width - ball.r) {
-        ball.x = width - ball.r;
-        ball.vx = -Math.abs(ball.vx);
+      if (ball.u >= 0.46) {
+        ball.u = 0.46;
+        ball.vu = -Math.abs(ball.vu);
       }
-      if (ball.y <= top + ball.r) {
-        ball.y = top + ball.r;
-        ball.vy = Math.abs(ball.vy);
+      if (ball.v <= 0.08) {
+        ball.v = 0.08;
+        ball.vv = Math.abs(ball.vv);
       }
-      if (ball.y >= height - ball.r) {
-        ball.y = height - ball.r;
-        ball.vy = -Math.abs(ball.vy);
+      if (ball.v >= 0.92) {
+        ball.v = 0.92;
+        ball.vv = -Math.abs(ball.vv);
       }
-      const targetXRatio = clamp(0.5 + (sessionPercentDiff / 100) * 0.4, 0.1, 0.9);
-      const targetX = width * targetXRatio;
-      ball.vx += (targetX - ball.x) * 0.0008;
-      ball.vx = clamp(ball.vx, -2.0, 2.0);
-      ball.vy = clamp(ball.vy, -2.0, 2.0);
+
+      const targetU = clamp((sessionPercentDiff / 100) * 0.36, -0.36, 0.36);
+      ball.vu += (targetU - ball.u) * 0.00032 * stepScale;
+      ball.vu = clamp(ball.vu, -0.0075, 0.0075);
+      ball.vv = clamp(ball.vv, -0.0085, 0.0085);
+
+      const pos = projectPitch(ball.u, ball.v);
+      ball.x = pos.x;
+      ball.y = pos.y;
+
       if (Math.hypot(ball.x - lastBallX, ball.y - lastBallY) < 0.05) {
-        stuckFrames += 1;
+        stuckFrames += stepScale;
       } else {
         stuckFrames = 0;
       }
       lastBallX = ball.x;
       lastBallY = ball.y;
       if (stuckFrames > 200) resetBall();
-      ball.angle += Math.hypot(ball.vx, ball.vy) * 0.04;
+      ball.angle += Math.hypot(ball.vu * 220, ball.vv * 160) * 0.06 * stepScale;
+    }
+
+    function syncPitchLayoutIfNeeded() {
+      // Zooming the panel changes the canvas box without a resize event.
+      if (pitchCanvas.clientWidth !== width || pitchCanvas.clientHeight !== height) resizeCanvases();
+      if (width < 10 || height < 10) return;
+      measurePitchBounds();
+      if (Math.abs(pitchTopY - lastPitchTopY) > 1 || Math.abs(pitchBottomY - lastPitchBottomY) > 1) {
+        drawPitch();
+        players.forEach((p) => {
+          const pos = projectPitch(p.u, p.v);
+          p.x = pos.x;
+          p.y = pos.y;
+          p.scale = pos.scale;
+        });
+        const bPos = projectPitch(ball.u, ball.v);
+        ball.x = bPos.x;
+        ball.y = bPos.y;
+      }
     }
 
     function resizeCanvases() {
-      pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
+      pixelRatio = Math.max(window.devicePixelRatio || 1, 2);
+      width = pitchCanvas.clientWidth;
+      height = pitchCanvas.clientHeight;
       if (width < 10 || height < 10) {
         console.error("STOP: 2 - Canvas has invalid dimensions", width, height);
         return;
       }
+      measurePitchBounds();
       sizeCanvas(pitchCanvas, pitchCtx);
       sizeCanvas(ballCanvas, ballCtx);
       drawPitch();
@@ -1451,17 +2312,26 @@
       if (ball.x === 0 && ball.y === 0) {
         resetBall();
       } else {
-        ball.x = Math.max(ball.r, Math.min(width - ball.r, ball.x));
-        ball.y = Math.max(height * BALL_TOP_RATIO + ball.r, Math.min(height - ball.r, ball.y));
+        ball.u = clamp(ball.u, -0.46, 0.46);
+        ball.v = clamp(ball.v, 0.06, 0.94);
+        const pos = projectPitch(ball.u, ball.v);
+        ball.x = pos.x;
+        ball.y = pos.y;
       }
     }
 
-    function animateBall() {
+    function animateBall(now) {
+      const timestamp = typeof now === "number" ? now : performance.now();
+      const rawDt = lastFrameTime ? (timestamp - lastFrameTime) / 1000 : 1 / 60;
+      lastFrameTime = timestamp;
+      const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
+      const stepScale = dt * 60;
+
       if (width >= 10 && height >= 10) {
+        syncPitchLayoutIfNeeded();
         ballCtx.clearRect(0, 0, width, height);
-        updateAndDrawPlayers();
-        updateBall();
-        drawBall();
+        updateBall(stepScale);
+        updateAndDrawPlayers(stepScale);
       }
       window.requestAnimationFrame(animateBall);
     }
