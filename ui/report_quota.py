@@ -311,7 +311,7 @@ REPORT_QUOTA_JS = r"""(() => {
       title.title = item.title;
     }
     const also = others.filter(([, pct]) => pct >= MIN_SHOWN_PCT)
-      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`).join(text.quota_join);
+      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`.replaceAll(' ', '\u00a0')).join(text.quota_join);
     return el('div', 'work-row',
       el('span', 'work-title', dot(projectColor(item.project_idx)), title),
       el('span', 'work-project', project),

@@ -796,11 +796,12 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .quota-spent{font-size:var(--fs-3);line-height:1.3}
 .quota-used{font-size:var(--fs-6);line-height:1.2;font-weight:600;letter-spacing:-.01em}
 
-.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 128px 80px 164px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
-.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 80px 182px 150px 50px;column-gap:14px}
+.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 128px 80px 182px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
+.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 80px 182px 168px 50px;column-gap:14px}
 .work-title{display:flex;align-items:baseline;min-width:0;color:var(--text);font-size:var(--fs-3);font-weight:500}
 .work-title i{flex:none;align-self:center;width:9px;height:9px;margin-right:12px;border-radius:2px;print-color-adjust:exact}
 .work-title>span,.work-project,.work-also,.work-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.work-also{white-space:normal}
 .work-main{color:var(--text)}
 .work-spent{color:var(--text);font-size:var(--fs-3);font-weight:600}
 
@@ -951,7 +952,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   .meta{margin:0;text-align:left}
   .work-sent,.work-also,.head-sent,.head-also{display:none}
   .work-table>div,.work-table>details>div{grid-template-columns:minmax(0,1fr) 128px 168px 54px}
-  .work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 150px 50px}
+  .work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 168px 50px}
   .summary-band{grid-template-columns:minmax(0,1fr);gap:16px}
   .card{text-align:left}
   .wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr)}
@@ -1921,7 +1922,7 @@ document.addEventListener('click', async (e) => {
       title.title = item.title;
     }
     const also = others.filter(([, pct]) => pct >= MIN_SHOWN_PCT)
-      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`).join(text.quota_join);
+      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`.replaceAll(' ', '\u00a0')).join(text.quota_join);
     return el('div', 'work-row',
       el('span', 'work-title', dot(projectColor(item.project_idx)), title),
       el('span', 'work-project', project),

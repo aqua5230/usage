@@ -12,7 +12,7 @@ from typing import TypedDict
 
 from adapters.types import UsageEntry
 
-from .dispatch_ledger import QuotaWindow, SessionGroup, quota_label
+from .dispatch_ledger import QuotaWindow, SessionGroup, quota_label, quota_order
 
 
 class ProjectShare(TypedDict):
@@ -33,9 +33,11 @@ class WeeklyQuota(TypedDict):
 
 
 def build_weekly_quotas(windows: Mapping[str, QuotaWindow], now: datetime) -> list[WeeklyQuota]:
-    """Return every live weekly quota, most used first."""
+    """Return every live weekly quota in the order the report lists them."""
     result: list[WeeklyQuota] = []
-    for key, window in windows.items():
+    for key, window in sorted(
+        windows.items(), key=lambda item: quota_order(item[0], item[1].used_pct)
+    ):
         label = quota_label(key)
         if label is None or window.resets_at <= now or window.used_pct <= 0:
             continue
@@ -46,7 +48,7 @@ def build_weekly_quotas(windows: Mapping[str, QuotaWindow], now: datetime) -> li
                 "resets_at": window.resets_at.isoformat(),
             }
         )
-    return sorted(result, key=lambda item: (-item["used_pct"], item["quota"]))
+    return result
 
 
 def build_quota_projects(

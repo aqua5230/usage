@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### 變更
+- **報告把 Gemini 額度的名稱寫清楚了，大額度排前面。** 原本的「Gemini」改叫「Antigravity Gemini」。Antigravity 裡的 Claude/GPT 額度很小，幾次呼叫就能用掉一半，所以改排在最後，報告開頭那句也不再先講它。
+
 ## [0.36.2] - 2026-12-26
 
 ### 變更

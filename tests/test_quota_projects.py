@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from adapters.types import UsageEntry
 from analyzer.dispatch_ledger import QuotaWindow
 from analyzer.quota_projects import build_quota_projects, build_weekly_quotas
+from analyzer.quota_usage import build_quota_usage
 
 
 def _entry(agent: str, session: str, project: str, tokens: int) -> UsageEntry:
@@ -55,6 +56,21 @@ def test_a_quota_that_already_reset_is_left_out() -> None:
     entries = [_entry("codex", "a", "alpha", 10)]
 
     assert build_quota_projects({("codex", "a", "codex"): 30.0}, {}, entries) == []
+
+
+def test_the_small_antigravity_quota_is_listed_last_even_when_fullest() -> None:
+    now = datetime(2026, 12, 22, tzinfo=UTC)
+    week = timedelta(days=7)
+    windows = {
+        "antigravity:CLAUDE AND GPT MODELS": QuotaWindow(54.0, now + week, week),
+        "codex": QuotaWindow(27.0, now + week, week),
+        "antigravity:GEMINI MODELS": QuotaWindow(47.0, now + week, week),
+    }
+    expected = ["Antigravity Gemini", "Codex", "Antigravity Claude/GPT"]
+
+    assert [item["quota"] for item in build_weekly_quotas(windows, now)] == expected
+    usage = build_quota_usage([], windows, now, {}, {}, {})
+    assert [item["name"] for item in usage["quotas"]] == expected
 
 
 def test_lists_live_quotas_most_used_first() -> None:

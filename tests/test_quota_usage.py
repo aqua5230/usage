@@ -209,7 +209,7 @@ assert.equal(aside(), text.quota_week_note);
 assert.deepEqual(rows(), [
   ['Claude', undefined, '80%', 'app 60%site 20%'], ['Codex', undefined, '40%', 'app 30%site 10%']]);
 assert.deepEqual(work(), [
-  ['Build <it>', 'Claude', '60%', 'Codex 30%'],
+  ['Build <it>', 'Claude', '60%', 'Codex\\u00a030%'],
   ['Fix the site', 'Claude', '20%', ''],
   ['site', 'Codex', '10%', ''],
 ]);
@@ -223,7 +223,7 @@ assert.ok(aside().includes(text.quota_before_today) && aside().includes(text.quo
 assert.deepEqual(rows(), [
   ['Claude', '+20%', '80%', 'app 20%'], ['Codex', '+30%', '40%', 'app 30%']]);
 assert.deepEqual([width(0), width(1)], [['60.00%', '20.00%'], ['10.00%', '30.00%']]);
-assert.deepEqual(work(), [['Build <it>', 'Codex', '30%', 'Claude 20%']]);
+assert.deepEqual(work(), [['Build <it>', 'Codex', '30%', 'Claude\\u00a020%']]);
 
 // Yesterday only: today's use follows the colours.
 show(words.yesterday, words.yesterday);
