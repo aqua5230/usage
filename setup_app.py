@@ -65,6 +65,7 @@ if __name__ == "__main__":
             "assets/usage_uhoh.wav",
             "assets/critters",
             "assets/panels",
+            "assets/share",
             "i18n.json",
             "claude_pane",
             "pyproject.toml",

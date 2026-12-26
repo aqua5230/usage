@@ -135,7 +135,7 @@ def picture_config(lang: str, data: Mapping[str, Any], peak_time: str) -> dict[s
     }
 
 
-def render_share_dialog(lang: str) -> str:
+def render_share_dialog(lang: str, picker: str = "") -> str:
     def text(key: str) -> str:
         return html.escape(_t(lang, f"report_share_{key}"))
 
@@ -145,6 +145,7 @@ def render_share_dialog(lang: str) -> str:
             f"<b>{text(f'{kind}_title')}</b><small>{text(f'{kind}_hint')}</small></button>"
         )
 
+    picker_row = f"\n          {picker}" if picker else ""
     return f"""<dialog class="share-dialog" data-share-dialog>
     <div class="share-modal">
       <button class="share-close" type="button" data-share-close aria-label="{text("close")}">×</button>
@@ -153,7 +154,7 @@ def render_share_dialog(lang: str) -> str:
         <div class="share-stage"><div data-share-preview></div></div>
         <div class="share-side">
           <button class="share-primary" type="button" data-share-file="png">{text("save_image")}</button>
-          <button class="share-secondary" type="button" data-share-file="copy">{text("copy_image")}</button>
+          <button class="share-secondary" type="button" data-share-file="copy">{text("copy_image")}</button>{picker_row}
           <p class="share-or">{text("full_data")}</p>
           <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> {text("file_mask_toggle")}</label>
           {copy_button("html")}
@@ -187,6 +188,57 @@ REPORT_SHARE_JS = r"""(() => {
   const WIDTH = 1080;
   const HEIGHT = 1350;
   let picture = null;
+  let pictureId = 'classic';
+  let revision = 0;
+  let requested = null;
+  let needsFit = false;
+  const picker = document.querySelector('[data-picture-uri]');
+  const radios = picker ? Array.from(picker.querySelectorAll('input')) : [];
+  const registrations = new Map();
+  const pending = new Map();
+  const storageKey = picker && `usage-report-picture:${picker.dataset.panel}`;
+
+  function load(id) {
+    if (pending.has(id)) return pending.get(id);
+    const request = new Promise((resolve, reject) => {
+      // Keep script URLs inside the dialog so shared HTML cannot carry local paths.
+      const script = document.createElement('script');
+      const finish = () => {
+        script.remove();
+        if (registrations.has(id)) resolve(registrations.get(id));
+        else reject(new Error(`Share picture unavailable: ${id}`));
+      };
+      script.onload = script.onerror = finish;
+      script.src = `${picker.dataset.pictureUri}/${id}.js`;
+      picker.append(script);
+    }).catch((error) => {
+      pending.delete(id);
+      throw error;
+    });
+    pending.set(id, request);
+    return request;
+  }
+
+  async function decode(source) {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+  }
+
+  if (picker) {
+    window.usageRegisterPicture = ([id, payload]) => registrations.set(id, payload);
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      const radio = radios.find((item) => item.value === saved);
+      if (radio) radio.checked = true;
+    } catch {}
+    picker.addEventListener('change', (event) => {
+      const radio = event.target;
+      if (!radio.checked) return;
+      try { window.localStorage.setItem(storageKey, radio.value); } catch {}
+      select(radio.value);
+    });
+  }
 
   function el(tag, className, ...children) {
     const item = document.createElement(tag);
@@ -255,27 +307,77 @@ REPORT_SHARE_JS = r"""(() => {
     if (wraps) card.querySelector('.picture-grid').style.height = `${185 - 35 * wraps}px`;
   }
 
-  function refresh() {
-    picture = draw();
-    preview.replaceChildren(picture);
-    fit(picture);
+  function resize() {
+    if (!picture || !preview.clientWidth) return;
+    if (needsFit) {
+      if (pictureId === 'classic') fit(picture);
+      else fitSkin(picture);
+      needsFit = false;
+    }
     const scale = preview.clientWidth / WIDTH;
     picture.style.transform = `scale(${scale})`;
     preview.style.height = `${HEIGHT * scale}px`;
   }
 
+  function show(card, id) {
+    preview.replaceChildren(card);
+    picture = card;
+    pictureId = id;
+    needsFit = true;
+    resize();
+  }
+
+  async function select(id) {
+    requested = id;
+    const current = ++revision;
+    try {
+      const [skin, glyphs] = await Promise.all([
+        load(id), id.startsWith('felt_') ? load('felt') : {},
+      ]);
+      await Promise.all([skin.background, ...Object.values(glyphs)].map(decode));
+      if (current === revision) show(drawSkin(skin, text, glyphs), id);
+    } catch (error) {
+      if (current !== revision) return;
+      requested = null;
+      show(draw(), 'classic');
+      console.warn(error);
+    }
+  }
+
+  function refresh() {
+    const radio = radios.find((item) => item.checked);
+    if (picture) resize();
+    else if (!radio) show(draw(), 'classic');
+    else preview.style.height = `${HEIGHT * preview.clientWidth / WIDTH}px`;
+    if (radio) {
+      radio.scrollIntoView({block: 'nearest', inline: 'nearest'});
+      if (radio.value !== requested) select(radio.value);
+    }
+  }
+
   async function toBlob() {
     if (!picture || !window.htmlToImage?.toBlob) throw new Error('html-to-image unavailable');
-    const blob = await window.htmlToImage.toBlob(picture, {
-      cacheBust: false, pixelRatio: 2, width: WIDTH, height: HEIGHT, style: {transform: 'none'},
-    });
-    if (!blob) throw new Error('PNG export returned an empty blob');
-    return blob;
+    // Keep the export mounted while the preview can switch to a different card.
+    const card = picture.cloneNode(true);
+    const holder = el('div', 'share-image-export', card);
+    holder.setAttribute('aria-hidden', 'true');
+    preview.parentNode.append(holder);
+    try {
+      await Promise.all(Array.from(card.querySelectorAll('img'), (image) => image.decode()));
+      const blob = await window.htmlToImage.toBlob(card, {
+        cacheBust: false, pixelRatio: 2, width: WIDTH, height: HEIGHT, style: {transform: 'none'},
+      });
+      if (!blob) throw new Error('PNG export returned an empty blob');
+      return blob;
+    } finally {
+      holder.remove();
+    }
   }
 
   async function save() {
     try {
-      downloadBlob(await toBlob(), buildShareFilename('png', text.bounds));
+      const name = buildShareFilename('png', text.bounds, pictureId);
+      downloadBlob(await toBlob(), name);
       showShareToast(text.share_saved);
     } catch (error) {
       console.error(error);
@@ -294,7 +396,7 @@ REPORT_SHARE_JS = r"""(() => {
     }
   }
 
-  window.addEventListener('resize', () => { if (shareDialog && shareDialog.open) refresh(); });
+  window.addEventListener('resize', () => { if (shareDialog && shareDialog.open) resize(); });
   window.usageReportShare = {refresh, save, copy, draw};
 })();
 """

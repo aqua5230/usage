@@ -69,7 +69,15 @@ from ui.report_quota import (
     render_quota_sections,
 )
 from ui.report_scripts import HTML_TO_IMAGE_UMD, REPORT_JS_TEMPLATE, REPORT_THEME_INIT_JS
-from ui.report_share import REPORT_SHARE_JS, picture_config, render_share_dialog
+from ui.report_picture import (
+    REPORT_PICTURE_CSS,
+    REPORT_PICTURE_JS,
+    PictureOption,
+    default_picture,
+    prepare_pictures,
+    render_picture_picker,
+)
+from ui.report_share import REPORT_SHARE_JS, _picture_tokens, picture_config, render_share_dialog
 from ui.report_styles import REPORT_CSS
 
 
@@ -129,15 +137,12 @@ def _section(
     body: str,
     class_name: str = "",
     *,
-    fixed_label: str = "",
     dynamic_title: bool = False,
     title_action: str = "",
 ) -> str:
     classes = "section" if not class_name else f"section {class_name}"
-    if fixed_label or dynamic_title:
+    if dynamic_title:
         title_html = f'<span class="prompt-title">{html.escape(title)}</span>'
-        if fixed_label:
-            title_html += f'<small class="fixed-range-tag">{html.escape(fixed_label)}</small>'
     else:
         title_html = html.escape(title)
     title_html += title_action
@@ -285,10 +290,6 @@ def _data_section(
     if kind == "tools":
         body += f'<p class="report-pricing">{_escape(_t(lang, "source_pricing"))}</p>'
     return _section(title, body, class_name, dynamic_title=True, **kwargs)
-
-
-def _fixed_range_label(data: Mapping[str, Any], lang: str) -> str:
-    return _t(lang, "fixed_range") if isinstance(data.get("cube"), Mapping) else ""
 
 
 def _empty_line(label: str) -> str:
@@ -561,9 +562,7 @@ def _render_persona_section(data: Mapping[str, Any], lang: str) -> str:
     values.extend([0] * (24 - len(values)))
     max_count = max(values)
     if not max_count:
-        return _section(
-            _t(lang, "persona_section"), _empty_line(_t(lang, "persona_empty")), "persona-section"
-        )
+        return ""
 
     peaks = sorted(
         (hour for hour, count in enumerate(values) if count), key=lambda hour: (-values[hour], hour)
@@ -580,12 +579,10 @@ def _render_persona_section(data: Mapping[str, Any], lang: str) -> str:
             f' aria-label="{hour:02d}:00 {count}">'
             f'<span style="height:{height}%"></span><em>{hour:02d}</em></div>'
         )
-    body = (
-        '<div class="persona-card">'
-        f'<div class="persona-hours">{"".join(bars)}</div>'
-        f'<div class="persona-peak">{_escape(_t(lang, "persona_peak", count=f"{max_count:,}", hour=f"{peaks[0]:02d}:00–{peaks[0] + 1:02d}:00"))}</div></div>'
+    return (
+        f'<div class="year-hours"><h3>{_escape(title)}</h3>'
+        f'<div class="persona-hours">{"".join(bars)}</div></div>'
     )
-    return _section(title, body, "persona-section")
 
 
 def _tools_body(
@@ -931,16 +928,13 @@ def _render_narrative(data: ReportData, lang: str, is_empty: bool) -> str:
     return f'<p class="narrative">{text.replace(chr(0), name)}</p>'
 
 
-def _render_header(
-    data: ReportData, lang: str, title: str, generated_at: str, is_empty: bool
-) -> str:
+def _render_header(data: ReportData, lang: str, title: str, generated_at: str) -> str:
     lead = render_quota_lead(data, lang)
     period_attr = " data-report-period" if isinstance(data.get("cube"), Mapping) else ""
     period = f'<span class="nowrap"{period_attr}>{html.escape(str(data["period_label"]))}</span>'
-    date_filter_html = ""
     return f"""<header>
     <div>
-      <div class="eyebrow"><span>$ usage report</span> --period {period}<span class="cursor">_</span></div>{date_filter_html}
+      <div class="eyebrow"><span>$ usage report</span> --period {period}<span class="cursor">_</span></div>
       <h1>{html.escape(title)}</h1>
       {lead}
     </div>
@@ -1194,15 +1188,15 @@ def _render_appendix(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
-def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
+def _render_contribution_section(data: Mapping[str, Any], lang: str) -> tuple[str, str]:
     contribution = data.get("contribution")
     if not isinstance(contribution, dict) or int(contribution.get("active_days", 0)) <= 0:
-        return ""
+        return "", ""
 
     raw_weeks = contribution.get("weeks", [])
     weeks = [week for week in raw_weeks if isinstance(week, list) and len(week) == 7]
     if not weeks:
-        return ""
+        return "", ""
 
     month_labels: list[str] = []
     labeled_month: int | None = None
@@ -1262,7 +1256,7 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
     )
     stats.append((_t(lang, "contribution_busiest_day"), busiest_value))
     stats_html = "".join(
-        f'<div class="contribution-stat"><span>{_escape(label)}</span><b>{value}</b></div>'
+        f'<div class="year-fact"><span>{_escape(label)}</span><b>{value}</b></div>'
         for label, value in stats
     )
     month_html = "".join(f"<span>{_escape(label)}</span>" for label in month_labels)
@@ -1270,8 +1264,13 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
         f'<span class="contribution-cell level-{level}" aria-hidden="true"></span>'
         for level in range(5)
     )
-    body = (
-        '<div class="contribution-wrap">'
+    title = (
+        _t(lang, "title_streak", days=current_days)
+        if current_days >= 7
+        else _t(lang, "contribution_section", weeks=len(weeks))
+    )
+    heatmap = (
+        f'<div class="year-heatmap"><h3 class="prompt">{_escape(title)}</h3>'
         f'<div class="contribution-heatmap" style="--weeks:{len(weeks)}">'
         f'<div class="contribution-months">{month_html}</div>'
         '<div class="contribution-board">'
@@ -1292,32 +1291,16 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> str:
         f"<span>{_escape(_t(lang, 'contribution_more'))}</span>"
         "</div>"
         "</div>"
-        f'<div class="contribution-stats">{stats_html}</div>'
         "</div>"
     )
-    note = (
-        f'<p class="fixed-group-note">{_escape(_t(lang, "fixed_group_note"))}</p>'
-        if isinstance(data.get("cube"), Mapping)
-        else ""
-    )
-    return note + _section(
-        (
-            _t(lang, "title_streak", days=int(contribution["current_streak"]))
-            if int(contribution.get("current_streak", 0)) >= 7
-            else _t(lang, "contribution_section", weeks=len(weeks))
-        ),
-        body,
-        "contribution-section",
-    )
+    return heatmap, stats_html
 
 
-def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
-    wrapped = data.get("wrapped")
-    if not isinstance(wrapped, dict):
-        return ""
-
-    if int(wrapped.get("total_tokens", 0)) <= 0:
-        return ""
+def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> tuple[str, str]:
+    wrapped = data.get("wrapped") or {}
+    total = int(wrapped.get("total_tokens", 0))
+    if total <= 0:
+        return "", ""
 
     # The beasts are Claude against Codex, so a year without either has no winner to show.
     art = crown = ""
@@ -1330,46 +1313,86 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> str:
         suffix = "_dominant" if winner > 0 and winner >= 2 * other else ""
         caption = _escape(_t(lang, f"wrapped_beast_{beast}_caption{suffix}"))
         sprite = _escape(_sprite_data_uri(str(beast)))
-        art = f'<div class="wrapped-art"><img src="{sprite}" alt="{beast_name}"></div>'
+        art = f'<img class="year-art" src="{sprite}" alt="">' if sprite else ""
         crown = f'<h3>{beast_name}</h3><p class="wrapped-beast-line">{caption}</p>'
     cost_note = (
         _t(lang, "wrapped_cost_scope", date=wrapped["cost_recorded_from"])
         if wrapped.get("cost_recorded_from")
         else _t(lang, "wrapped_cost_no_records")
     )
-    top_project = _display_name(wrapped.get("top_project"), lang)
-    top_model = _display_name(wrapped.get("top_model"), lang)
-    metrics = (
-        (
-            _t(lang, "wrapped_total_cost"),
-            _escape(_fmt_cost(float(wrapped.get("total_cost", 0.0)))),
-            "",
-            cost_note,
-        ),
-        (_t(lang, "wrapped_top_model"), _escape(top_model), "", ""),
-        (_t(lang, "wrapped_top_project"), _escape(top_project), ' data-mask="project"', ""),
+    facts = []
+    for key in ("top_model", "top_project"):
+        if name := wrapped.get(key):
+            mask = ' data-mask="project"' if key == "top_project" else ""
+            facts.append(
+                f'<div class="year-fact"><span>{_escape(_t(lang, f"wrapped_{key}"))}</span>'
+                f"<b{mask}>{_escape(_display_name(name, lang))}</b></div>"
+            )
+    facts.append(
+        f'<div class="year-fact"><span>{_escape(_t(lang, "wrapped_total_cost"))}</span>'
+        f"<b>{_escape(_fmt_cost(float(wrapped.get('total_cost', 0.0))))}</b>"
+        f"<small>{_escape(cost_note)}</small></div>"
     )
-    body = (
-        f'<div class="wrapped-card{"" if art else " no-art"}">{art}'
-        f'<div class="wrapped-copy">{crown}'
-        f'<div class="wrapped-total">{_escape(_fmt_int(int(wrapped.get("total_tokens", 0))))}</div>'
+    hero = (
+        f'<div class="year-hero">{art}<div class="wrapped-copy">{crown}'
+        f'<div class="wrapped-total">{_escape(_fmt_int(total))}</div>'
         f'<p class="wrapped-total-label">{_escape(_t(lang, "wrapped_total_tokens"))}</p>'
         f'<p class="wrapped-hint">{_escape(_t(lang, "wrapped_books_hint"))}</p>'
-        "</div>"
-        '<div class="wrapped-metrics">'
-        + "".join(
-            f'<div class="wrapped-metric"><span>{_escape(label)}</span><b{mask}>{value}</b>'
-            + (f"<small>{_escape(note)}</small>" if note else "")
-            + "</div>"
-            for label, value, mask, note in metrics
-        )
-        + "</div></div>"
+        "</div></div>"
     )
-    return _section(
-        _t(lang, "wrapped_section"),
-        body,
-        "wrapped-section",
-        fixed_label=_fixed_range_label(data, lang),
+    return hero, "".join(facts)
+
+
+def _render_chapter(title: str, note: str = "") -> str:
+    description = f"<p>{_escape(note)}</p>" if note else ""
+    return f'<div class="chapter"><h2>{_escape(title)}</h2>{description}</div>'
+
+
+def _render_year_card(data: Mapping[str, Any], lang: str, *, has_cube: bool) -> str:
+    heatmap, stats = _render_contribution_section(data, lang)
+    hero, metrics = _render_wrapped_section(data, lang)
+    hours = _render_persona_section(data, lang)
+    if not (heatmap or hero or hours):
+        return ""
+    chapter = _render_chapter(_t(lang, "year_chapter"), _t(lang, "year_note") if has_cube else "")
+    row = f'<div class="year-row">{hero}{hours}</div>' if hero or hours else ""
+    facts = f'<div class="year-facts">{stats}{metrics}</div>' if stats or metrics else ""
+    return f'{chapter}\n  <section class="section year-card">{heatmap}{row}{facts}</section>\n'
+
+
+def _render_year_banner(
+    data: Mapping[str, Any], lang: str, options: tuple[PictureOption, ...], panel: str | None
+) -> str:
+    wrapped = data.get("wrapped") or {}
+    total = int(wrapped.get("total_tokens", 0))
+    if total <= 0:
+        return ""
+    contribution = data.get("contribution") or {}
+    streak = int(contribution.get("current_streak", 0))
+    active = int(contribution.get("active_days", wrapped.get("active_days", 0)))
+    separator = " " if lang in {"zh-TW", "zh-CN"} else ""
+    tokens = separator.join(_picture_tokens(total, lang)).rstrip()
+    key = "year_banner_streak" if streak >= 7 else "year_banner_active"
+    line = _escape(_t(lang, key, tokens="{tokens}", days="{days}"))
+    line = line.replace("{tokens}", f"<b>{_escape(tokens)}</b>").replace(
+        "{days}", f"<b>{_fmt_int(streak if streak >= 7 else active)}</b>"
+    )
+    thumbs = ""
+    if options:
+        selected = default_picture(options, panel)
+        center = next((option for option in options if option.id == selected), options[0])
+        sides = [option for option in options if option != center][:2]
+        previews = sides[:1] + [center] + sides[1:]
+        images = "".join(
+            f'<img class="{"year-thumb-current" if option == center else "year-thumb-side"}"'
+            f' src="{_escape(option.thumbnail)}" alt="">'
+            for option in previews
+        )
+        thumbs = f'<div class="year-thumbs" aria-hidden="true">{images}</div>'
+    return (
+        f'  <div class="year-banner"><p>{line}</p>{thumbs}'
+        f'<button class="year-cta" type="button" data-share-open>'
+        f"{_escape(_t(lang, 'year_share'))}</button></div>\n"
     )
 
 
@@ -1659,18 +1682,22 @@ def _render_sponsor_section(lang: str) -> str:
 
 
 def _render_styles() -> str:
-    return REPORT_CSS
+    return REPORT_CSS + REPORT_PICTURE_CSS
 
 
 def _render_scripts(share_config_json: str) -> str:
     report_js = REPORT_JS_TEMPLATE.replace("__SHARE_CONFIG_JSON__", share_config_json)
-    return f"{HTML_TO_IMAGE_UMD}\n{report_js}\n{REPORT_DAILY_CHART_JS}\n{REPORT_QUOTA_JS}\n{REPORT_FILTER_JS}\n{REPORT_SHARE_JS}"
+    return f"{HTML_TO_IMAGE_UMD}\n{report_js}\n{REPORT_DAILY_CHART_JS}\n{REPORT_QUOTA_JS}\n{REPORT_FILTER_JS}\n{REPORT_PICTURE_JS}\n{REPORT_SHARE_JS}"
 
 
 def generate_html(
     data: ReportData | Mapping[str, Any],
     language: str | None = None,
     default_range: str | None = None,
+    *,
+    picture_uri: str | None = None,
+    picture_options: tuple[PictureOption, ...] = (),
+    panel: str | None = None,
 ) -> str:
     report_data = cast(ReportData, data)
     lang = language or _detect_lang()
@@ -1703,21 +1730,15 @@ def generate_html(
         session_data_node = f'<script type="application/json" id="usage-session-data">{session_data_json}</script>\n'
     title = _t(lang, "title")
     detail_sections = ""
-    fixed_sections = ""
     if not is_empty:
         detail_sections = (
             f"{render_quota_sections(report_data)}"
-            f'  <p class="detail-head">{_escape(_t(lang, "detail_head"))}</p>\n'
+            f"  {_render_chapter(_t(lang, 'detail_chapter'), _t(lang, 'detail_note'))}\n"
             f"  {_render_trend_section(report_data, lang, date_to)}\n"
             f"  {_render_tools_section(report_data, lang)}\n"
             f"  {_render_project_section(report_data, lang)}\n"
             f"  {_render_session_section(report_data, lang)}\n"
             f"  {_render_appendix(report_data, lang)}\n"
-        )
-        fixed_sections = (
-            f"  {_render_contribution_section(report_data, lang)}\n"
-            f"  {_render_persona_section(report_data, lang)}\n"
-            f"  {_render_wrapped_section(report_data, lang)}\n"
         )
     elif report_data.get("claude_missing_dates"):
         detail_sections = f"  {_render_appendix(report_data, lang)}\n"
@@ -1737,8 +1758,8 @@ def generate_html(
 </head>
 <body{default_range_attr}>
 <main class="wrap">
-  {_render_header(report_data, lang, title, generated_at, is_empty)}
-  {render_share_dialog(lang)}
+  {_render_header(report_data, lang, title, generated_at)}
+{_render_year_banner(report_data, lang, picture_options if picture_uri else (), panel)}  {render_share_dialog(lang, render_picture_picker(lang, picture_uri, picture_options, panel))}
   <div class="filter-scope">
   {_date_filter(report_data, lang)}
   <div class="summary-band">
@@ -1746,7 +1767,7 @@ def generate_html(
   {_render_cards_section(cards, interactive=has_cube)}
   </div>
 {detail_sections}  </div>
-{fixed_sections}  {_render_sponsor_section(lang)}
+{_render_year_card(report_data, lang, has_cube=has_cube)}  {_render_sponsor_section(lang)}
 </main>
 <script type="application/json" id="usage-csv-data">{csv_data_json}</script>
 <script type="application/json" id="usage-masked-csv-data">{masked_csv_data_json}</script>
@@ -1763,18 +1784,23 @@ def save_and_open(
     out_path: str | None = None,
     language: str | None = None,
     default_range: str | None = None,
+    *,
+    panel: str | None = None,
 ) -> str:
+    reports_dir = Path.home() / ".usage-reports"
     if out_path:
         path = Path(os.path.expanduser(out_path))
         display_path = str(path.expanduser())
     else:
-        reports_dir = Path.home() / ".usage-reports"
         reports_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         path = reports_dir / f"usage-report-{datetime.now().strftime('%Y%m%d-%H%M%S')}.html"
         display_path = f"~/.usage-reports/{path.name}"
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    uri, options = prepare_pictures(reports_dir)
     path.write_text(
-        generate_html(data, language=language, default_range=default_range),
+        generate_html(
+            data, language, default_range, picture_uri=uri, picture_options=options, panel=panel
+        ),
         encoding="utf-8",
         # A title cut in the middle of an emoji cannot be encoded.
         errors="replace",

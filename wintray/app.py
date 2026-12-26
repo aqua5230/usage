@@ -3075,7 +3075,16 @@ class _WindowsTrayController:
                 # The date buttons filter inside the page, so the page needs every day.
                 self_command_argv(
                     "report",
-                    ["--period", "all", "--default-range", period, "--language", self.language],
+                    [
+                        "--period",
+                        "all",
+                        "--default-range",
+                        period,
+                        "--language",
+                        self.language,
+                        "--panel",
+                        self.active_panel_id,
+                    ],
                 ),
                 capture_output=True,
                 text=True,

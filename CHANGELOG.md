@@ -8,7 +8,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [Unreleased]
 
 ### Changed
-- **The report's share image now shows your past year of AI use.** See your total tokens, active days or streak, and how your usage splits across tools. The image leaves out project and task names.
+- **Share images come in 27 styles and default to the look of your current panel.** They leave out project and task names.
+- **The report shows your yearly numbers at the top and combines the three annual cards into one.**
 - **The report now says which Gemini quota it means, and lists the big quotas first.** "Gemini" is now "Antigravity Gemini". Antigravity's Claude/GPT quota is tiny, and a few calls can use up half of it, so it now comes last and no longer leads the report.
 
 ## [0.36.2] - 2026-12-26

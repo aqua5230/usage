@@ -183,7 +183,7 @@ def test_cache_read_dominance_uses_reread_heading() -> None:
     [
         ({0: 4, 9: 4, 13: 5}, "你最常在下午和深夜用 AI", ["00", "13"]),
         ({13: 5}, "你最常在下午用 AI", ["13"]),
-        ({}, "使用習慣", []),
+        ({}, "", []),
     ],
 )
 def test_persona_heading_and_dark_bars_use_the_same_peak_hours(
@@ -192,10 +192,12 @@ def test_persona_heading_and_dark_bars_use_the_same_peak_hours(
     html = html_report._render_persona_section(
         {"persona": {"hour_histogram": [counts.get(hour, 0) for hour in range(24)]}}, "zh-TW"
     )
-    assert Texts(html, "prompt").values == [f"[usage]> {title}"]
+    assert (f"<h3>{title}</h3>" in html) if title else html == ""
     assert Texts(html, "is-peak").values == peaks
-    assert ("13:00–14:00" in html) == bool(counts)
-    assert html.count(title) == 1
+    assert "13:00–14:00" not in html
+    assert html.count('class="persona-hour"') + html.count('class="persona-hour is-peak"') == (
+        24 if counts else 0
+    )
 
 
 def test_every_hour_has_a_time_of_day_in_every_language() -> None:
@@ -215,7 +217,7 @@ def test_every_hour_has_a_time_of_day_in_every_language() -> None:
     ],
 )
 def test_heatmap_weekday_labels_are_localized(lang: str, labels: str) -> None:
-    rendered = html_report._render_contribution_section(_full_report_data(), lang)
+    rendered, _ = html_report._render_contribution_section(_full_report_data(), lang)
     assert Texts(rendered, "contribution-days").values == [labels]
 
 
@@ -232,8 +234,8 @@ def test_session_title_branches(sessions: list[dict[str, int]]) -> None:
 def test_streak_title_threshold(days: int) -> None:
     data = _full_report_data()
     data["contribution"]["current_streak"] = days
-    title = Texts(html_report._render_contribution_section(data, "zh-TW"), "prompt").values[0]
-    assert title == "[usage]> " + (
+    title = Texts(html_report._render_contribution_section(data, "zh-TW")[0], "prompt").values[0]
+    assert title == (
         f"已經連續 {days} 天每天都有用"
         if days >= 7
         else html_report._t(
@@ -517,6 +519,7 @@ def test_report_with_half_an_emoji_is_still_written(
 ) -> None:
     monkeypatch.setattr(html_report, "generate_html", lambda *_, **__: "fix \ud83d done")
     path = tmp_path / "report.html"
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
     html_report.save_and_open({}, out_path=str(path))
 
