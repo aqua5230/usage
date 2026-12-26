@@ -802,6 +802,70 @@ def test_web_panel_reload_falls_back_to_reload_without_html() -> None:
     assert view.reloads == 1
 
 
+def test_world_cup_canvas_works_on_old_webkit_and_when_zoomed() -> None:
+    from panels.payload import _load_panel_html
+
+    html = _load_panel_html("world_cup.html")
+    # macOS 12 ships a WebKit without roundRect; calling it would leave the pitch blank.
+    assert "roundRect(" not in html
+    # window.innerWidth ignores the CSS zoom used on small screens, which shifts the pitch
+    # away from the cards, so the scene is sized from the canvas box instead.
+    assert "width = pitchCanvas.clientWidth;" in html
+    assert "window.innerWidth" not in html
+
+
+def test_world_cup_cards_warn_about_quota_and_goals_do_not() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    from panels.payload import _load_panel_html
+
+    html = _load_panel_html("world_cup.html")
+    start = html.index("    function bookingFor(")
+    booking = html[start : html.index("    function updateScoreboard(", start)]
+    script = """
+const assert = require("node:assert/strict");
+assert.deepEqual([0, 84.9, 85, 99.9].map(bookingFor), ["", "", "yellow", "yellow"]);
+assert.deepEqual([100, 120].map(bookingFor), ["red", "red"]);
+"""
+    result = subprocess.run([node, "-e", booking + script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    # A resting panel pauses animations; a card shown then must still fade in.
+    assert "html.usage-idle .booking" in html
+    # "GOAL!" used to cover the numbers whenever a quota ran low. Only the match may call it now.
+    assert "goal-overlay" not in html
+    assert html.count('fillText("GOAL!"') == 1
+
+
+def test_world_cup_sky_follows_the_local_hour() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    from panels.payload import _load_panel_html
+
+    html = _load_panel_html("world_cup.html")
+    start = html.index("    function lerpNum(")
+    themes = html[start : html.index("    let currentTheme = THEME_NIGHT;", start)]
+    script = """
+const assert = require("node:assert/strict");
+const document = { documentElement: { getAttribute: () => null } };
+for (const hour of [0, 4.5, 19.5, 23.9]) assert.equal(getTimeTheme(hour), THEME_NIGHT);
+const [dawn, noon, dusk] = [6.5, 12, 18].map(getTimeTheme);
+assert.equal(noon.towerLit, 0);
+assert.ok(noon.skyTop[2] > dusk.skyTop[2] && noon.skyTop[2] > dawn.skyTop[2]);
+// The sun rises on the left and sets on the right, so shadows point the other way.
+assert.ok(dawn.shadowDx > 0 && dusk.shadowDx < 0);
+// Every period fills in the same fields, or blending them would yield NaN colors.
+for (let hour = 0; hour < 24; hour += 0.25) {
+  for (const [key, value] of Object.entries(getTimeTheme(hour))) {
+    if (key !== "isNight") assert.ok([value].flat().every(Number.isFinite), `${hour} ${key}`);
+  }
+}
+"""
+    result = subprocess.run([node, "-e", themes + script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
 def test_world_cup_puts_each_teams_notes_on_its_reset_line() -> None:
     # The duel label is shared by both teams, so a note about one team's quota must not
     # replace it; each note leads that team's own reset line instead.
