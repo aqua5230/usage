@@ -9,10 +9,11 @@
       --text: #f0e8ff;
       --muted: #a08cc0;
       --panel-bg: rgba(10, 0, 20, 0.25);
+      --glass: rgba(7, 0, 15, 0.66);
       --warn: #ffe066;
       --danger: #ff4f8a;
       --tick: rgba(240, 232, 255, 0.16);
-      --rainbow: linear-gradient(90deg, hsl(0 100% 62%), hsl(45 100% 62%), hsl(100 100% 60%), hsl(175 100% 58%), hsl(235 100% 68%), hsl(300 100% 64%));
+      --spectrum: linear-gradient(90deg, #19d3ff, #1fe6b0 24%, #a6ee3c 45%, #ffd83a 62%, #ff9130 77%, #ff3d7f 92%);
       --holo-border: linear-gradient(135deg, #ff00ff, #00ffff, #ffff00, #ff00ff);
       --shadow: 0 18px 46px rgba(0, 0, 0, 0.44);
     }
@@ -72,6 +73,10 @@
       to { transform: translateX(220%); }
     }
 
+    @keyframes continueBlink {
+      65%, 100% { opacity: 0.25; }
+    }
+
     .prism-canvas {
       position: fixed;
       inset: 0;
@@ -101,8 +106,6 @@
       height: 100%;
     }
 
-    .card,
-    .footer,
     .switch,
     .range-chip,
     .action {
@@ -118,11 +121,32 @@
     .footer {
       position: relative;
       overflow: hidden;
-      background-color: var(--panel-bg);
-      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border: 1.5px solid transparent;
+      background: var(--glass) padding-box;
+      box-shadow: var(--shadow);
       border-radius: 8px;
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* The prism shards drift behind the cards, so the glass lets them through and the
+       border is a masked ring instead of an opaque layer painted over a gradient. */
+    .card::after,
+    .footer::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      padding: 1px; /* whole pixels, or the ring is thicker on two sides at 1x */
+      border-radius: inherit;
+      background: var(--holo-border);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    @media (-webkit-min-device-pixel-ratio: 2) {
+      .card::after,
+      .footer::after { padding: 1.5px; }
     }
 
     .card::before,
@@ -356,15 +380,15 @@
       z-index: 3;
     }
 
+    /* The spectrum spans the whole track and usage uncovers it, so a color always
+       means the same amount used. */
     .fill {
       position: relative;
       z-index: 1;
-      width: var(--value, 0%);
       height: 100%;
-      border-radius: inherit;
-      background: var(--rainbow);
-      box-shadow: 0 0 20px rgba(255, 0, 255, 0.2), 0 0 18px rgba(0, 255, 255, 0.16);
-      transition: width 160ms ease-out, filter 160ms ease-out;
+      background: var(--spectrum);
+      clip-path: inset(0 calc(100% - var(--value, 0%)) 0 0 round 999px);
+      transition: clip-path 160ms ease-out, filter 160ms ease-out;
     }
 
     .reset {
@@ -378,6 +402,31 @@
     .reset[data-warning="true"] {
       color: var(--danger);
       font-weight: 600;
+    }
+
+    /* An arcade cabinet's continue prompt, beside the countdown it is waiting for. */
+    .row[data-out="true"] .reset::before {
+      content: "CONTINUE?";
+      float: left;
+      color: #ffd83a;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-weight: 800;
+      text-shadow: 0 0 8px rgba(255, 216, 58, 0.55);
+      animation: continueBlink 1.2s steps(1) infinite;
+    }
+
+    /* Two columns leave no room for it without cutting off the reset time. */
+    html.compact-cards .card:not([data-compact-single="true"]) .row[data-out="true"] .reset::before {
+      content: none;
+    }
+
+    /* Resting pauses animations, which could leave the prompt stuck at its dim step. */
+    html.usage-idle .row[data-out="true"] .reset::before {
+      animation: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .row[data-out="true"] .reset::before { animation: none; }
     }
 
     .row[data-available="false"] .percent,
@@ -419,15 +468,17 @@
     .proj-rank {
       display: grid;
       place-items: center;
-      width: 18px;
+      width: 30px;
       height: 18px;
-      border-radius: 6px;
-      background: linear-gradient(135deg, rgba(255, 0, 255, 0.24), rgba(0, 255, 255, 0.22));
-      color: var(--text);
-      font-size: 11px;
-      font-weight: 700;
+      border: 1px solid currentColor;
+      border-radius: 4px;
+      font: 800 10px/1 ui-monospace, Menlo, Consolas, monospace;
       flex: none;
     }
+
+    .proj-row:nth-child(1) .proj-rank { color: #ffd83a; }
+    .proj-row:nth-child(2) .proj-rank { color: #4fe3ff; }
+    .proj-row:nth-child(3) .proj-rank { color: #ff7ad9; }
 
     .proj-name {
       min-width: 0;
@@ -900,6 +951,7 @@
       applyFillVisual(fillEl, { available, percent, color }) {
         fillEl.style.setProperty("--value", available ? `${Math.max(0, Math.min(100, percent))}%` : "0%");
         fillEl.style.filter = available && color ? "saturate(1.25) brightness(1.12)" : "";
+        fillEl.closest(".row").dataset.out = available && percent >= 100 ? "true" : "false";
       },
       renderProjectRow(project, index) {
         const row = document.createElement("div");
@@ -914,7 +966,7 @@
         name.className = "proj-name";
         tokens.className = "proj-tokens";
         cost.className = "proj-cost";
-        rank.textContent = `${index + 1}`;
+        rank.textContent = ["1ST", "2ND", "3RD"][index];
         name.textContent = project.name || "";
         window.usageFillTokens(tokens, project, "");
         cost.textContent = project.costText || "";
@@ -946,7 +998,7 @@
       shard.size = 18 + Math.random() * 34;
       shard.sides = Math.random() > 0.48 ? 3 : 4;
       shard.hue = Math.random() * 360;
-      shard.fillAlpha = 0.08 + Math.random() * 0.07;
+      shard.fillAlpha = 0.14 + Math.random() * 0.1;
       shard.angle = Math.random() * Math.PI * 2;
       shard.spin = (Math.random() - 0.5) * 0.004;
       shard.dx = (Math.random() - 0.5) * 0.16;
