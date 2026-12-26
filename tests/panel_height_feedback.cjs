@@ -44,6 +44,9 @@ async function main() {
   try {
     const page = await browser.newPage();
     for (const panel of JSON.parse(fs.readFileSync(`${directory}/panels.json`))) {
+      // Felt's pals briefly run across the buttons and a found one dims the panel
+      // with its card. Both are by design, and both stop with reduced motion.
+      await page.emulateMedia({ reducedMotion: panel.id === 'felt' ? 'reduce' : null });
       await page.goto(pathToFileURL(`${directory}/${panel.id}.html`).href);
       await page.evaluate(() => {
         window.heightReports = 0;
