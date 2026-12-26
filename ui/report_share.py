@@ -9,7 +9,12 @@
 from __future__ import annotations
 
 import html
+from collections.abc import Mapping
+from datetime import date, timedelta
+from decimal import Decimal
+from typing import Any
 
+from ui.report_charts import half_up
 from usage_common.i18n import _t
 
 _CONFIG_KEYS = (
@@ -19,26 +24,118 @@ _CONFIG_KEYS = (
     "share_save_failed",
     "share_copied",
     "share_copy_failed",
-    "image_title",
-    "image_quota",
-    "image_quota_today",
-    "image_quota_range",
-    "image_projects",
-    "mask_project",
-    "quota_col_week",
-    "quota_col_spent",
-    "tokens",
 )
+_TOOLS = {
+    "claude-code": ("Claude Code", "#ec8b49"),
+    "antigravity": ("Antigravity", "#92bfdb"),
+    "codex": ("Codex", "#879a39"),
+    "grok": ("Grok", "#ce5d97"),
+    "muse": ("Muse", "#d0a215"),
+}
+_TOKEN_UNITS = {
+    "zh-TW": ((10**8, "億"), (10**4, "萬")),
+    "zh-CN": ((10**8, "亿"), (10**4, "万")),
+    "ja": ((10**8, "億"), (10**4, "万")),
+    "ko": ((10**8, "억"), (10**4, "만")),
+    "en": ((10**9, "B"), (10**6, "M"), (10**3, "K")),
+}
 
 
-def picture_config(lang: str) -> dict[str, str]:
+def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
+    units = _TOKEN_UNITS.get(lang, _TOKEN_UNITS["en"])
+    for scale, unit in units:
+        if tokens >= scale:
+            value = Decimal(tokens) / scale
+            rounded = half_up(value, 0 if value >= 100 else 1)
+            return (f"{rounded:,.1f}".removesuffix(".0"), unit)
+    return f"{tokens:,}", ""
+
+
+def _picture_grid(contribution: Mapping[str, Any], streak: int) -> list[int]:
+    columns = min(53, max(26, (streak + 6) // 7))
+    if not contribution.get("end"):
+        return [0] * (columns * 7)
+
+    end = date.fromisoformat(contribution["end"])
+    since_sunday = (end.weekday() + 1) % 7
+    start = end - timedelta(days=since_sunday + (columns - 1) * 7)
+    levels = {
+        cell["date"]: cell["level"]
+        for week in contribution.get("weeks", [])[-columns:]
+        for cell in week
+    }
+    return [
+        levels.get((start + timedelta(days=offset)).isoformat(), 0)
+        for offset in range((end - start).days + 1)
+    ]
+
+
+def _picture_tools(
+    lang: str, agent_tokens: Mapping[str, int], total_tokens: int
+) -> list[dict[str, str | float]]:
+    ranked = sorted(
+        (agent for agent in _TOOLS if agent_tokens.get(agent, 0) > 0),
+        key=lambda agent: -agent_tokens[agent],
+    )
+    if not ranked:
+        return []
+
+    # Older ledger days can have a total without a breakdown by tool.
+    total = max(total_tokens, sum(agent_tokens.values()))
+    parts = [(*_TOOLS[agent], agent_tokens[agent]) for agent in ranked[:3]]
+    others = total - sum(tokens for _, _, tokens in parts)
+    if others:
+        parts.append((_t(lang, "report_chart_other"), "#6f6e69", others))
+
+    # Give rounding points to the largest remainders among labels that show integers.
+    quotients = [divmod(tokens * 100, total) for _, _, tokens in parts]
+    percents = [whole for whole, _ in quotients]
+    eligible = [index for index, percent in enumerate(percents) if percent]
+    eligible.sort(key=lambda index: -quotients[index][1])
+    for point in range(100 - sum(percents)):
+        percents[eligible[point % len(eligible)]] += 1
+    return [
+        {
+            "name": name,
+            "color": color,
+            "share": tokens / total,
+            "percent": f"{percent}%" if percent else "<1%",
+        }
+        for (name, color, tokens), percent in zip(parts, percents, strict=True)
+    ]
+
+
+def picture_config(lang: str, data: Mapping[str, Any], peak_time: str) -> dict[str, Any]:
+    contribution = data.get("contribution") or {}
+    wrapped = data.get("wrapped") or {}
+    total_tokens = wrapped.get("total_tokens", 0)
+    streak = contribution.get("current_streak", 0)
+    active_days = contribution.get("active_days", wrapped.get("active_days", 0))
+    activity = _t(lang, "report_image_streak" if streak >= 7 else "report_image_active", n="{n}")
+    peak = (
+        _t(lang, "report_image_join") + _t(lang, "report_image_peak", time=peak_time)
+        if peak_time
+        else ""
+    )
     return {
-        key: _t(lang, f"report_{key}", **({"n": "{n}"} if key == "mask_project" else {}))
-        for key in _CONFIG_KEYS
+        **{key: _t(lang, f"report_{key}") for key in _CONFIG_KEYS},
+        "lead": _t(lang, "report_image_lead"),
+        "hero": _picture_tokens(total_tokens, lang),
+        "activity": activity.split("{n}"),
+        "streak": streak,
+        "activeDays": active_days,
+        "peak": peak,
+        "grid": _picture_grid(contribution, streak),
+        "tools": _picture_tools(lang, wrapped.get("agent_tokens", {}), total_tokens),
+        "bounds": (
+            {"from": contribution["start"], "to": contribution["end"]}
+            if contribution.get("start") and contribution.get("end")
+            else None
+        ),
     }
 
 
-def render_share_dialog(lang: str) -> str:
+def render_share_dialog(lang: str, picker: str = "") -> str:
     def text(key: str) -> str:
         return html.escape(_t(lang, f"report_share_{key}"))
 
@@ -48,6 +145,7 @@ def render_share_dialog(lang: str) -> str:
             f"<b>{text(f'{kind}_title')}</b><small>{text(f'{kind}_hint')}</small></button>"
         )
 
+    picker_row = f"\n          {picker}" if picker else ""
     return f"""<dialog class="share-dialog" data-share-dialog>
     <div class="share-modal">
       <button class="share-close" type="button" data-share-close aria-label="{text("close")}">×</button>
@@ -55,10 +153,10 @@ def render_share_dialog(lang: str) -> str:
       <div class="share-body">
         <div class="share-stage"><div data-share-preview></div></div>
         <div class="share-side">
-          <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> {text("file_mask_toggle")}</label>
           <button class="share-primary" type="button" data-share-file="png">{text("save_image")}</button>
-          <button class="share-secondary" type="button" data-share-file="copy">{text("copy_image")}</button>
+          <button class="share-secondary" type="button" data-share-file="copy">{text("copy_image")}</button>{picker_row}
           <p class="share-or">{text("full_data")}</p>
+          <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> {text("file_mask_toggle")}</label>
           {copy_button("html")}
           {copy_button("csv")}
           <div class="share-toast" data-share-toast role="status" aria-live="polite"></div>
@@ -88,9 +186,60 @@ REPORT_SHARE_JS = r"""(() => {
   if (!preview) return;
   const text = shareConfig.sharePicture || {};
   const WIDTH = 1080;
-  const LISTED_WORK = 5;
-  const LISTED_PROJECTS = 5;
+  const SCALE = 2;
+  const HEIGHT = 1350;
   let picture = null;
+  let pictureId = 'classic';
+  let revision = 0;
+  let requested = null;
+  let needsFit = false;
+  const picker = document.querySelector('[data-picture-uri]');
+  const radios = picker ? Array.from(picker.querySelectorAll('input')) : [];
+  const registrations = new Map();
+  const pending = new Map();
+  const storageKey = picker && `usage-report-picture:${picker.dataset.panel}`;
+
+  function load(id) {
+    if (pending.has(id)) return pending.get(id);
+    const request = new Promise((resolve, reject) => {
+      // Keep script URLs inside the dialog so shared HTML cannot carry local paths.
+      const script = document.createElement('script');
+      const finish = () => {
+        script.remove();
+        if (registrations.has(id)) resolve(registrations.get(id));
+        else reject(new Error(`Share picture unavailable: ${id}`));
+      };
+      script.onload = script.onerror = finish;
+      script.src = `${picker.dataset.pictureUri}/${id}.js`;
+      picker.append(script);
+    }).catch((error) => {
+      pending.delete(id);
+      throw error;
+    });
+    pending.set(id, request);
+    return request;
+  }
+
+  async function decode(source) {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+  }
+
+  if (picker) {
+    window.usageRegisterPicture = ([id, payload]) => registrations.set(id, payload);
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      const radio = radios.find((item) => item.value === saved);
+      if (radio) radio.checked = true;
+    } catch {}
+    picker.addEventListener('change', (event) => {
+      const radio = event.target;
+      if (!radio.checked) return;
+      try { window.localStorage.setItem(storageKey, radio.value); } catch {}
+      select(radio.value);
+    });
+  }
 
   function el(tag, className, ...children) {
     const item = document.createElement(tag);
@@ -99,116 +248,208 @@ REPORT_SHARE_JS = r"""(() => {
     return item;
   }
 
-  // Hidden names become numbers, the same number everywhere in the picture.
-  function namer(hide) {
-    const numbers = new Map();
-    return (name) => {
-      if (!hide) return name;
-      if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
-      return String(text.mask_project).replace('{n}', String(numbers.get(name)));
-    };
+  function swatch(color) {
+    const item = el('i');
+    item.style.background = color;
+    return item;
   }
 
-  function sentence(show) {
-    const node = document.querySelector('.filter-scope .narrative') || document.querySelector('.narrative');
-    if (!node) return '';
-    const copy = node.cloneNode(true);
-    copy.querySelectorAll('[data-mask]').forEach((item) => { item.textContent = show(item.textContent.trim()); });
-    return copy.textContent.trim();
+  function draw() {
+    const [number, unit] = text.hero;
+    const [before, after] = text.activity;
+    const days = text.streak >= 7 ? text.streak : text.activeDays;
+    const activity = el('h2', 'picture-activity picture-line',
+      el('span', '', before, el('b', '', String(days)), after, text.peak));
+    const grid = el('div', 'picture-grid',
+      ...text.grid.map((level) => el('i', `picture-level-${level}`)));
+    const card = el('article', 'share-picture',
+      el('div', '',
+        el('p', 'picture-lead', text.lead),
+        el('p', 'picture-hero', el('b', '', number), ...(unit ? [el('span', '', unit)] : []))),
+      el('div', '', activity, grid));
+    if (text.tools.length) {
+      const bar = el('div', 'picture-bar', ...text.tools.map((tool) => {
+        const segment = swatch(tool.color);
+        segment.style.flexGrow = tool.share;
+        return segment;
+      }));
+      const legend = el('div', 'picture-legend', ...text.tools.map((tool) =>
+        el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
+      card.append(el('div', '', bar, legend));
+    }
+    card.append(el('footer', 'picture-foot', 'getusage.app'));
+    return card;
   }
 
-  function stats() {
-    return Array.from(document.querySelectorAll('.cards .card')).slice(0, 3).map((card) => {
-      const note = card.querySelector('i');
-      return el('div', '', el('span', '', card.querySelector('span').textContent),
-        el('b', '', card.querySelector('b').textContent),
-        el('small', '', note ? note.textContent.trim().split('\n')[0] : ''));
-    });
+  function fit(card) {
+    const hero = card.querySelector('.picture-hero');
+    const parts = Array.from(hero.children);
+    const width = hero.clientWidth;
+    const natural = parts.reduce((sum, part) => sum + part.offsetWidth, 0);
+    if (natural > width - 60) {
+      const scale = (width - 60) / natural;
+      parts.forEach((part) => {
+        part.style.fontSize = `${Math.max(42, Math.floor(parseFloat(getComputedStyle(part).fontSize) * scale))}px`;
+      });
+    }
+
+    // The unscaled card lets wrapping reserve space before the preview is transformed.
+    let wraps = 0;
+    for (const line of card.querySelectorAll('.picture-line')) {
+      const span = line.firstElementChild;
+      if (span.offsetWidth <= width) continue;
+      const size = parseFloat(getComputedStyle(line).fontSize);
+      line.style.fontSize = `${Math.max(42, Math.floor(size * width / span.offsetWidth))}px`;
+      if (span.offsetWidth > width) {
+        span.style.whiteSpace = 'normal';
+        wraps += 1;
+      }
+    }
+    if (wraps) card.querySelector('.picture-grid').style.height = `${185 - 35 * wraps}px`;
   }
 
-  function heading(title, note) { return el('h3', '', title, el('small', '', note)); }
-
-  function quotaRows(quota, show) {
-    const {current} = quota;
-    const {range} = current;
-    const split = range.hasUse && !range.wholeWeek;
-    const title = !split ? text.image_quota
-      : range.column === shareConfig.quota.quota_col_today ? text.image_quota_today : text.image_quota_range;
-    const label = (project) => show(quota.projectName(project));
-    return [heading(title, text.quota_col_week), ...current.quotas.map((item) => (
-      el('div', 'picture-quota', el('b', '', item.name),
-        el('div', '', quota.quotaBar(item), quota.quotaLegend(item, label)),
-        el('div', 'picture-total', el('strong', '', `${Math.round(item.used_pct)}%`),
-          ...(split ? [el('small', '', `${range.column} ${quota.spentText(item)}`)] : [])))))];
+  function resize() {
+    if (!picture || !preview.clientWidth) return;
+    if (needsFit) {
+      if (pictureId === 'classic') fit(picture);
+      else fitSkin(picture);
+      needsFit = false;
+    }
+    const scale = preview.clientWidth / WIDTH;
+    picture.style.transform = `scale(${scale})`;
+    preview.style.height = `${HEIGHT * scale}px`;
   }
 
-  function workRows(quota, show) {
-    const {conversations, range} = quota.current;
-    if (!conversations.length) return [];
-    const title = String(shareConfig.quota.quota_conv_section).replace('{when}', range.when);
-    return [heading(title, text.quota_col_spent), ...conversations.slice(0, LISTED_WORK).map((item) => {
-      const [[main, spent]] = quota.sorted(item.shares);
-      const name = quota.projectName(item.project_idx);
-      const project = name === null ? shareConfig.quota.unattributed_projects : show(name);
-      return el('div', 'picture-work', quota.dot(quota.projectColor(item.project_idx)),
-        el('span', 'title', item.title || project), el('span', '', project),
-        el('span', 'num', current(quota, main)), el('b', 'num', quota.percent(spent)));
-    })];
+  function show(card, id) {
+    preview.replaceChildren(card);
+    picture = card;
+    pictureId = id;
+    needsFit = true;
+    resize();
   }
 
-  function current(quota, index) { return quota.current.quotas[index].name; }
-
-  // Without quota data the picture shows where the tokens went instead.
-  function projectRows(show) {
-    const rows = Array.from(document.querySelectorAll('.project-section .rank-line[data-project-index]'))
-      .slice(0, LISTED_PROJECTS);
-    if (!rows.length) return [];
-    return [heading(text.image_projects, text.tokens), ...rows.map((row) => {
-      const bar = el('i');
-      const source = row.querySelector('.hbar');
-      bar.style.width = source.style.width;
-      bar.style.background = source.style.background;
-      return el('div', 'picture-quota', el('b', '', show(row.querySelector('.name').textContent.trim())),
-        el('div', '', el('div', 'quota-bar', bar)), el('div', 'picture-total', el('strong', '', row.querySelector('.tokens').textContent)));
-    })];
-  }
-
-  function draw(hide) {
-    const show = namer(hide);
-    const period = document.querySelector('.eyebrow .nowrap');
-    const quota = window.usageReportQuota && window.usageReportQuota.current ? window.usageReportQuota : null;
-    return el('article', 'share-picture',
-      el('div', 'picture-command', el('em', '', '$ usage report'), ' --period ',
-        el('em', '', period ? period.textContent : '')),
-      el('h2', '', text.image_title),
-      el('p', 'picture-lead', sentence(show)),
-      el('div', 'picture-stats', ...stats()),
-      ...(quota ? quotaRows(quota, show) : projectRows(show)),
-      // A list of hidden titles says nothing, so it only appears with names.
-      ...(quota && !hide ? workRows(quota, show) : []),
-      el('div', 'picture-foot', el('span', '', 'No cloud. No tracking. Just yours.'), el('span', '', 'getusage.app')));
+  async function select(id) {
+    requested = id;
+    const current = ++revision;
+    try {
+      const [skin, glyphs] = await Promise.all([
+        load(id), id.startsWith('felt_') ? load('felt') : {},
+      ]);
+      await Promise.all([skin.background, ...Object.values(glyphs)].map(decode));
+      if (current === revision) show(drawSkin(skin, text, glyphs), id);
+    } catch (error) {
+      if (current !== revision) return;
+      requested = null;
+      show(draw(), 'classic');
+      console.warn(error);
+    }
   }
 
   function refresh() {
-    picture = draw(Boolean(shareFileMask && shareFileMask.checked));
-    preview.replaceChildren(picture);
-    const scale = preview.clientWidth / WIDTH;
-    picture.style.transform = `scale(${scale})`;
-    preview.style.height = `${picture.offsetHeight * scale}px`;
+    const radio = radios.find((item) => item.checked);
+    if (picture) resize();
+    else if (!radio) show(draw(), 'classic');
+    else preview.style.height = `${HEIGHT * preview.clientWidth / WIDTH}px`;
+    if (radio) {
+      radio.scrollIntoView({block: 'nearest', inline: 'nearest'});
+      if (radio.value !== requested) select(radio.value);
+    }
+  }
+
+  // Safari leaves pictures out when a page is turned into an image, so paint them directly.
+  async function paintPictures(card, context) {
+    const origin = card.getBoundingClientRect();
+    const box = (item) => {
+      const {left, top, width, height} = item.getBoundingClientRect();
+      return [left - origin.left, top - origin.top, width, height];
+    };
+    const takeBackground = async (item) => {
+      const image = new Image();
+      image.src = item.style.backgroundImage.slice(5, -2);
+      await image.decode();
+      item.style.background = 'none';
+      return image;
+    };
+    context.drawImage(await takeBackground(card), 0, 0, WIDTH, HEIGHT);
+
+    const number = card.querySelector('.skin-number.is-felt');
+    if (!number) return;
+    const digits = Array.from(number.querySelectorAll('img'));
+    const patch = number.querySelector('span');
+    let cloth;
+    if (patch) {
+      const width = parseFloat(getComputedStyle(patch).backgroundSize);
+      const image = await takeBackground(patch);
+      const [x, y] = box(patch);
+      cloth = context.createPattern(image, 'repeat');
+      cloth.setTransform(new DOMMatrix().translate(x, y).scale(width / image.naturalWidth));
+    }
+    const paint = () => {
+      digits.forEach((image) => context.drawImage(image, ...box(image)));
+      if (!patch) return;
+      context.fillStyle = cloth;
+      context.beginPath();
+      context.roundRect(...box(patch), parseFloat(getComputedStyle(patch).borderTopLeftRadius));
+      context.fill();
+    };
+    // The same shadow as the page. The second pass keeps it off the neighbouring digits.
+    context.save();
+    context.shadowColor = '#0007';
+    context.shadowOffsetY = 10 * SCALE;
+    context.shadowBlur = 16 * SCALE;
+    paint();
+    context.restore();
+    paint();
+    if (patch) {
+      const [x, y, width, height] = box(patch);
+      const {outlineColor, outlineWidth, outlineOffset, borderTopLeftRadius} = getComputedStyle(patch);
+      const thread = parseFloat(outlineWidth);
+      const inset = -parseFloat(outlineOffset) - thread / 2;
+      context.strokeStyle = outlineColor;
+      context.lineWidth = thread;
+      context.setLineDash([thread * 2.4, thread * 2]);
+      context.beginPath();
+      context.roundRect(x + inset, y + inset, width - inset * 2, height - inset * 2,
+        parseFloat(borderTopLeftRadius) - inset);
+      context.stroke();
+      patch.style.outline = 'none';
+    }
+    number.style.filter = 'none';
+    digits.forEach((image) => { image.style.visibility = 'hidden'; });
   }
 
   async function toBlob() {
-    if (!picture || !window.htmlToImage?.toBlob) throw new Error('html-to-image unavailable');
-    const blob = await window.htmlToImage.toBlob(picture, {
-      cacheBust: false, pixelRatio: 2, width: WIDTH, height: picture.offsetHeight, style: {transform: 'none'},
-    });
-    if (!blob) throw new Error('PNG export returned an empty blob');
-    return blob;
+    if (!picture || !window.htmlToImage?.toCanvas) throw new Error('html-to-image unavailable');
+    // Keep the export mounted while the preview can switch to a different card.
+    const card = picture.cloneNode(true);
+    card.style.transform = 'none';
+    const holder = el('div', 'share-image-export', card);
+    holder.setAttribute('aria-hidden', 'true');
+    preview.parentNode.append(holder);
+    try {
+      await Promise.all(Array.from(card.querySelectorAll('img'), (image) => image.decode()));
+      const canvas = el('canvas');
+      canvas.width = WIDTH * SCALE;
+      canvas.height = HEIGHT * SCALE;
+      const context = canvas.getContext('2d');
+      context.scale(SCALE, SCALE);
+      if (card.classList.contains('skin')) await paintPictures(card, context);
+      const words = await window.htmlToImage.toCanvas(card, {
+        cacheBust: false, pixelRatio: SCALE, width: WIDTH, height: HEIGHT,
+      });
+      context.drawImage(words, 0, 0, WIDTH, HEIGHT);
+      const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
+      if (!blob) throw new Error('PNG export returned an empty blob');
+      return blob;
+    } finally {
+      holder.remove();
+    }
   }
 
   async function save() {
     try {
-      downloadBlob(await toBlob(), buildShareFilename('png'));
+      const name = buildShareFilename('png', text.bounds, pictureId);
+      downloadBlob(await toBlob(), name);
       showShareToast(text.share_saved);
     } catch (error) {
       console.error(error);
@@ -227,8 +468,7 @@ REPORT_SHARE_JS = r"""(() => {
     }
   }
 
-  if (shareFileMask) shareFileMask.addEventListener('change', refresh);
-  window.addEventListener('resize', () => { if (shareDialog && shareDialog.open) refresh(); });
+  window.addEventListener('resize', () => { if (shareDialog && shareDialog.open) resize(); });
   window.usageReportShare = {refresh, save, copy, draw};
 })();
 """

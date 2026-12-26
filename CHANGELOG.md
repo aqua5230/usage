@@ -5,10 +5,32 @@
 All notable changes to usage are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.36.3] - 2026-12-27
+
+### Changed
+- **The share image in the report now sums up your year with AI and comes in 27 designs.** Open the report and click "Make a share image". It starts with the design that matches the panel you use, and you can choose another. It shows your tokens for the past year, your current streak and how you split your work across tools. Project and task names are left out.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.3/docs/changelog/v0.36.3-share.en.webp" alt="Nine of the 27 share images" width="560">
+- **The World Cup 2026 panel is now a real match in a stadium.** Players pass, tackle, shoot and celebrate, and the sky follows your local time. The more quota you use, the more players come on. A team gets a yellow card at 85% of its 5-hour quota and a red one at 100%.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.36.3/docs/changelog/v0.36.3-worldcup.en.webp" alt="The World Cup 2026 panel by day and at night" width="560">
+- **In Prism Arcade, the color of a bar tells you how much is used.** It runs from cyan through yellow to pink. When a quota runs out, CONTINUE? blinks next to the reset time.
+- **The report shows your yearly numbers at the top and combines the three annual cards into one.**
+- **The report says which Gemini quota it means, and lists the big quotas first.** "Gemini" is now "Antigravity Gemini". Antigravity's Claude/GPT quota is tiny, and a few calls can use up half of it, so it comes last.
 
 ### Fixed
-- **On Windows, the panel goes back to resting after a quota update.** If an update changed the panel's height, the animation kept running after you switched to another app. It used about 9% of the whole computer's CPU instead of 0.3%.
+These went wrong in older versions and are fixed once you update.
+
+- **On Windows, the panel rests again after a quota update.** If an update changed the panel's height, the animation kept running after you switched to another app. It used about 9% of the whole computer's CPU instead of 0.3%.
+- **Birds and butterflies fly behind the numbers in Migration and Lepidoptera.** In older versions they covered reset times, and a drifting "9" could make 88% look like 988%.
+- **Quota bars in Origami and Windows 95 look full at 100%.** Older versions made a used-up quota look as if some was left. Origami bars also turn red from 80%.
+- **Heart Monitor draws its line across the whole card.** The line used to run out before the dot did. A quota with nothing left now shows a flat line.
+- **Long warnings such as "At this pace, empty in 2h 12m" fit inside the card.** The end was cut off in Migration, Matrix, Vintage Newspaper, Lepidoptera and Catppuccin.
+- **Notes about old data and Codex are no longer hidden behind cards.** Warnings are also easier to read on light panels.
+- **The report shows "—" instead of $0.00 for old days whose cost was never recorded.** It looked as if those days were free.
+- **The Stained Glass pattern fills the whole panel as it turns.** Older versions left the top and bottom bare and then jumped back to the start.
+
+### Small fixes
+- Matrix has cleaner icons, and its numbers stand out from the rain.
+- Sketchbook gauges stay level when a warning takes two lines, and the unused part of its small bars no longer looks used.
+- Report: in a window about 600 pixels wide, project names no longer break over several lines. Your tools section says so when a day has no usage. Usage without a project keeps that label when you hide project names.
+- "Antigravity" keeps its full name when its numbers are out of date.
 
 ## [0.36.2] - 2026-12-26
 

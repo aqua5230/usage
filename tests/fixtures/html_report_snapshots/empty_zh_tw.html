@@ -122,7 +122,7 @@ h1{
   white-space:nowrap;
   color:var(--text);
 }
-.meta,.empty,footer,.share-trigger,.share-close,.share-action,.tokens,.cost,.pct,.trend-row .week,.trend-row em,.delta,.sub-plan,.sub-since,.ai-update-version,.ai-update-period,th,td,.wrapped-kicker,.wrapped-total-label,.contribution-months,.contribution-days,.contribution-legend{
+.meta,.empty,footer,.share-trigger,.share-close,.share-action,.tokens,.cost,.pct,.trend-row .week,.trend-row em,.delta,.sub-plan,.sub-since,.ai-update-version,.ai-update-period,th,td,.wrapped-total-label,.contribution-months,.contribution-days,.contribution-legend{
   font-variant-numeric:tabular-nums;
 }
 .eyebrow,.meta,.empty,footer{color:var(--muted)}
@@ -164,23 +164,14 @@ h1{
 .prompt{font-size:var(--fs-4);color:var(--text);margin-bottom:6px;font-weight:600;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;min-width:0;overflow-wrap:anywhere}
 .prompt span{font-size:var(--fs-1);font-weight:400}
 .prompt .prompt-title{font:inherit;color:inherit}
-.fixed-range-tag{padding:1px 6px;border:1px solid var(--card-border);border-radius:999px;color:var(--muted);font-size:var(--fs-0);font-weight:500;letter-spacing:.03em;white-space:nowrap}
 .rule{display:none;font-size:0;height:1px;background:var(--card-border);margin-bottom:12px;border:none}
 .section .rule{background:transparent}
-.wrapped-section .rule{height:0;margin-bottom:16px}
 .wrap>.section>.prompt,.filter-scope>.section>.prompt{font-size:var(--fs-5)}
-.wrap>.wrapped-section>.prompt{font-size:var(--fs-4)}
 .composition-section{padding-top:24px}
 .composition-section .prompt{font-size:var(--fs-3)}
 .composition-section .rule{background:var(--faint);margin-bottom:12px}
-.contribution-section{margin-top:16px;border-top-color:transparent;padding-top:24px}
 .session-section{border-top-color:transparent}
-.wrap>.contribution-section{margin-top:56px;padding-top:24px}
-.fixed-group-note{display:block;margin:0 0 12px;color:var(--muted);font-family:var(--font-mono);font-size:var(--fs-1);letter-spacing:.04em}
-.contribution-section .fixed-range-tag,.persona-section .fixed-range-tag{display:none}
-.contribution-section .rule{height:0;margin-bottom:24px}
-.trend-section .prompt,.tools-section .prompt,.project-section .prompt,.session-section .prompt,.contribution-section .prompt{font-size:var(--fs-5)}
-.persona-section{border-block-color:var(--card-border)}
+.trend-section .prompt,.tools-section .prompt,.project-section .prompt,.session-section .prompt{font-size:var(--fs-5)}
 .session-section{margin-top:56px}
 .rank-list{display:grid;gap:4px}
 .project-model-detail+.project-model-detail .scope-tag{visibility:hidden}
@@ -286,7 +277,6 @@ h1{
 .report-appendix>.section{margin-top:0;padding:24px 20px}
 .report-appendix>.section+.section{border-top:1px solid var(--faint)}
 .report-appendix .composition-section,.report-appendix .pricing-section{font-size:.92em}
-.wrap>.wrapped-section{margin-top:16px}
 .pricing-bar{display:flex;height:10px;overflow:hidden;border-radius:5px;background:rgba(255,255,255,.06)}.pricing-bar i{display:block;min-width:0;height:100%;border-radius:2px;opacity:.8}
 .pricing-list{margin-top:10px}.pricing-line{grid-template-columns:20px minmax(0,1fr) 70px 100px}.pricing-line .tokens{font-size:var(--fs-3)}.pricing-models{display:inline;margin-left:8px;color:var(--muted);font-family:var(--font-mono);font-size:var(--fs-1);font-weight:400}.pricing-hint{margin:12px 0 0;color:var(--muted);font-size:var(--fs-2);line-height:1.55}.pricing-all{padding:8px 0;color:var(--text-soft);font-family:var(--font-mono);font-size:var(--fs-2)}
 @media (prefers-color-scheme: light){
@@ -295,20 +285,11 @@ h1{
 }
 :where(html[data-theme="light"]) .pricing-bar{background:rgba(0,0,0,.06)}
 :where(html[data-theme="light"]) .scope-tag,:where(html[data-theme="light"]) .session-tag{background:rgba(176,90,43,.14);border-color:rgba(176,90,43,.22)}
-/* No frame left to inset from, so only the vertical padding still earns its
-   keep — the horizontal one just pushed this section 18px right of every other. */
-.persona-card{border:none;border-radius:12px;box-shadow:none;background:transparent;padding:18px 0;min-width:0}
 /* .share-bar 是 position:absolute，這一格沒有定位錨點的話，五條長條會全部
    跑到頁面左上角疊成一塊。 */
 .tokens-cell{position:relative}
 td.tokens-cell .share-bar{top:4px;bottom:4px;left:6px;height:calc(100% - 8px);max-width:none;width:calc(100% - 12px);border-radius:4px}
 td.tokens-cell .share-bar span{height:100%;opacity:.12;border-radius:4px}
-.persona-peak{margin-top:10px;text-align:right;color:var(--muted);font-size:var(--fs-2);font-variant-numeric:tabular-nums}
-.persona-hours{display:grid;grid-template-columns:repeat(24,minmax(8px,1fr));gap:4px;align-items:end;height:176px;padding-top:8px}
-.persona-hour{display:grid;grid-template-rows:1fr auto;gap:7px;align-items:end;min-width:0;height:100%}
-.persona-hour span{display:block;width:100%;min-height:1.5px;border-radius:4px 4px 1px 1px;background:var(--chart-main)}
-.persona-hour.is-peak span{background:var(--chart-accent)}
-.persona-hour em{font-style:normal;color:var(--muted);font-size:var(--fs-1);text-align:center;overflow:hidden}
 .one-pass-list{display:grid;gap:12px}
 .one-pass-row{display:grid;grid-template-columns:minmax(0,1fr) 128px 64px;gap:16px;align-items:center;color:var(--text-soft);font-size:var(--fs-2)}
 .one-pass-row .name{min-width:0;overflow-wrap:anywhere;color:var(--text)}
@@ -347,7 +328,7 @@ td:first-child{color:var(--muted)}
 }
 :where(html[data-theme="light"]) .share-dialog::backdrop{background:rgba(243,244,246,.72)}
 .share-modal{position:relative;padding:24px;display:grid;gap:18px;align-content:start}
-.share-modal h2{margin:0 40px 0 0;font-size:var(--fs-5);line-height:1.35;letter-spacing:0;font-weight:700}
+.share-modal>h2{margin:0 40px 0 0;font-size:var(--fs-5);line-height:1.35;letter-spacing:0;font-weight:700}
 .share-close{
   position:absolute;top:16px;right:16px;width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--card-border);border-radius:8px;background:rgba(255,255,255,.06);color:var(--text);cursor:pointer;font-size:var(--fs-5);line-height:1;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease,opacity .2s ease
 }
@@ -435,25 +416,6 @@ td:first-child{color:var(--muted)}
 .ai-update-history-item{padding:0}
 .ai-update-history-item .ai-update-item-title{font-size:var(--fs-3)}
 .ai-update-history-item .ai-update-item-body{font-size:var(--fs-2);color:var(--text-soft)}
-.wrapped-section{margin-top:16px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:16px;padding:24px 28px 28px}
-.wrapped-card{display:grid;grid-template-columns:minmax(0,1fr) 188px;gap:32px;align-items:center}
-.wrapped-copy,.wrapped-metrics{min-width:0}
-.wrapped-copy h3{margin:12px 0 8px;font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.15;letter-spacing:-.03em;font-weight:700;color:var(--number-1);overflow-wrap:anywhere}
-.wrapped-beast-line{margin:0;color:var(--warn);font-size:var(--fs-3);line-height:1.5}
-.wrapped-total{margin-top:20px;font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.2;font-weight:700;letter-spacing:-.04em;color:var(--token);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.wrapped-total-label{margin:8px 0 0;color:var(--muted);font-size:var(--fs-2);text-transform:uppercase;letter-spacing:.06em}
-.wrapped-art{display:grid;place-items:center;min-width:0}
-.wrapped-art img{display:block;width:188px;max-width:100%;height:auto}
-@media (prefers-color-scheme: light){
-:where(html:not([data-theme])) .wrapped-art img{filter:invert(1) opacity(.8)}
-}
-:where(html[data-theme="light"]) .wrapped-art img{filter:invert(1) opacity(.8)}
-.wrapped-metrics{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.3fr));gap:16px;border-top:1px solid var(--card-border);padding-top:20px}
-.wrapped-metric{min-width:0}
-.wrapped-metric span{display:block;color:var(--muted);font-size:var(--fs-1);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
-.wrapped-metric b{display:block;color:var(--text);font-size:var(--fs-4);line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.wrapped-metric:first-child b{color:var(--text-soft)}
-.contribution-wrap{display:grid;gap:16px;align-items:start}
 .contribution-heatmap{min-width:0}
 .contribution-months{display:grid;grid-template-columns:repeat(var(--weeks),minmax(0,18px));justify-content:start;gap:3px;padding-left:30px;margin-bottom:8px;color:var(--muted);font-size:var(--fs-1);letter-spacing:.01em}
 .contribution-months span{min-height:1em;white-space:nowrap;overflow:visible}
@@ -467,15 +429,8 @@ td:first-child{color:var(--muted)}
 .contribution-cell.level-4{background:var(--contrib-4)}
 .contribution-cell.snake-body{background:var(--cost);border-color:var(--cost)}
 .contribution-cell.snake-head{background:#fff;border-color:#fff;box-shadow:0 0 14px 4px var(--cost);transform:scale(1.35);position:relative;z-index:1}
-.contribution-section .prompt{cursor:pointer;user-select:none;transition:color .2s}
-.contribution-section .prompt,.contribution-section .prompt-title{color:var(--text)}
-.contribution-section .prompt:hover{color:var(--cost)}
 .contribution-legend{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:var(--fs-1)}
 .contribution-legend .contribution-cell{width:12px;min-width:12px;height:12px;aspect-ratio:auto}
-.contribution-stats{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px}
-.contribution-stat{padding:16px 0;border-top:1px solid var(--faint)}
-.contribution-stat span{display:block;color:var(--muted);font-size:var(--fs-1);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px}
-.contribution-stat b{display:block;color:var(--text);font-size:var(--fs-4);line-height:1.35;overflow-wrap:anywhere}
 @keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
 @keyframes sponsorWobble{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-1px,-2px) rotate(-.8deg)}50%{transform:translate(0,-2.5px) rotate(0)}75%{transform:translate(1px,-2px) rotate(.8deg)}}
 @media (prefers-reduced-motion:reduce){
@@ -518,13 +473,6 @@ td:first-child{color:var(--muted)}
   .one-pass-row{grid-template-columns:minmax(0,1fr) 104px 56px;gap:10px}
   .tool-row{grid-template-columns:1fr;gap:8px}
   .tool-row .pct:empty,.tool-row .tokens:empty,.tool-row .cost:empty{display:none}
-  .wrapped-card{grid-template-columns:minmax(0,1fr) 140px;gap:20px}
-  .wrapped-art img{width:140px}
-  .wrapped-metrics{grid-template-columns:minmax(0,1fr);gap:0;padding-top:8px}
-  .wrapped-metric{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--faint)}
-  .wrapped-metric:last-child{border-bottom:0}
-  .wrapped-metric span{margin:0}
-  .wrapped-metric b{text-align:right}
   .contribution-months{padding-left:30px}
   /* 手指點的按鈕至少 44px 高（蘋果建議值）；桌面維持原本尺寸。 */
   .date-filter button,.date-filter input,.share-trigger,.daily-chart-toggle button,.sponsor a,.sponsor-link a{min-height:44px}
@@ -533,22 +481,14 @@ td:first-child{color:var(--muted)}
 @media (max-width:480px){
   .wrap{padding:24px 16px 32px}
   h1{white-space:normal}
-  .wrapped-card{grid-template-columns:minmax(0,1fr)}
-  .wrapped-art{justify-items:start}
-  .persona-hours{gap:2px;grid-template-columns:repeat(24,minmax(0,1fr))}
-  /* 24 個標籤擠在手機寬會疊成一串，只留 00、03、06…。 */
-  .persona-hour:not(:nth-child(3n+1)) em{visibility:hidden}
-  .persona-hour em{overflow:visible}
   .share-dialog{width:100%;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0}
   .share-modal{min-height:100dvh;padding:20px 16px}
   .share-action{min-height:42px;font-size:var(--fs-1);gap:6px;white-space:normal}
   .section{padding:20px 16px}
-  .persona-section{padding:20px 16px}
   .trend-row{grid-template-columns:minmax(0,1fr) 64px 72px;gap:8px;padding:12px 8px}
   .trend-row .week,.trend-row em,.delta{font-size:var(--fs-1)}
   .trend-summary{font-size:var(--fs-2)}
   .daily-chart-wrap{margin-bottom:18px}.daily-chart-canvas,.daily-chart-svg{height:200px}.daily-chart-canvas{margin-left:40px}.daily-tooltip{font-size:var(--fs-1)}
-  .wrapped-metrics,.contribution-stats{grid-template-columns:1fr;grid-auto-flow:row}
   /* 52 欄塞進手機寬會縮成點、月份疊字：改固定格寬、框內橫捲。
      rtl 讓捲動起點落在最右邊（最近幾週），內層再轉回 ltr。 */
   .contribution-heatmap{overflow-x:auto;direction:rtl;padding-bottom:6px}
@@ -561,7 +501,7 @@ td:first-child{color:var(--muted)}
 @media (max-width:640px){
   .wrap>.section,.filter-scope>.section{margin-top:48px}
   .daily-x-minor{display:none}
-  .wrap>.contribution-section,.report-appendix{margin-top:64px}
+  .report-appendix{margin-top:64px}
   .report-appendix>summary{flex-wrap:wrap}
   .appendix-desc{order:4;flex-basis:100%;margin:6px 0 0}
   .appendix-caret{margin-left:auto}
@@ -590,7 +530,7 @@ td:first-child{color:var(--muted)}
 @media print{
   :root{--bg:#fff;--panel:#fff;--card-bg:#fff;--soft:#fff;--text:#1f2318;--text-soft:#34382b;--muted:#555b49;--token:#6b5318;--cost:#256b59;--warn:#8c4624;--accent-purple:#514a7a}
   body{background:#fff!important;color:#1f2318!important}
-  .section,.card,.wrapped,.wrapped-section,.wrapped-card,.trend-row,.rank-line{break-inside:avoid}
+  .section,.card,.trend-row,.rank-line{break-inside:avoid}
   .share-trigger,.share-dialog,.date-filter{display:none!important}
   .rank-line,.trend-row,.tool-row,.sponsor a{box-shadow:none!important;transform:none!important}
 }
@@ -678,7 +618,7 @@ td:first-child{color:var(--muted)}
   .weekly-column strong{font-size:var(--fs-0);writing-mode:vertical-rl;bottom:calc(100% + 5px)}
   .weekly-xlabels{font-size:var(--fs-0)}
 }
-@media(max-width:560px){
+@media(max-width:700px){
   .hchart,.haxis{--label:0px;--hgap:0px;--reserve:64px}
   .hchart .rank-line,.hchart .tool-row,.project-section .hchart .rank-line,.tools-section .hchart .tool-row{grid-template-columns:minmax(0,1fr);gap:6px;min-height:0;padding:9px 0}
   .hchart .hlabel,.tools-section .hchart .tool-head{grid-column:1;width:calc(100% + var(--reserve));text-align:left}
@@ -749,14 +689,14 @@ td:first-child{color:var(--muted)}
 :root:where([data-theme="light"]){--card-bg:#fff;--bg:#f5f4f1}
 .wrap{max-width:1136px;padding:40px 28px 56px}
 /* Tight tracking suits Latin capitals; it makes Chinese, Japanese and Korean collide. */
-h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2:lang(ja),.share-picture h2:lang(ko){letter-spacing:-.01em}
+h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .wrap:lang(ko){word-break:keep-all}
 .date-filter{margin:0 0 12px}
 :where(html[data-theme="light"]) .date-filter input{color-scheme:light}
 @media (prefers-color-scheme:light){:where(html:not([data-theme])) .date-filter input{color-scheme:light}}
 
 /* One box per topic, all with the same edge, corner and padding. */
-.summary-band,.wrap .section,.wrap>.contribution-section,.wrap>.wrapped-section,.session-fold,.report-appendix{margin:0 0 var(--box-gap);padding:28px var(--box-pad);border:1px solid var(--box-line);border-radius:14px;background:var(--card-bg)}
+.summary-band,.wrap .section,.session-fold,.report-appendix{margin:0 0 var(--box-gap);padding:28px var(--box-pad);border:1px solid var(--box-line);border-radius:14px;background:var(--card-bg)}
 
 /* The first box: the sentence on the left, its numbers on the right edge. */
 .summary-band{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 56px;align-items:center}
@@ -769,7 +709,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 
 .wrap .section>.prompt{margin:0;font-size:var(--fs-5);font-weight:600;line-height:1.4}
 .prompt>.prompt-title:first-child{color:inherit;font:inherit}
-.section>.prompt>span:first-child:not(.prompt-title),.report-appendix>summary>span:first-child,.report-source,.report-pricing,.fixed-range-tag{display:none}
+.section>.prompt>span:first-child:not(.prompt-title),.report-appendix>summary>span:first-child,.report-source,.report-pricing{display:none}
 .section .rule{display:none}
 .report-subtitle{margin:2px 0 0;color:var(--muted)}
 .prompt .prompt-aside{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--muted);font-size:var(--fs-2)}
@@ -796,11 +736,12 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .quota-spent{font-size:var(--fs-3);line-height:1.3}
 .quota-used{font-size:var(--fs-6);line-height:1.2;font-weight:600;letter-spacing:-.01em}
 
-.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 128px 80px 164px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
-.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 80px 182px 150px 50px;column-gap:14px}
+.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 128px 80px 182px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
+.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 80px 182px 168px 50px;column-gap:14px}
 .work-title{display:flex;align-items:baseline;min-width:0;color:var(--text);font-size:var(--fs-3);font-weight:500}
 .work-title i{flex:none;align-self:center;width:9px;height:9px;margin-right:12px;border-radius:2px;print-color-adjust:exact}
 .work-title>span,.work-project,.work-also,.work-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.work-also{white-space:normal}
 .work-main{color:var(--text)}
 .work-spent{color:var(--text);font-size:var(--fs-3);font-weight:600}
 
@@ -839,8 +780,24 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   .session-section td.tokens-cell .share-bar{right:16px;left:auto;width:calc(100% - 16px);bottom:8px}
 }
 
-.detail-head,.fixed-group-note{margin:40px 0 14px;color:var(--muted);font-family:inherit;font-size:var(--fs-2);letter-spacing:0}
-.summary-band+.detail-head{margin-top:28px}
+/* The banner doubles as a sentence in print and exported copies. */
+.year-banner{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:28px;margin:0 0 20px;padding:22px var(--box-pad);border:1px solid var(--box-line);border-radius:14px;background:var(--card-bg)}
+.year-banner:has(.year-thumbs){grid-template-columns:minmax(0,1fr) auto auto}
+.year-banner p{margin:0;font-size:var(--fs-6);font-weight:600;line-height:1.35;text-wrap:balance}
+.year-banner p b{color:var(--heat);font-weight:600;white-space:nowrap}
+.year-thumbs{display:flex}
+.year-thumbs img{display:block;width:62px;height:auto;border-radius:5px;border:2px solid var(--card-bg);box-shadow:0 1px 5px #0006}
+.year-thumbs img+img{margin-left:-14px}
+.year-thumb-side:first-child{transform:rotate(-5deg)}
+.year-thumb-side:last-child{transform:rotate(5deg)}
+.year-thumb-current{z-index:1}
+.year-cta{padding:12px 20px;border:0;border-radius:9px;background:var(--brand);color:var(--on-brand);font:inherit;font-weight:600;cursor:pointer}
+.year-banner p:only-child{grid-column:1/-1}
+.year-cta:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
+.chapter{margin:56px 0 16px}
+.chapter h2{margin:0;font-size:var(--fs-7);font-weight:600;line-height:1.25;letter-spacing:-.01em}
+.chapter p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-2)}
+.summary-band+.chapter{margin-top:48px}
 .hchart{margin-top:16px}
 .hchart::before,.haxis{display:none}
 .hchart .hlabel,.tools-section .hchart .tool-head{text-align:left}
@@ -871,43 +828,51 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .weekly-columns .weekly-column{background:var(--tool-antigravity)}
 .weekly-columns .weekly-column.peak{background:var(--tool-claude)}
 
-.contribution-section .rule{margin:0}
-.contribution-wrap{margin-top:18px}
-.contribution-stats{gap:12px var(--col-gap)}
-.contribution-stat{padding:0;border:0}
-.contribution-stat span,.wrapped-metric span{margin:0;font-size:var(--fs-2);letter-spacing:0;text-transform:none}
-.contribution-stat b,.wrapped-metric b{font-size:var(--fs-3);font-weight:600}
-.persona-card{padding:0}
-.persona-hours{height:140px;padding-top:18px}
-.persona-hour span{border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--heat) 42%,var(--card-bg))}
-.persona-hour.is-peak span{background:var(--heat)}
-.persona-peak{text-align:left}
-
-/* The year closes the page on the same ruler: emblem, title and total, then three facts. */
-.wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr) minmax(0,320px);gap:0;align-items:center;margin-top:20px;padding:0}
-.wrapped-card.no-art{grid-template-columns:minmax(0,1fr) minmax(0,320px)}
-.no-art .wrapped-total{margin-top:0}
-.wrapped-art{place-items:center start}
-.wrapped-art img{width:164px}
-.wrapped-copy h3{margin:0;color:var(--text);font-size:var(--fs-7);letter-spacing:-.01em}
+/* Dividers only appear between groups with content. */
+.year-heatmap .prompt{margin:0 0 18px;font-size:var(--fs-5);font-weight:600;line-height:1.4;color:var(--text);cursor:pointer;user-select:none}
+.year-heatmap .prompt:hover{color:var(--cost)}
+.year-row{display:grid;grid-template-columns:minmax(0,1fr);gap:48px;align-items:end}
+.year-row:has(.year-hero+.year-hours){grid-template-columns:repeat(2,minmax(0,1fr))}
+.year-card>div+div{margin-top:26px;padding-top:26px;border-top:1px solid var(--line)}
+.year-hero{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;align-items:center;align-self:center}
+.year-hero:has(.year-art){grid-template-columns:auto minmax(0,1fr)}
+.year-art{display:block;width:124px;height:auto}
+:root:where([data-theme="light"]) .year-art{filter:invert(1) opacity(.8)}
+@media(prefers-color-scheme:light){:root:where(:not([data-theme])) .year-art{filter:invert(1) opacity(.8)}}
+.wrapped-copy h3{margin:0;color:var(--text);font-size:var(--fs-6);letter-spacing:-.01em;overflow-wrap:anywhere}
 .wrapped-beast-line{margin:4px 0 0;color:var(--muted);font-size:var(--fs-3)}
-.wrapped-total{margin-top:22px;font-size:var(--fs-7);letter-spacing:-.02em}
-.wrapped-total-label{margin:2px 0 0;letter-spacing:0;text-transform:none}
-.wrapped-hint{margin:2px 0 0;color:var(--muted);font-size:var(--fs-2);line-height:1.5}
-.wrapped-metrics{grid-column:auto;display:block;margin-left:32px;padding:0;border:0}
-.wrapped-metric{display:grid;grid-template-columns:minmax(0,1fr) fit-content(65%);gap:2px 16px;align-items:baseline;padding:13px 0;border:0}
-.wrapped-metric+.wrapped-metric{border-top:1px solid var(--line)}
-.wrapped-metric:first-child b{color:var(--text)}
-.wrapped-metric b{text-align:right}
-.wrapped-metric small{grid-column:1/-1;color:var(--muted);font-size:var(--fs-1)}
+.wrapped-copy h3~.wrapped-total{margin-top:14px}
+.wrapped-total{font-size:var(--fs-7);line-height:1.2;font-weight:700;letter-spacing:-.02em;color:var(--token);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wrapped-total-label,.wrapped-hint{margin:2px 0 0;color:var(--muted);font-size:var(--fs-2)}
+.year-hours h3{margin:0;font-size:var(--fs-3);font-weight:600}
+.persona-hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:4px;align-items:end;height:112px;padding-top:18px}
+.persona-hour{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:7px;align-items:end;min-width:0;height:100%}
+.persona-hour span{display:block;width:100%;min-height:1.5px;border-radius:3px 3px 0 0;background:color-mix(in srgb,var(--heat) 42%,var(--card-bg))}
+.persona-hour.is-peak span{background:var(--heat)}
+.persona-hour em{font-style:normal;color:var(--muted);font-size:var(--fs-0)}
+/* Give the hour labels enough room on narrow charts. */
+.persona-hour:not(:nth-child(3n+1)) em{visibility:hidden}
+.year-facts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px 24px}
+.year-fact span,.year-fact small{display:block;color:var(--muted);font-size:var(--fs-2)}
+.year-fact small{font-size:var(--fs-1)}
+.year-fact b{display:block;font-size:var(--fs-4);font-weight:600;line-height:1.5}
+.year-fact,.wrapped-beast-line,.year-hours h3{overflow-wrap:anywhere}
 
 /* Share window: the preview is the picture itself, scaled down. */
 .share-dialog{width:min(1000px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:var(--card-bg)}
 .share-modal{padding:24px 28px 28px}
 .share-body{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:28px;align-items:start}
-.share-stage{max-height:calc(100dvh - 150px);overflow:auto;border:1px solid var(--card-border);border-radius:10px}
+.share-stage{position:relative;justify-self:center;width:min(100%,calc((100dvh - 145px)*.8));overflow:hidden;border:1px solid var(--card-border);border-radius:10px}
 .share-stage>div{overflow:hidden}
-.share-side{display:grid;gap:10px}
+.share-side{display:grid;gap:10px;min-width:0}
+.share-pick-title{margin:4px 0 0;font-size:var(--fs-2);color:var(--text-soft)}
+.share-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-height:clamp(100px,calc(100dvh - 495px),262px);overflow:auto;padding:3px}
+.share-picker label{position:relative;display:block;min-width:0;cursor:pointer}
+.share-picker input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.share-picker img{display:block;width:100%;aspect-ratio:4/5;border-radius:5px}
+.share-picker input:checked+img{outline:2px solid var(--cost);outline-offset:1px}
+.share-picker input:focus-visible+img{outline:2px solid var(--text);outline-offset:2px;box-shadow:inset 0 0 0 3px var(--cost)}
+.share-image-export{position:absolute;left:-2000px;top:0;pointer-events:none}
 .share-file-mask{margin-bottom:8px;color:var(--text)}
 .share-primary,.share-secondary{min-height:44px;border:1px solid var(--card-border);border-radius:9px;background:none;color:var(--text);font:inherit;font-size:var(--fs-3);font-weight:600;cursor:pointer}
 .share-primary{border-color:var(--brand);background:var(--brand);color:var(--on-brand)}
@@ -919,31 +884,31 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
 .share-action b{font-size:var(--fs-2);font-weight:600}
 .share-action small{color:var(--muted);font-size:var(--fs-1)}
 
-.share-picture{width:1080px;padding:60px 64px 48px;background:var(--bg);color:var(--text);line-height:1.4;font-variant-numeric:tabular-nums;transform-origin:0 0}
-.picture-command{color:var(--muted);font-family:var(--font-mono);font-size:24px}
-.picture-command em{color:var(--cost);font-style:normal}
-.share-picture h2{margin:10px 0 0;font-size:68px;line-height:1.2;font-weight:700;letter-spacing:-.02em}
-.picture-lead{margin:14px 0 0;font-size:32px}
-.picture-stats{display:flex;gap:72px;margin-top:36px}
-.picture-stats span,.picture-stats small{display:block;color:var(--muted);font-size:24px}
-.picture-stats b{display:block;font-size:46px;line-height:1.3;font-weight:600;letter-spacing:-.02em}
-.share-picture h3{display:flex;justify-content:space-between;align-items:baseline;margin:46px 0 0;padding-bottom:14px;border-bottom:1px solid var(--line);font-size:30px;font-weight:600}
-.share-picture h3 small{color:var(--muted);font-size:24px;font-weight:400}
-.picture-quota{display:grid;grid-template-columns:306px minmax(0,1fr) 156px;align-items:start;padding:18px 0 14px;border-bottom:1px solid var(--line)}
-.picture-quota>b{padding-right:14px;overflow:hidden;font-size:26px;font-weight:600;line-height:1.2;text-overflow:ellipsis;white-space:nowrap}
-.picture-total{text-align:right}
-.picture-total strong{display:block;font-size:38px;line-height:1;font-weight:600}
-.picture-total small{display:block;margin-top:10px;color:var(--muted);font-size:22px;line-height:1.3}
-.share-picture .quota-bar{gap:2px;height:22px;margin-top:2px;border-radius:5px}
-.share-picture .quota-legend{gap:4px 16px;margin-top:10px;font-size:23px}
-.share-picture .quota-legend i{width:12px;height:12px;border-radius:3px}
-.picture-work{display:grid;grid-template-columns:28px minmax(0,1fr) 180px 250px 84px;align-items:center;height:66px;border-bottom:1px solid var(--line);color:var(--muted);font-size:24px}
-.picture-work i{width:13px;height:13px;border-radius:3px}
-.picture-work span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.picture-work .title{padding-right:16px;color:var(--text);font-size:26px;font-weight:600}
-.picture-work b{color:var(--text);font-size:26px}
-.share-picture>:nth-last-child(2){border-bottom:0}
-.picture-foot{display:flex;justify-content:space-between;margin-top:40px;color:var(--muted);font-size:24px}
+.share-picture{width:1080px;height:1350px;padding:56px 60px 52px;display:flex;flex-direction:column;justify-content:space-between;background:#111010;color:#e6e4d9;font-family:"Helvetica Neue","PingFang TC","Noto Sans TC",sans-serif;line-height:1.2;transform-origin:0 0}
+.share-picture p,.share-picture h2,.share-picture h3{margin:0;color:inherit}
+.share-picture .picture-lead{font-size:60px;font-weight:600}
+.share-picture .picture-hero{display:flex;align-items:baseline;gap:60px;margin:34px 0 0;color:#92bfdb;font-weight:700;line-height:.8;white-space:nowrap}
+.picture-hero>*{flex:none}
+.picture-hero b{font-size:482px;letter-spacing:-.02em;margin-left:-8px}
+.picture-hero span{font-size:190px}
+.picture-line{overflow-wrap:anywhere;text-wrap:balance}
+.picture-line>span{white-space:nowrap}
+.picture-activity{font-size:76px;font-weight:600;letter-spacing:-.01em}
+.picture-activity b{color:#a2dece}
+.picture-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,minmax(0,1fr));grid-auto-columns:1fr;gap:4px;height:185px;margin-top:34px}
+.picture-grid i,.picture-bar i{border-radius:4px}
+.picture-level-0{background:rgba(255,255,255,.06)}
+.picture-level-1{background:rgb(35.68,66.04,62.52)}
+.picture-level-2{background:rgb(43.12,100.36,94.68)}
+.picture-level-3{background:#3aa99f}
+.picture-level-4{background:#a2dece}
+.picture-bar{display:flex;gap:4px;height:72px}
+.picture-bar i{flex-basis:0}
+.picture-legend{display:flex;justify-content:space-between;margin-top:26px;font-size:42px}
+.picture-legend>div{white-space:nowrap}
+.picture-legend b{display:block;margin-top:4px;font-size:64px;line-height:1.1}
+.picture-legend i{display:inline-block;width:26px;height:26px;margin-right:12px;border-radius:5px}
+.picture-foot{color:#92bfdb;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
 
 @media (max-width:940px){
   header{display:block}
@@ -951,17 +916,22 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   .meta{margin:0;text-align:left}
   .work-sent,.work-also,.head-sent,.head-also{display:none}
   .work-table>div,.work-table>details>div{grid-template-columns:minmax(0,1fr) 128px 168px 54px}
-  .work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 150px 50px}
+  .work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 168px 50px}
   .summary-band{grid-template-columns:minmax(0,1fr);gap:16px}
   .card{text-align:left}
-  .wrapped-card{grid-template-columns:var(--label-col) minmax(0,1fr)}
-  .wrapped-card.no-art{grid-template-columns:minmax(0,1fr)}
-  .wrapped-metrics{grid-column:1/-1;margin:24px 0 0}
+}
+@media (max-width:820px){
+  .year-banner,.year-banner:has(.year-thumbs){grid-template-columns:minmax(0,1fr) auto;gap:16px}
+  .year-cta,.year-banner:not(:has(.year-thumbs)) p{grid-column:1/-1}
+  .year-row:has(.year-hero+.year-hours){grid-template-columns:minmax(0,1fr);gap:26px}
+  .year-facts{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .year-fact:only-child{grid-column:1/-1}
+  .chapter,.summary-band+.chapter{margin-top:40px}
 }
 @media (max-width:760px){
   :root{--box-pad:18px;--box-gap:12px}
   .wrap{padding:20px 12px 40px}
-  .summary-band,.wrap .section,.wrap>.contribution-section,.wrap>.wrapped-section{padding-block:22px}
+  .summary-band,.wrap .section{padding-block:22px}
   .contribution-days{background:var(--card-bg)}
   .summary-band .narrative,.card b{font-size:1.3rem}
   .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
@@ -980,16 +950,47 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
   .work-main{grid-area:2/2}
   .share-dialog{width:100%;max-height:none}
   .share-body{grid-template-columns:minmax(0,1fr);gap:16px}
-  .share-stage{max-height:52dvh}
+  .share-stage{width:min(100%,41.6dvh)}
+  .share-picker{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:64px;max-height:none;overflow-x:auto}
 }
 @media (max-width:560px){
   .hchart .hlabel,.tools-section .hchart .tool-head,.hchart .htail:has(small)>small{padding-left:0;left:0}
-  .wrapped-card{grid-template-columns:104px minmax(0,1fr);align-items:start}
-  .wrapped-art img{width:88px}
   .wrapped-total{font-size:1.35rem}
-  .wrapped-hint{text-wrap:pretty}
+  .persona-hours{gap:2px}
 }
-@media print{:root{--bg:#fff;--card-bg:#fff}.wrapped-art img{filter:invert(1) opacity(.8)}.quota-table>div,.work-table>div{break-inside:avoid}}
+@media (max-width:480px){
+  .year-thumbs .year-thumb-side{display:none}
+  .year-thumbs img+img{margin-left:0}
+  .year-art{width:88px}
+}
+@media print{:root{--bg:#fff;--card-bg:#fff}.year-art{filter:invert(1) opacity(.8)}.year-banner{display:block}.year-thumbs,.year-cta{display:none}.quota-table>div,.work-table>div{break-inside:avoid}}
+.share-picture.skin{position:relative;display:block;width:1080px;height:1350px;padding:0;overflow:hidden;background-size:100% 100%;font-family:"Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:700;line-height:1}
+.skin>*{position:absolute;margin:0}
+.skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
+.skin-line,.skin-hero{display:flex;justify-content:center;align-items:center;white-space:nowrap}
+.skin-line>span{flex:none;white-space:pre}
+.skin.is-left :is(.skin-lead,.skin-streak,.skin-hero){justify-content:flex-start}
+.skin-hero{align-items:flex-end}
+/* A capital digit is .716 of the font size in Helvetica and Arial. */
+.skin-number{display:flex;flex:none;align-items:baseline;height:var(--digit);line-height:var(--digit);white-space:nowrap}
+.skin-number b{font-size:calc(var(--digit)/.716);letter-spacing:-.03em}
+.skin-number span{margin-left:calc(var(--digit)*.1);font-size:calc(var(--digit)*.74)}
+.skin-number.is-felt{align-items:flex-end;gap:calc(var(--digit)*.01);filter:drop-shadow(0 10px 8px #0007)}
+.skin-number.is-felt img{display:block;width:auto;height:var(--digit)}
+.skin-number.is-felt span{display:grid;place-items:center;height:calc(var(--digit)*.78);min-width:calc(var(--digit)*.78);margin:0 0 calc(var(--digit)*.03) calc(var(--digit)*.07);padding:0 calc(var(--digit)*.1);border-radius:calc(var(--digit)*.17);background-size:160px;color:#b9501f;font-size:calc(var(--digit)*.52);line-height:1;outline:calc(var(--digit)*.018) dashed #cd6830;outline-offset:calc(var(--digit)*-.055)}
+.skin-number.is-felt .is-dot{height:calc(var(--digit)*.24)}
+.skin-number.is-pixel{align-items:flex-end}
+.skin-number.is-pixel svg{display:block;height:var(--digit)}
+.skin-grid{display:block;overflow:visible}
+.skin-bar{display:flex;gap:4px}.skin-bar i{flex-basis:0;border-radius:3px}
+.skin-tools{display:grid;grid-template-columns:1fr 1fr;align-content:space-between;gap:0 64px;font-weight:600}
+.skin-tools>div{display:flex;align-items:center;min-width:0;line-height:1.05;white-space:nowrap}
+.skin-tools i{flex:none;width:26px;height:26px;margin-right:14px;border-radius:7px}
+.skin-tools b{margin-left:auto;padding-left:14px;font-weight:700}
+.skin-tools:is(.is-rows,.is-bars){grid-template-columns:minmax(0,1fr)}
+.skin-tools.is-bars>div{flex-wrap:wrap;row-gap:8px}
+.skin-tools s{flex:none;width:100%;height:26px;padding:3px;border:2px solid currentColor;border-radius:4px;text-decoration:none}
+.skin-tools u{display:block;height:100%}
 
 </style>
 </head>
@@ -1016,10 +1017,10 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko),.share-picture h2:lang(zh),.share-picture h2
       <div class="share-body">
         <div class="share-stage"><div data-share-preview></div></div>
         <div class="share-side">
-          <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> 隱藏專案和工作名稱</label>
           <button class="share-primary" type="button" data-share-file="png">存成圖片</button>
           <button class="share-secondary" type="button" data-share-file="copy">複製圖片</button>
           <p class="share-or">或分享完整資料</p>
+          <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> 隱藏專案和工作名稱</label>
           <button class="share-action" type="button" data-share-file="html"><b>完整報告 .html</b><small>用瀏覽器打開，跟這頁一樣</small></button>
           <button class="share-action" type="button" data-share-file="csv"><b>數字表格 .csv</b><small>用 Excel 或 Numbers 打開</small></button>
           <div class="share-toast" data-share-toast role="status" aria-live="polite"></div>
@@ -1071,7 +1072,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","image_title":"我的 AI 用量回顧","image_quota":"本週額度","image_quota_today":"本週額度，彩色是今天用的","image_quota_range":"本週額度，彩色是這段時間用的","image_projects":"用最多的專案","mask_project":"專案 {n}","quota_col_week":"本週已用","quota_col_spent":"用掉","tokens":"Tokens"}};
+const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年我燒掉的 tokens","hero":["0",""],"activity":["這一年有 "," 天在用"],"streak":0,"activeDays":0,"peak":"","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"tools":[],"bounds":{"from":"2026-05-18","to":"2026-05-24"}}};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1130,11 +1131,11 @@ function closeShareModal() {
   }
 }
 
-function buildShareFilename(ext, bounds = window.usageReportFilter?.currentBounds?.()) {
+function buildShareFilename(ext, bounds = window.usageReportFilter?.currentBounds?.(), id = null) {
   // 檔名帶資料涵蓋的日期，隔幾個月打開也知道是哪段；舊報表沒有日期篩選器才用匯出當天。
   const range = !bounds ? new Date().toISOString().slice(0, 10)
     : bounds.from === bounds.to ? bounds.from : `${bounds.from}_${bounds.to}`;
-  return `usage-report-${range}.${ext}`;
+  return `usage-report-${range}${id ? '-' + id : ''}.${ext}`;
 }
 
 let snakeTimer = null;
@@ -1193,7 +1194,7 @@ function runSnake() {
   }, 90);
 }
 
-document.querySelector('.contribution-section .prompt')?.addEventListener('click', () => {
+document.querySelector('.year-heatmap .prompt')?.addEventListener('click', () => {
   const now = Date.now();
   snakeClickTimes = snakeClickTimes.filter((time) => now - time <= 1500);
   snakeClickTimes.push(now);
@@ -1267,7 +1268,7 @@ async function withShareableReport(maskProjects, callback) {
       }
     });
   }
-  document.querySelectorAll('[data-share-dialog], [data-share-open]').forEach((el) => {
+  document.querySelectorAll('[data-share-dialog], [data-share-open], .year-thumbs').forEach((el) => {
     detached.push({el, parent: el.parentNode, next: el.nextSibling});
     el.remove();
   });
@@ -1295,6 +1296,8 @@ function projectNameNodes() {
 function projectNumbers() {
   const numbers = new Map();
   const number = (name) => {
+    // "No project recorded" is not a project, so there is nothing to hide.
+    if (name === shareConfig.unattributedProjects) return name;
     if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
     return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
   };
@@ -1335,7 +1338,7 @@ async function downloadCsv(maskProjects) {
   downloadBlob(blob, buildShareFilename('csv'));
 }
 
-document.querySelector('[data-share-open]')?.addEventListener('click', () => {
+document.querySelectorAll('[data-share-open]').forEach((trigger) => trigger.addEventListener('click', () => {
   shareFileMask.checked = true;
   if (typeof shareDialog.showModal === 'function') {
     shareDialog.showModal();
@@ -1343,8 +1346,8 @@ document.querySelector('[data-share-open]')?.addEventListener('click', () => {
     shareDialog.setAttribute('open', '');
   }
   window.usageReportShare?.refresh();
-  shareFileMask.focus();
-});
+  shareDialog.querySelector('[data-share-file="png"]').focus();
+}));
 
 document.querySelector('[data-share-close]')?.addEventListener('click', () => {
   closeShareModal();
@@ -1830,11 +1833,11 @@ document.addEventListener('click', async (e) => {
     return bar;
   }
 
-  function quotaLegend(quota, label = projectLabel) {
+  function quotaLegend(quota) {
     const counted = quota.parts.filter((part) => part.shown > 0);
     const visible = counted.length ? counted : quota.parts.filter((part) => part.project !== null);
     return el('div', 'quota-legend', ...visible.map((part) => el('span', '', dot(part.color),
-        part.project === null ? text.chart_other : label(part.project), ' ',
+        part.project === null ? text.chart_other : projectLabel(part.project), ' ',
         el('b', '', part.shown ? `${part.shown}%` : '<1%'))));
   }
 
@@ -1863,7 +1866,7 @@ document.addEventListener('click', async (e) => {
       title.title = item.title;
     }
     const also = others.filter(([, pct]) => pct >= MIN_SHOWN_PCT)
-      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`).join(text.quota_join);
+      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`.replaceAll(' ', '\u00a0')).join(text.quota_join);
     return el('div', 'work-row',
       el('span', 'work-title', dot(projectColor(item.project_idx)), title),
       el('span', 'work-project', project),
@@ -1911,10 +1914,9 @@ document.addEventListener('click', async (e) => {
       section.querySelector('[data-quota-body]').replaceChildren(
         ...(section.hidden ? [] : draw(data, range)));
     });
-    window.usageReportQuota.current = {...data, range};
   }
 
-  window.usageReportQuota = {rebuild, quotaBar, quotaLegend, roundParts, spentText, percent, projectName, projectColor, sorted, dot, el, current: null};
+  window.usageReportQuota = {rebuild, roundParts};
 })();
 
 (() => {
@@ -1977,6 +1979,12 @@ document.addEventListener('click', async (e) => {
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
   }
 
+  // Older days kept only their totals; a zero cost there means it was never recorded.
+  function rowCostKnown(row) {
+    const model = cube.models[Number(row[2])];
+    return Boolean(model && model.cost_known && !(row[10] === 1 && !Number(row[8])));
+  }
+
   function aggregateRows(rows, groupIndex, rowFilter = null) {
     const result = {};
     rows.forEach((row) => {
@@ -1988,9 +1996,8 @@ document.addEventListener('click', async (e) => {
       const item = result[key];
       item.tokens += rowTokens(row);
       item.cost += Number(row[8]);
-      const model = cube.models[Number(row[2])];
-      // 只有「所有模型都沒有公開價格」才算未知；單一模型的彙總結果與該模型的旗標相同。
-      item.costKnown = item.costKnown || Boolean(model && model.cost_known);
+      // 整組都查不到費用才算未知，只要有一筆查得到就照加總顯示。
+      item.costKnown = item.costKnown || rowCostKnown(row);
     });
     return result;
   }
@@ -2123,8 +2130,7 @@ document.addEventListener('click', async (e) => {
       byDay[day] = (byDay[day] || 0) + tokens;
       const agent = cube.agents[Number(row[1])];
       if (tokens > 0 && agent && agent.id === 'claude-code') claudeTokenDates.add(day);
-      const model = cube.models[Number(row[2])];
-      if (!model || !model.cost_known || (row[10] === 1 && !Number(row[8]))) unpricedTokens += tokens;
+      if (!rowCostKnown(row)) unpricedTokens += tokens;
     });
     let hasUsualDay = false;
     let usualTokens = 0;
@@ -2410,8 +2416,7 @@ document.addEventListener('click', async (e) => {
       const item = groups[key];
       item.tokens += rowTokens(row);
       item.cost += Number(row[8]);
-      const model = cube.models[Number(row[2])];
-      item.costKnown = item.costKnown || Boolean(model && model.cost_known);
+      item.costKnown = item.costKnown || rowCostKnown(row);
     });
     const all = Object.values(groups)
       .filter((item) => item.tokens > 0 || item.cost > 0)
@@ -2608,7 +2613,7 @@ document.addEventListener('click', async (e) => {
     const tools = document.querySelector('.tools-section .tools');
     if (!tools) return;
     const expanded = expandedModelIds();
-    tools.querySelectorAll('.tool-row, .model-child').forEach((row) => row.remove());
+    tools.querySelectorAll('.tool-row, .model-child, .empty').forEach((row) => row.remove());
     const byAgent = aggregateRows(summary.rows, 1);
     const entries = Object.entries(byAgent)
       .map(([agentIndex, item]) => ({agentIndex: Number(agentIndex), ...item}))
@@ -2652,6 +2657,12 @@ document.addEventListener('click', async (e) => {
         tools.insertBefore(createSubscriptionOnlyRow(metadata), unattributed || null);
       }
     });
+    if (!tools.querySelector('.tool-row')) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = `→ ${shareConfig.narrativeNone}`;
+      tools.append(empty);
+    }
   }
 
   function rebuildProjects(summary) {
@@ -2780,8 +2791,9 @@ document.addEventListener('click', async (e) => {
       )))
       : '';
     const tokenSub = [tokenDelta, average].filter(Boolean).join('\n');
-    const costCompare = summary.isSingleDay
-      ? (summary.hasUsualDay
+    const costKnown = summary.cost > 0 || summary.unpricedTokens < summary.tokens || !summary.tokens;
+    const costCompare = !costKnown ? '' : summary.isSingleDay
+      ? (summary.hasUsualDay && summary.usualCost > 0
         ? String(shareConfig.kpiUsual || '').replace('{value}', formatCost(roundHalfAway(summary.usualCost * 10000) / 10000, true))
         : '')
       : deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious, summary.usualWeek);
@@ -2798,7 +2810,7 @@ document.addEventListener('click', async (e) => {
     );
     const costCard = updateCard(
       'cost',
-      formatCost(summary.cost, true),
+      formatCost(summary.cost, costKnown),
       [costCompare, unpriced].filter(Boolean).join('\n'),
       shareConfig.kpiCost || null,
     );
@@ -3322,11 +3334,9 @@ document.addEventListener('click', async (e) => {
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
       const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
-      const name = !maskProjects ? shown
-        : numberOf ? numberOf(shown) : `Project ${displayed.length + 1}`;
       const share = total ? tokens / total * 100 : 0;
       lines.push([
-        'project', csvField(name), formatPercent(share).slice(0, -1),
+        'project', csvField(shown), formatPercent(share).slice(0, -1),
         String(Math.round(tokens)), csvCost(cost, costKnown),
       ].join(','));
     }
@@ -3495,6 +3505,190 @@ document.addEventListener('click', async (e) => {
   }
 })();
 
+// Draws one share picture: a finished background, with the numbers placed on top.
+function drawSkin(skin, text, glyphs) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const make = (tag, className, ...children) => {
+    const item = document.createElement(tag);
+    if (className) item.className = className;
+    item.append(...children);
+    return item;
+  };
+  const place = (item, [x, y, width, height]) => {
+    Object.assign(item.style, {left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px`});
+    return item;
+  };
+  const card = make('article', `share-picture skin${skin.align === 'left' ? ' is-left' : ''}${skin.mono ? ' is-mono' : ''}`);
+  Object.assign(card.style, {backgroundImage: `url(${skin.background})`, color: skin.ink});
+  if (skin.shade) card.style.textShadow = `0 0 10px ${skin.shade}, 0 0 10px ${skin.shade}, 0 0 4px ${skin.shade}`;
+
+  function line(name, box, color, ...children) {
+    const item = place(make('p', `skin-line skin-${name}`, make('span', '', ...children)), box);
+    item.style.fontSize = `${box[3]}px`;
+    if (color) item.style.color = color;
+    card.append(item);
+    return item;
+  }
+
+  const strong = (value, color) => {
+    const item = make('b', '', value);
+    item.style.color = color;
+    return item;
+  };
+
+  line('lead', skin.lead, '', text.lead);
+
+  const [number, unit] = text.hero;
+  const hero = place(make('div', 'skin-hero'), skin.hero);
+  const accent = skin.heroAccent || skin.accent;
+  const inner = make('div', `skin-number is-${skin.digits || 'plain'}`);
+  if (skin.digits === 'felt') {
+    [...number].forEach((char) => {
+      const image = make('img', char === '.' || char === ',' ? 'is-dot' : '');
+      image.src = glyphs[char];
+      image.alt = char;
+      inner.append(image);
+    });
+    if (unit) {
+      const patch = make('span', '', unit);
+      patch.style.backgroundImage = `url(${glyphs.cloth})`;
+      inner.append(patch);
+    }
+  } else {
+    if (skin.digits === 'pixel') inner.append(pixels(number, skin.heroInk || accent));
+    else {
+      const digits = make('b', '', number);
+      digits.style.color = skin.heroInk || skin.ink;
+      inner.append(digits);
+    }
+    if (unit) {
+      const suffix = make('span', '', unit);
+      suffix.style.color = accent;
+      inner.append(suffix);
+    }
+  }
+  // A comma hangs below the digits. Where the next line is close, make room for it.
+  const size = skin.hero[3];
+  const crowded = !skin.digits && number.includes(',') && skin.streak[1] - skin.hero[1] - size < size * 0.3;
+  inner.style.setProperty('--digit', `${crowded ? size * 0.82 : size}px`);
+  if (crowded) inner.style.marginBottom = `${size * 0.18}px`;
+  hero.append(inner);
+  card.append(hero);
+
+  function pixels(value, color) {
+    const FONT = {0: '01110 10001 10011 10101 11001 10001 01110', 1: '00100 01100 00100 00100 00100 00100 01110', 2: '01110 10001 00001 00110 01000 10000 11111', 3: '11110 00001 00001 01110 00001 00001 11110', 4: '00010 00110 01010 10010 11111 00010 00010', 5: '11111 10000 11110 00001 00001 10001 01110', 6: '00110 01000 10000 11110 10001 10001 01110', 7: '11111 00001 00010 00100 01000 01000 01000', 8: '01110 10001 10001 01110 10001 10001 01110', 9: '01110 10001 10001 01111 00001 00010 01100', '.': '0 0 0 0 0 0 1', ',': '0 0 0 0 0 1 1'};
+    let x = 0;
+    const svg = document.createElementNS(NS, 'svg');
+    const shadow = document.createElementNS(NS, 'path');
+    const body = document.createElementNS(NS, 'path');
+    let path = '';
+    for (const char of value) {
+      const rows = FONT[char].split(' ');
+      rows.forEach((row, y) => [...row].forEach((on, dx) => { if (on === '1') path += `M${x + dx} ${y}h1.02v1.02h-1.02z`; }));
+      x += rows[0].length + 1;
+    }
+    svg.setAttribute('viewBox', `0 0 ${x - 0.7} 7.3`);
+    shadow.setAttribute('d', path);
+    shadow.setAttribute('transform', 'translate(.28 .28)');
+    shadow.setAttribute('fill', '#ff4f8b');
+    body.setAttribute('d', path);
+    body.setAttribute('fill', color);
+    svg.append(shadow, body);
+    svg.style.aspectRatio = `${x - 0.7} / 7.3`;
+    return svg;
+  }
+
+  const [before, after] = text.activity;
+  const days = String(text.streak >= 7 ? text.streak : text.activeDays);
+  line('streak', skin.streak, skin.streakInk, before, strong(days, skin.streakAccent || skin.accent), after, text.peak);
+
+  // One cell per day, seven rows, as many weeks as the data has.
+  const [gx, gy, gw, gh] = skin.grid;
+  const weeks = Math.ceil(text.grid.length / 7);
+  const gapX = skin.split ? 58 : 0;
+  const gapY = skin.split ? 12 : 0;
+  const stepX = (gw - gapX) / weeks;
+  const stepY = (gh - gapY) / 7;
+  const round = skin.cell === 'round';
+  const space = Math.min(stepX, stepY) * 0.16;
+  const grid = document.createElementNS(NS, 'svg');
+  grid.setAttribute('class', 'skin-grid');
+  grid.setAttribute('viewBox', `0 0 ${gw} ${gh}`);
+  place(grid, skin.grid);
+  text.grid.forEach((level, index) => {
+    const week = Math.floor(index / 7);
+    const day = index % 7;
+    const x = week * stepX + (week >= weeks / 2 ? gapX : 0);
+    const y = day * stepY + (day >= 4 ? gapY : 0);
+    const cell = document.createElementNS(NS, round ? 'ellipse' : 'rect');
+    const attributes = round
+      ? {cx: x + stepX / 2, cy: y + stepY / 2, rx: Math.min((stepX - space) / 2, (stepY - space) * 0.62), ry: (Math.min(stepX, stepY) - space) / 2}
+      : {x: x + space / 2, y: y + space / 2, width: stepX - space, height: stepY - space, rx: skin.cell};
+    Object.entries(attributes).forEach(([key, value]) => cell.setAttribute(key, Number(value).toFixed(2)));
+    cell.setAttribute('fill', skin.levels[level]);
+    grid.append(cell);
+  });
+  card.append(grid);
+
+  const colors = text.tools.map((_, index) => skin.toolColors[index]);
+  if (text.tools.length) {
+    if (skin.bar) {
+      card.append(place(make('div', 'skin-bar', ...text.tools.map((tool, index) => {
+        const part = make('i');
+        part.style.background = colors[index];
+        part.style.flexGrow = tool.share;
+        return part;
+      })), skin.bar));
+    }
+    const style = skin.toolStyle || 'pairs';
+    const rows = style === 'pairs' ? 2 : 4;
+    const size = Math.min(style === 'bars' ? 42 : 44, skin.tools[3] / rows * (style === 'bars' ? 0.46 : 0.86));
+    const tools = place(make('div', `skin-tools is-${style}`, ...text.tools.map((tool, index) => {
+      const mark = make('i');
+      mark.style.background = colors[index];
+      const row = make('div', '', mark, make('span', '', tool.name), make('b', '', tool.percent));
+      if (style === 'bars') {
+        const fill = make('u');
+        fill.style.width = `${Math.max(1, tool.share * 100)}%`;
+        fill.style.background = skin.barInk || colors[index];
+        const track = make('s', '', fill);
+        track.style.background = skin.barTrack;
+        row.append(track);
+      }
+      return row;
+    })), skin.tools);
+    tools.style.fontSize = `${Math.max(38, size)}px`;
+    tools.style.color = skin.foot;
+    card.append(tools);
+  }
+  line('url', skin.url, skin.footAccent, 'getusage.app');
+  return card;
+}
+
+// Runs once the card is on the page, before it is scaled down.
+function fitSkin(card) {
+  card.querySelectorAll('.skin-line').forEach((item) => {
+    const natural = item.firstElementChild.offsetWidth;
+    if (natural > item.clientWidth) item.style.fontSize = `${parseFloat(item.style.fontSize) * item.clientWidth / natural}px`;
+  });
+  const tools = card.querySelector('.skin-tools');
+  if (tools) {
+    // Shrink the whole list, so its rows keep one size.
+    const ratio = Math.min(1, ...[...tools.children].map((row) => {
+      const parts = [...row.querySelectorAll('i,span,b')];
+      const needed = parts.reduce((sum, part) => sum + part.offsetWidth, 0) + 14;
+      return row.clientWidth / needed;
+    }));
+    if (ratio < 1) tools.style.fontSize = `${parseFloat(tools.style.fontSize) * ratio}px`;
+  }
+  const number = card.querySelector('.skin-number');
+  const room = number.parentElement.clientWidth;
+  if (number.offsetWidth > room) {
+    const digit = parseFloat(number.style.getPropertyValue('--digit')) * room / number.offsetWidth;
+    number.style.setProperty('--digit', `${digit}px`);
+  }
+}
+
 (() => {
   // On a phone the year scrolls sideways; hide a month name once its start is cut off.
   const heatmap = document.querySelector('.contribution-heatmap');
@@ -3514,9 +3708,60 @@ document.addEventListener('click', async (e) => {
   if (!preview) return;
   const text = shareConfig.sharePicture || {};
   const WIDTH = 1080;
-  const LISTED_WORK = 5;
-  const LISTED_PROJECTS = 5;
+  const SCALE = 2;
+  const HEIGHT = 1350;
   let picture = null;
+  let pictureId = 'classic';
+  let revision = 0;
+  let requested = null;
+  let needsFit = false;
+  const picker = document.querySelector('[data-picture-uri]');
+  const radios = picker ? Array.from(picker.querySelectorAll('input')) : [];
+  const registrations = new Map();
+  const pending = new Map();
+  const storageKey = picker && `usage-report-picture:${picker.dataset.panel}`;
+
+  function load(id) {
+    if (pending.has(id)) return pending.get(id);
+    const request = new Promise((resolve, reject) => {
+      // Keep script URLs inside the dialog so shared HTML cannot carry local paths.
+      const script = document.createElement('script');
+      const finish = () => {
+        script.remove();
+        if (registrations.has(id)) resolve(registrations.get(id));
+        else reject(new Error(`Share picture unavailable: ${id}`));
+      };
+      script.onload = script.onerror = finish;
+      script.src = `${picker.dataset.pictureUri}/${id}.js`;
+      picker.append(script);
+    }).catch((error) => {
+      pending.delete(id);
+      throw error;
+    });
+    pending.set(id, request);
+    return request;
+  }
+
+  async function decode(source) {
+    const image = new Image();
+    image.src = source;
+    await image.decode();
+  }
+
+  if (picker) {
+    window.usageRegisterPicture = ([id, payload]) => registrations.set(id, payload);
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      const radio = radios.find((item) => item.value === saved);
+      if (radio) radio.checked = true;
+    } catch {}
+    picker.addEventListener('change', (event) => {
+      const radio = event.target;
+      if (!radio.checked) return;
+      try { window.localStorage.setItem(storageKey, radio.value); } catch {}
+      select(radio.value);
+    });
+  }
 
   function el(tag, className, ...children) {
     const item = document.createElement(tag);
@@ -3525,116 +3770,208 @@ document.addEventListener('click', async (e) => {
     return item;
   }
 
-  // Hidden names become numbers, the same number everywhere in the picture.
-  function namer(hide) {
-    const numbers = new Map();
-    return (name) => {
-      if (!hide) return name;
-      if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
-      return String(text.mask_project).replace('{n}', String(numbers.get(name)));
-    };
+  function swatch(color) {
+    const item = el('i');
+    item.style.background = color;
+    return item;
   }
 
-  function sentence(show) {
-    const node = document.querySelector('.filter-scope .narrative') || document.querySelector('.narrative');
-    if (!node) return '';
-    const copy = node.cloneNode(true);
-    copy.querySelectorAll('[data-mask]').forEach((item) => { item.textContent = show(item.textContent.trim()); });
-    return copy.textContent.trim();
+  function draw() {
+    const [number, unit] = text.hero;
+    const [before, after] = text.activity;
+    const days = text.streak >= 7 ? text.streak : text.activeDays;
+    const activity = el('h2', 'picture-activity picture-line',
+      el('span', '', before, el('b', '', String(days)), after, text.peak));
+    const grid = el('div', 'picture-grid',
+      ...text.grid.map((level) => el('i', `picture-level-${level}`)));
+    const card = el('article', 'share-picture',
+      el('div', '',
+        el('p', 'picture-lead', text.lead),
+        el('p', 'picture-hero', el('b', '', number), ...(unit ? [el('span', '', unit)] : []))),
+      el('div', '', activity, grid));
+    if (text.tools.length) {
+      const bar = el('div', 'picture-bar', ...text.tools.map((tool) => {
+        const segment = swatch(tool.color);
+        segment.style.flexGrow = tool.share;
+        return segment;
+      }));
+      const legend = el('div', 'picture-legend', ...text.tools.map((tool) =>
+        el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
+      card.append(el('div', '', bar, legend));
+    }
+    card.append(el('footer', 'picture-foot', 'getusage.app'));
+    return card;
   }
 
-  function stats() {
-    return Array.from(document.querySelectorAll('.cards .card')).slice(0, 3).map((card) => {
-      const note = card.querySelector('i');
-      return el('div', '', el('span', '', card.querySelector('span').textContent),
-        el('b', '', card.querySelector('b').textContent),
-        el('small', '', note ? note.textContent.trim().split('\n')[0] : ''));
-    });
+  function fit(card) {
+    const hero = card.querySelector('.picture-hero');
+    const parts = Array.from(hero.children);
+    const width = hero.clientWidth;
+    const natural = parts.reduce((sum, part) => sum + part.offsetWidth, 0);
+    if (natural > width - 60) {
+      const scale = (width - 60) / natural;
+      parts.forEach((part) => {
+        part.style.fontSize = `${Math.max(42, Math.floor(parseFloat(getComputedStyle(part).fontSize) * scale))}px`;
+      });
+    }
+
+    // The unscaled card lets wrapping reserve space before the preview is transformed.
+    let wraps = 0;
+    for (const line of card.querySelectorAll('.picture-line')) {
+      const span = line.firstElementChild;
+      if (span.offsetWidth <= width) continue;
+      const size = parseFloat(getComputedStyle(line).fontSize);
+      line.style.fontSize = `${Math.max(42, Math.floor(size * width / span.offsetWidth))}px`;
+      if (span.offsetWidth > width) {
+        span.style.whiteSpace = 'normal';
+        wraps += 1;
+      }
+    }
+    if (wraps) card.querySelector('.picture-grid').style.height = `${185 - 35 * wraps}px`;
   }
 
-  function heading(title, note) { return el('h3', '', title, el('small', '', note)); }
-
-  function quotaRows(quota, show) {
-    const {current} = quota;
-    const {range} = current;
-    const split = range.hasUse && !range.wholeWeek;
-    const title = !split ? text.image_quota
-      : range.column === shareConfig.quota.quota_col_today ? text.image_quota_today : text.image_quota_range;
-    const label = (project) => show(quota.projectName(project));
-    return [heading(title, text.quota_col_week), ...current.quotas.map((item) => (
-      el('div', 'picture-quota', el('b', '', item.name),
-        el('div', '', quota.quotaBar(item), quota.quotaLegend(item, label)),
-        el('div', 'picture-total', el('strong', '', `${Math.round(item.used_pct)}%`),
-          ...(split ? [el('small', '', `${range.column} ${quota.spentText(item)}`)] : [])))))];
+  function resize() {
+    if (!picture || !preview.clientWidth) return;
+    if (needsFit) {
+      if (pictureId === 'classic') fit(picture);
+      else fitSkin(picture);
+      needsFit = false;
+    }
+    const scale = preview.clientWidth / WIDTH;
+    picture.style.transform = `scale(${scale})`;
+    preview.style.height = `${HEIGHT * scale}px`;
   }
 
-  function workRows(quota, show) {
-    const {conversations, range} = quota.current;
-    if (!conversations.length) return [];
-    const title = String(shareConfig.quota.quota_conv_section).replace('{when}', range.when);
-    return [heading(title, text.quota_col_spent), ...conversations.slice(0, LISTED_WORK).map((item) => {
-      const [[main, spent]] = quota.sorted(item.shares);
-      const name = quota.projectName(item.project_idx);
-      const project = name === null ? shareConfig.quota.unattributed_projects : show(name);
-      return el('div', 'picture-work', quota.dot(quota.projectColor(item.project_idx)),
-        el('span', 'title', item.title || project), el('span', '', project),
-        el('span', 'num', current(quota, main)), el('b', 'num', quota.percent(spent)));
-    })];
+  function show(card, id) {
+    preview.replaceChildren(card);
+    picture = card;
+    pictureId = id;
+    needsFit = true;
+    resize();
   }
 
-  function current(quota, index) { return quota.current.quotas[index].name; }
-
-  // Without quota data the picture shows where the tokens went instead.
-  function projectRows(show) {
-    const rows = Array.from(document.querySelectorAll('.project-section .rank-line[data-project-index]'))
-      .slice(0, LISTED_PROJECTS);
-    if (!rows.length) return [];
-    return [heading(text.image_projects, text.tokens), ...rows.map((row) => {
-      const bar = el('i');
-      const source = row.querySelector('.hbar');
-      bar.style.width = source.style.width;
-      bar.style.background = source.style.background;
-      return el('div', 'picture-quota', el('b', '', show(row.querySelector('.name').textContent.trim())),
-        el('div', '', el('div', 'quota-bar', bar)), el('div', 'picture-total', el('strong', '', row.querySelector('.tokens').textContent)));
-    })];
-  }
-
-  function draw(hide) {
-    const show = namer(hide);
-    const period = document.querySelector('.eyebrow .nowrap');
-    const quota = window.usageReportQuota && window.usageReportQuota.current ? window.usageReportQuota : null;
-    return el('article', 'share-picture',
-      el('div', 'picture-command', el('em', '', '$ usage report'), ' --period ',
-        el('em', '', period ? period.textContent : '')),
-      el('h2', '', text.image_title),
-      el('p', 'picture-lead', sentence(show)),
-      el('div', 'picture-stats', ...stats()),
-      ...(quota ? quotaRows(quota, show) : projectRows(show)),
-      // A list of hidden titles says nothing, so it only appears with names.
-      ...(quota && !hide ? workRows(quota, show) : []),
-      el('div', 'picture-foot', el('span', '', 'No cloud. No tracking. Just yours.'), el('span', '', 'getusage.app')));
+  async function select(id) {
+    requested = id;
+    const current = ++revision;
+    try {
+      const [skin, glyphs] = await Promise.all([
+        load(id), id.startsWith('felt_') ? load('felt') : {},
+      ]);
+      await Promise.all([skin.background, ...Object.values(glyphs)].map(decode));
+      if (current === revision) show(drawSkin(skin, text, glyphs), id);
+    } catch (error) {
+      if (current !== revision) return;
+      requested = null;
+      show(draw(), 'classic');
+      console.warn(error);
+    }
   }
 
   function refresh() {
-    picture = draw(Boolean(shareFileMask && shareFileMask.checked));
-    preview.replaceChildren(picture);
-    const scale = preview.clientWidth / WIDTH;
-    picture.style.transform = `scale(${scale})`;
-    preview.style.height = `${picture.offsetHeight * scale}px`;
+    const radio = radios.find((item) => item.checked);
+    if (picture) resize();
+    else if (!radio) show(draw(), 'classic');
+    else preview.style.height = `${HEIGHT * preview.clientWidth / WIDTH}px`;
+    if (radio) {
+      radio.scrollIntoView({block: 'nearest', inline: 'nearest'});
+      if (radio.value !== requested) select(radio.value);
+    }
+  }
+
+  // Safari leaves pictures out when a page is turned into an image, so paint them directly.
+  async function paintPictures(card, context) {
+    const origin = card.getBoundingClientRect();
+    const box = (item) => {
+      const {left, top, width, height} = item.getBoundingClientRect();
+      return [left - origin.left, top - origin.top, width, height];
+    };
+    const takeBackground = async (item) => {
+      const image = new Image();
+      image.src = item.style.backgroundImage.slice(5, -2);
+      await image.decode();
+      item.style.background = 'none';
+      return image;
+    };
+    context.drawImage(await takeBackground(card), 0, 0, WIDTH, HEIGHT);
+
+    const number = card.querySelector('.skin-number.is-felt');
+    if (!number) return;
+    const digits = Array.from(number.querySelectorAll('img'));
+    const patch = number.querySelector('span');
+    let cloth;
+    if (patch) {
+      const width = parseFloat(getComputedStyle(patch).backgroundSize);
+      const image = await takeBackground(patch);
+      const [x, y] = box(patch);
+      cloth = context.createPattern(image, 'repeat');
+      cloth.setTransform(new DOMMatrix().translate(x, y).scale(width / image.naturalWidth));
+    }
+    const paint = () => {
+      digits.forEach((image) => context.drawImage(image, ...box(image)));
+      if (!patch) return;
+      context.fillStyle = cloth;
+      context.beginPath();
+      context.roundRect(...box(patch), parseFloat(getComputedStyle(patch).borderTopLeftRadius));
+      context.fill();
+    };
+    // The same shadow as the page. The second pass keeps it off the neighbouring digits.
+    context.save();
+    context.shadowColor = '#0007';
+    context.shadowOffsetY = 10 * SCALE;
+    context.shadowBlur = 16 * SCALE;
+    paint();
+    context.restore();
+    paint();
+    if (patch) {
+      const [x, y, width, height] = box(patch);
+      const {outlineColor, outlineWidth, outlineOffset, borderTopLeftRadius} = getComputedStyle(patch);
+      const thread = parseFloat(outlineWidth);
+      const inset = -parseFloat(outlineOffset) - thread / 2;
+      context.strokeStyle = outlineColor;
+      context.lineWidth = thread;
+      context.setLineDash([thread * 2.4, thread * 2]);
+      context.beginPath();
+      context.roundRect(x + inset, y + inset, width - inset * 2, height - inset * 2,
+        parseFloat(borderTopLeftRadius) - inset);
+      context.stroke();
+      patch.style.outline = 'none';
+    }
+    number.style.filter = 'none';
+    digits.forEach((image) => { image.style.visibility = 'hidden'; });
   }
 
   async function toBlob() {
-    if (!picture || !window.htmlToImage?.toBlob) throw new Error('html-to-image unavailable');
-    const blob = await window.htmlToImage.toBlob(picture, {
-      cacheBust: false, pixelRatio: 2, width: WIDTH, height: picture.offsetHeight, style: {transform: 'none'},
-    });
-    if (!blob) throw new Error('PNG export returned an empty blob');
-    return blob;
+    if (!picture || !window.htmlToImage?.toCanvas) throw new Error('html-to-image unavailable');
+    // Keep the export mounted while the preview can switch to a different card.
+    const card = picture.cloneNode(true);
+    card.style.transform = 'none';
+    const holder = el('div', 'share-image-export', card);
+    holder.setAttribute('aria-hidden', 'true');
+    preview.parentNode.append(holder);
+    try {
+      await Promise.all(Array.from(card.querySelectorAll('img'), (image) => image.decode()));
+      const canvas = el('canvas');
+      canvas.width = WIDTH * SCALE;
+      canvas.height = HEIGHT * SCALE;
+      const context = canvas.getContext('2d');
+      context.scale(SCALE, SCALE);
+      if (card.classList.contains('skin')) await paintPictures(card, context);
+      const words = await window.htmlToImage.toCanvas(card, {
+        cacheBust: false, pixelRatio: SCALE, width: WIDTH, height: HEIGHT,
+      });
+      context.drawImage(words, 0, 0, WIDTH, HEIGHT);
+      const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
+      if (!blob) throw new Error('PNG export returned an empty blob');
+      return blob;
+    } finally {
+      holder.remove();
+    }
   }
 
   async function save() {
     try {
-      downloadBlob(await toBlob(), buildShareFilename('png'));
+      const name = buildShareFilename('png', text.bounds, pictureId);
+      downloadBlob(await toBlob(), name);
       showShareToast(text.share_saved);
     } catch (error) {
       console.error(error);
@@ -3653,8 +3990,7 @@ document.addEventListener('click', async (e) => {
     }
   }
 
-  if (shareFileMask) shareFileMask.addEventListener('change', refresh);
-  window.addEventListener('resize', () => { if (shareDialog && shareDialog.open) refresh(); });
+  window.addEventListener('resize', () => { if (shareDialog && shareDialog.open) resize(); });
   window.usageReportShare = {refresh, save, copy, draw};
 })();
 

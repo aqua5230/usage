@@ -23,3 +23,9 @@ def test_py_modules_covers_every_top_level_module() -> None:
 
     stale = sorted(listed - on_disk)
     assert not stale, f"these py-modules no longer exist: {stale}"
+
+
+def test_windows_bundle_includes_share_pictures() -> None:
+    build = (REPO_ROOT / "scripts" / "build_windows.ps1").read_text(encoding="utf-8")
+    assert """--add-data "$(Join-Path $RepoRoot 'assets');assets" """ in build
+    assert (REPO_ROOT / "assets" / "share" / "skins.json").is_file()

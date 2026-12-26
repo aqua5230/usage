@@ -704,7 +704,7 @@ def test_build_report_data_includes_serialized_persona(monkeypatch: Any) -> None
 
     data = reporter.build_report_data([], "last7")
 
-    assert calls == [7]
+    assert calls == [365]
     assert data["persona"] == {
         "hour_histogram": histogram,
         "recent_titles": ["Ship HTML report"],
@@ -1481,7 +1481,7 @@ def test_year_activity_is_fresh_and_kept_out_of_disk_cache(
     assert cached["data"]["contribution"]["active_days"] == 0
     assert cached["data"]["wrapped"]["active_days"] == 0
     assert set(cached["data"]) == {"contribution", "wrapped"}
-    assert cached["schema_version"] == 14
+    assert cached["schema_version"] == 15
     assert all(day["tokens"] == 0 for week in data["contribution"]["weeks"] for day in week)
     assert data["wrapped"]["total_tokens"] == data["wrapped"]["total_cost"] == 0
     activity_file.write_text(

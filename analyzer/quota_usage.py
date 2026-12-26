@@ -16,7 +16,7 @@ from typing import TypedDict
 
 from adapters.types import UsageEntry
 
-from .dispatch_ledger import QuotaWindow, quota_label, weigh_entries
+from .dispatch_ledger import QuotaWindow, quota_label, quota_order, weigh_entries
 
 # The report lists this many conversations per date range.
 _LISTED = 10
@@ -106,7 +106,7 @@ def build_quota_usage(
         for group, window in windows.items()
         if window.resets_at > now and round(window.used_pct) > 0 and quota_label(group) is not None
     }
-    groups = sorted(listed_groups, key=lambda group: (-windows[group].used_pct, group))
+    groups = sorted(listed_groups, key=lambda group: quota_order(group, windows[group].used_pct))
     group_index = {group: index for index, group in enumerate(groups)}
     session_index = {session: index for index, session in enumerate(sorted(projects))}
     root_of = {

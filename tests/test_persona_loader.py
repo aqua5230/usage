@@ -319,6 +319,22 @@ def test_report_profile_from_disk_cache_matches_a_fresh_read(
         assert sum(persona_loader.load_report_profile(30).hour_histogram) == 2
 
 
+def test_report_hours_cover_the_past_year_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    projects = tmp_path / "projects"
+    monkeypatch.setattr(persona_loader, "_claude_projects_dirs", lambda: [projects])
+    now = datetime.now(UTC)
+    for name, days in (("old", 400), ("new", 300)):
+        rows = [_title_row(name, name), _row(timestamp=now - timedelta(days=days), session_id=name)]
+        _write_jsonl(projects / name / f"{name}.jsonl", rows)
+
+    report = persona_loader.load_report_profile(3650)
+
+    assert sum(report.hour_histogram) == 1
+    assert report.titles_by_session == {"old": "old", "new": "new"}
+
+
 @pytest.mark.parametrize(
     "content",
     [
@@ -392,7 +408,7 @@ def test_report_profile_is_empty_without_logs(
     assert persona_loader.load_report_profile() == persona_loader.ReportProfile([0] * 24, [])
 
 
-@pytest.mark.parametrize("period,days", [("today", 1), ("last7", 7), ("all", 3650)])
+@pytest.mark.parametrize("period,days", [("today", 365), ("last7", 365), ("all", 3650)])
 def test_reporter_uses_report_profile_and_copies_fields(
     monkeypatch: pytest.MonkeyPatch, period: str, days: int
 ) -> None:

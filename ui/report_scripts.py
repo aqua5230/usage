@@ -103,11 +103,11 @@ function closeShareModal() {
   }
 }
 
-function buildShareFilename(ext, bounds = window.usageReportFilter?.currentBounds?.()) {
+function buildShareFilename(ext, bounds = window.usageReportFilter?.currentBounds?.(), id = null) {
   // 檔名帶資料涵蓋的日期，隔幾個月打開也知道是哪段；舊報表沒有日期篩選器才用匯出當天。
   const range = !bounds ? new Date().toISOString().slice(0, 10)
     : bounds.from === bounds.to ? bounds.from : `${bounds.from}_${bounds.to}`;
-  return `usage-report-${range}.${ext}`;
+  return `usage-report-${range}${id ? '-' + id : ''}.${ext}`;
 }
 
 let snakeTimer = null;
@@ -166,7 +166,7 @@ function runSnake() {
   }, 90);
 }
 
-document.querySelector('.contribution-section .prompt')?.addEventListener('click', () => {
+document.querySelector('.year-heatmap .prompt')?.addEventListener('click', () => {
   const now = Date.now();
   snakeClickTimes = snakeClickTimes.filter((time) => now - time <= 1500);
   snakeClickTimes.push(now);
@@ -240,7 +240,7 @@ async function withShareableReport(maskProjects, callback) {
       }
     });
   }
-  document.querySelectorAll('[data-share-dialog], [data-share-open]').forEach((el) => {
+  document.querySelectorAll('[data-share-dialog], [data-share-open], .year-thumbs').forEach((el) => {
     detached.push({el, parent: el.parentNode, next: el.nextSibling});
     el.remove();
   });
@@ -268,6 +268,8 @@ function projectNameNodes() {
 function projectNumbers() {
   const numbers = new Map();
   const number = (name) => {
+    // "No project recorded" is not a project, so there is nothing to hide.
+    if (name === shareConfig.unattributedProjects) return name;
     if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
     return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
   };
@@ -308,7 +310,7 @@ async function downloadCsv(maskProjects) {
   downloadBlob(blob, buildShareFilename('csv'));
 }
 
-document.querySelector('[data-share-open]')?.addEventListener('click', () => {
+document.querySelectorAll('[data-share-open]').forEach((trigger) => trigger.addEventListener('click', () => {
   shareFileMask.checked = true;
   if (typeof shareDialog.showModal === 'function') {
     shareDialog.showModal();
@@ -316,8 +318,8 @@ document.querySelector('[data-share-open]')?.addEventListener('click', () => {
     shareDialog.setAttribute('open', '');
   }
   window.usageReportShare?.refresh();
-  shareFileMask.focus();
-});
+  shareDialog.querySelector('[data-share-file="png"]').focus();
+}));
 
 document.querySelector('[data-share-close]')?.addEventListener('click', () => {
   closeShareModal();

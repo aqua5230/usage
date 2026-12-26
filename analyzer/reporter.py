@@ -56,7 +56,7 @@ _YEAR_WEEKS = 53
 YEAR_CACHE_PATH = Path(os.path.expanduser("~/.usage/year_cache.json"))
 YEAR_LEDGER_PATH = YEAR_CACHE_PATH.with_name("year_ledger.json")
 YEAR_CACHE_TTL_SECONDS = 6 * 3600
-_YEAR_CACHE_SCHEMA = 14
+_YEAR_CACHE_SCHEMA = 15
 _YEAR_LEDGER_SCHEMA = 1
 _LEDGER_AGENT_VERSIONS: dict[str, int] = usage_snapshot.AGENT_VERSIONS
 _year_ledger_lock = threading.RLock()
@@ -239,6 +239,7 @@ class WrappedReportData(TypedDict):
     year_label: str
     weeks: int
     total_tokens: int
+    agent_tokens: dict[str, int]
     total_cost: float
     active_days: int
     total_sessions: int
@@ -437,7 +438,8 @@ def _round_cost(value: float) -> float:
 
 def _load_persona_for_period(period: str) -> tuple[PersonaReportData | None, dict[str, str]]:
     """Return the persona and every conversation title found in the same pass."""
-    days_back = _period_spec(period).persona_days
+    # Busy hours describe the past year, even when the report covers a shorter period.
+    days_back = max(_period_spec(period).persona_days, persona_loader.HOURS_DAYS)
     try:
         profile = persona_loader.load_report_profile(days_back)
     except Exception:
@@ -946,6 +948,7 @@ def _build_year_output_from_ledger(
         "year_label": str(today.year),
         "weeks": len(weeks),
         "total_tokens": total_tokens,
+        "agent_tokens": dict(agent_tokens),
         "total_cost": _round_cost(total_cost),
         "active_days": active_days,
         "total_sessions": total_sessions,

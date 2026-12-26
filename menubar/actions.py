@@ -156,13 +156,26 @@ def statusline_action_in_background(app: _ActionApp, action: str) -> None:
     )
 
 
-def analyze_usage_in_background(app: _ActionApp, period: str) -> None:
+class _ReportApp(_ActionApp, Protocol):
+    active_panel: Any
+
+
+def analyze_usage_in_background(app: _ReportApp, period: str) -> None:
     result: dict[str, str | bool]
     try:
         completed = subprocess.run(
             self_command_argv(
                 "report",
-                ["--period", "all", "--default-range", period, "--language", app.language],
+                [
+                    "--period",
+                    "all",
+                    "--default-range",
+                    period,
+                    "--language",
+                    app.language,
+                    "--panel",
+                    app.active_panel.id,
+                ],
             ),
             capture_output=True,
             text=True,

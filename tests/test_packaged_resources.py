@@ -127,6 +127,7 @@ def test_parse_setup_app_resources() -> None:
 
     assert "i18n.json" in resources
     assert "assets/panels" in resources
+    assert "assets/share" in resources
 
 
 def test_local_data_files_are_declared_as_py2app_resources() -> None:

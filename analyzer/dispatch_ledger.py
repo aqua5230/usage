@@ -84,10 +84,12 @@ class LedgerData(TypedDict):
 
 # Antigravity's quota groups arrive as shouty names that wrap the cell onto four lines.
 AGY_GROUP_SHORT = {
-    "GEMINI MODELS": "Gemini",
+    "GEMINI MODELS": "Antigravity Gemini",
     "CLAUDE AND GPT MODELS": "Antigravity Claude/GPT",
     "GEMINI 4 ARGON": "Argon",
 }
+# This allowance is tiny (measured at about 1/50 of the Gemini one), so a few calls fill it.
+SMALL_QUOTA = "antigravity:CLAUDE AND GPT MODELS"
 
 
 _TITLED = 15
@@ -105,6 +107,11 @@ def quota_label(group: str) -> str | None:
         name = group.removeprefix("antigravity:")
         return AGY_GROUP_SHORT.get(name, name)
     return None
+
+
+def quota_order(group: str, used_pct: float) -> tuple[bool, float, str]:
+    """Sort key: most used first, with the small Antigravity allowance always last."""
+    return group == SMALL_QUOTA, -used_pct, group
 
 
 def _timestamp(value: object) -> datetime | None:

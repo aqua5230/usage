@@ -252,9 +252,11 @@ def test_report_uses_corrected_agy_day_in_both_details_and_year_cache(
         data = reporter.build_report_data([agent], "all")
         assert data["summary"]["total_tokens"] == data["contribution"]["total_tokens"] == 20_000
         assert data["wrapped"]["total_tokens"] == 20_000
+        assert data["wrapped"]["agent_tokens"] == {"antigravity": 20_000}
 
     cached = reporter._read_year_cache([agent])
     assert cached is not None and cached["wrapped"]["total_tokens"] == 20_000
+    assert cached["wrapped"]["agent_tokens"] == {"antigravity": 20_000}
 
 
 def test_year_report_timeout_merges_new_usage_without_caching(
@@ -1731,7 +1733,7 @@ def test_read_year_ledger_accepts_days_without_agent_versions_and_persists_new_d
     )
     assert year_data["wrapped"]["total_tokens"] == 6700
     assert reporter._YEAR_LEDGER_SCHEMA == 1
-    assert reporter._YEAR_CACHE_SCHEMA == 14
+    assert reporter._YEAR_CACHE_SCHEMA == 15
 
     persisted = json.loads(reporter.YEAR_LEDGER_PATH.read_text(encoding="utf-8"))
     assert "agent_versions" not in persisted["days"]["2026-11-01"]
@@ -1986,12 +1988,12 @@ def test_year_streaks_include_activity_only_days(
     expected = 10 if inactive_gap else 16
     from ui import html_report
 
-    heatmap = html_report._render_contribution_section(data, "en")
+    heatmap, stats = html_report._render_contribution_section(data, "en")
     assert html_report._t("en", "title_streak", days=expected) in heatmap
     days = html_report._t("en", "contribution_days_unit")
-    assert f"<b>{expected} {days}</b>" not in heatmap
-    assert f"<b>{expected} {days}</b>" not in html_report._render_wrapped_section(data, "en")
-    assert f"<b>{len(dates) - inactive_gap}</b>" in heatmap
+    assert f"<b>{expected} {days}</b>" not in stats
+    assert f"<b>{expected} {days}</b>" not in html_report._render_wrapped_section(data, "en")[1]
+    assert f"<b>{len(dates) - inactive_gap}</b>" in stats
     assert data["contribution"]["current_streak"] == expected
     assert data["contribution"]["longest_streak"] == expected
     assert data["wrapped"]["longest_streak"] == expected
@@ -2043,7 +2045,7 @@ def test_year_activity_colors_preserve_tokens_and_tooltips(monkeypatch: pytest.M
     assert data["contribution"]["active_days"] == 2
     assert data["contribution"]["current_streak"] == 1
     assert data["wrapped"]["total_tokens"] == data["wrapped"]["total_cost"] == 0
-    rendered = html_report._render_contribution_section(data, "en")
+    rendered, _ = html_report._render_contribution_section(data, "en")
     title = html_report._t("en", "contribution_cell_title", date="2026-05-09", tokens="0")
     assert f'class="contribution-cell level-1" title="{title}"' in rendered
 

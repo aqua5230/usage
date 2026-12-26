@@ -46,6 +46,12 @@ REPORT_FILTER_JS = (
     return Number(row[4]) + Number(row[5]) + Number(row[6]) + Number(row[7]);
   }
 
+  // Older days kept only their totals; a zero cost there means it was never recorded.
+  function rowCostKnown(row) {
+    const model = cube.models[Number(row[2])];
+    return Boolean(model && model.cost_known && !(row[10] === 1 && !Number(row[8])));
+  }
+
   function aggregateRows(rows, groupIndex, rowFilter = null) {
     const result = {};
     rows.forEach((row) => {
@@ -57,9 +63,8 @@ REPORT_FILTER_JS = (
       const item = result[key];
       item.tokens += rowTokens(row);
       item.cost += Number(row[8]);
-      const model = cube.models[Number(row[2])];
-      // 只有「所有模型都沒有公開價格」才算未知；單一模型的彙總結果與該模型的旗標相同。
-      item.costKnown = item.costKnown || Boolean(model && model.cost_known);
+      // 整組都查不到費用才算未知，只要有一筆查得到就照加總顯示。
+      item.costKnown = item.costKnown || rowCostKnown(row);
     });
     return result;
   }
@@ -192,8 +197,7 @@ REPORT_FILTER_JS = (
       byDay[day] = (byDay[day] || 0) + tokens;
       const agent = cube.agents[Number(row[1])];
       if (tokens > 0 && agent && agent.id === 'claude-code') claudeTokenDates.add(day);
-      const model = cube.models[Number(row[2])];
-      if (!model || !model.cost_known || (row[10] === 1 && !Number(row[8]))) unpricedTokens += tokens;
+      if (!rowCostKnown(row)) unpricedTokens += tokens;
     });
     let hasUsualDay = false;
     let usualTokens = 0;
@@ -479,8 +483,7 @@ REPORT_FILTER_JS = (
       const item = groups[key];
       item.tokens += rowTokens(row);
       item.cost += Number(row[8]);
-      const model = cube.models[Number(row[2])];
-      item.costKnown = item.costKnown || Boolean(model && model.cost_known);
+      item.costKnown = item.costKnown || rowCostKnown(row);
     });
     const all = Object.values(groups)
       .filter((item) => item.tokens > 0 || item.cost > 0)
@@ -677,7 +680,7 @@ REPORT_FILTER_JS = (
     const tools = document.querySelector('.tools-section .tools');
     if (!tools) return;
     const expanded = expandedModelIds();
-    tools.querySelectorAll('.tool-row, .model-child').forEach((row) => row.remove());
+    tools.querySelectorAll('.tool-row, .model-child, .empty').forEach((row) => row.remove());
     const byAgent = aggregateRows(summary.rows, 1);
     const entries = Object.entries(byAgent)
       .map(([agentIndex, item]) => ({agentIndex: Number(agentIndex), ...item}))
@@ -721,6 +724,12 @@ REPORT_FILTER_JS = (
         tools.insertBefore(createSubscriptionOnlyRow(metadata), unattributed || null);
       }
     });
+    if (!tools.querySelector('.tool-row')) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = `→ ${shareConfig.narrativeNone}`;
+      tools.append(empty);
+    }
   }
 
   function rebuildProjects(summary) {
@@ -849,8 +858,9 @@ REPORT_FILTER_JS = (
       )))
       : '';
     const tokenSub = [tokenDelta, average].filter(Boolean).join('\n');
-    const costCompare = summary.isSingleDay
-      ? (summary.hasUsualDay
+    const costKnown = summary.cost > 0 || summary.unpricedTokens < summary.tokens || !summary.tokens;
+    const costCompare = !costKnown ? '' : summary.isSingleDay
+      ? (summary.hasUsualDay && summary.usualCost > 0
         ? String(shareConfig.kpiUsual || '').replace('{value}', formatCost(roundHalfAway(summary.usualCost * 10000) / 10000, true))
         : '')
       : deltaText(roundCost(summary.cost), roundCost(summary.previousCost), summary.hasPrevious, summary.usualWeek);
@@ -867,7 +877,7 @@ REPORT_FILTER_JS = (
     );
     const costCard = updateCard(
       'cost',
-      formatCost(summary.cost, true),
+      formatCost(summary.cost, costKnown),
       [costCompare, unpriced].filter(Boolean).join('\n'),
       shareConfig.kpiCost || null,
     );
@@ -1391,11 +1401,9 @@ REPORT_FILTER_JS = (
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
       const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
-      const name = !maskProjects ? shown
-        : numberOf ? numberOf(shown) : `Project ${displayed.length + 1}`;
       const share = total ? tokens / total * 100 : 0;
       lines.push([
-        'project', csvField(name), formatPercent(share).slice(0, -1),
+        'project', csvField(shown), formatPercent(share).slice(0, -1),
         String(Math.round(tokens)), csvCost(cost, costKnown),
       ].join(','));
     }

@@ -31,6 +31,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--period", required=True)
     parser.add_argument("--default-range")
     parser.add_argument("--language")
+    parser.add_argument("--panel")
     args = parser.parse_args(argv)
     # The app may have asked up to 30 minutes ago, and a saved report never updates itself.
     with suppress(Exception):
@@ -40,6 +41,8 @@ def main(argv: list[str]) -> int:
         options = {"language": args.language}
         if args.default_range is not None:
             options["default_range"] = args.default_range
+        if args.panel is not None:
+            options["panel"] = args.panel
         saved = save_and_open(data, **options)
         print(saved)
         # The loaders save at most every few minutes, so this process would exit with most

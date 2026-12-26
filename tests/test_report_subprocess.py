@@ -116,6 +116,8 @@ def test_report_main_passes_arguments_and_prints_path(
     if language is not None:
         argv += ["--language", language]
     if default_range is not None:
+        argv += ["--panel", "felt"]
+        options["panel"] = "felt"
         argv += ["--default-range", default_range]
         options["default_range"] = default_range
     assert report.main(argv) == 0
@@ -260,6 +262,7 @@ def test_macos_report_subprocess_result(
     results: list[Any] = []
     app = SimpleNamespace(
         language="zh-TW",
+        active_panel=SimpleNamespace(id="matrix"),
         performSelectorOnMainThread_withObject_waitUntilDone_=lambda *args: results.append(args),
     )
 
@@ -273,6 +276,8 @@ def test_macos_report_subprocess_result(
             "last7",
             "--language",
             "zh-TW",
+            "--panel",
+            "matrix",
         ]
         assert kwargs == dict(capture_output=True, text=True, encoding="utf-8", timeout=600)
         if outcome == "timeout":
@@ -335,7 +340,7 @@ def test_windows_report_subprocess_arguments(
         arguments = argv[1:] if frozen else _bootstrap_arguments(argv)[1:]
         # One day of data would leave the page's date buttons with nothing to show.
         dates = ["--period", "all", "--default-range", period]
-        assert arguments == ["report", *dates, "--language", "zh-TW"]
+        assert arguments == ["report", *dates, "--language", "zh-TW", "--panel", "felt"]
         expected = dict(capture_output=True, text=True, encoding="utf-8", timeout=600)
         if frozen:
             expected["creationflags"] = 0x08000000
@@ -344,7 +349,7 @@ def test_windows_report_subprocess_arguments(
         return subprocess.CompletedProcess(argv, 0, stdout="report.html\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", run)
-    controller: Any = SimpleNamespace(language="zh-TW")
+    controller: Any = SimpleNamespace(language="zh-TW", active_panel_id="felt")
     wintray._WindowsTrayController._analyze_usage(controller, project_range)
     assert len(calls) == 1
 
@@ -379,7 +384,9 @@ def test_windows_report_subprocess_notifies_and_logs_errors(
     monkeypatch.delenv("USAGE_DEBUG", raising=False)
     stopped = threading.Event()
     messages: list[str] = []
-    controller: Any = SimpleNamespace(language="en", stopping=stopped, _message_box=messages.append)
+    controller: Any = SimpleNamespace(
+        language="en", active_panel_id="classic", stopping=stopped, _message_box=messages.append
+    )
 
     wintray._WindowsTrayController._analyze_usage(controller, "all")
 

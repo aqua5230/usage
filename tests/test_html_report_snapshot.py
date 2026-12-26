@@ -380,6 +380,7 @@ def _full_report_data() -> dict[str, Any]:
         "wrapped": {
             "year_label": "2026",
             "total_tokens": 2345678,
+            "agent_tokens": {"claude-code": 1466049, "codex": 879629},
             "total_cost": 45.6789,
             "active_days": 118,
             "total_sessions": 252,
@@ -484,7 +485,11 @@ def test_generate_html_matches_golden_snapshot(
 ) -> None:
     expected = (SNAPSHOT_DIR / f"{name}.html").read_text(encoding="utf-8")
 
-    assert html_report.generate_html(data, language=language) == expected
+    result = html_report.generate_html(data, language=language)
+    assert 'data-picture-uri="' not in result
+    assert 'name="share-picture"' not in result
+    assert 'data-share-file="png"' in result
+    assert result == expected
 
 
 def test_generate_html_omits_unpriced_cost_note_when_all_models_are_priced() -> None:
@@ -517,7 +522,7 @@ def test_generate_html_shows_formatted_unpriced_cost_note() -> None:
     html = html_report.generate_html(data, language="zh-TW")
 
     share = format_percent(1234567 / data["summary"]["total_tokens"] * 100, 0)
-    assert f"另有 {share} 的用量查不到價格" in html
+    assert f"{share} 的用量查不到價格" in html
     assert "另有 1234567 tokens 無公開價格" not in html
 
 
@@ -526,7 +531,7 @@ def test_generate_html_contains_snake_easter_egg() -> None:
 
     assert "snake-head" in html
     assert "snake-body" in html
-    assert ".contribution-section .prompt" in html
+    assert ".year-heatmap .prompt" in html
     assert "snakeClickTimes" in html
 
 
@@ -585,7 +590,7 @@ def test_generate_html_omits_optional_cube_and_session_nodes() -> None:
     assert 'data-project-index="' not in html
     assert '<div class="date-filter" data-date-filter>' not in html
     assert '<div class="card" data-card="' not in html
-    assert 'class="fixed-range-tag"' not in html
+    assert '<div class="chapter">' not in html
 
 
 def test_generate_html_wires_cube_rows_to_report_filter_script() -> None:
@@ -638,9 +643,10 @@ def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -
         "report-appendix",
         "composition-section",
         "pricing-section",
-        "contribution-section",
-        "persona-section",
-        "wrapped-section",
+        "year-heatmap",
+        "year-hero",
+        "year-hours",
+        "year-facts",
         "sponsor",
     )
 
@@ -659,7 +665,7 @@ def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -
     assert "donut-wrap" not in html
 
 
-def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() -> None:
+def test_generate_html_adds_date_filter_cards_and_year_chapter_note_for_cube() -> None:
     data = _full_report_data()
     data["cube"] = {
         "dates": ["2026-05-01", "2026-05-24"],
@@ -678,34 +684,17 @@ def test_generate_html_adds_date_filter_cards_and_fixed_group_note_for_cube() ->
     assert [
         match.group(1) for match in re.finditer(r'<div class="card" data-card="([^"]+)"', html)
     ] == ["tokens", "cost", "active"]
-    assert html.count('class="fixed-group-note"') == 1
-    contribution = re.search(
-        r'<p class="fixed-group-note">The sections below don&#x27;t follow '
-        r"the date filter above</p>\s*"
-        r'<section class="section contribution-section">\s*'
-        r'<div class="prompt">',
-        html,
-    )
-    assert contribution
-    for class_name in (
-        "trend-section",
-        "composition-section",
-        "session-section",
-    ):
-        section = re.search(rf'<section class="section {class_name}">.*?</section>', html, re.S)
-        assert section, class_name
-        assert "fixed-range-tag" not in section.group(0)
-    for class_name in (
-        "persona-section",
-        "contribution-section",
-    ):
-        section = re.search(rf'<section class="section {class_name}">.*?</section>', html, re.S)
-        assert section, class_name
-        assert "fixed-range-tag" not in section.group(0)
-    for class_name in ("wrapped-section",):
-        section = re.search(rf'<section class="section {class_name}">.*?</section>', html, re.S)
-        assert section, class_name
-        assert "fixed-range-tag" in section.group(0)
+    assert (
+        '<div class="chapter"><h2>Your year</h2>'
+        "<p>Always shows the past year, regardless of the date filter above</p></div>"
+    ) in html
+    assert (
+        '<div class="chapter"><h2>Usage details</h2>'
+        "<p>Measured in tokens, so these shares differ from the quotas above</p></div>"
+    ) in html
+    del data["cube"]
+    html = html_report.generate_html(data, language="en")
+    assert '<div class="chapter"><h2>Your year</h2></div>' in html
     assert (
         "<summary><span>[usage]&gt;</span> How the numbers are calculated"
         '<span class="appendix-desc">Token composition · '
@@ -753,10 +742,18 @@ def test_masked_share_covers_both_project_lists_and_private_data_nodes() -> None
     assert "detached.slice().reverse().forEach" in html
 
 
-def test_save_and_open_sets_private_permissions_for_custom_path(tmp_path: Path) -> None:
+def test_save_and_open_sets_private_permissions_for_custom_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
     path = tmp_path / "reports" / "report.html"
 
-    assert html_report.save_and_open(_empty_report_data(), out_path=str(path)) == str(path)
+    assert html_report.save_and_open(_empty_report_data(), out_path=str(path), panel="felt") == str(
+        path
+    )
+    rendered = path.read_text(encoding="utf-8")
+    assert (tmp_path / ".usage-reports" / "share-pictures").resolve().as_uri() in rendered
+    assert 'value="felt_quilt"' in rendered
     if sys.platform != "win32":  # POSIX file modes; Windows chmod only flips read-only
         assert path.stat().st_mode & 0o777 == 0o600
         assert path.parent.stat().st_mode & 0o777 == 0o700
@@ -1203,16 +1200,16 @@ def test_contribution_streak_stats_deduplicate_with_heading_and_wrapped(
     data["contribution"]["longest_streak"] = longest_streak
     data["contribution"]["active_days"] = 42
 
-    contrib = html_report._render_contribution_section(data, "zh-TW")
+    _, contrib = html_report._render_contribution_section(data, "zh-TW")
     assert ("目前連續活躍" in contrib) is expect_current
     assert ("最長連續活躍" in contrib) is expect_longest
     assert "<span>近一年活躍天數</span><b>42</b>" in contrib
     assert "<span>用量最高的一天</span>" in contrib
 
-    wrapped = html_report._render_wrapped_section(data, "zh-TW")
+    _, wrapped = html_report._render_wrapped_section(data, "zh-TW")
     assert "活躍天數" not in wrapped
     assert "最長連續" not in wrapped
-    assert wrapped.count('class="wrapped-metric"') == 3
+    assert wrapped.count('class="year-fact"') == 3
 
 
 def test_session_title_escapes_html_special_characters() -> None:
@@ -1299,6 +1296,14 @@ def test_python_single_day_narrative_and_cards_match_usual_day_rules() -> None:
         html_report._narrative(make_data(84, is_today=False), "en", False)
         == "05/16 is 84% of a usual day. Biggest project: demo."
     )
+    # A day kept only by the ledger has no recorded cost, which is not the same as $0.00.
+    unrecorded = make_data(0)
+    unrecorded["summary"]["total_tokens"] = 100
+    unrecorded["cube"]["rows"].append([15, 0, 0, 0, 100, 0, 0, 0, 0, 1, 1])
+    assert html_report._summary_cards(unrecorded, "en")[1][2:4] == (
+        "—",
+        html_report._t("en", "kpi_cost_unpriced", pct="100"),
+    )
     cards = html_report._summary_cards(make_data(115, cache_read=23), "en")
     assert [c[0] for c in cards] == ["tokens", "cost"]
     assert cards[0][3] == "usual day: about 100"
@@ -1319,3 +1324,105 @@ def test_trend_drops_the_latest_label_when_a_taller_week_would_be_covered(
     html = html_report._trend_ascii(daily, "en", start + timedelta(days=len(daily) - 1))
 
     assert html.count("<strong>") == labels
+
+
+@pytest.mark.parametrize(
+    "streak,total,line",
+    [
+        (6, 50_100_000_000, "這一年燒掉 <b>501 億</b> tokens，有 <b>15</b> 天在用"),
+        (7, 50_100_000_000, "這一年燒掉 <b>501 億</b> tokens，連續 <b>7</b> 天沒斷過"),
+        (7, 0, ""),
+    ],
+)
+def test_year_banner(streak: int, total: int, line: str) -> None:
+    data = _full_report_data()
+    data["contribution"]["current_streak"] = streak
+    data["wrapped"]["total_tokens"] = total
+    html = html_report.generate_html(data, language="zh-TW")
+    banner = re.search(r'<div class="year-banner">.*?</button></div>', html)
+    if not line:
+        assert banner is None
+        return
+    assert banner is not None
+    assert f"<p>{line}</p>" in banner[0]
+    assert "data-share-open>做一張分享圖</button>" in banner[0]
+    assert 'class="year-thumbs"' not in banner[0]
+    assert html.index("</header>") < banner.start() < html.index('class="date-filter"')
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        ("contribution", "persona", "wrapped"),
+        ("persona", "wrapped"),
+        ("contribution", "wrapped"),
+        ("contribution", "persona"),
+        ("contribution",),
+        ("persona",),
+        ("wrapped",),
+        (),
+    ],
+)
+def test_year_card_renders_available_parts(parts: tuple[str, ...]) -> None:
+    data = _full_report_data()
+    rendered = html_report._render_year_card(
+        {part: data[part] for part in parts}, "en", has_cube=False
+    )
+    assert bool(rendered) == bool(parts)
+    assert ('class="year-heatmap"' in rendered) == ("contribution" in parts)
+    assert ('class="year-hours"' in rendered) == ("persona" in parts)
+    assert ('class="year-hero"' in rendered) == ("wrapped" in parts)
+    assert ('class="year-row"' in rendered) == bool({"persona", "wrapped"}.intersection(parts))
+    assert ('class="year-facts"' in rendered) == bool(
+        {"contribution", "wrapped"}.intersection(parts)
+    )
+    assert ('<b data-mask="project">usage</b>' in rendered) == ("wrapped" in parts)
+
+
+@pytest.mark.parametrize(
+    "lang,year,detail,cta",
+    [
+        ("zh-TW", "這一年", "用量明細", "做一張分享圖"),
+        ("en", "Your year", "Usage details", "Make a share image"),
+        ("zh-CN", "这一年", "用量明细", "制作分享图"),
+        ("ja", "この1年", "使用量の内訳", "シェア画像を作る"),
+        ("ko", "지난 1년", "사용량 상세", "공유 이미지 만들기"),
+    ],
+)
+def test_year_layout_in_all_languages(lang: str, year: str, detail: str, cta: str) -> None:
+    data = _full_report_data()
+    html = html_report.generate_html(data, language=lang)
+    assert f"<h2>{year}</h2><p>" in html
+    assert f"<h2>{detail}</h2><p>" in html
+    assert f"data-share-open>{cta}</button>" in html
+    for streak in (6, 7):
+        data["contribution"]["current_streak"] = streak
+        banner = html_report._render_year_banner(data, lang, (), None)
+        assert banner.count("<b>") == 2
+        assert not re.search(r"report_year_|\{(?:tokens|days)\}", banner)
+
+
+def test_year_banner_centers_the_current_panel_thumbnail() -> None:
+    from ui.report_picture import PictureOption
+
+    options = tuple(
+        PictureOption(id, id, f"data:image/webp;base64,{id}") for id in ("matrix", "maple", "shoji")
+    )
+    data = _full_report_data()
+    html = html_report.generate_html(
+        data, picture_uri="file:///example", picture_options=options, panel="shoji"
+    )
+    previews = re.search(r'<div class="year-thumbs"[^>]*>(.*?)</div>', html)
+    assert previews is not None
+    assert re.findall(
+        r'<img class="([^"]+)" src="data:image/webp;base64,([^"]+)"', previews[1]
+    ) == [
+        ("year-thumb-side", "matrix"),
+        ("year-thumb-current", "shoji"),
+        ("year-thumb-side", "maple"),
+    ]
+    assert html.count('type="button" data-share-open') == 2
+    dialog_at = html.index("data-share-dialog")
+    preview_at = html.index("data-share-preview", dialog_at)
+    assert "data-share-preview" not in html[html.index('<main class="wrap">') : dialog_at]
+    assert preview_at < html.index("</dialog>", dialog_at)

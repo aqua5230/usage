@@ -212,3 +212,81 @@ eval(__FUNCTION__);
     subprocess.run(
         [shutil.which("node") or "node", str(script_path)], check=True, capture_output=True
     )
+
+
+@pytest.mark.parametrize("masked", [True, False])
+@pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is unavailable")
+def test_download_html_removes_picture_paths_and_assets(tmp_path: Path, masked: bool) -> None:
+    from ui.report_picture import PictureOption, render_picture_picker
+    from ui.report_share import render_share_dialog
+
+    uri = "file:///Users/private-user/.usage-reports/share-pictures/hash"
+    thumb = "data:image/webp;base64,TEST_THUMBNAIL"
+    picker = render_picture_picker("en", uri, (PictureOption("matrix", "matrix", thumb),), "matrix")
+    dialog = render_share_dialog("en", picker).replace(
+        "</dialog>", f'<script src="{uri}/matrix.js"></script></dialog>'
+    )
+    start = REPORT_JS_TEMPLATE.index("async function withShareableReport(")
+    end = REPORT_JS_TEMPLATE.index("\nasync function downloadCsv", start)
+    script = r"""
+const assert = require('node:assert/strict');
+const window = {};
+const markup = __DIALOG__;
+const shareTrigger = '<button data-share-open>Share</button>';
+const children = [];
+const parent = {insertBefore(node, next) {
+  children.splice(next ? children.indexOf(next) : children.length, 0, node);
+}};
+function make(html) {
+  return {html, parentNode: parent,
+    get nextSibling() { return children[children.indexOf(this) + 1] || null; },
+    remove() { children.splice(children.indexOf(this), 1); }};
+}
+const shareDialog = Object.assign(make(markup), {open: true, showModal() { this.open = true; }});
+const preview = make('<div class="year-thumbs"><img src="BANNER_THUMBNAIL"></div>');
+const bannerButton = make('<button data-share-open>Make a share image</button>');
+const bannerText = make('<p>Your year in tokens</p>');
+const original = [make(shareTrigger), shareDialog, bannerText, preview, bannerButton];
+children.push(...original);
+const document = {
+  querySelectorAll: (selector) =>
+    selector === '[data-share-dialog], [data-share-open], .year-thumbs'
+    ? [original[0], shareDialog, preview, bannerButton] : [],
+  querySelector: () => null,
+  documentElement: {cloneNode: () => ({
+    querySelectorAll: () => [],
+    outerHTML: '<html><body>' + children.map(node => node.html).join('') + '</body></html>',
+  })},
+};
+const reportRoot = {querySelectorAll: () => []};
+function closeShareModal() { shareDialog.open = false; }
+function stopSnakeAndRestore() {}
+function buildShareFilename() { return 'report.html'; }
+let exported;
+function downloadBlob(blob) { exported = blob; }
+__FUNCTION__
+(async () => {
+  await downloadHtml(__MASKED__);
+  const html = await exported.text();
+  assert.doesNotMatch(html, /file:\/\/\/|private-user|TEST_THUMBNAIL/);
+  assert.doesNotMatch(html, /data-picture-uri|data-panel|matrix|data-share-open/);
+  assert.doesNotMatch(html, /BANNER_THUMBNAIL|year-thumbs|Make a share image/);
+  assert.match(html, /Your year in tokens/);
+  assert.deepEqual(children, original);
+  assert.equal(shareDialog.open, true);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+"""
+    script = (
+        script.replace("__DIALOG__", json.dumps(dialog))
+        .replace("__FUNCTION__", REPORT_JS_TEMPLATE[start:end])
+        .replace("__MASKED__", json.dumps(masked))
+    )
+    path = tmp_path / "share-copy.cjs"
+    path.write_text(script, encoding="utf-8")
+    result = subprocess.run(
+        [shutil.which("node") or "node", str(path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert result.returncode == 0, result.stderr

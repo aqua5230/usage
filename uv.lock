@@ -706,7 +706,7 @@ wheels = [
 
 [[package]]
 name = "usage-cli"
-version = "0.36.2"
+version = "0.36.3"
 source = { editable = "." }
 dependencies = [
     { name = "pyobjc-framework-cocoa", marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
