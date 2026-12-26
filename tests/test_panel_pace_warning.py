@@ -64,7 +64,8 @@ def test_long_pace_warning_shortens_only_when_it_does_not_fit(language: str) -> 
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node is not installed")
-    strings = I18N[language]
+    # Only the two templates: the whole table is longer than a Windows command line allows.
+    strings = {key: I18N[language][key] for key in ("burn_warning", "burn_warning_short")}
     long = strings["burn_warning"].format(empty="2h 12m", reset="3h 9m")
     short = strings["burn_warning_short"].format(empty="2h 12m", reset="3h 9m")
     source = CORE.read_text(encoding="utf-8")
