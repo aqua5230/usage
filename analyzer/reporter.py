@@ -438,7 +438,8 @@ def _round_cost(value: float) -> float:
 
 def _load_persona_for_period(period: str) -> tuple[PersonaReportData | None, dict[str, str]]:
     """Return the persona and every conversation title found in the same pass."""
-    days_back = _period_spec(period).persona_days
+    # Busy hours describe the past year, even when the report covers a shorter period.
+    days_back = max(_period_spec(period).persona_days, persona_loader.HOURS_DAYS)
     try:
         profile = persona_loader.load_report_profile(days_back)
     except Exception:

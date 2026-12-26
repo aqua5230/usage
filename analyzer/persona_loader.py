@@ -112,6 +112,10 @@ def _reset_cache() -> None:
     _report_cache.clear()
 
 
+# The report only shows busy hours next to a year of usage.
+HOURS_DAYS = 365
+
+
 def load_report_profile(days_back: int = 30) -> ReportProfile:
     """Load only report habits, reading each recent Claude log once."""
     now = time.time()
@@ -130,7 +134,9 @@ def _load_report_profile_uncached(days_back: int) -> ReportProfile:
     histogram = [0] * 24
     titles_by_session: dict[str, str] = {}
     session_last_message_at: dict[str, datetime] = {}
-    cutoff = datetime.now(UTC) - timedelta(days=max(0, days_back))
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(days=max(0, days_back))
+    hours_cutoff = max(cutoff, now - timedelta(days=HOURS_DAYS))
 
     if any(path.is_dir() for path in _claude_projects_dirs()):
         cached = report_habits_cache.load()
@@ -143,8 +149,8 @@ def _load_report_profile_uncached(days_back: int) -> ReportProfile:
                     habits = _read_file_habits(jsonl_path, stat.st_mtime, stat.st_size)
                     cached[str(jsonl_path)] = habits
                     changed = True
-                if not _add_cached_hours(habits, cutoff, histogram):
-                    _add_exact_hours(jsonl_path, cutoff, histogram)
+                if not _add_cached_hours(habits, hours_cutoff, histogram):
+                    _add_exact_hours(jsonl_path, hours_cutoff, histogram)
             except OSError as exc:
                 logger.warning("failed to read Claude project log %s: %s", jsonl_path, exc)
                 continue

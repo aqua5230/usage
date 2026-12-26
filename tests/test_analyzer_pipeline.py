@@ -704,7 +704,7 @@ def test_build_report_data_includes_serialized_persona(monkeypatch: Any) -> None
 
     data = reporter.build_report_data([], "last7")
 
-    assert calls == [7]
+    assert calls == [365]
     assert data["persona"] == {
         "hour_histogram": histogram,
         "recent_titles": ["Ship HTML report"],

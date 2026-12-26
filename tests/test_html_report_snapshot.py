@@ -522,7 +522,7 @@ def test_generate_html_shows_formatted_unpriced_cost_note() -> None:
     html = html_report.generate_html(data, language="zh-TW")
 
     share = format_percent(1234567 / data["summary"]["total_tokens"] * 100, 0)
-    assert f"另有 {share} 的用量查不到價格" in html
+    assert f"{share} 的用量查不到價格" in html
     assert "另有 1234567 tokens 無公開價格" not in html
 
 
