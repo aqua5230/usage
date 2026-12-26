@@ -64,7 +64,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .quota-used{font-size:var(--fs-6);line-height:1.2;font-weight:600;letter-spacing:-.01em}
 
 .work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px 160px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
-.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 150px 50px 80px 138px 168px 50px;column-gap:14px}
+.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 140px 50px 80px 158px 168px 50px;column-gap:14px}
 .work-title{display:flex;align-items:baseline;min-width:0;color:var(--text);font-size:var(--fs-3);font-weight:500}
 .work-untitled{color:var(--muted)}
 .work-title i{flex:none;align-self:center;width:9px;height:9px;margin-right:12px;border-radius:2px;print-color-adjust:exact}

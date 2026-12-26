@@ -298,8 +298,9 @@ async function downloadHtml(maskProjects) {
       root.querySelectorAll('.project-section [data-project-index]').forEach((row) => {
         ['data-project-index', 'tabindex', 'aria-expanded', 'aria-label', 'role']
           .forEach((attr) => row.removeAttribute(attr));
-        row.querySelector('.arrow')?.remove();
       });
+      // Rows that never opened keep an empty space for the arrow, so clear those too.
+      root.querySelectorAll('.project-section .arrow').forEach((arrow) => arrow.remove());
       root.querySelectorAll('.daily-chart-svg.is-hovering').forEach((chart) => chart.classList.remove('is-hovering'));
       root.querySelectorAll('.daily-bar').forEach((bar) => {
         bar.removeAttribute('tabindex');

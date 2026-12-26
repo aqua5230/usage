@@ -261,7 +261,7 @@ const row = controls.get('.project-section [data-project-index]')[0];
 row.attrs = {'data-project-index': '1', 'tabindex': '0', 'aria-expanded': 'true',
   'aria-label': 'Collapse Project 1', 'role': 'button'};
 row.removeAttribute = (name) => { delete row.attrs[name]; };
-row.querySelector = (selector) => selector === '.arrow' ? arrow : null;
+controls.set('.project-section .arrow', [arrow]);
 Object.defineProperty(row, 'html', {get: () => '<div '
   + Object.entries(row.attrs).map(([name, value]) => `${name}="${value}"`).join(' ')
   + '>' + arrow.html + 'Project row</div>'});

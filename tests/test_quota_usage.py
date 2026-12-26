@@ -230,7 +230,8 @@ show(words.yesterday, words.yesterday);
 assert.ok(heading('projects').includes(words.yesterday.slice(5).replace('-', '/')));
 assert.ok(aside().includes(text.quota_other_days));
 assert.deepEqual(width(0), ['40.00%', '20.00%', '20.00%']);
-assert.deepEqual(work().map((row) => row[0]), ['Build <it>', 'Fix the site', text.quota_conv_untitled]);
+assert.deepEqual(work().map((row) => row[0]),
+  ['Build <it>', 'Fix the site', text.quota_conv_untitled]);
 
 // Before the reset nothing is on record: the week still shows, the work does not.
 show(words.beforeReset, words.beforeReset);

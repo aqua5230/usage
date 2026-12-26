@@ -1445,4 +1445,4 @@ def test_desktop_work_table_reallocates_width_to_project_column() -> None:
     from ui.report_layout import REPORT_LAYOUT_CSS
 
     assert "minmax(0,1fr) 150px 80px 160px 168px 54px" in REPORT_LAYOUT_CSS
-    assert "minmax(0,1fr) 150px 50px 80px 138px 168px 50px" in REPORT_LAYOUT_CSS
+    assert "minmax(0,1fr) 140px 50px 80px 158px 168px 50px" in REPORT_LAYOUT_CSS
