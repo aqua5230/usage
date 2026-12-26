@@ -702,6 +702,32 @@ def test_hidden_panel_placement_uses_geometry_without_showing(
     assert mutations == [("SetWindowPos", 380, 400, 608, 388)]
 
 
+def test_visible_panel_resize_does_not_take_focus(monkeypatch: pytest.MonkeyPatch) -> None:
+    mutations: list[tuple[object, ...]] = []
+
+    def apply_geometry(width: int, height: int, x: int, y: int) -> bool:
+        mutations.append(("SetWindowPos", width, height, x, y))
+        return True
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.window = SimpleNamespace(
+        x=0,
+        y=0,
+        resize=lambda width, height: mutations.append(("resize", width, height)),
+        move=lambda x, y: mutations.append(("move", x, y)),
+    )
+    controller.visible = True
+    controller._positioned_this_show = True
+    controller._content_height = 412
+    monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
+    monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: (0, 0, 1000, 800))
+    monkeypatch.setattr(controller, "_apply_geometry_without_showing", apply_geometry)
+
+    controller._place_window_on_ui_thread()
+
+    assert [mutation[0] for mutation in mutations] == ["SetWindowPos"]
+
+
 def test_hidden_panel_placement_falls_back_when_geometry_application_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
