@@ -33,14 +33,15 @@
       -webkit-font-smoothing: antialiased;
     }
     .wrap { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-    .card, .footer { position: relative; background: var(--card); padding: 9px 11px 10px; }
+    .card, .footer { position: relative; padding: 9px 11px 10px; }
+    /* One drawn outline carries both the ink and the paper, so no square corner shows outside it. */
     .card::before, .footer::before {
-      content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-      border: 2.2px solid var(--ink); filter: url(#sketch-wobble);
-      border-radius: 13px 16px 12px 17px / 16px 12px 17px 11px;
+      content: ""; position: absolute; inset: -2px; z-index: 0; pointer-events: none;
+      border: 0 solid transparent; border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='347' height='200' viewBox='0 0 347 200'%3E%3Cpath d='M2.6 17.2C2.8 14.8 3.1 13.3 3.8 11.6C4.5 10.0 5.7 8.3 7.1 7.1C8.4 5.8 10.1 4.7 11.8 4.1C13.5 3.4 14.8 3.3 17.2 3.1C19.6 3.0 23.3 3.2 26.3 3.2C29.3 3.3 32.4 3.2 35.4 3.2C38.4 3.2 41.5 3.2 44.5 3.2C47.6 3.2 50.6 3.1 53.6 3.1C56.7 3.1 59.7 3.1 62.7 3.1C65.8 3.1 68.8 3.2 71.8 3.2C74.9 3.3 77.9 3.4 80.9 3.5C84.0 3.5 87.0 3.6 90.0 3.7C93.1 3.8 96.1 3.9 99.2 4.0C102.2 4.0 105.2 4.1 108.3 4.1C111.3 4.1 114.3 4.0 117.4 4.0C120.4 3.9 123.4 3.8 126.5 3.7C129.5 3.6 132.5 3.4 135.6 3.3C138.6 3.1 141.6 3.0 144.7 2.8C147.7 2.7 150.8 2.5 153.8 2.4C156.8 2.3 159.9 2.3 162.9 2.2C165.9 2.2 169.0 2.2 172.0 2.2C175.0 2.3 178.1 2.3 181.1 2.4C184.1 2.5 187.2 2.6 190.2 2.8C193.2 2.9 196.3 3.0 199.3 3.1C202.4 3.2 205.4 3.3 208.4 3.4C211.5 3.5 214.5 3.5 217.5 3.6C220.6 3.6 223.6 3.6 226.6 3.6C229.7 3.6 232.7 3.5 235.7 3.5C238.8 3.5 241.8 3.4 244.8 3.4C247.9 3.4 250.9 3.3 254.0 3.3C257.0 3.3 260.0 3.3 263.1 3.4C266.1 3.4 269.1 3.5 272.2 3.5C275.2 3.5 278.2 3.6 281.3 3.7C284.3 3.7 287.3 3.8 290.4 3.8C293.4 3.8 296.4 3.8 299.5 3.8C302.5 3.7 305.6 3.7 308.6 3.6C311.6 3.5 314.7 3.4 317.7 3.3C320.7 3.2 324.2 2.8 326.8 2.9C329.4 3.0 331.4 3.1 333.5 3.9C335.6 4.7 337.8 6.0 339.4 7.6C341.1 9.1 342.5 11.2 343.4 13.3C344.3 15.4 344.6 17.5 344.8 20.2C345.1 22.9 344.8 26.3 344.7 29.3C344.6 32.4 344.5 35.4 344.4 38.5C344.3 41.5 344.1 44.6 344.0 47.6C343.8 50.7 343.7 53.7 343.5 56.8C343.4 59.8 343.3 62.9 343.2 65.9C343.2 69.0 343.1 72.0 343.1 75.1C343.1 78.1 343.1 81.2 343.2 84.2C343.2 87.3 343.3 90.3 343.3 93.4C343.4 96.4 343.5 99.5 343.5 102.5C343.6 105.5 343.6 108.6 343.7 111.6C343.7 114.7 343.7 117.7 343.7 120.8C343.7 123.8 343.7 126.9 343.7 129.9C343.7 133.0 343.6 136.0 343.6 139.1C343.6 142.1 343.5 145.2 343.5 148.2C343.5 151.3 343.5 154.3 343.6 157.4C343.6 160.4 343.7 163.5 343.8 166.5C343.8 169.6 343.9 172.6 344.0 175.7C344.1 178.7 344.4 182.5 344.4 184.8C344.3 187.1 344.1 188.2 343.5 189.7C343.0 191.2 342.0 192.7 340.9 193.9C339.7 195.1 338.3 196.1 336.7 196.7C335.2 197.4 334.1 197.6 331.8 197.8C329.5 197.9 325.8 197.7 322.9 197.7C319.9 197.6 316.9 197.5 313.9 197.4C311.0 197.3 308.0 197.1 305.0 197.0C302.0 196.8 299.1 196.7 296.1 196.5C293.1 196.4 290.1 196.2 287.1 196.1C284.2 196.0 281.2 196.0 278.2 195.9C275.2 195.9 272.3 195.9 269.3 195.9C266.3 195.9 263.3 196.0 260.3 196.0C257.4 196.1 254.4 196.2 251.4 196.3C248.4 196.4 245.5 196.5 242.5 196.6C239.5 196.7 236.5 196.8 233.6 196.9C230.6 196.9 227.6 197.0 224.6 197.0C221.6 197.0 218.7 197.0 215.7 197.0C212.7 197.0 209.7 197.0 206.8 196.9C203.8 196.9 200.8 196.9 197.8 196.9C194.9 196.9 191.9 196.8 188.9 196.8C185.9 196.9 182.9 196.9 180.0 196.9C177.0 197.0 174.0 197.0 171.0 197.1C168.1 197.2 165.1 197.2 162.1 197.3C159.1 197.4 156.1 197.4 153.2 197.5C150.2 197.5 147.2 197.5 144.2 197.5C141.3 197.5 138.3 197.5 135.3 197.4C132.3 197.4 129.4 197.3 126.4 197.1C123.4 197.0 120.4 196.9 117.4 196.7C114.5 196.6 111.5 196.4 108.5 196.3C105.5 196.2 102.6 196.0 99.6 196.0C96.6 195.9 93.6 195.8 90.7 195.8C87.7 195.7 84.7 195.8 81.7 195.8C78.7 195.8 75.8 195.9 72.8 196.0C69.8 196.1 66.8 196.3 63.9 196.4C60.9 196.5 57.9 196.7 54.9 196.8C51.9 196.9 49.0 197.0 46.0 197.1C43.0 197.2 40.0 197.3 37.1 197.3C34.1 197.3 31.1 197.3 28.1 197.3C25.2 197.3 21.7 197.5 19.2 197.3C16.7 197.0 14.9 196.7 12.9 195.9C11.0 195.1 9.2 193.8 7.7 192.3C6.3 190.8 5.0 188.9 4.2 187.0C3.5 185.1 3.3 183.3 3.1 180.8C2.8 178.3 3.0 174.7 3.0 171.7C3.0 168.7 3.0 165.7 2.9 162.6C2.9 159.6 2.8 156.6 2.8 153.5C2.8 150.5 2.8 147.5 2.8 144.4C2.8 141.4 2.8 138.4 2.9 135.4C2.9 132.3 3.0 129.3 3.1 126.3C3.2 123.2 3.3 120.2 3.4 117.2C3.5 114.1 3.7 111.1 3.8 108.1C3.9 105.1 4.0 102.0 4.1 99.0C4.2 96.0 4.2 92.9 4.2 89.9C4.2 86.9 4.2 83.9 4.1 80.8C4.1 77.8 4.0 74.8 3.8 71.7C3.7 68.7 3.6 65.7 3.4 62.6C3.3 59.6 3.1 56.6 3.0 53.6C2.8 50.5 2.7 47.5 2.6 44.5C2.5 41.4 2.4 38.4 2.4 35.4C2.4 32.3 2.4 29.3 2.4 26.3C2.4 23.3 2.3 19.6 2.6 17.2Z' fill='%23fffdf4' stroke='%2326241f' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E") 26 fill / 26px stretch;
     }
-    .card:nth-child(even)::before { border-radius: 16px 12px 17px 11px / 11px 17px 12px 16px; }
+    .card:nth-child(even)::before { border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='347' height='200' viewBox='0 0 347 200'%3E%3Cpath d='M4.1 20.2C4.3 17.7 4.6 16.0 5.4 14.1C6.2 12.2 7.5 10.4 8.9 8.9C10.4 7.5 12.2 6.2 14.1 5.4C15.9 4.6 17.7 4.3 20.2 4.0C22.7 3.7 26.1 3.7 29.1 3.6C32.1 3.4 35.0 3.3 38.0 3.2C41.0 3.0 43.9 2.9 46.9 2.8C49.9 2.7 52.8 2.6 55.8 2.5C58.8 2.5 61.7 2.5 64.7 2.5C67.7 2.5 70.6 2.5 73.6 2.6C76.6 2.6 79.6 2.7 82.5 2.8C85.5 2.8 88.5 2.9 91.4 3.0C94.4 3.0 97.4 3.1 100.3 3.1C103.3 3.1 106.3 3.1 109.2 3.1C112.2 3.1 115.2 3.1 118.1 3.1C121.1 3.1 124.1 3.1 127.0 3.0C130.0 3.0 133.0 3.0 135.9 3.0C138.9 3.0 141.9 3.0 144.8 3.0C147.8 3.1 150.8 3.1 153.7 3.2C156.7 3.3 159.7 3.4 162.6 3.5C165.6 3.5 168.6 3.7 171.5 3.8C174.5 3.9 177.5 4.0 180.5 4.0C183.4 4.1 186.4 4.1 189.4 4.1C192.3 4.1 195.3 4.1 198.3 4.1C201.2 4.0 204.2 3.9 207.2 3.8C210.1 3.7 213.1 3.5 216.1 3.4C219.0 3.3 222.0 3.1 225.0 2.9C227.9 2.8 230.9 2.7 233.9 2.5C236.8 2.4 239.8 2.4 242.8 2.3C245.7 2.3 248.7 2.2 251.7 2.3C254.6 2.3 257.6 2.3 260.6 2.4C263.5 2.5 266.5 2.6 269.5 2.7C272.4 2.8 275.4 2.9 278.4 3.0C281.4 3.1 284.3 3.2 287.3 3.3C290.3 3.3 293.2 3.4 296.2 3.4C299.2 3.4 302.1 3.4 305.1 3.4C308.1 3.4 311.0 3.4 314.0 3.4C317.0 3.4 319.9 3.3 322.9 3.3C325.9 3.3 329.6 3.1 331.8 3.3C334.0 3.4 335.0 3.6 336.4 4.2C337.8 4.8 339.1 5.7 340.2 6.8C341.3 7.9 342.2 9.3 342.7 10.7C343.3 12.1 343.4 12.9 343.5 15.2C343.6 17.5 343.4 21.3 343.3 24.3C343.3 27.4 343.2 30.4 343.1 33.5C343.1 36.5 343.1 39.6 343.1 42.6C343.1 45.7 343.1 48.7 343.2 51.8C343.3 54.8 343.4 57.9 343.5 60.9C343.6 64.0 343.8 67.0 343.9 70.1C344.1 73.1 344.2 76.2 344.4 79.2C344.5 82.3 344.6 85.3 344.7 88.4C344.8 91.4 344.8 94.5 344.8 97.5C344.9 100.5 344.8 103.6 344.8 106.6C344.7 109.7 344.6 112.7 344.5 115.8C344.4 118.8 344.2 121.9 344.1 124.9C344.0 128.0 343.8 131.0 343.7 134.1C343.6 137.1 343.5 140.2 343.4 143.2C343.3 146.3 343.3 149.3 343.2 152.4C343.2 155.4 343.2 158.5 343.2 161.5C343.3 164.6 343.3 167.6 343.4 170.7C343.4 173.7 343.7 177.2 343.5 179.8C343.3 182.4 343.1 184.2 342.3 186.2C341.5 188.2 340.2 190.2 338.7 191.7C337.2 193.2 335.2 194.6 333.2 195.4C331.3 196.2 329.4 196.4 326.8 196.6C324.2 196.8 320.9 196.5 317.9 196.5C315.0 196.5 312.0 196.4 309.1 196.4C306.1 196.4 303.1 196.4 300.2 196.4C297.2 196.5 294.3 196.5 291.3 196.6C288.3 196.6 285.4 196.7 282.4 196.8C279.5 196.9 276.5 197.1 273.6 197.2C270.6 197.3 267.6 197.4 264.7 197.5C261.7 197.6 258.8 197.7 255.8 197.7C252.8 197.8 249.9 197.8 246.9 197.8C244.0 197.8 241.0 197.7 238.1 197.6C235.1 197.6 232.1 197.4 229.2 197.3C226.2 197.2 223.3 197.0 220.3 196.9C217.4 196.7 214.4 196.6 211.4 196.4C208.5 196.3 205.5 196.2 202.6 196.1C199.6 196.0 196.6 196.0 193.7 196.0C190.7 195.9 187.8 196.0 184.8 196.0C181.9 196.0 178.9 196.1 175.9 196.2C173.0 196.2 170.0 196.3 167.1 196.4C164.1 196.5 161.1 196.6 158.2 196.7C155.2 196.7 152.3 196.8 149.3 196.8C146.4 196.9 143.4 196.9 140.4 196.9C137.5 196.9 134.5 196.9 131.6 196.8C128.6 196.8 125.6 196.8 122.7 196.8C119.7 196.8 116.8 196.7 113.8 196.7C110.9 196.7 107.9 196.8 104.9 196.8C102.0 196.8 99.0 196.9 96.1 196.9C93.1 197.0 90.2 197.1 87.2 197.2C84.2 197.3 81.3 197.4 78.3 197.4C75.4 197.5 72.4 197.6 69.4 197.6C66.5 197.6 63.5 197.6 60.6 197.6C57.6 197.6 54.7 197.5 51.7 197.5C48.7 197.4 45.8 197.3 42.8 197.1C39.9 197.0 36.9 196.8 33.9 196.7C31.0 196.6 28.0 196.4 25.1 196.3C22.1 196.1 18.4 196.2 16.2 195.9C14.0 195.7 13.0 195.5 11.6 194.9C10.2 194.3 8.8 193.4 7.7 192.3C6.6 191.2 5.7 189.8 5.1 188.4C4.5 187.0 4.3 186.1 4.1 183.8C3.9 181.5 3.9 177.7 3.8 174.7C3.7 171.7 3.6 168.7 3.4 165.6C3.3 162.6 3.2 159.6 3.1 156.5C3.0 153.5 2.9 150.5 2.9 147.4C2.8 144.4 2.8 141.4 2.8 138.4C2.8 135.3 2.8 132.3 2.8 129.3C2.8 126.2 2.9 123.2 2.9 120.2C3.0 117.1 3.0 114.1 3.0 111.1C3.0 108.1 3.1 105.0 3.1 102.0C3.0 99.0 3.0 95.9 3.0 92.9C3.0 89.9 2.9 86.9 2.8 83.8C2.8 80.8 2.7 77.8 2.7 74.7C2.7 71.7 2.6 68.7 2.6 65.6C2.6 62.6 2.7 59.6 2.7 56.6C2.8 53.5 2.9 50.5 3.0 47.5C3.1 44.4 3.2 41.4 3.3 38.4C3.4 35.3 3.6 32.3 3.7 29.3C3.8 26.3 3.8 22.7 4.1 20.2Z' fill='%23fffdf4' stroke='%2326241f' stroke-width='2.2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
     .card > *, .footer > * { position: relative; z-index: 1; }
+    .card > .brand { z-index: 3; }
     .card:not([data-card="projects"]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 8px; }
     .brand { display: flex; align-items: center; gap: 7px; min-height: 29px; margin-bottom: 7px; }
     .card:not([data-card="projects"]) .brand { grid-column: 1 / -1; }
@@ -63,21 +64,24 @@
     .codex-stale-tooltip { display: none; position: absolute; z-index: 20; top: 17px; right: 0; width: 195px; padding: 7px; color: var(--ink); background: var(--card); border: 1.5px solid var(--ink); border-radius: 7px; white-space: normal; }
     .codex-stale-info:hover .codex-stale-tooltip { display: block; }
     .codex-credits { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
-    .row { display: grid; grid-template-rows: auto 80px auto auto; align-items: start; justify-items: center; min-width: 0; }
+    .row { display: grid; grid-template-rows: auto 80px auto auto; align-content: start; align-items: start; justify-items: center; min-width: 0; }
     .row-head { display: contents; }
     .row-title { grid-row: 1; font-size: 12px; line-height: 1.25; font-weight: 700; }
     .track { grid-row: 2; width: min(100%, 132px); height: 80px; position: relative; }
     .fill { width: 100%; height: 100%; }
     .fill svg { display: block; width: 100%; height: 100%; overflow: visible; }
     .gauge-base { fill: none; stroke: #fff; stroke-width: 11; }
-    .gauge-edge { fill: none; stroke: var(--ink); stroke-width: 1.8; }
-    .gauge-progress { fill: none; stroke: var(--fill-color, var(--ink)); stroke-width: 11; }
-    .gauge-floor { stroke: var(--ink); stroke-width: 2; }
+    .gauge-edge { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+    .gauge-progress, .gauge-hatch { fill: none; stroke: var(--fill-color, var(--ink)); stroke-width: 11; transition: stroke-dashoffset .6s ease-out, stroke .3s; }
+    .gauge-hatch { stroke: url(#sketch-hatch); }
+    .gauge-floor { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; }
     .track > .time-mark { display: none; }
-    .gauge-time-mark { stroke: var(--ink); stroke-width: 2; filter: drop-shadow(0 0 1px #fff); }
-    .gauge-needle { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+    .gauge-time-mark { fill: var(--ink); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
+    .gauge-needle { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; transform-box: view-box; transform-origin: 60px 62px; transition: transform .7s cubic-bezier(.3, 1.25, .5, 1); }
+    @media (prefers-reduced-motion: reduce) { .gauge-progress, .gauge-hatch, .gauge-needle { transition: none; } }
     .gauge-hub { fill: var(--card); stroke: var(--ink); stroke-width: 2; }
-    .percent { grid-row: 3; margin-top: 2px; padding: 0 4px; color: var(--ink) !important; font-size: 20px; line-height: 1.2; font-weight: 800; text-align: center; white-space: nowrap; background: linear-gradient(transparent 55%, color-mix(in srgb, var(--fill-color, transparent) 55%, transparent) 55%); }
+    .percent { grid-row: 3; margin-top: 2px; padding: 0 6px; color: var(--ink) !important; font-size: 22px; line-height: 24px; font-weight: 800; text-align: center; white-space: nowrap; background: linear-gradient(transparent 55%, color-mix(in srgb, var(--fill-color, transparent) 55%, transparent) 55%); }
+    .percent small { font-size: 13px; line-height: 1; font-weight: 700; }
     .reset { grid-row: 4; margin-top: 2px; color: var(--ink); font-size: 11px; line-height: 1.3; text-align: center; }
     .reset[data-warning="true"] { color: #9b591a; }
     .row[data-available="false"] .percent, .row[data-available="false"] .reset { color: var(--muted) !important; background: none; }
@@ -90,11 +94,11 @@
     .switch:hover, .action:hover, .agy-group-toggle:hover { background: #fff0c7; }
     .switch:focus-visible, .action:focus-visible, .agy-group-toggle:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
     .agy-group-toggle { flex: none; background: #e8efff; padding: 1px 6px; }
-    .project-actions { display: flex; gap: 5px; margin: 7px 0 6px; }
+    .project-actions { display: flex; gap: 5px; margin: 6px 0; }
     .project-actions .switch { flex: 1; min-width: 0; }
-    .card[data-card="projects"] .brand { flex-wrap: wrap; margin-bottom: 0; }
+    .card[data-card="projects"] .brand { flex-wrap: wrap; row-gap: 0; margin-bottom: 0; }
     .card[data-card="projects"] .project-actions { flex: 0 0 100%; }
-    .proj-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; padding: 5px 0 4px; border-top: 1.5px dashed #8f8a76; font-size: 11px; }
+    .proj-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; padding: 5px 0 7px; border-top: 1.5px dashed #8f8a76; font-size: 11px; }
     .proj-rank { flex: none; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border: 1.5px solid var(--ink); border-radius: 50%; background: #fff; }
     .proj-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
     .proj-tokens { font-weight: 700; white-space: nowrap; }
@@ -129,11 +133,13 @@
     }
     html.compact-cards .card[data-card] .percent { margin: 0; padding: 0; }
     html.compact-cards .card[data-card] .track {
-      width: 100%; height: 6px; background: var(--muted); border-radius: 4px; overflow: hidden;
+      width: 100%; height: 9px; border: 1.8px solid var(--ink); border-radius: 6px 8px 6px 9px / 8px 6px 9px 6px; background: #fff;
     }
     html.compact-cards .card[data-card] .fill {
-      width: calc(var(--pct) * 1%); background: var(--fill-color, var(--ink));
+      width: calc(var(--pct) * 1%); border-radius: 4px 2px 2px 4px;
+      background: repeating-linear-gradient(-55deg, var(--fill-color, var(--ink)) 0 4px, color-mix(in srgb, var(--fill-color, var(--ink)) 64%, #fff) 4px 7px);
     }
+    html.compact-cards .card[data-card] .track > .time-mark { display: block; inset-block: -4px; background: var(--ink); }
     html.compact-cards .card[data-card] .fill svg { display: none; }
 
     .card[data-card="muse"] .brand-icon { background: color-mix(in srgb, var(--muse) 14%, var(--card)); }
@@ -155,7 +161,7 @@
   </style>
 </head>
 <body>
-  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="sketch-wobble" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.032" numOctaves="2" seed="7" result="noise"/><feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2"/></filter></defs></svg>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><pattern id="sketch-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="3" height="7" fill="#fff" fill-opacity=".27"/></pattern></defs></svg>
   <main class="wrap">
     <section class="card" data-card="claude" style="--accent: var(--claude)">
       <header class="brand">
@@ -267,9 +273,10 @@
         fillEl.style.setProperty("--pct", value);
         (fillEl.closest(".row") || fillEl).style.setProperty("--fill-color", color);
         const ns = "http://www.w3.org/2000/svg";
+        const arcLength = Math.PI * 48;
         if (!fillEl.firstElementChild) {
           const svg = document.createElementNS(ns, "svg");
-          svg.setAttribute("viewBox", "0 0 120 75");
+          svg.setAttribute("viewBox", "0 -5 120 75");
           svg.setAttribute("aria-hidden", "true");
           const add = (tag, className, attributes) => {
             const element = document.createElementNS(ns, tag);
@@ -279,21 +286,28 @@
           };
           const arc = "M 12 62 A 48 48 0 0 1 108 62";
           add("path", "gauge-base", { d: arc });
-          add("path", "gauge-progress", { d: arc });
+          add("path", "gauge-progress", { d: arc, "stroke-dasharray": arcLength });
+          add("path", "gauge-hatch", { d: arc, "stroke-dasharray": arcLength });
           add("path", "gauge-edge", { d: "M 6.5 62 A 53.5 53.5 0 0 1 113.5 62" });
           add("path", "gauge-edge", { d: "M 17.5 62 A 42.5 42.5 0 0 1 102.5 62" });
-          add("line", "gauge-floor", { x1: 8, y1: 62, x2: 112, y2: 62 });
+          add("path", "gauge-floor", { d: "M3.6 62.5C24 61.7 40 61.8 60 62.1S98 62.4 116.6 61.6" });
           add("line", "gauge-needle", { x1: 60, y1: 62, x2: 23, y2: 62 });
           add("circle", "gauge-hub", { cx: 60, cy: 62, r: 5.5 });
-          add("line", "gauge-time-mark", { x1: 60, y1: 6, x2: 60, y2: 20 });
+          add("path", "gauge-time-mark", { d: "M60 6.2L57.2 1.6L62.8 1.6Z" });
           fillEl.append(svg);
         }
-        const arcLength = Math.PI * 48;
-        fillEl.querySelector(".gauge-progress").setAttribute("stroke-dasharray", `${arcLength * value / 100} ${arcLength}`);
-        const angle = Math.PI * (1 - value / 100);
-        const needle = fillEl.querySelector(".gauge-needle");
-        needle.setAttribute("x2", 60 + 37 * Math.cos(angle));
-        needle.setAttribute("y2", 62 - 37 * Math.sin(angle));
+        for (const stroke of fillEl.querySelectorAll(".gauge-progress, .gauge-hatch")) {
+          stroke.style.strokeDashoffset = arcLength * (1 - value / 100);
+        }
+        fillEl.querySelector(".gauge-needle").style.transform = `rotate(${value * 1.8}deg)`;
+        // The number is what people look for; the word after it can be quieter.
+        const percentEl = (fillEl.closest(".row") || fillEl).querySelector(".percent");
+        const parts = percentEl && /^(\S*%)(\s*\S.*)$/.exec(percentEl.textContent);
+        if (parts) {
+          const unit = document.createElement("small");
+          unit.textContent = parts[2];
+          percentEl.replaceChildren(parts[1], unit);
+        }
         const timeMark = fillEl.querySelector(".gauge-time-mark");
         if (timePercent === null) {
           timeMark.setAttribute("display", "none");
