@@ -819,7 +819,7 @@
         <div class="scoreboard-main">
           <div class="team claude">
             <div class="team-head">
-              <div class="team-name" data-i18n="claude_name">Claude Code</div>
+              <div class="team-name claude" data-i18n="claude_name">Claude Code</div>
               <span class="booking" id="claude-booking" aria-hidden="true"></span>
             </div>
             <div class="team-pct claude" id="score-claude">--</div>
@@ -827,7 +827,7 @@
           <div class="score-window" data-i18n="session_label">Session</div>
           <div class="team codex">
             <div class="team-head">
-              <div class="team-name" data-i18n="codex_name">Codex</div>
+              <div class="team-name codex" data-i18n="codex_name">Codex</div>
               <span class="booking" id="codex-booking" aria-hidden="true"></span>
             </div>
             <div class="team-pct codex" id="score-codex">--</div>
@@ -1228,31 +1228,74 @@
 
 
 
+    // What each tool wears when it plays. Two teams fit on a pitch, so the rest wait on the bench.
+    const TOOLS = {
+      claude: { main: "#f4a261", shade: "#c97434", shorts: "#231a15", socks: "#f29a56", call: "#ffb877", coat: "#d8925a", coatShade: "#a5642f", scarf: "#fff0d8" },
+      codex: { main: "#4fc3f7", shade: "#248ec2", shorts: "#14202e", socks: "#45b8ec", call: "#7fd6ff", coat: "#6f9cc9", coatShade: "#476f99", scarf: "#e8f6ff" },
+      agy: { main: "#bd9bff", shade: "#8462cf", shorts: "#1d1830", socks: "#b18cf7", call: "#d5c0ff", coat: "#9c86c9", coatShade: "#6b5799", scarf: "#f1eaff" },
+      grok: { main: "#e9e9ee", shade: "#a9abb6", shorts: "#1c1c1f", socks: "#e9e9ee", call: "#ffffff", coat: "#a3a7b2", coatShade: "#6e727d", scarf: "#ffffff" },
+      muse: { main: "#ff9ec4", shade: "#d0628f", shorts: "#2b1622", socks: "#ff8fbb", call: "#ffc2da", coat: "#cf86a4", coatShade: "#965872", scarf: "#ffeaf2" },
+    };
+    // Who plays on Claude's side and on Codex's side.
+    const lineup = { claude: "claude", codex: "codex" };
+    const teamLook = (team) => TOOLS[lineup[team] || team];
+    const isMeasured = (row) => row?.available === true && typeof row.percent === "number";
+
+    // Hiding Claude or Codex frees its place for the next tool that is shown and has a quota.
+    function pickLineup(state) {
+      const order = state.cardOrder || [];
+      const bench = [["agy", state.hideAgy], ["grok", state.hideGrok], ["muse", state.hideMuse]]
+        .filter(([id, hidden]) => !hidden && (isMeasured(state[id]?.session) || isMeasured(state[id]?.weekly)))
+        .map(([id]) => id)
+        .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      const next = {
+        claude: state.hideClaude ? bench.shift() || "" : "claude",
+        codex: state.hideCodex ? bench.shift() || "" : "codex",
+      };
+      const changed = next.claude !== lineup.claude || next.codex !== lineup.codex;
+      Object.assign(lineup, next);
+      for (const team of ["claude", "codex"]) {
+        document.documentElement.classList.toggle(`hide-${team}`, !lineup[team]);
+        root.style.setProperty(`--${team}`, teamLook(team).main);
+        document.querySelector(`.team-name.${team}`).dataset.i18n = `${lineup[team] || team}_name`;
+      }
+      return changed;
+    }
+
+    // Some tools only have a weekly limit: say so under the 5-hour bar, and let the week move the team.
+    function teamRows(state, team) {
+      const { session = {}, weekly = {} } = state[lineup[team] || team] || {};
+      const weeklyOnly = lineup[team] !== team && !isMeasured(session) && isMeasured(weekly);
+      return {
+        session: weeklyOnly ? { resetText: t("weekly_limit_only") } : session,
+        weekly,
+        push: isMeasured(session) ? session.percent : weeklyOnly ? weekly.percent : 0,
+      };
+    }
+
     window.usageApplyState = function usageApplyState(state) {
-      document.documentElement.classList.toggle('hide-codex', !!state.hideCodex);
-      document.documentElement.classList.toggle('hide-claude', !!state.hideClaude);
+      const lineupChanged = pickLineup(state);
       currentLanguage = I18N[state.language] ? state.language : currentLanguage;
       applyStaticText();
 
-      const claudeSession = state.claude?.session ?? {};
-      const claudeWeekly = state.claude?.weekly ?? {};
-      const codexSession = state.codex?.session ?? {};
-      const codexWeekly = state.codex?.weekly ?? {};
-      const claudeSessionActive = claudeSession.available === true && typeof claudeSession.percent === "number";
-      const codexSessionActive = codexSession.available === true && typeof codexSession.percent === "number";
-      claudeSessionPercent = claudeSessionActive ? claudeSession.percent : 0;
-      codexSessionPercent = codexSessionActive ? codexSession.percent : 0;
+      const claudeRows = teamRows(state, "claude");
+      const codexRows = teamRows(state, "codex");
+      const claudeSession = claudeRows.session;
+      const codexSession = codexRows.session;
+      claudeSessionPercent = claudeRows.push;
+      codexSessionPercent = codexRows.push;
 
       sessionPercentDiff = claudeSessionPercent - codexSessionPercent;
 
       updateScoreboard(
         claudeSession.percentText ?? "--",
         codexSession.percentText ?? "--",
-        claudeSessionActive,
-        codexSessionActive
+        isMeasured(claudeSession),
+        isMeasured(codexSession)
       );
       updateDuel("session", claudeSession, codexSession);
-      updateDuel("weekly", claudeWeekly, codexWeekly);
+      updateDuel("weekly", claudeRows.weekly, codexRows.weekly);
+      if (lineupChanged) changeHouseKits();
 
       latestState = state;
       renderProjects(
@@ -1755,8 +1798,8 @@
     // One coach per team on the near touchline. They follow the match, and one whose
     // 5-hour quota is nearly used up paces and keeps checking the time.
     const coaches = [
-      { team: "claude", home: -0.3, coat: "#d8925a", coatShade: "#a5642f", scarf: "#fff0d8", hair: "#8f959e", bun: false },
-      { team: "codex", home: 0.3, coat: "#6f9cc9", coatShade: "#476f99", scarf: "#e8f6ff", hair: "#3b2a22", bun: true },
+      { team: "claude", home: -0.3, hair: "#8f959e", bun: false },
+      { team: "codex", home: 0.3, hair: "#3b2a22", bun: true },
     ].map((c) => ({ ...c, u: c.home, tu: c.home, v: 1, pose: "fold", timer: 0, stridePhase: 0, moveIntensity: 0, facing: attackSign(c.team) }));
 
     function clamp(value, min, max) {
@@ -2782,7 +2825,7 @@
       ballCtx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
       ballCtx.textBaseline = "middle";
       ballCtx.lineJoin = "round";
-      // Name who is on the pitch, which is Claude against Codex unless the match shown is being played.
+      // Name who is on the pitch, which is the two tools unless the match shown is being played.
       const { m, kits } = stage;
       const y = pitchTopY - 25;
       for (const side of ["home", "away"]) {
@@ -2790,10 +2833,10 @@
         if (!m && (document.documentElement.classList.contains(`hide-${team}`) || document.body.classList.contains(`hide-${team}`))) continue;
         const left = side === "home";
         const x = left ? 14 : width - 14;
-        const label = m ? clubName(m[side]) : left ? "Claude Code" : "Codex";
+        const label = m ? clubName(m[side]) : t(`${lineup[team]}_name`);
         ballCtx.beginPath();
         ballCtx.arc(x, y, 3.5, 0, Math.PI * 2);
-        ballCtx.fillStyle = kits ? kits[team].mark : left ? "#f4a261" : "#4fc3f7";
+        ballCtx.fillStyle = kits ? kits[team].mark : teamLook(team).main;
         ballCtx.fill();
         ballCtx.lineWidth = 1;
         ballCtx.strokeStyle = "rgba(255, 255, 255, 0.92)";
@@ -2885,7 +2928,15 @@
       }
       return colours;
     }
-    const HOUSE_KEEPERS = keeperKits({ claude: { main: "#f4a261" }, codex: { main: "#4fc3f7" } });
+    const pickHouseKeepers = () => keeperKits({ claude: teamLook("claude"), codex: teamLook("codex") });
+    let houseKeepers = pickHouseKeepers();
+
+    function changeHouseKits() {
+      houseKeepers = pickHouseKeepers();
+      if (stage.id == null) drawPitch();
+      window.usageRunFrames?.(1500);
+    }
+
 
     function stopScoreScene() {
       if (stage.act?.player) stage.act.player.card = null;
@@ -2911,7 +2962,7 @@
         if (phaseChanged) window.usageRunFrames?.(5000);
         return;
       }
-      Object.assign(stage, { id, kits: m && kitsFor(m), keepers: m ? keeperKits(kitsFor(m)) : HOUSE_KEEPERS, share: m?.stats ? m.stats.ball[0] / 100 : 0.5 });
+      Object.assign(stage, { id, kits: m && kitsFor(m), keepers: m && keeperKits(kitsFor(m)), share: m?.stats ? m.stats.ball[0] / 100 : 0.5 });
       players.length = 0;
       drawPitch();
       ballCanvas.animate([{ opacity: 0 }, { opacity: 1 }], 500);
@@ -3170,7 +3221,7 @@
       ballCtx.strokeStyle = "rgba(6, 10, 16, 0.88)";
       const call = isReal ? scoreCallText() : "GOAL!";
       ballCtx.strokeText(call, 0, 0, width * 0.82);
-      ballCtx.fillStyle = !loud ? "#dfe5ee" : isReal ? "#ffe9a8" : match.scorer.team === "claude" ? "#ffb877" : "#7fd6ff";
+      ballCtx.fillStyle = !loud ? "#dfe5ee" : isReal ? "#ffe9a8" : teamLook(match.scorer.team).call;
       ballCtx.fillText(call, 0, 0, width * 0.82);
       ballCtx.restore();
     }
@@ -3293,12 +3344,12 @@
 
     function drawPlayer(player) {
       const s = player.scale;
-      const isClaude = player.team === "claude";
-      const kit = player.keeper ? (stage.keepers || HOUSE_KEEPERS)[player.team] : stage.id != null ? stage.kits[player.team] : null;
-      const jerseyMain = kit ? kit.main : isClaude ? "#f4a261" : "#4fc3f7";
-      const jerseyShade = kit ? darker(kit.main) : isClaude ? "#c97434" : "#248ec2";
-      const shortsColor = kit?.shorts || (isClaude ? "#231a15" : "#14202e");
-      const sockColor = kit ? kit.socks || kit.main : isClaude ? "#f29a56" : "#45b8ec";
+      const look = teamLook(player.team);
+      const kit = player.keeper ? (stage.keepers || houseKeepers)[player.team] : stage.id != null ? stage.kits[player.team] : null;
+      const jerseyMain = kit ? kit.main : look.main;
+      const jerseyShade = kit ? darker(kit.main) : look.shade;
+      const shortsColor = kit?.shorts || look.shorts;
+      const sockColor = kit ? kit.socks || kit.main : look.socks;
       const dir = player.facing;
       const cheering = isCheering(player);
       const swing = Math.sin((1 - player.kick) * Math.PI) * (player.kick > 0 ? 1 : 0);
@@ -3441,6 +3492,7 @@
     }
 
     function drawCoach(coach) {
+      const { coat, coatShade, scarf } = teamLook(coach.team);
       const dir = coach.facing;
       const stride = Math.sin(coach.stridePhase) * coach.moveIntensity;
       const line = (color, lineWidth, ...points) => {
@@ -3483,17 +3535,17 @@
         ballCtx.closePath();
       };
       coatPath();
-      ballCtx.fillStyle = coach.coat;
+      ballCtx.fillStyle = coat;
       ballCtx.fill();
-      ballCtx.fillStyle = coach.coatShade;
+      ballCtx.fillStyle = coatShade;
       ballCtx.fillRect(-dir * 3.4, -13.2, dir * 1.5, 8.4);
       ballCtx.strokeStyle = "rgba(6, 10, 14, 0.5)";
       ballCtx.lineWidth = 0.5;
       coatPath();
       ballCtx.stroke();
-      line(coach.coatShade, 0.6, [0, -11.4], [0, -4.8]);
-      line(coach.scarf, 1.7, [-1.9, -13.4], [1.9, -13.4]);
-      line(coach.scarf, 1.5, [dir * 0.9, -13.2], [dir * 1.2, -8.9]);
+      line(coatShade, 0.6, [0, -11.4], [0, -4.8]);
+      line(scarf, 1.7, [-1.9, -13.4], [1.9, -13.4]);
+      line(scarf, 1.5, [dir * 0.9, -13.2], [dir * 1.2, -8.9]);
 
       // Each pose is a path from shoulder to hand for the back arm and the front arm
       const swing = stride * 2;
@@ -3517,7 +3569,7 @@
       ballCtx.fill();
 
       for (const arm of arms) {
-        line(coach.coatShade, 1.9, ...arm);
+        line(coatShade, 1.9, ...arm);
         dot(skin, ...arm[arm.length - 1], 0.95);
       }
       if (coach.pose === "watch") dot("#f3f6fb", dir * 2.3, -11.7, 0.75);
@@ -3936,6 +3988,7 @@
       }
 
       // Seated crowd light specks aligned along the curved rows (skipping aisles)
+      const [homeRgb, awayRgb] = ["claude", "codex"].map((team) => hexRgb(teamLook(team).main));
       const dayShirtPalette = [
         [244, 162, 97],
         [79, 195, 247],
@@ -3979,10 +4032,10 @@
             baseRgb = [212, 175, 90];
             baseA = 0.20 + aRoll * 0.34;
           } else if (cx < width * 0.48) {
-            baseRgb = [244, 162, 97];
+            baseRgb = homeRgb;
             baseA = 0.24 + aRoll * 0.38;
           } else {
-            baseRgb = [79, 195, 247];
+            baseRgb = awayRgb;
             baseA = 0.24 + aRoll * 0.38;
           }
           const shirt = dayShirtPalette[Math.floor(toneRoll * dayShirtPalette.length) % dayShirtPalette.length];
@@ -4093,11 +4146,11 @@
       pitchCtx.fillStyle = rgbCss(theme.perimBoardColor);
       pitchCtx.fillRect(farL.x, horizonY + 1, farR.x - farL.x, 6.5);
       const midPerimX = width * 0.5;
-      pitchCtx.fillStyle = `rgba(${stage.id != null ? hexRgb(stage.kits.claude.mark) : "244, 162, 97"}, ${theme.perimLedA})`;
+      pitchCtx.fillStyle = `rgba(${hexRgb(stage.id != null ? stage.kits.claude.mark : teamLook("claude").main)}, ${theme.perimLedA})`;
       pitchCtx.fillRect(farL.x + 2, horizonY + 3.2, midPerimX - farL.x - 16, 1.8);
       pitchCtx.fillStyle = `rgba(212, 175, 90, ${theme.perimLedA})`;
       pitchCtx.fillRect(midPerimX - 12, horizonY + 3.2, 24, 1.8);
-      pitchCtx.fillStyle = `rgba(${stage.id != null ? hexRgb(stage.kits.codex.mark) : "79, 195, 247"}, ${theme.perimLedA})`;
+      pitchCtx.fillStyle = `rgba(${hexRgb(stage.id != null ? stage.kits.codex.mark : teamLook("codex").main)}, ${theme.perimLedA})`;
       pitchCtx.fillRect(midPerimX + 14, horizonY + 3.2, farR.x - midPerimX - 16, 1.8);
 
       // 5. Stadium side surround + perspective turf field
@@ -4156,7 +4209,7 @@
         const onLeft = rand() < 0.5;
         const sx = onLeft ? rand() * Math.max(4, leftEdge) : rightEdge + rand() * Math.max(4, width - rightEdge);
         if ((onLeft && leftEdge < 6) || (!onLeft && width - rightEdge < 6)) continue;
-        const teamCol = onLeft ? [244, 162, 97] : [79, 195, 247];
+        const teamCol = onLeft ? homeRgb : awayRgb;
         const sideCol = lerpColor(teamCol, dayShirtPalette[i % dayShirtPalette.length], theme.crowdPaletteMix * 0.45);
         pitchCtx.fillStyle = rgbCss(sideCol, 0.22 + theme.crowdAlphaBoost * 0.9);
         pitchCtx.beginPath();

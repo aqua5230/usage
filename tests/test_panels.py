@@ -895,6 +895,62 @@ for (let hour = 0; hour < 24; hour += 0.25) {
     assert result.returncode == 0, result.stderr
 
 
+def test_world_cup_fills_a_hidden_teams_place_with_the_next_tool() -> None:
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required to execute panel JavaScript")
+    html = (Path(__file__).resolve().parents[1] / "assets/panels/world_cup.html").read_text(
+        encoding="utf-8"
+    )
+    start = html.index("    const TOOLS = {")
+    code = html[start : html.index("    window.usageApplyState = ", start)]
+    script = (
+        """
+const assert = require("node:assert/strict");
+const hidden = new Set();
+const names = { ".team-name.claude": { dataset: {} }, ".team-name.codex": { dataset: {} } };
+const root = { style: { setProperty() {} } };
+const document = {
+  documentElement: { classList: { toggle: (n, on) => (on ? hidden.add(n) : hidden.delete(n)) } },
+  querySelector: (key) => names[key],
+};
+const t = (key) => key;
+"""
+        + code
+        + """
+const row = (percent) => ({ available: true, percent });
+const none = { available: false, percent: null };
+const state = {
+  cardOrder: ["claude", "codex", "agy", "grok", "muse"],
+  claude: { session: row(1), weekly: row(2) }, codex: { session: row(3), weekly: row(4) },
+  agy: { session: row(5), weekly: row(6) }, grok: { weekly: row(7) },
+  muse: { session: none, weekly: none },
+};
+const pick = (extra) => {
+  pickLineup({ ...state, ...extra });
+  return [lineup.claude, lineup.codex];
+};
+assert.deepEqual(pick({}), ["claude", "codex"]);
+assert.deepEqual(pick({ hideCodex: true }), ["claude", "agy"]);
+assert.equal(names[".team-name.codex"].dataset.i18n, "agy_name");
+assert.equal(hidden.size, 0);
+assert.deepEqual(pick({ hideClaude: true }), ["agy", "codex"]);
+assert.deepEqual(pick({ hideClaude: true, hideCodex: true }), ["agy", "grok"]);
+assert.deepEqual(pick({ hideCodex: true, cardOrder: ["grok", "agy"] }), ["claude", "grok"]);
+// Grok only reports a weekly limit: the 5-hour side says so instead of borrowing the number.
+assert.deepEqual(teamRows(state, "codex"), {
+  session: { resetText: "weekly_limit_only" }, weekly: row(7), push: 7,
+});
+// Hidden tools and tools without a quota stay on the bench, and the place stays empty.
+assert.deepEqual(pick({ hideCodex: true, hideAgy: true, hideGrok: true }), ["claude", ""]);
+assert.ok(hidden.has("hide-codex"));
+assert.deepEqual(teamRows(state, "claude"), { ...state.claude, push: 1 });
+"""
+    )
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
 def test_world_cup_puts_each_teams_notes_on_its_reset_line() -> None:
     # The duel label is shared by both teams, so a note about one team's quota must not
     # replace it; each note leads that team's own reset line instead.
