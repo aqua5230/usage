@@ -1394,22 +1394,7 @@
       goalMeshA: 0.26,
       goalPostA: 0.92,
       goalBackPostA: 0.54,
-      shadowColor: [2, 6, 4],
-      shadowAlpha: 0.34,
-      shadowDx: 6.0,
-      shadowDy: 9.8,
-      shadowPerspective: 12.0,
-      altShadowColor: [2, 6, 4],
-      altShadowAlpha: 0.16,
-      altShadowDx: -5.5,
-      altShadowDy: 8.2,
-      altShadowPerspective: 10.0,
-      contactShadowAlpha: 0.52,
       jerseyOutlineAlpha: 0.42,
-      ballShadowPersp: 2.5,
-      ballShadowDx: 1.8,
-      ballShadowDy: 2.0,
-      ballShadowAlpha: 0.52,
       cardScoreboardA: 0.80,
       cardStandingsA: 0.80,
       cardFooterA: 0.86,
@@ -1490,22 +1475,7 @@
       goalMeshA: 0.28,
       goalPostA: 0.90,
       goalBackPostA: 0.52,
-      shadowColor: [8, 24, 22],
-      shadowAlpha: 0.40,
-      shadowDx: 14.2,
-      shadowDy: 7.4,
-      shadowPerspective: 3.5,
-      altShadowColor: [8, 24, 22],
-      altShadowAlpha: 0.0,
-      altShadowDx: 0.0,
-      altShadowDy: 4.0,
-      altShadowPerspective: 0.0,
-      contactShadowAlpha: 0.48,
       jerseyOutlineAlpha: 0.48,
-      ballShadowPersp: 1.0,
-      ballShadowDx: 5.5,
-      ballShadowDy: 1.6,
-      ballShadowAlpha: 0.46,
       cardScoreboardA: 0.85,
       cardStandingsA: 0.85,
       cardFooterA: 0.88,
@@ -1586,22 +1556,7 @@
       goalMeshA: 0.30,
       goalPostA: 0.94,
       goalBackPostA: 0.56,
-      shadowColor: [6, 20, 10],
-      shadowAlpha: 0.44,
-      shadowDx: 0.6,
-      shadowDy: 4.8,
-      shadowPerspective: 1.5,
-      altShadowColor: [6, 20, 10],
-      altShadowAlpha: 0.0,
-      altShadowDx: 0.0,
-      altShadowDy: 4.0,
-      altShadowPerspective: 0.0,
-      contactShadowAlpha: 0.54,
       jerseyOutlineAlpha: 0.52,
-      ballShadowPersp: 0.8,
-      ballShadowDx: 0.3,
-      ballShadowDy: 1.6,
-      ballShadowAlpha: 0.52,
       cardScoreboardA: 0.88,
       cardStandingsA: 0.88,
       cardFooterA: 0.90,
@@ -1612,15 +1567,11 @@
     const THEME_DAY_MORNING = {
       ...THEME_DAY_BASE,
       sunXRatio: 0.22,
-      shadowDx: 3.2,
-      ballShadowDx: 1.1,
     };
 
     const THEME_DAY_AFTERNOON = {
       ...THEME_DAY_BASE,
       sunXRatio: 0.78,
-      shadowDx: -3.2,
-      ballShadowDx: -1.1,
     };
 
     const THEME_DUSK = {
@@ -1696,22 +1647,7 @@
       goalMeshA: 0.24,
       goalPostA: 0.88,
       goalBackPostA: 0.48,
-      shadowColor: [18, 10, 14],
-      shadowAlpha: 0.42,
-      shadowDx: -14.2,
-      shadowDy: 7.4,
-      shadowPerspective: 3.5,
-      altShadowColor: [18, 10, 14],
-      altShadowAlpha: 0.0,
-      altShadowDx: 0.0,
-      altShadowDy: 4.0,
-      altShadowPerspective: 0.0,
-      contactShadowAlpha: 0.50,
       jerseyOutlineAlpha: 0.48,
-      ballShadowPersp: 1.0,
-      ballShadowDx: -5.5,
-      ballShadowDy: 1.6,
-      ballShadowAlpha: 0.48,
       cardScoreboardA: 0.85,
       cardStandingsA: 0.85,
       cardFooterA: 0.88,
@@ -1956,6 +1892,7 @@
         dive: 0,
         stridePhase: Math.random() * Math.PI * 2,
         moveIntensity: 0,
+        across: 1,
         facing: attackSign(team),
         skin: SKIN_TONES[(index + (team === "codex" ? 2 : 0)) % SKIN_TONES.length],
         hair: HAIR_TONES[(index + (team === "codex" ? 3 : 0)) % HAIR_TONES.length],
@@ -2030,7 +1967,9 @@
       player.scale = pos.scale;
       const targetIntensity = clamp(moved / 0.0032, 0, 1);
       player.moveIntensity += (targetIntensity - player.moveIntensity) * Math.min(1, 0.2 * stepScale);
-      player.stridePhase += (0.04 + player.moveIntensity * 0.26) * stepScale;
+      // The feet keep up with the ground: small steps when slow, long ones at full speed.
+      player.stridePhase += 0.26 * Math.pow(player.moveIntensity, 0.4) * stepScale;
+      if (moved > 0) player.across += (Math.abs(du) / distance - player.across) * Math.min(1, 0.15 * stepScale);
     }
 
     // BALL_FRICTION brings the ball to rest a little past the point it was aimed at.
@@ -3301,38 +3240,12 @@
       }
     }
 
-    function drawGroundShadow(u) {
-      // Long angled stadium floodlight / sun shadows
-      const theme = currentTheme;
-      const shadowDx = u * theme.shadowPerspective + theme.shadowDx;
-      const shadowDy = theme.shadowDy;
-      if (theme.shadowAlpha > 0.005) {
-        ballCtx.fillStyle = rgbCss(theme.shadowColor, theme.shadowAlpha);
-        ballCtx.beginPath();
-        ballCtx.moveTo(-2.0, 0.3);
-        ballCtx.lineTo(2.0, 0.3);
-        ballCtx.lineTo(shadowDx + 1.8, shadowDy);
-        ballCtx.quadraticCurveTo(shadowDx + 0.2, shadowDy + 0.9, shadowDx - 1.4, shadowDy);
-        ballCtx.closePath();
-        ballCtx.fill();
-      }
-
-      if (theme.altShadowAlpha > 0.005) {
-        const altDx = u * theme.altShadowPerspective + theme.altShadowDx;
-        ballCtx.fillStyle = rgbCss(theme.altShadowColor, theme.altShadowAlpha);
-        ballCtx.beginPath();
-        ballCtx.moveTo(-1.8, 0.2);
-        ballCtx.lineTo(1.8, 0.2);
-        ballCtx.lineTo(altDx + 1.8, theme.altShadowDy);
-        ballCtx.lineTo(altDx - 1.8, theme.altShadowDy);
-        ballCtx.closePath();
-        ballCtx.fill();
-      }
-
-      // Grounded contact shadow under cleats
-      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.contactShadowAlpha})`;
+    // Players are about 17 px tall on a standard display. Cast shadows look like extra legs there,
+    // so each one only gets a faint patch of shade to stand on.
+    function drawGroundShadow() {
+      ballCtx.fillStyle = "rgba(0, 0, 0, 0.2)";
       ballCtx.beginPath();
-      ballCtx.ellipse(0, 0.6, 4.0, 1.5, 0, 0, Math.PI * 2);
+      ballCtx.ellipse(0, 0.9, 4.6, 1.5, 0, 0, Math.PI * 2);
       ballCtx.fill();
     }
 
@@ -3362,6 +3275,22 @@
       }
     }
 
+    // Two lengths on a joint: angles are from straight down, positive to the front.
+    function limb(x, y, upper, lower, angle, bend, reach) {
+      const jointX = x + Math.sin(angle) * upper * reach;
+      const jointY = y + Math.cos(angle) * upper;
+      return [x, y, jointX, jointY, jointX + Math.sin(angle + bend) * lower * reach, jointY + Math.cos(angle + bend) * lower];
+    }
+
+    function strokeLimb(x0, y0, x1, y1, color, lineWidth) {
+      ballCtx.strokeStyle = color;
+      ballCtx.lineWidth = lineWidth;
+      ballCtx.beginPath();
+      ballCtx.moveTo(x0, y0);
+      ballCtx.lineTo(x1, y1);
+      ballCtx.stroke();
+    }
+
     function drawPlayer(player) {
       const s = player.scale;
       const isClaude = player.team === "claude";
@@ -3374,60 +3303,54 @@
       const cheering = isCheering(player);
       const swing = Math.sin((1 - player.kick) * Math.PI) * (player.kick > 0 ? 1 : 0);
       const fallen = player.dive > 0 ? Math.min(1, (1 - player.dive) * 5, player.dive * 3.5) : 0;
-      const stride = Math.sin(player.stridePhase) * player.moveIntensity * (1 - Math.max(swing, fallen));
-      const armSwing = -stride;
+      const run = Math.pow(player.moveIntensity, 0.6) * (1 - Math.max(swing, fallen));
+      // Seen from the front or the back, a step hardly moves sideways.
+      const reach = dir * (0.4 + 0.6 * player.across);
       const armsUp = cheering || fallen > 0.3;
 
       ballCtx.save();
       ballCtx.translate(player.x, player.y);
       ballCtx.scale(s, s);
 
-      drawGroundShadow(player.u);
+      drawGroundShadow();
 
       if (cheering) ballCtx.translate(0, -Math.abs(Math.sin(match.restartIn * 0.13 + player.pace * 9)) * 2.8);
       if (fallen > 0) ballCtx.rotate(dir * fallen * 1.3);
       // Runners lean into it; the feet stay where they are.
       else ballCtx.transform(1, 0, -dir * 0.11 * player.moveIntensity, 1, 0, 0);
 
-      // Back leg + cleat
-      const backFootX = -dir * stride * 3.4 - 0.7;
-      const backFootY = -Math.max(0, stride * 2);
-      ballCtx.strokeStyle = sockColor;
-      ballCtx.lineWidth = 1.6;
+      // The leg folds while it comes forward and is nearly straight while it carries the body.
+      const drawLeg = (side, phase, kick, skin, sock) => {
+        const angle = run * (0.12 + 0.72 * Math.sin(phase)) + kick * 1.15;
+        const bend = -(0.06 + run * (0.2 + 1.25 * Math.max(0, Math.cos(phase))));
+        const [hipX, hipY, kneeX, kneeY, footX, footY] = limb(side * 0.8, -6.9, 3.1, 3.4, angle, bend, reach);
+        strokeLimb(hipX, hipY, kneeX, kneeY, skin, 1.8);
+        strokeLimb(kneeX, kneeY, footX, footY, sock, 1.6);
+        ballCtx.fillStyle = "#11161d";
+        ballCtx.beginPath();
+        ballCtx.ellipse(footX + dir * 0.55, footY + 0.35, 1.55, 0.8, dir * (angle + bend) * -0.5, 0, Math.PI * 2);
+        ballCtx.fill();
+      };
+      const drawArm = (side, phase, color) => {
+        const [x0, y0, x1, y1, x2, y2] = limb(side * 2.6, -12.4, 2.3, 2.3, -run * 0.85 * Math.sin(phase), 0.15 + run * 1.35, reach);
+        ballCtx.strokeStyle = color;
+        ballCtx.lineWidth = 1.3;
+        ballCtx.beginPath();
+        ballCtx.moveTo(x0, y0);
+        ballCtx.lineTo(x1, y1);
+        ballCtx.lineTo(x2, y2);
+        ballCtx.stroke();
+        return [x0, y0, x1, y1];
+      };
       ballCtx.lineCap = "round";
-      ballCtx.beginPath();
-      ballCtx.moveTo(-0.8, -6.0);
-      ballCtx.lineTo((backFootX - 0.8) / 2 + dir * (0.4 + Math.abs(stride) * 1.1), -3.4 + backFootY / 2);
-      ballCtx.lineTo(backFootX, backFootY - 0.6);
-      ballCtx.stroke();
-      ballCtx.fillStyle = "#11161d";
-      ballCtx.beginPath();
-      ballCtx.ellipse(backFootX + dir * 0.5, backFootY, 1.5, 0.85, 0, 0, Math.PI * 2);
-      ballCtx.fill();
+      ballCtx.lineJoin = "round";
+      // Both feet are off the ground for a moment between two steps.
+      ballCtx.translate(0, -run * 0.55 * Math.pow(Math.sin(player.stridePhase), 2));
 
-      // Back arm
-      ballCtx.strokeStyle = player.skin;
-      ballCtx.lineWidth = 1.3;
-      ballCtx.beginPath();
-      ballCtx.moveTo(-dir * 2.5, -12.3);
-      if (armsUp) ballCtx.lineTo(-dir * 4.2, -18.4);
-      else ballCtx.lineTo(-dir * 2.5 - armSwing * 2.2, -8.8);
-      ballCtx.stroke();
-
-      // Front leg + cleat
-      const frontFootX = dir * (stride * 3.6 + swing * 6) + 0.7;
-      const frontFootY = -Math.max(0, -stride * 2, swing * 3.4);
-      ballCtx.strokeStyle = sockColor;
-      ballCtx.lineWidth = 1.7;
-      ballCtx.beginPath();
-      ballCtx.moveTo(0.8, -6.0);
-      ballCtx.lineTo((frontFootX + 0.8) / 2 + dir * (0.4 + Math.abs(stride) * 1.1), -3.4 + frontFootY / 2);
-      ballCtx.lineTo(frontFootX, frontFootY - 0.6);
-      ballCtx.stroke();
-      ballCtx.fillStyle = "#11161d";
-      ballCtx.beginPath();
-      ballCtx.ellipse(frontFootX + dir * 0.6, frontFootY, 1.6, 0.85, 0, 0, Math.PI * 2);
-      ballCtx.fill();
+      drawLeg(-dir, player.stridePhase + Math.PI, 0, darker(player.skin), darker(sockColor));
+      if (armsUp) strokeLimb(-dir * 2.5, -12.3, -dir * 4.2, -18.4, player.skin, 1.3);
+      else drawArm(-dir, player.stridePhase + Math.PI, player.skin);
+      drawLeg(dir, player.stridePhase, swing, player.skin, sockColor);
 
       // Shorts
       ballCtx.fillStyle = shortsColor;
@@ -3470,20 +3393,14 @@
       ballCtx.stroke();
 
       // Front arm + short sleeve
-      const handX = armsUp ? dir * 4.4 : dir * 2.6 + armSwing * 2.4;
-      const handY = armsUp ? -18.6 : -8.6;
-      ballCtx.strokeStyle = player.skin;
-      ballCtx.lineWidth = 1.3;
-      ballCtx.beginPath();
-      ballCtx.moveTo(dir * 2.6, -12.3);
-      ballCtx.lineTo(handX, handY);
-      ballCtx.stroke();
-      ballCtx.strokeStyle = kit?.sleeve || kit?.trim || jerseyMain;
-      ballCtx.lineWidth = 2.0;
-      ballCtx.beginPath();
-      ballCtx.moveTo(dir * 2.6, -12.7);
-      ballCtx.lineTo(armsUp ? dir * 3.3 : dir * 2.6 + armSwing * 0.9, armsUp ? -14.8 : -11.0);
-      ballCtx.stroke();
+      const sleeveColor = kit?.sleeve || kit?.trim || jerseyMain;
+      if (armsUp) {
+        strokeLimb(dir * 2.6, -12.3, dir * 4.4, -18.6, player.skin, 1.3);
+        strokeLimb(dir * 2.6, -12.7, dir * 3.3, -14.8, sleeveColor, 2);
+      } else {
+        const [x0, y0, x1, y1] = drawArm(dir, player.stridePhase, player.skin);
+        strokeLimb(x0, y0 - 0.2, x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.6, sleeveColor, 2);
+      }
 
       // Head & hair
       ballCtx.fillStyle = player.skin;
@@ -3546,7 +3463,7 @@
       ballCtx.scale(coach.scale * 1.12, coach.scale * 1.12);
       ballCtx.lineCap = "round";
       ballCtx.lineJoin = "round";
-      drawGroundShadow(coach.u);
+      drawGroundShadow();
       if (coach.pose === "cheer") ballCtx.translate(0, -Math.abs(Math.sin(match.restartIn * 0.12)) * 3.2);
 
       // Trousers and shoes
@@ -4472,13 +4389,10 @@
       const r = ball.r * pos.scale;
       ballCtx.save();
 
-      // Grounded shadow beneath ball
-      const theme = currentTheme;
-      const shadowOffsetX = ball.u * theme.ballShadowPersp + theme.ballShadowDx * pos.scale;
-      const shadowOffsetY = theme.ballShadowDy * pos.scale;
-      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.ballShadowAlpha})`;
+      // The same faint patch of shade as the players
+      ballCtx.fillStyle = "rgba(0, 0, 0, 0.2)";
       ballCtx.beginPath();
-      ballCtx.ellipse(ball.x + shadowOffsetX, ball.y + shadowOffsetY, r * 1.05, r * 0.55, 0, 0, Math.PI * 2);
+      ballCtx.ellipse(ball.x, ball.y + r * 0.85, r * 0.95, r * 0.4, 0, 0, Math.PI * 2);
       ballCtx.fill();
 
       // Crisp 3D-lit soccer ball

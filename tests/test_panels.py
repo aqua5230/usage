@@ -882,8 +882,8 @@ for (const hour of [0, 4.5, 19.5, 23.9]) assert.equal(getTimeTheme(hour), THEME_
 const [dawn, noon, dusk] = [6.5, 12, 18].map(getTimeTheme);
 assert.equal(noon.towerLit, 0);
 assert.ok(noon.skyTop[2] > dusk.skyTop[2] && noon.skyTop[2] > dawn.skyTop[2]);
-// The sun rises on the left and sets on the right, so shadows point the other way.
-assert.ok(dawn.shadowDx > 0 && dusk.shadowDx < 0);
+// The sun rises on the left and sets on the right.
+assert.ok(dawn.sunXRatio < 0.5 && dusk.sunXRatio > 0.5);
 // Every period fills in the same fields, or blending them would yield NaN colors.
 for (let hour = 0; hour < 24; hour += 0.25) {
   for (const [key, value] of Object.entries(getTimeTheme(hour))) {
