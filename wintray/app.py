@@ -227,6 +227,9 @@ UPDATE_ALERT_BODY_LIMIT = 2000
 # szTip is 128 WCHARs including the terminator; pystray raises ValueError past that.
 TOOLTIP_MAX_LENGTH = 127
 PANEL_WIDTH = 380
+# After a display scale change the taskbar resizes a moment later than the panel.
+WORK_AREA_RECHECK_SECONDS = 0.5
+WORK_AREA_RECHECKS = 10
 # Keep the Edge profile between launches so the panel's localStorage survives.
 _WEBVIEW_STORAGE_DIR = Path.home() / ".usage" / "webview"
 _TOAST_AUMID = "com.lollapalooza.usage"
@@ -1022,6 +1025,7 @@ class _WindowsTrayController:
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
         self._right_edge: int | None = None
+        self._work_area_timer: threading.Timer | None = None
         self.stopping = threading.Event()
         self._notify_lock = threading.Lock()
         self.refresh_lock = threading.Lock()
@@ -1349,11 +1353,33 @@ class _WindowsTrayController:
                 # WinForms may move the form while processing this event.
                 if anchor is not None and self._pre_clamp_anchor is anchor:
                     self._placed_position = self._physical_window_position()
+                work_area = self._placement_work_area(None)
                 self._place_window_on_ui_thread(refit_zoom=True)
+                self._recheck_work_area(work_area, WORK_AREA_RECHECKS)
 
         # Finish the native DPI message before changing the form's bounds.
         system = importlib.import_module("System")
         native.BeginInvoke(system.Action(lambda: self._dispatch_window_mutation(refit)))
+
+    def _recheck_work_area(self, seen: tuple[int, int, int, int] | None, checks: int) -> None:
+        """Refit if the taskbar resizes after the window has handled its DPI change."""
+
+        def check() -> None:
+            latest = seen
+            if self.visible:
+                latest = self._placement_work_area(None)
+                if latest != seen:
+                    self._place_window_on_ui_thread(refit_zoom=True)
+            if checks > 1:
+                self._recheck_work_area(latest, checks - 1)
+
+        if self._work_area_timer is not None:
+            self._work_area_timer.cancel()
+        self._work_area_timer = threading.Timer(
+            WORK_AREA_RECHECK_SECONDS, lambda: self._dispatch_window_mutation(check)
+        )
+        self._work_area_timer.daemon = True
+        self._work_area_timer.start()
 
     def _pywebview_scale_ratio(self) -> float:
         """Correction for pywebview's resize()/move(), which apply the display scale."""

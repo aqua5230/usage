@@ -18,7 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 These went wrong in older versions and are fixed once you update.
 
 - **On Windows, the panel rests again after a quota update.** If an update changed the panel's height, the animation kept running after you switched to another app. It used about 9% of the whole computer's CPU instead of 0.3%.
-- **On Windows, an open panel stays on the screen when you change the display scale.** Older versions could push the bottom buttons off the screen. A panel on the right side also stays there when you switch to a narrower one.
+- **On Windows, the panel fits its window after you change the display scale.** If the World Cup 2026 panel was open when you switched to 150%, older versions cut off the numbers on the right. At 125%, switching to a narrower panel also left a gap on the right. The panel now stays at the edge.
 - **Birds and butterflies fly behind the numbers in Migration and Lepidoptera.** In older versions they covered reset times, and a drifting "9" could make 88% look like 988%.
 - **Quota bars in Origami and Windows 95 look full at 100%.** Older versions made a used-up quota look as if some was left. Origami bars also turn red from 80%.
 - **Heart Monitor draws its line across the whole card.** The line used to run out before the dot did. A quota with nothing left now shows a flat line.

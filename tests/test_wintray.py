@@ -966,8 +966,17 @@ def live_panel(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
         )
         return True
 
+    timers: list[Callable[[], None]] = []
+    monkeypatch.setattr(
+        threading,
+        "Timer",
+        lambda _delay, callback: SimpleNamespace(
+            start=lambda: timers.append(callback), cancel=lambda: None, daemon=False
+        ),
+    )
     monkeypatch.setattr(controller, "_apply_geometry_without_showing", apply_geometry)
     panel.pending = pending
+    panel.timers = timers
     return panel
 
 
@@ -994,6 +1003,49 @@ def test_visible_panel_refits_on_native_dpi_change_without_web_height_message(
         assert 0 <= native.Top < native.Top + native.Height <= 1040
         assert native.Width == round(380 * scale)
         assert native.Left + native.Width == 1920 - round(12 * scale)
+
+    assert (native.Left, native.Top, native.Width, native.Height) == original
+
+
+def test_panel_refits_once_the_taskbar_finishes_resizing_after_a_scale_change(
+    live_panel: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    work_bottom = 1040
+    monkeypatch.setattr(
+        controller,
+        "_native_work_area_for_point",
+        lambda _point: tuple(
+            round(value / live_panel.scale) for value in (0, 0, 1920, work_bottom)
+        ),
+    )
+
+    def settle(limit: int = 100) -> None:
+        for _ in range(limit):
+            if live_panel.pending:
+                live_panel.pending.pop(0)()
+            elif live_panel.timers:
+                live_panel.timers.pop(0)()
+            else:
+                return
+        pytest.fail("the work area must not be checked forever")
+
+    controller.on_loaded()
+    controller.visible = True
+    controller.handle_panel_message({"action": "content_height", "height": 841, "dpr": 1.0})
+    original = (native.Left, native.Top, native.Width, native.Height)
+    assert original == (1528, 187, 380, 841)
+
+    for scale, settled_bottom in ((1.25, 1030), (1.5, 1020), (1.0, 1040)):
+        live_panel.scale = scale
+        for handler in native.DpiChanged.handlers:
+            handler(native, None)
+        while live_panel.pending:
+            live_panel.pending.pop(0)()
+        # Explorer resizes the taskbar only after the window got its DPI message.
+        work_bottom = settled_bottom
+        settle()
+        assert abs(native.Top + native.Height - (settled_bottom - 12 * scale)) <= 1
 
     assert (native.Left, native.Top, native.Width, native.Height) == original
 
