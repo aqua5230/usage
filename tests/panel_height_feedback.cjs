@@ -125,7 +125,35 @@ async function checkScreenAndLanguageChanges(page, theme) {
   }
 }
 
+// Classic scrollbars (a mouse on macOS, always on Windows) take up width. One that
+// shows for a moment must not wrap a line and start the window shaking.
+async function checkClassicScrollbars(directory) {
+  const browser = await require('playwright')[engine].launch({
+    ignoreDefaultArgs: engine === 'chromium' ? ['--hide-scrollbars'] : [],
+  });
+  try {
+    const page = await browser.newPage({ viewport: { width: 364, height: 600 } });
+    for (const panel of JSON.parse(fs.readFileSync(`${directory}/panels.json`))) {
+      await page.goto(pathToFileURL(`${directory}/${panel.id}.html`).href);
+      const [short, scrolling] = await page.evaluate(() => {
+        // A window shorter than its content is when the scrollbar shows.
+        document.body.style.minHeight = '3000px';
+        const width = () => innerWidth - document.documentElement.clientWidth;
+        usageApplyPanelZoom(1);
+        const short = width();
+        usageApplyPanelZoom(1, 3000, true);
+        return [short, width()];
+      });
+      assert.equal(short, 0, `${panel.id}: the scrollbar takes ${short}px from the layout`);
+      if (engine === 'chromium') {
+        assert.ok(scrolling > 0, `${panel.id}: no scrollbar when the panel has to scroll`);
+      }
+    }
+    console.log(`${engine}: passing scrollbars take no width`);
+  } finally { await browser.close(); }
+}
+
 module.exports = { fit, checkScreenAndLanguageChanges };
 if (require.main === module) {
-  main().catch(error => { console.error(error); process.exitCode = 1; });
+  checkClassicScrollbars(process.argv[2]).then(main).catch(error => { console.error(error); process.exitCode = 1; });
 }

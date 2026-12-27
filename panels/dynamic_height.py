@@ -19,6 +19,14 @@ CONTENT_HEIGHT_SCRIPT = """
   var fittingHeight = 0;
   var contentChanged = false;
   var lastMeasuredHeight = null;
+  // The window is sized to its content, so a scrollbar here is only ever a
+  // passing one. It must not take up width: that wraps a line, which grows the
+  // window, which drops the scrollbar, which unwraps the line, without end.
+  var scrollbarStyle = document.createElement("style");
+  scrollbarStyle.textContent =
+    "html:not([data-panel-scroll])::-webkit-scrollbar," +
+    "html:not([data-panel-scroll]) body::-webkit-scrollbar { display: none; }";
+  document.head.appendChild(scrollbarStyle);
   function naturalContentHeight() {
     var root = document.documentElement;
     // Measure in the displayed zoom: WebKit may enforce a minimum rendered
@@ -155,6 +163,7 @@ CONTENT_HEIGHT_SCRIPT = """
     var scaled = Number.isFinite(value) && value > 0 && value !== 1;
     if (!scaled) fittingHeight = 0;
     root.style.zoom = scaled ? String(value) : "normal";
+    root.toggleAttribute("data-panel-scroll", !!scroll);
     root.style.overflowY = scroll ? "auto" : "";
     if (body) body.style.overflowY = scroll ? "auto" : "";
     // Chromium's CSS zoom scales the paint output but leaves its layout box at
