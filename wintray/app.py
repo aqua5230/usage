@@ -1026,6 +1026,7 @@ class _WindowsTrayController:
         self._placed_position: tuple[int, int] | None = None
         self._right_edge: int | None = None
         self._placed_work_area: tuple[int, int, int, int] | None = None
+        self._scale_settles_at = 0.0
         self.stopping = threading.Event()
         self._notify_lock = threading.Lock()
         self.refresh_lock = threading.Lock()
@@ -1338,6 +1339,9 @@ class _WindowsTrayController:
             changed = self._page_scale is not None and self._page_scale[0] != scale
             self._page_scale = scale, self._window_dpi_scale()
             if changed:
+                self._scale_settles_at = (
+                    time.monotonic() + WORK_AREA_RECHECK_SECONDS * WORK_AREA_RECHECKS
+                )
                 self._recheck_work_area()
 
     def _recheck_work_area(self, checks: int = WORK_AREA_RECHECKS) -> None:
@@ -1735,9 +1739,20 @@ class _WindowsTrayController:
         """The wanted position, unless the window has moved since it was placed."""
         if self._placed_position is None:
             return None
-        if self._physical_window_position() != self._placed_position:
+        position = self._physical_window_position()
+        if position != self._placed_position and not self._pushed_by_taskbar(position):
             return None
         return self._pre_clamp_anchor
+
+    def _pushed_by_taskbar(self, position: tuple[int, int] | None) -> bool:
+        """Windows lifts the panel straight up when the taskbar grows after a scale change."""
+        return (
+            position is not None
+            and self._placed_position is not None
+            and time.monotonic() < self._scale_settles_at
+            and position[0] == self._placed_position[0]
+            and position[1] < self._placed_position[1]
+        )
 
     def _dispatch_window_mutation(self, mutation: Callable[[], None]) -> None:
         """Serialize geometry mutations onto the native WinForms UI thread."""

@@ -1027,6 +1027,44 @@ def test_panel_refits_once_the_taskbar_finishes_resizing_after_a_scale_change(
     assert (native.Left, native.Top, native.Width, native.Height) == original
 
 
+def test_windows_pushing_the_panel_above_the_taskbar_is_not_a_drag(
+    live_panel: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    work_bottom = 1040
+    monkeypatch.setattr(
+        controller,
+        "_native_work_area_for_point",
+        lambda _point: tuple(
+            round(value / live_panel.scale) for value in (0, 0, 1920, work_bottom)
+        ),
+    )
+
+    def change_scale(scale: float, bottom: int) -> None:
+        nonlocal work_bottom
+        live_panel.scale = scale
+        controller.handle_panel_message({"action": "content_height", "height": 1009, "dpr": scale})
+        work_bottom = bottom
+        # Windows keeps the window clear of a taskbar that just grew.
+        native.Top = min(native.Top, work_bottom - native.Height)
+        while live_panel.timers:
+            live_panel.timers.pop(0)()
+
+    controller.on_loaded()
+    controller.visible = True
+    controller.handle_panel_message({"action": "content_height", "height": 1009, "dpr": 1.0})
+    original = (native.Left, native.Top, native.Width, native.Height)
+    assert original == (1528, 19, 380, 1009)
+
+    # The first push comes before the page reports its new scale.
+    native.Top = 11
+    change_scale(1.5, 1020)
+    assert native.Left + native.Width == 1902
+    change_scale(1.0, 1040)
+
+    assert (native.Left, native.Top, native.Width, native.Height) == original
+
+
 def test_work_area_recheck_leaves_a_dragged_or_hidden_panel_alone(
     live_panel: SimpleNamespace,
 ) -> None:
