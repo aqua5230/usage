@@ -937,15 +937,6 @@ def live_panel(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     native = _form(Left=0, Top=0, Width=0, Height=0)
     pending: list[Callable[[], None]] = []
 
-    class DpiEvent:
-        def __init__(self) -> None:
-            self.handlers: list[Callable[..., None]] = []
-
-        def __iadd__(self, handler: Callable[..., None]) -> DpiEvent:
-            self.handlers.append(handler)
-            return self
-
-    native.DpiChanged = DpiEvent()
     native.BeginInvoke = pending.append
     native.browser = SimpleNamespace(webview=SimpleNamespace(ExecuteScriptAsync=lambda _js: None))
     panel = SimpleNamespace(controller=controller, native=native, scale=1.0)
@@ -980,7 +971,7 @@ def live_panel(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     return panel
 
 
-def test_visible_panel_refits_on_native_dpi_change_without_web_height_message(
+def test_visible_panel_refits_when_the_page_reports_a_new_scale(
     live_panel: SimpleNamespace,
 ) -> None:
     controller, native = live_panel.controller, live_panel.native
@@ -992,14 +983,7 @@ def test_visible_panel_refits_on_native_dpi_change_without_web_height_message(
 
     for scale in (1.25, 1.0):
         live_panel.scale = scale
-        for handler in native.DpiChanged.handlers:
-            handler(native, None)
-        assert live_panel.pending, "a native DPI change must schedule a refit"
-        # Windows can change the form's bounds after dispatching DpiChanged.
-        native.Left -= 60
-        native.Height = round(650 * scale)
-        while live_panel.pending:
-            live_panel.pending.pop(0)()
+        controller.handle_panel_message({"action": "content_height", "height": 650, "dpr": scale})
         assert 0 <= native.Top < native.Top + native.Height <= 1040
         assert native.Width == round(380 * scale)
         assert native.Left + native.Width == 1920 - round(12 * scale)
@@ -1020,34 +1004,46 @@ def test_panel_refits_once_the_taskbar_finishes_resizing_after_a_scale_change(
         ),
     )
 
-    def settle(limit: int = 100) -> None:
-        for _ in range(limit):
-            if live_panel.pending:
-                live_panel.pending.pop(0)()
-            elif live_panel.timers:
-                live_panel.timers.pop(0)()
-            else:
-                return
-        pytest.fail("the work area must not be checked forever")
-
     controller.on_loaded()
     controller.visible = True
     controller.handle_panel_message({"action": "content_height", "height": 841, "dpr": 1.0})
     original = (native.Left, native.Top, native.Width, native.Height)
     assert original == (1528, 187, 380, 841)
+    assert not live_panel.timers, "nothing to wait for until the scale changes"
 
     for scale, settled_bottom in ((1.25, 1030), (1.5, 1020), (1.0, 1040)):
+        previous_bottom = work_bottom
         live_panel.scale = scale
-        for handler in native.DpiChanged.handlers:
-            handler(native, None)
-        while live_panel.pending:
-            live_panel.pending.pop(0)()
-        # Explorer resizes the taskbar only after the window got its DPI message.
-        work_bottom = settled_bottom
-        settle()
+        controller.handle_panel_message({"action": "content_height", "height": 841, "dpr": scale})
+        # Explorer resizes the taskbar after that, and can report the old size once more.
+        for bottom in (settled_bottom, previous_bottom, settled_bottom):
+            work_bottom = bottom
+            live_panel.timers.pop(0)()
         assert abs(native.Top + native.Height - (settled_bottom - 12 * scale)) <= 1
+        for _ in range(wintray.WORK_AREA_RECHECKS - 3):
+            live_panel.timers.pop(0)()
+        assert not live_panel.timers, "the work area must not be checked forever"
 
     assert (native.Left, native.Top, native.Width, native.Height) == original
+
+
+def test_work_area_recheck_leaves_a_dragged_or_hidden_panel_alone(
+    live_panel: SimpleNamespace,
+) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    controller.on_loaded()
+    controller.visible = True
+    for scale in (1.0, 1.25):
+        live_panel.scale = scale
+        controller.handle_panel_message({"action": "content_height", "height": 650, "dpr": scale})
+    native.Left, native.Top = 300, 40
+    live_panel.timers.pop(0)()
+    assert (native.Left, native.Top) == (300, 40)
+
+    controller.visible = False
+    controller._placed_work_area = None
+    live_panel.timers.pop(0)()
+    assert (native.Left, native.Top) == (300, 40)
 
 
 @pytest.mark.parametrize("scale", [1.25, 1.5])

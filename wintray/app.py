@@ -1025,7 +1025,7 @@ class _WindowsTrayController:
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
         self._right_edge: int | None = None
-        self._work_area_timer: threading.Timer | None = None
+        self._placed_work_area: tuple[int, int, int, int] | None = None
         self.stopping = threading.Event()
         self._notify_lock = threading.Lock()
         self.refresh_lock = threading.Lock()
@@ -1180,9 +1180,6 @@ class _WindowsTrayController:
 
     def on_loaded(self) -> None:
         loaded_panel_id = self.active_panel_id
-        native = getattr(self.window, "native", None)
-        if not self._native_ready and hasattr(native, "DpiChanged"):
-            self._dispatch_window_mutation(lambda: self._watch_window_dpi(native))
         self._native_ready = True
         if not self.mock:
             self._dispatch_window_mutation(lambda: self._replay_activity(loaded_panel_id))
@@ -1328,7 +1325,7 @@ class _WindowsTrayController:
         if self._page_scale is None:
             return display_scale
         page_scale, reported_display_scale = self._page_scale
-        # The native DPI event can run before WebView2 reports its new DPR.
+        # The display scale can change before WebView2 reports its new DPR.
         if reported_display_scale and display_scale:
             return page_scale * display_scale / reported_display_scale
         return page_scale
@@ -1338,48 +1335,27 @@ class _WindowsTrayController:
             return
         scale = float(value)
         if math.isfinite(scale) and 0.5 <= scale <= 8.0:
+            changed = self._page_scale is not None and self._page_scale[0] != scale
             self._page_scale = scale, self._window_dpi_scale()
+            if changed:
+                self._recheck_work_area()
 
-    def _watch_window_dpi(self, native: Any) -> None:
-        native.DpiChanged += self._on_window_dpi_changed
-
-    def _on_window_dpi_changed(self, native: Any, _args: Any) -> None:
-        if not self.visible or self.stopping.is_set():
-            return
-        anchor = self._unclamped_physical_position()
-
-        def refit() -> None:
-            if self.visible and not self.stopping.is_set():
-                # WinForms may move the form while processing this event.
-                if anchor is not None and self._pre_clamp_anchor is anchor:
-                    self._placed_position = self._physical_window_position()
-                work_area = self._placement_work_area(None)
-                self._place_window_on_ui_thread(refit_zoom=True)
-                self._recheck_work_area(work_area, WORK_AREA_RECHECKS)
-
-        # Finish the native DPI message before changing the form's bounds.
-        system = importlib.import_module("System")
-        native.BeginInvoke(system.Action(lambda: self._dispatch_window_mutation(refit)))
-
-    def _recheck_work_area(self, seen: tuple[int, int, int, int] | None, checks: int) -> None:
-        """Refit if the taskbar resizes after the window has handled its DPI change."""
+    def _recheck_work_area(self, checks: int = WORK_AREA_RECHECKS) -> None:
+        """Place the panel again if the taskbar resizes after the page changed scale."""
 
         def check() -> None:
-            latest = seen
+            if self.stopping.is_set():
+                return
             if self.visible:
-                latest = self._placement_work_area(None)
-                if latest != seen:
-                    self._place_window_on_ui_thread(refit_zoom=True)
+                target = self._placement_target(False, self._content_scale() or 1.0)
+                if target is not None and target[1] != self._placed_work_area:
+                    self._place_window()
             if checks > 1:
-                self._recheck_work_area(latest, checks - 1)
+                self._recheck_work_area(checks - 1)
 
-        if self._work_area_timer is not None:
-            self._work_area_timer.cancel()
-        self._work_area_timer = threading.Timer(
-            WORK_AREA_RECHECK_SECONDS, lambda: self._dispatch_window_mutation(check)
-        )
-        self._work_area_timer.daemon = True
-        self._work_area_timer.start()
+        timer = threading.Timer(WORK_AREA_RECHECK_SECONDS, check)
+        timer.daemon = True
+        timer.start()
 
     def _pywebview_scale_ratio(self) -> float:
         """Correction for pywebview's resize()/move(), which apply the display scale."""
@@ -1659,7 +1635,6 @@ class _WindowsTrayController:
         force_default: bool = False,
         zoom_work_area: tuple[int, int, int, int] | None = None,
         zoom_scale: float | None = None,
-        refit_zoom: bool = False,
     ) -> None:
         if self.window is None or self.stopping.is_set():
             return
@@ -1669,6 +1644,7 @@ class _WindowsTrayController:
         if placement is None:
             return
         anchor, work_area, right_edge = placement
+        self._placed_work_area = work_area
         _, top, right, bottom = work_area
         maximum = float(bottom - top - 24)
         natural_height = self.panel_height()
@@ -1676,9 +1652,8 @@ class _WindowsTrayController:
         fitted_width, fitted_height, scale = fit_panel_size(
             PANEL_WIDTH, natural_height, maximum, minimum_scale
         )
-        if refit_zoom or (
-            zoom_scale is not None
-            and (zoom_work_area != work_area or zoom_scale != placement_scale)
+        if zoom_scale is not None and (
+            zoom_work_area != work_area or zoom_scale != placement_scale
         ):
             scroll = natural_height * minimum_scale > maximum
             if not self._apply_panel_zoom(scale, scroll=scroll, on_ui_thread=True) and scale < 1.0:
