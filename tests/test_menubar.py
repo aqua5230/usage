@@ -795,6 +795,7 @@ def test_switch_panel_menu_contains_update_items(
     # Provider hide toggles are collapsed into one "Hide Sections" submenu, with
     # the checkmark reflecting the stored preference.
     assert "Hide Sections" in main_titles
+    assert "Football Scores" not in main_titles
     assert [item.title for item in language_submenu.items][:1] == ["Follow System"]
     assert "---" in [item.title for item in language_submenu.items]
     assert [item.title for item in language_submenu.items][-1] == "한국어"
@@ -867,6 +868,65 @@ def test_switch_panel_menu_contains_update_items(
     assert quota.target is delegate._quota_aware_menu_target
     assert pane.target is delegate
     assert "Show in report" not in main_titles
+
+
+def test_world_cup_menu_selects_and_refreshes_current_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from collections.abc import Callable
+
+    from menubar import football
+    from usage_common import football_scores
+
+    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
+    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
+    monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
+    scripts: list[str] = []
+    view = SimpleNamespace(
+        evaluateJavaScript_completionHandler_=lambda script, handler: scripts.append(script)
+    )
+    app = SimpleNamespace(
+        language="en",
+        mock=True,
+        active_panel=SimpleNamespace(id="world_cup"),
+        picker_state=SimpleNamespace(menu_title=lambda _: "Switch Panel"),
+        popover=object(),
+        popover_controller=SimpleNamespace(currentContentView=lambda: view),
+        _panel_window_is_visible=lambda: True,
+        _resync_popover_after_menu=lambda: None,
+    )
+    _FakeMenu.instances = []
+    menubar_menu.build_switch_menu(cast(Any, app), object())
+    menu = _FakeMenu.instances[0]
+    titles = [item.title for item in menu.items]
+    index = titles.index("Football Scores")
+    assert titles[index - 1] == "Hide Sections"
+    submenu = cast(_FakeMenu, menu.items[index].submenu)
+    choices = [item for item in submenu.items if item.title != "---"]
+    assert [item.representedObject() for item in choices] == [*football_scores.LEAGUES, "off"]
+    assert [item.representedObject() for item in choices if item.state] == [
+        football_scores.DEFAULT_LEAGUE
+    ]
+    assert submenu.items[-2].title == "---"
+    off = choices[-1]
+    cast(Any, off.target).selectFootballLeague_(off)
+    assert football_scores.football_league() == "off"
+    assert scripts == [
+        'window.usageFootballScores?.({"league": "off", "matches": [], "nextPollMs": null})'
+    ]
+
+    guards: list[Callable[[], bool]] = []
+    monkeypatch.setattr(
+        football._requests, "request", lambda dispatch, current, reply: guards.append(current)
+    )
+    football.handle_action(app, view, {"action": "football_scores"})
+    assert guards[-1]()
+    app._football_panel_generation = object()
+    assert not guards[-1]()
+    football.handle_action(app, view, {"action": "football_scores"})
+    assert guards[-1]()
+    app._football_terminating = True
+    assert not guards[-1]()
 
 
 @pytest.mark.parametrize(

@@ -525,11 +525,13 @@ def test_build_view_injects_content_height_script_when_enabled(
     monkeypatch.setattr(web_panel, "WebPanelView", FakeWebView)
     monkeypatch.setattr(web_panel, "UsageScriptBridge", FakeBridge)
     monkeypatch.setattr(web_panel, "_panel_flavor", lambda: "mocha")
+    monkeypatch.setattr(web_panel, "football_projects_folded", lambda: True)
     monkeypatch.setattr(
         web_panel,
         "_load_panel_html",
         lambda filename: (
-            '<html data-flavor="{{PANEL_FLAVOR}}"><body><script>'
+            '<html data-flavor="{{PANEL_FLAVOR}}" data-folded="{{WORLD_CUP_FOLDED}}"><body>'
+            "<script>"
             "window.usageApplyState = function() {};"
             "</script></body></html>"
         ),
@@ -551,6 +553,31 @@ def test_build_view_injects_content_height_script_when_enabled(
     assert WINDOW_DRAG_SCRIPT in view.loaded_html
     assert "{{PANEL_FLAVOR}}" not in view.loaded_html
     assert 'data-flavor="mocha"' in view.loaded_html
+    assert 'data-folded="1"' in view.loaded_html
+
+
+def test_world_cup_bridge_dispatches_json_from_its_own_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from panels import web_panel
+
+    view, delegate = object(), object()
+    calls: list[tuple[object, object, object]] = []
+
+    def handle(app: object, source: object, payload: object) -> bool:
+        calls.append((app, source, payload))
+        return True
+
+    monkeypatch.setattr(web_panel, "handle_football_action", handle)
+    bridge = web_panel.UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, view)
+    message = SimpleNamespace(
+        frameInfo=lambda: SimpleNamespace(isMainFrame=lambda: True),
+        body=lambda: '{"action":"football_scores"}',
+    )
+    bridge.userContentController_didReceiveScriptMessage_(None, message)
+    assert calls == [(delegate, view, {"action": "football_scores"})]
 
 
 def test_evaluate_javascript_completion_handler_block_signature() -> None:
@@ -835,7 +862,8 @@ assert.deepEqual([100, 120].map(bookingFor), ["red", "red"]);
     assert "html.usage-idle .booking" in html
     # "GOAL!" used to cover the numbers whenever a quota ran low. Only the match may call it now.
     assert "goal-overlay" not in html
-    assert html.count('fillText("GOAL!"') == 1
+    assert html.count('"GOAL!"') == 1
+    assert 'const call = isReal ? scoreCallText() : "GOAL!";' in html
 
 
 def test_world_cup_sky_follows_the_local_hour() -> None:
@@ -854,8 +882,8 @@ for (const hour of [0, 4.5, 19.5, 23.9]) assert.equal(getTimeTheme(hour), THEME_
 const [dawn, noon, dusk] = [6.5, 12, 18].map(getTimeTheme);
 assert.equal(noon.towerLit, 0);
 assert.ok(noon.skyTop[2] > dusk.skyTop[2] && noon.skyTop[2] > dawn.skyTop[2]);
-// The sun rises on the left and sets on the right, so shadows point the other way.
-assert.ok(dawn.shadowDx > 0 && dusk.shadowDx < 0);
+// The sun rises on the left and sets on the right.
+assert.ok(dawn.sunXRatio < 0.5 && dusk.sunXRatio > 0.5);
 // Every period fills in the same fields, or blending them would yield NaN colors.
 for (let hour = 0; hour < 24; hour += 0.25) {
   for (const [key, value] of Object.entries(getTimeTheme(hour))) {

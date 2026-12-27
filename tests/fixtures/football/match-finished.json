@@ -1,0 +1,181 @@
+{
+  "match": {
+    "url": "/football/match/chelsea-vs-coventry-city/318q66hxdp2dqo9/",
+    "time": "2026-12-27T14:00:00+00:00",
+    "home": "Coventry City",
+    "away": "Chelsea",
+    "home_slug": "coventry-city",
+    "away_slug": "chelsea",
+    "competition_slug": "english-premier-league",
+    "status": "finished",
+    "status_text": "Finished",
+    "live_minute": null,
+    "home_score": "1",
+    "away_score": "3",
+    "home_shootout_score": null,
+    "away_shootout_score": null,
+    "venue": "Coventry Building Society Arena",
+    "round": "Round 17",
+    "weather": {
+      "code": 3
+    },
+    "incidents": [
+      {
+        "time": 7,
+        "type": "Goal",
+        "side": "away",
+        "player": "João Pedro",
+        "is_goal": true
+      },
+      {
+        "time": 50,
+        "type": "Yellow card",
+        "side": "away",
+        "player": "Malo Gusto"
+      },
+      {
+        "time": 56,
+        "type": "Goal",
+        "side": "away",
+        "player": "João Pedro",
+        "is_goal": true
+      },
+      {
+        "time": 57,
+        "type": "Substitution",
+        "side": "home",
+        "player": ""
+      },
+      {
+        "time": 62,
+        "type": "Goal",
+        "side": "away",
+        "player": "João Pedro",
+        "is_goal": true
+      },
+      {
+        "time": 66,
+        "type": "Substitution",
+        "side": "away",
+        "player": ""
+      },
+      {
+        "time": 74,
+        "type": "Substitution",
+        "side": "home",
+        "player": ""
+      },
+      {
+        "time": 74,
+        "type": "Substitution",
+        "side": "home",
+        "player": ""
+      },
+      {
+        "time": 75,
+        "type": "Substitution",
+        "side": "home",
+        "player": ""
+      },
+      {
+        "time": 75,
+        "type": "Substitution",
+        "side": "away",
+        "player": ""
+      },
+      {
+        "time": 75,
+        "type": "Substitution",
+        "side": "away",
+        "player": ""
+      },
+      {
+        "time": 76,
+        "type": "Goal",
+        "side": "home",
+        "player": "Ephron Mason-Clark",
+        "is_goal": true
+      },
+      {
+        "time": 76,
+        "type": "VAR",
+        "side": "home",
+        "player": "Brandon Thomas-Asante"
+      },
+      {
+        "time": 81,
+        "type": "Yellow card",
+        "side": "away",
+        "player": "Maxence Lacroix"
+      },
+      {
+        "time": 82,
+        "type": "Yellow card",
+        "side": "home",
+        "player": "Gustavo Hamer"
+      },
+      {
+        "time": 91,
+        "type": "Yellow card",
+        "side": "away",
+        "player": "Romeo Lavia"
+      },
+      {
+        "time": 93,
+        "type": "Substitution",
+        "side": "away",
+        "player": ""
+      },
+      {
+        "time": 93,
+        "type": "Substitution",
+        "side": "away",
+        "player": ""
+      },
+      {
+        "time": 97,
+        "type": "Yellow card",
+        "side": "home",
+        "player": "Caleb Yirenkyi"
+      }
+    ],
+    "stats": [
+      {
+        "label": "Ball Possession",
+        "home": 31,
+        "away": 69
+      },
+      {
+        "label": "Shots on Target",
+        "home": 4,
+        "away": 4
+      },
+      {
+        "label": "Shots off Target",
+        "home": 5,
+        "away": 3
+      },
+      {
+        "label": "Attacks",
+        "home": 67,
+        "away": 122
+      },
+      {
+        "label": "Dangerous Attacks",
+        "home": 43,
+        "away": 28
+      },
+      {
+        "label": "Corners",
+        "home": 5,
+        "away": 1
+      },
+      {
+        "label": "Yellow Cards",
+        "home": 2,
+        "away": 3
+      }
+    ]
+  },
+  "updated": "2026-12-27T17:53:27.871152+00:00"
+}

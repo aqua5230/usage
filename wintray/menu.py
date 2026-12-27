@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from menubar.prefs import QUOTA_THRESHOLD_PRESETS
+from usage_common.football_scores import LEAGUES, OFF
 from usage_common.usage_lang import LANGUAGE_CHOICES
 
 type MenuSurface = Literal["panel", "tray"]
@@ -32,6 +33,7 @@ type CheckKey = Literal[
     "claude_beginner",
     "quota_aware",
     "statusline",
+    "football_league",
 ]
 
 PANEL: MenuSurface = "panel"
@@ -73,7 +75,7 @@ class MenuSeparator:
 type MenuEntry = MenuCommand | MenuGroup | MenuSeparator
 
 
-def windows_menu_model() -> tuple[MenuEntry, ...]:
+def windows_menu_model(panel_id: str = "") -> tuple[MenuEntry, ...]:
     """Describe both Windows menus once; renderers select their own surface."""
     tray_providers: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
@@ -171,11 +173,30 @@ def windows_menu_model() -> tuple[MenuEntry, ...]:
         )
         for code in ("auto", *LANGUAGE_CHOICES)
     )
+    football: tuple[MenuEntry, ...] = ()
+    if panel_id == "world_cup":
+        choices: list[MenuEntry] = []
+        for league in (*LEAGUES, OFF):
+            if league == OFF:
+                choices.append(MenuSeparator(_PANEL_ONLY))
+            choices.append(
+                MenuCommand(
+                    f"football_league_{league.replace('-', '_')}",
+                    "set_football_league",
+                    checked_by="football_league",
+                    argument_name="league",
+                    argument_value=league,
+                    radio=True,
+                    keep_menu_open=True,
+                )
+            )
+        football = (MenuGroup("football_menu", tuple(choices)),)
     return (
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("switch_panel", "open_panel_picker", surfaces=_BOTH),
         MenuGroup("hide_sections_menu", hidden_sections),
+        *football,
         MenuGroup(
             "tray_taskbar_menu",
             (

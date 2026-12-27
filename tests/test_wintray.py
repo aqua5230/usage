@@ -2219,6 +2219,90 @@ def test_panel_menu_script_toggles_check_immediately_for_keep_open_items() -> No
     assert "row.setAttribute('aria-checked', String(nextChecked));" in keep_open_block
 
 
+def test_football_menu_and_actions_follow_current_windows_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from usage_common import football_scores
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    controller.active_panel_id = "classic"
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    assert not any(item.get("i18nKey") == "football_menu" for item in controller._panel_menu_data())
+    controller.active_panel_id = "world_cup"
+    controller.visible = True
+    scripts: list[str] = []
+    webview = SimpleNamespace(ExecuteScriptAsync=scripts.append)
+    controller.window = SimpleNamespace(
+        native=SimpleNamespace(browser=SimpleNamespace(webview=webview))
+    )
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+
+    items = controller._panel_menu_data()
+    index = next(i for i, item in enumerate(items) if item.get("i18nKey") == "football_menu")
+    assert items[index - 1]["i18nKey"] == "hide_sections_menu"
+    choices = cast(list[dict[str, Any]], items[index]["children"])
+    assert [row.get("league") for row in choices] == [*football_scores.LEAGUES, None, "off"]
+    assert [row["league"] for row in choices if row.get("checked")] == [
+        football_scores.DEFAULT_LEAGUE
+    ]
+    tray_entries = wintray_menu.entries_for_surface(
+        wintray_menu.windows_menu_model("world_cup"), wintray_menu.TRAY
+    )
+    assert not any(getattr(entry, "i18n_key", None) == "football_menu" for entry in tray_entries)
+
+    controller.handle_panel_message('{"action":"set_football_league","league":"off"}')
+    assert football_scores.football_league() == "off"
+    assert (
+        scripts.pop()
+        == 'window.usageFootballScores?.({"league": "off", "matches": [], "nextPollMs": null})'
+    )
+    controller.handle_panel_message('{"action":"set_world_cup_folded","folded":"true"}')
+    assert football_scores.football_projects_folded() is False
+    controller.handle_panel_message('{"action":"set_world_cup_folded","folded":true}')
+    assert football_scores.football_projects_folded() is True
+    monkeypatch.setattr(wintray, "_load_panel_html", lambda _: "<head>{{WORLD_CUP_FOLDED}}</head>")
+    assert "1</head>" in wintray.panel_html("world_cup.html")
+    opened: list[str] = []
+    monkeypatch.setattr("wintray.app.webbrowser.open", opened.append)
+    controller.handle_panel_message('{"action":"open_sportscore","url":"https://example.invalid"}')
+    assert opened == ["https://sportscore.com/"]
+
+    guards: list[Callable[[], bool]] = []
+    replies: list[Callable[[str], None]] = []
+
+    def request(
+        _dispatch: Callable[[Callable[[], None]], None],
+        current: Callable[[], bool],
+        reply: Callable[[str], None],
+    ) -> None:
+        guards.append(current)
+        if current():
+            replies.append(reply)
+
+    monkeypatch.setattr(controller._football_requests, "request", request)
+    controller.handle_panel_message(
+        '{"action":"set_football_league","league":"english-premier-league"}'
+    )
+    assert guards[0]()
+    assert len(replies) == 1
+    replies[0]("score response")
+    assert scripts == ["score response"]
+    controller._football_panel_generation = object()
+    replies[0]("stale response")
+    assert scripts == ["score response"]
+    controller.visible = False
+    controller.handle_panel_message('{"action":"football_scores"}')
+    assert len(replies) == 1
+
+    assert not guards[0]()
+    controller.visible = True
+    controller.handle_panel_message('{"action":"football_scores"}')
+    assert guards[-1]()
+    controller.stopping.set()
+    assert not guards[-1]()
+
+
 def test_panel_menu_data_is_localized_and_reads_current_checks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

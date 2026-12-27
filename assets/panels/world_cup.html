@@ -131,10 +131,10 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.15;
-      font-weight: 800;
-      letter-spacing: 0.08em;
+      font-weight: 700;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       color: #eef2f8;
       overflow: hidden;
@@ -147,26 +147,6 @@
       width: 13px;
       height: 13px;
       color: var(--gold);
-    }
-
-    .live {
-      flex: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      color: rgba(255, 240, 240, 0.9);
-      font-size: 10px;
-      line-height: 1;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-    }
-
-    .live-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #ef4444;
-      box-shadow: 0 0 6px rgba(239, 68, 68, 0.75);
     }
 
     .settings-btn {
@@ -192,7 +172,7 @@
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
       gap: 10px;
-      padding: 12px 0 11px;
+      padding: 11px 0 4px;
     }
 
     .team {
@@ -249,10 +229,10 @@
     }
 
     .team-name {
-      font-size: 10.5px;
-      font-weight: 800;
-      letter-spacing: 0.07em;
-      color: rgba(243, 246, 251, 0.56);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      color: rgba(243, 246, 251, 0.6);
       text-transform: uppercase;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -261,10 +241,10 @@
 
     .team-pct {
       margin-top: 2px;
-      font-size: 36px;
-      font-weight: 800;
+      font-size: 38px;
+      font-weight: 700;
       line-height: 1;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.035em;
       font-variant-numeric: tabular-nums;
     }
 
@@ -342,7 +322,7 @@
       min-width: 0;
       height: 16px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 8px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) 6px minmax(0, 1fr);
       align-items: center;
       overflow: visible;
     }
@@ -363,15 +343,15 @@
     }
 
     .duel-half.left .duel-half-inner {
-      border-radius: 999px 2px 2px 999px;
+      border-radius: 999px 0 0 999px;
       border: 1px solid rgba(244, 162, 97, 0.30);
-      border-right: 2px solid rgba(244, 162, 97, 0.78);
+      border-right: 0;
     }
 
     .duel-half.right .duel-half-inner {
-      border-radius: 2px 999px 999px 2px;
+      border-radius: 0 999px 999px 0;
       border: 1px solid rgba(79, 195, 247, 0.30);
-      border-left: 2px solid rgba(79, 195, 247, 0.78);
+      border-left: 0;
     }
 
     .duel-fill {
@@ -382,7 +362,7 @@
       min-width: 0;
       max-width: 100%;
       transition: width 200ms ease-out, background 200ms ease-out;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -3px 4px rgba(0, 0, 0, 0.16);
     }
 
     .duel-fill.left {
@@ -398,20 +378,20 @@
     }
 
     .duel-center {
-      width: 3px;
-      height: 14px;
+      width: 2px;
+      height: 16px;
       margin: 0 auto;
       border-radius: 999px;
-      background: rgba(212, 175, 90, 0.55);
+      background: rgba(243, 246, 251, 0.42);
     }
 
     .duel-half > .time-mark {
       position: absolute;
-      top: -1px;
-      bottom: -1px;
-      width: 2px;
+      top: -2px;
+      bottom: -2px;
+      width: 1.5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.86);
       box-shadow: 0 0 0 1px rgba(4, 7, 13, 0.78);
       z-index: 2;
       pointer-events: none;
@@ -435,7 +415,7 @@
       color: rgba(243, 246, 251, 0.54);
       font-size: 10.5px;
       line-height: 1.15;
-      font-weight: 600;
+      font-weight: 500;
     }
 
     .reset-line div {
@@ -457,6 +437,80 @@
     .reset-line [data-warning="true"] {
       color: var(--warn);
     }
+    /* Every card shares one grid: figures at the two edges, their name on the centre line, bars the full width. */
+    .scoreboard-main, .scoreboard .duel > .duel-line { grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); gap: 0; }
+    .score-window, .duel-line .duel-label { text-align: center; color: rgba(243, 246, 251, 0.66); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; line-height: 1; text-transform: none; white-space: nowrap; }
+    .score-window { align-self: end; padding-bottom: 4px; }
+    .score-used { margin-left: 3px; font-size: 11px; font-weight: 500; letter-spacing: 0; opacity: 0.66; }
+    .scoreboard .duel > .duel-line { align-items: end; row-gap: 7px; }
+    .duel-line .duel-track { grid-column: 1 / -1; grid-row: 2; height: 12px; }
+    .duel-line .duel-pct { grid-row: 1; font-size: 21px; letter-spacing: -0.02em; font-weight: 700; }
+    .duel-line .duel-pct .score-unit { margin-left: 1px; font-size: 13px; font-weight: 700; opacity: 0.8; }
+    .duel-line .duel-pct.left { grid-column: 1; }
+    .duel-line .duel-pct.right { grid-column: 3; }
+    .duel-line .duel-label { grid-column: 2; grid-row: 1; padding-bottom: 2px; }
+    .scoreboard .duel { gap: 7px; }
+    .scoreboard .duel-half { height: 8px; }
+    .scoreboard .duel-center { height: 14px; width: 1.5px; background: rgba(243, 246, 251, 0.5); }
+    .duel[data-duel="session"] { padding-top: 0; border-top: 0; }
+    .duel[data-duel="session"] .duel-pct { display: none; }
+    .duel[data-duel="weekly"] { margin-top: 11px; padding-top: 12px; border-top-color: rgba(255, 255, 255, 0.065); }
+    .standings [data-project-list] { gap: 10px; }
+    .standings .project-row { grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; min-height: 0; padding-block: 0; }
+    .rm-state.rm-playing::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #ef4444; vertical-align: 1px; }
+    .standings .section-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.02em; }
+    .standings .section-head { flex-wrap: nowrap; gap: 6px; }
+    .standings .section-head button { padding: 0 7px; white-space: nowrap; }
+    .fold-chip { flex: none; min-height: 24px; padding: 0 9px; font-size: 11px; }
+    .fold-chip::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: translateY(1.5px) rotate(45deg); }
+    .standings.folded .fold-chip::after { transform: translateY(-1.5px) rotate(225deg); }
+    .standings.folded { padding: 9px 14px; }
+    .standings.folded .section-head { margin-bottom: 0; }
+    .standings.folded [data-action="toggle-project-range"], .standings.folded [data-project-list] { display: none; }
+
+    .real-match { position: relative; flex: none; overflow: hidden; border-radius: 11px; padding: 11px 14px 10px; border: 1px solid rgba(212, 175, 90, 0.26); background: var(--card-scoreboard-bg); box-shadow: var(--shadow); backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); font-size: 11px; line-height: 15px; color: rgba(243, 246, 251, 0.72); }
+    .real-match[hidden], .rm-stats [hidden] { display: none; }
+    /* Matches take turns here and the panel must not resize with them, so the height is fixed
+       and the figures share out whatever the scorers leave. */
+    .rm-body { display: flex; flex-direction: column; height: 137px; cursor: default; transition: opacity 0.22s ease, transform 0.22s ease; }
+    .real-match.rm-swap .rm-body { opacity: 0; transform: translateY(5px); }
+    .rm-row, .rm-detail, .rm-stat { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); }
+    .rm-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; height: 26px; }
+    .rm-team { display: flex; flex-direction: row-reverse; align-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 700; color: #f3f6fb; }
+    .rm-home { justify-content: flex-end; }
+    .rm-team span, .rm-name, .rm-venue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rm-score { text-align: center; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; letter-spacing: -0.01em; }
+    .rm-score.rm-time { font-size: 18px; color: #f0d999; }
+    .rm-detail { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-top: 3px; }
+    .rm-list { min-width: 0; font-variant-numeric: tabular-nums; }
+    /* The minute is the part worth keeping, so only the name gives way. */
+    .rm-list div { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .rm-list.rm-away-list div { justify-content: flex-end; }
+    .rm-name { min-width: 0; }
+    .rm-min { flex: none; }
+    .rm-list .rm-check { color: #ffd98a; }
+    .rm-list .rm-new { color: #ffe08a; font-weight: 700; }
+    .rm-red { flex: none; width: 6px; height: 9px; border-radius: 1px; background: #ef4444; }
+    .rm-state { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rm-state.rm-live { color: #ff8f8f; font-weight: 700; }
+    .rm-stats { flex: 1; min-height: 0; margin-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; justify-content: space-evenly; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rm-stat { align-items: center; text-align: center; line-height: 14px; }
+    .rm-stat b { font-size: 12.5px; font-weight: 700; color: #f3f6fb; }
+    .rm-stat b:first-child { text-align: left; }
+    .rm-stat b:last-child { text-align: right; }
+    .rm-bar { flex: none; display: flex; gap: 2px; height: 5px; }
+    .rm-bar i { border-radius: 1px; box-shadow: none; background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), transparent 55%, rgba(0, 0, 0, 0.14)); }
+    .rm-bar i + i { flex: 1; }
+    .rm-venue { text-align: center; }
+    .rm-foot { display: flex; justify-content: space-between; gap: 10px; height: 15px; margin-top: 7px; font-size: 10.5px; color: rgba(243, 246, 251, 0.62); }
+    .rm-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rm-page { margin-left: 5px; font-variant-numeric: tabular-nums; }
+    .rm-foot b { font-weight: 700; color: var(--gold); }
+    .rm-foot a { flex: none; white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(243, 246, 251, 0.3); }
+    .real-match.rm-goal { border-color: #ffe08a; animation: rm-goal 0.5s ease-in-out 6 alternate; }
+    .rm-team.rm-scored { color: #ffe08a; }
+    @keyframes rm-goal { to { background: rgba(120, 88, 14, 0.9); } }
+    @media (prefers-reduced-motion: reduce) { .real-match.rm-goal { animation: none; } }
 
     .standings {
       flex: none;
@@ -483,19 +537,21 @@
       justify-content: space-between;
       gap: 8px;
       margin-bottom: 13px;
+      flex-wrap: wrap;
     }
 
     .section-title {
       min-width: 0;
       color: var(--gold);
       font-size: 10.5px;
-      font-weight: 800;
+      font-weight: 600;
       line-height: 1.2;
       letter-spacing: 0.09em;
       text-transform: uppercase;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      flex-basis: 100%;
     }
 
     button {
@@ -538,15 +594,14 @@
 
     .rank {
       display: grid;
-      place-items: center;
-      width: 19px;
-      height: 19px;
-      border-radius: 50%;
-      color: #f3d98b;
-      background: rgba(212, 175, 90, 0.14);
-      border: 1px solid rgba(212, 175, 90, 0.36);
-      font-size: 10.5px;
-      font-weight: 800;
+      place-items: center start;
+      width: 14px;
+      height: auto;
+      color: var(--gold);
+      background: none;
+      border: 0;
+      font-size: 12px;
+      font-weight: 700;
     }
 
     .project-name {
@@ -556,31 +611,13 @@
       white-space: nowrap;
       color: #f3f6fb;
       font-size: 12.5px;
-      font-weight: 700;
-    }
-
-    .project-meter {
-      position: relative;
-      height: 5px;
-      min-width: 56px;
-      overflow: hidden;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.10);
-    }
-
-    .project-meter span {
-      display: block;
-      width: 0%;
-      max-width: 100%;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(90deg, #b58d38, #e0bd66);
+      font-weight: 600;
     }
 
     .project-tokens {
       color: #f3f6fb;
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 700;
       font-variant-numeric: tabular-nums;
       text-align: right;
       white-space: nowrap;
@@ -733,9 +770,36 @@
     .hide-claude .reset-line div:last-child { grid-column: 2; }
     .hide-codex .duel-half.right .duel-half-inner { border-color: rgba(255, 255, 255, 0.12); opacity: 0.42; }
     .hide-claude .duel-half.left .duel-half-inner { border-color: rgba(255, 255, 255, 0.12); opacity: 0.42; }
-    /* The English controls crowd out MATCH STATS in this single-layout panel. */
-    .section-head { flex-wrap: wrap; }
-    .section-title { flex-basis: 100%; }
+
+    /* Finish: cards are lit from above instead of outlined, and only the figures are bold. */
+    .scoreboard, .standings, .real-match, .footer {
+      border: 1px solid rgba(255, 255, 255, 0.075);
+      border-radius: 14px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 10px 26px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(18px) saturate(1.35);
+      -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    }
+    .scoreboard::before, .standings::before, .real-match::before, .footer::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.012) 46%, transparent);
+    }
+    .team-pct .score-unit, .duel-line .duel-pct .score-unit { font-weight: 600; opacity: 0.72; }
+    .score-window, .duel-line .duel-label, .rm-stat { color: rgba(243, 246, 251, 0.58); font-weight: 500; }
+    .duel-half.left .duel-half-inner, .duel-half.right .duel-half-inner { border: 0; background: rgba(255, 255, 255, 0.085); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45); }
+    .settings-btn, .range-chip, .fold-chip, .action { border-color: transparent; background: rgba(255, 255, 255, 0.085); font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09); }
+
+    /* A hairline runs from one shirt colour to the other along the top edge. */
+    .real-match::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--home, transparent), var(--home, transparent) 22%, transparent 50%, var(--away, transparent) 78%, var(--away, transparent)); }
+    .rm-body, .rm-foot { position: relative; z-index: 1; }
+    .rm-shirt { flex: none; width: 26px; height: 24px; font-style: normal; }
+    .rm-shirt svg { display: block; width: 100%; height: 100%; }
+    .rm-long span { font-size: 11.5px; letter-spacing: -0.03em; }
+    html[lang="ja"] .rm-long span { font-size: 10.5px; letter-spacing: -0.1em; }
+    .rm-bar i:first-child { border-radius: 999px 1px 1px 999px; }
+    .rm-bar i:last-child { border-radius: 1px 999px 999px 1px; }
   </style>
 </head>
 <body>
@@ -748,7 +812,6 @@
         <div class="broadcast-top">
           <div class="event-title"><svg class="event-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3"/><polygon points="8,4.8 10.6,6.7 9.6,9.8 6.4,9.8 5.4,6.7" fill="currentColor" opacity="0.9"/><path d="M8 1.5v3.3M14.2 6l-3.6.7M11.8 13.3L9.6 9.8M4.2 13.3l2.2-3.5M1.8 6l3.6.7" stroke="currentColor" stroke-width="1.1"/></svg><span>USAGE 2026</span></div>
           <div style="display:flex;align-items:center;gap:8px;flex:none;">
-            <div class="live"><span class="live-dot"></span><span>LIVE</span></div>
             <button class="settings-btn" data-action="switch" data-i18n="settings_button">⚙ Settings</button>
           </div>
         </div>
@@ -761,7 +824,7 @@
             </div>
             <div class="team-pct claude" id="score-claude">--</div>
           </div>
-          <div class="score-sep" aria-hidden="true"></div>
+          <div class="score-window" data-i18n="session_label">Session</div>
           <div class="team codex">
             <div class="team-head">
               <div class="team-name" data-i18n="codex_name">Codex</div>
@@ -772,7 +835,6 @@
         </div>
 
         <div class="duel" data-duel="session">
-          <div class="duel-label" data-i18n="session_label">Session</div>
           <div class="duel-line">
             <div class="duel-pct left" id="claude-session-percent">--</div>
             <div class="duel-track">
@@ -799,8 +861,8 @@
         </div>
 
         <div class="duel" data-duel="weekly">
-          <div class="duel-label" data-i18n="weekly_label">Weekly</div>
           <div class="duel-line">
+            <div class="duel-label" data-i18n="weekly_label">Weekly</div>
             <div class="duel-pct left" id="claude-weekly-percent">--</div>
             <div class="duel-track">
               <div class="duel-half left">
@@ -828,11 +890,35 @@
 
       <section class="standings">
         <div class="section-head">
-          <div class="section-title">MATCH STATS</div>
+          <div class="section-title" data-i18n="projects_title">MATCH STATS</div>
           <button class="range-chip" data-action="toggle-project-range">Today</button>
           <button class="range-chip" data-action="analyze" data-i18n="analyze_usage">Analyze</button>
+          <button class="fold-chip" type="button" aria-expanded="true"></button>
         </div>
         <div data-project-list></div>
+      </section>
+
+      <section class="real-match" hidden>
+        <div class="rm-body">
+          <div class="rm-row">
+            <div class="rm-team rm-home"><span></span><i class="rm-shirt"></i></div>
+            <div class="rm-score"></div>
+            <div class="rm-team rm-away"><i class="rm-shirt"></i><span></span></div>
+          </div>
+          <div class="rm-detail">
+            <div class="rm-list rm-home-list"></div>
+            <div class="rm-state"></div>
+            <div class="rm-list rm-away-list"></div>
+          </div>
+          <div class="rm-stats">
+            <div class="rm-stat"><b class="rm-ball-home"></b><span class="rm-ball"></span><b class="rm-ball-away"></b></div>
+            <div class="rm-bar"><i></i><i></i></div>
+            <div class="rm-stat"><b class="rm-shots-home"></b><span class="rm-shots"></span><b class="rm-shots-away"></b></div>
+            <div class="rm-stat"><b class="rm-corners-home"></b><span class="rm-corners"></span><b class="rm-corners-away"></b></div>
+            <div class="rm-venue"></div>
+          </div>
+        </div>
+        <div class="rm-foot"><span><b></b> <span class="rm-round"></span> <span class="rm-page" hidden></span></span><a href="https://sportscore.com/" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></div>
       </section>
 
       <div style="flex:1;min-height:266px"></div>
@@ -963,8 +1049,25 @@
       applyStaticText();
       if (latestState) {
         window.usageApplyState({ ...latestState, language: currentLanguage });
+      } else {
+        paintScoreLanguage();
       }
     };
+
+    function paintPercent(node, text) {
+      const [value, used] = `${text}`.split("%");
+      if (used === undefined) {
+        node.textContent = text;
+        return;
+      }
+      const unit = document.createElement("span");
+      const note = document.createElement("span");
+      unit.className = "score-unit";
+      unit.textContent = "%";
+      note.className = "score-used";
+      note.textContent = used.trim();
+      node.replaceChildren(value, unit, note);
+    }
 
     function renderBigScore(node, text, active, color) {
       if (!node) return;
@@ -979,10 +1082,7 @@
         node.style.color = "";
         return;
       }
-      const unit = document.createElement("span");
-      unit.className = "score-unit";
-      unit.textContent = "%";
-      node.replaceChildren(value, unit);
+      paintPercent(node, text);
       node.style.color = color || "";
     }
 
@@ -1023,7 +1123,8 @@
     function updateDuelTimeMark(id, timePercent, available) {
       const mark = document.getElementById(id);
       if (!mark) return;
-      mark.hidden = !available || !Number.isFinite(timePercent) || timePercent < 0 || timePercent > 100;
+      // Right after a reset the mark would sit against the centre line and read as another one.
+      mark.hidden = !available || !Number.isFinite(timePercent) || timePercent < 5 || timePercent > 100;
       if (!mark.hidden) mark.style.setProperty("--time-offset", `${timePercent}%`);
     }
 
@@ -1054,51 +1155,22 @@
       codexFill.style.background = codexColor;
       updateDuelTimeMark(`claude-${key}-time`, claude.timePercent, claudeActive);
       updateDuelTimeMark(`codex-${key}-time`, codex.timePercent, codexActive);
-      claudePercent.textContent = claudeActive ? (claude.percentText || "--") : "--";
-      codexPercent.textContent = codexActive ? (codex.percentText || "--") : "--";
+      paintPercent(claudePercent, claudeActive ? (claude.percentText || "--") : "--");
+      paintPercent(codexPercent, codexActive ? (codex.percentText || "--") : "--");
       claudePercent.style.color = claudeActive ? claudeColor : "";
       codexPercent.style.color = codexActive ? codexColor : "";
       renderResetLine(claudeResetNode, claude, claudeAccent);
       renderResetLine(codexResetNode, codex, codexAccent);
     }
 
-    // Japanese and Korean percentages outgrow the default column. One shared width keeps
-    // both rows' tracks the same length.
-    function fitPercentColumns() {
-      const rootStyle = document.documentElement.style;
-      rootStyle.removeProperty("--pct-col");
-      const cells = [...document.querySelectorAll(".duel-pct")];
-      if (cells.some((cell) => cell.scrollWidth > cell.clientWidth)) {
-        rootStyle.setProperty("--pct-col", `${Math.max(...cells.map((cell) => cell.scrollWidth)) + 1}px`);
-      }
-    }
-
-    function parseTokenText(text) {
-      if (!text) return 0;
-      const s = text.replace(/,/g, "").trim();
-      const m = s.match(/^([\d.]+)([KMB])?$/i);
-      if (!m) return 0;
-      const mult = { k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1;
-      return parseFloat(m[1]) * mult;
-    }
-
-    function projectMetric(project) {
-      if (typeof project.tokens === "number") return Math.max(0, project.tokens);
-      return parseTokenText(project.tokensText);
-    }
-
-    function projectMarkup(project, index, maxMetric) {
+    function projectMarkup(project, index) {
       const row = document.createElement("div");
       const rank = document.createElement("span");
       const name = document.createElement("span");
-      const meter = document.createElement("span");
-      const meterFill = document.createElement("span");
       const tokens = document.createElement("span");
-      const metric = projectMetric(project);
       row.className = "project-row";
       rank.className = "rank";
       name.className = "project-name";
-      meter.className = "project-meter";
       tokens.className = "project-tokens";
       rank.textContent = `${index + 1}`;
       name.textContent = project.name || "";
@@ -1111,9 +1183,7 @@
       } else {
         tokens.textContent = project.tokensText || project.costText || "";
       }
-      meterFill.style.width = `${maxMetric > 0 ? Math.min(100, (metric / maxMetric) * 100) : 0}%`;
-      meter.append(meterFill);
-      row.append(rank, name, meter, tokens);
+      row.append(rank, name, tokens);
       return row;
     }
 
@@ -1129,9 +1199,8 @@
         list.append(empty);
         return;
       }
-      const maxMetric = Math.max(...items.map(projectMetric));
       items.forEach((project, index) => {
-        list.append(projectMarkup(project, index, maxMetric));
+        list.append(projectMarkup(project, index));
       });
     }
 
@@ -1184,7 +1253,6 @@
       );
       updateDuel("session", claudeSession, codexSession);
       updateDuel("weekly", claudeWeekly, codexWeekly);
-      fitPercentColumns();
 
       latestState = state;
       renderProjects(
@@ -1194,6 +1262,7 @@
         : state.projects
       );
       applyFooter(state.footer || {});
+      paintScoreLanguage();
     };
 
     document.addEventListener("click", (event) => {
@@ -1325,22 +1394,7 @@
       goalMeshA: 0.26,
       goalPostA: 0.92,
       goalBackPostA: 0.54,
-      shadowColor: [2, 6, 4],
-      shadowAlpha: 0.34,
-      shadowDx: 6.0,
-      shadowDy: 9.8,
-      shadowPerspective: 12.0,
-      altShadowColor: [2, 6, 4],
-      altShadowAlpha: 0.16,
-      altShadowDx: -5.5,
-      altShadowDy: 8.2,
-      altShadowPerspective: 10.0,
-      contactShadowAlpha: 0.52,
       jerseyOutlineAlpha: 0.42,
-      ballShadowPersp: 2.5,
-      ballShadowDx: 1.8,
-      ballShadowDy: 2.0,
-      ballShadowAlpha: 0.52,
       cardScoreboardA: 0.80,
       cardStandingsA: 0.80,
       cardFooterA: 0.86,
@@ -1421,22 +1475,7 @@
       goalMeshA: 0.28,
       goalPostA: 0.90,
       goalBackPostA: 0.52,
-      shadowColor: [8, 24, 22],
-      shadowAlpha: 0.40,
-      shadowDx: 14.2,
-      shadowDy: 7.4,
-      shadowPerspective: 3.5,
-      altShadowColor: [8, 24, 22],
-      altShadowAlpha: 0.0,
-      altShadowDx: 0.0,
-      altShadowDy: 4.0,
-      altShadowPerspective: 0.0,
-      contactShadowAlpha: 0.48,
       jerseyOutlineAlpha: 0.48,
-      ballShadowPersp: 1.0,
-      ballShadowDx: 5.5,
-      ballShadowDy: 1.6,
-      ballShadowAlpha: 0.46,
       cardScoreboardA: 0.85,
       cardStandingsA: 0.85,
       cardFooterA: 0.88,
@@ -1517,22 +1556,7 @@
       goalMeshA: 0.30,
       goalPostA: 0.94,
       goalBackPostA: 0.56,
-      shadowColor: [6, 20, 10],
-      shadowAlpha: 0.44,
-      shadowDx: 0.6,
-      shadowDy: 4.8,
-      shadowPerspective: 1.5,
-      altShadowColor: [6, 20, 10],
-      altShadowAlpha: 0.0,
-      altShadowDx: 0.0,
-      altShadowDy: 4.0,
-      altShadowPerspective: 0.0,
-      contactShadowAlpha: 0.54,
       jerseyOutlineAlpha: 0.52,
-      ballShadowPersp: 0.8,
-      ballShadowDx: 0.3,
-      ballShadowDy: 1.6,
-      ballShadowAlpha: 0.52,
       cardScoreboardA: 0.88,
       cardStandingsA: 0.88,
       cardFooterA: 0.90,
@@ -1543,15 +1567,11 @@
     const THEME_DAY_MORNING = {
       ...THEME_DAY_BASE,
       sunXRatio: 0.22,
-      shadowDx: 3.2,
-      ballShadowDx: 1.1,
     };
 
     const THEME_DAY_AFTERNOON = {
       ...THEME_DAY_BASE,
       sunXRatio: 0.78,
-      shadowDx: -3.2,
-      ballShadowDx: -1.1,
     };
 
     const THEME_DUSK = {
@@ -1627,22 +1647,7 @@
       goalMeshA: 0.24,
       goalPostA: 0.88,
       goalBackPostA: 0.48,
-      shadowColor: [18, 10, 14],
-      shadowAlpha: 0.42,
-      shadowDx: -14.2,
-      shadowDy: 7.4,
-      shadowPerspective: 3.5,
-      altShadowColor: [18, 10, 14],
-      altShadowAlpha: 0.0,
-      altShadowDx: 0.0,
-      altShadowDy: 4.0,
-      altShadowPerspective: 0.0,
-      contactShadowAlpha: 0.50,
       jerseyOutlineAlpha: 0.48,
-      ballShadowPersp: 1.0,
-      ballShadowDx: -5.5,
-      ballShadowDy: 1.6,
-      ballShadowAlpha: 0.48,
       cardScoreboardA: 0.85,
       cardStandingsA: 0.85,
       cardFooterA: 0.88,
@@ -1763,7 +1768,8 @@
     }
 
     function measurePitchBounds() {
-      const standingsEl = document.querySelector(".standings");
+      const strip = document.querySelector(".real-match");
+      const standingsEl = strip.hidden ? document.querySelector(".standings") : strip;
       const footerEl = document.querySelector(".footer");
       if (!standingsEl || !footerEl || height < 100) return;
       // The native side shrinks the panel with CSS zoom, and engines disagree on whether
@@ -1806,7 +1812,7 @@
 
     // The more quota a team has used, the deeper into the other half it plays.
     function playerBounds(team, keeper) {
-      const percent = team === "claude" ? claudeSessionPercent : codexSessionPercent;
+      const percent = drive(team);
       const reach = keeper ? -0.4 : 0.2 + clamp(percent / 100, 0, 1) * 0.24;
       const [minX, maxX] = team === "claude" ? [-0.46, reach] : [-reach, 0.46];
       return keeper ? { minX, maxX, minY: 0.34, maxY: 0.66 } : { minX, maxX, minY: 0.07, maxY: 0.93 };
@@ -1827,7 +1833,7 @@
 
     // The whole block moves up the pitch as the team uses more of its quota.
     function pushedHomeX(team, baseHxRatio) {
-      const pct = clamp((team === "claude" ? claudeSessionPercent : codexSessionPercent) / 100, 0, 1);
+      const pct = clamp(drive(team) / 100, 0, 1);
       return (baseHxRatio - 0.5) * (1 - pct * 0.2) + attackSign(team) * pct * 0.17;
     }
 
@@ -1844,7 +1850,7 @@
       const opening = players.length === 0;
       for (const team of ["claude", "codex"]) {
         const squad = players.filter((p) => p.team === team && !p.leaving);
-        const target = targetCount(team === "claude" ? claudeSessionPercent : codexSessionPercent);
+        const target = squadSize(team);
         for (let i = squad.length; i < target; i += 1) players.push(createPlayer(team, i, !opening));
         const off = squad.slice(target);
         for (const p of off) p.leaving = true;
@@ -1886,6 +1892,7 @@
         dive: 0,
         stridePhase: Math.random() * Math.PI * 2,
         moveIntensity: 0,
+        across: 1,
         facing: attackSign(team),
         skin: SKIN_TONES[(index + (team === "codex" ? 2 : 0)) % SKIN_TONES.length],
         hair: HAIR_TONES[(index + (team === "codex" ? 3 : 0)) % HAIR_TONES.length],
@@ -1960,7 +1967,9 @@
       player.scale = pos.scale;
       const targetIntensity = clamp(moved / 0.0032, 0, 1);
       player.moveIntensity += (targetIntensity - player.moveIntensity) * Math.min(1, 0.2 * stepScale);
-      player.stridePhase += (0.04 + player.moveIntensity * 0.26) * stepScale;
+      // The feet keep up with the ground: small steps when slow, long ones at full speed.
+      player.stridePhase += 0.26 * Math.pow(player.moveIntensity, 0.4) * stepScale;
+      if (moved > 0) player.across += (Math.abs(du) / distance - player.across) * Math.min(1, 0.15 * stepScale);
     }
 
     // BALL_FRICTION brings the ball to rest a little past the point it was aimed at.
@@ -2005,9 +2014,18 @@
       const sign = attackSign(player.team);
       const toGoal = 0.5 - player.u * sign;
       const choice = Math.random();
+      if (stage.id != null && Math.random() < -tackleEdge(player.team) * 0.7) {
+        // A side holding the ball more than it really does gives it away.
+        const rival = nearestPlayers(player.team === "claude" ? "codex" : "claude")[0];
+        if (rival) {
+          kickBall(player, rival.u, rival.v);
+          match.receiver = rival;
+          return;
+        }
+      }
       if (player.keeper) {
         kickBall(player, player.u + sign * random(0.25, 0.65), random(0.12, 0.88), random(0.9, 1.2));
-      } else if (toGoal < 0.42 && choice < 0.62 - toGoal) {
+      } else if (stage.id == null && toGoal < 0.42 && choice < 0.62 - toGoal) {
         kickBall(player, sign * 0.56, random(0.34, 0.66), random(1.3, 1.7));
         match.shot = true;
       } else if (choice < 0.7) {
@@ -2041,7 +2059,7 @@
     // Leading in quota used gives a team a small edge in tackles, never a sure win.
     function challenge(player, stepScale) {
       const owner = match.owner;
-      const edge = attackSign(player.team) * (sessionPercentDiff / 100) * 0.4;
+      const edge = tackleEdge(player.team);
       if (match.safeFor > 0 || player.rest > 0 || distanceBetween(player, owner) > 0.045 || Math.random() > 0.03 * (1 + edge) * stepScale) return;
       owner.rest = random(25, 50);
       if (Math.random() < 0.6) {
@@ -2052,11 +2070,13 @@
     }
 
     function reachLooseBall(stepScale) {
+      if (match.trueGoal || (stage.act?.kind === "corner" && stage.act.fired)) return;
       const fast = Math.hypot(ball.vu, ball.vv) > 0.005;
       for (const p of players) {
         if (p.rest > 0 || p.leaving || Math.abs(p.u - ball.u) > 0.03 || Math.abs(p.v - ball.v) > (p.keeper ? 0.075 : 0.05)) continue;
         const chance = p === match.receiver ? 0.6 : p.keeper ? 0.16 : fast ? 0.03 : 0.3;
-        if (Math.random() < chance * stepScale) return takeBall(p);
+        const lean = stage.id != null ? 1 + tackleEdge(p.team) : 1;
+        if (!scoreCornerDefense(p) && Math.random() < chance * lean * stepScale) return takeBall(p);
       }
     }
 
@@ -2072,6 +2092,12 @@
       const scorer = match.kicker;
       match.scorer = scorer;
       match.shot = false;
+      if (match.trueGoal) {
+        match.trueGoal = false;
+        const goal = stage.act;
+        stage.act = null;
+        if (goal) celebrateReal(stage.m, goal);
+      }
       match.restartIn = random(170, 220);
       match.goalAge = 0;
       const u = attackSign(scorer.team) * 0.4;
@@ -2089,9 +2115,1024 @@
       return match.scorer !== null && player.team === match.scorer.team;
     }
 
+    function scoreEventMinute(event) {
+      if (!event || event.minute == null || event.minute === "") return Infinity;
+      const parts = /^(\d+)(?:\+(\d+))?/.exec(String(event.minute));
+      return parts ? Number(parts[1]) + Number(parts[2] || 0) : Infinity;
+    }
+
+    function formatMinute(n, extra) {
+      const minute = String(n).replace(/'$/, "");
+      return !extra && /^\d+$/.test(minute) && Number(minute) > 90
+        ? `90+${Number(minute) - 90}'` : `${minute}'`;
+    }
+
+    function createScoreBook() {
+      const book = new Map();
+      const sides = ["home", "away"];
+      let serial = 0;
+      const nextId = () => `score-${++serial}`;
+      const goals = (m, side) => (m.events || [])
+        .filter((e) => e.side === side && ["goal", "own", "pen"].includes(e.kind))
+        .sort((a, b) => scoreEventMinute(a) - scoreEventMinute(b));
+      const reds = (m) => (m.events || []).filter((e) => e.kind === "red");
+      const redKey = (e) => JSON.stringify([e.side, e.player]);
+
+      return {
+        ingest(matches, now) {
+          const news = [];
+          for (const [id, entry] of book) {
+            if (now - entry.seen > 6 * 36e5) book.delete(id);
+          }
+          const snapshots = new Map();
+          for (const latest of matches || []) {
+            let entry = book.get(latest.id);
+            if (!entry) {
+              entry = {
+                match: { ...latest, checking: { home: false, away: false } },
+                score: { home: latest.home.score, away: latest.away.score },
+                balls: { home: new Map(), away: new Map() },
+                seen: now,
+              };
+              book.set(latest.id, entry);
+            } else {
+              // A goal still waiting for its scorer times out even when nothing new came in.
+              const old = entry.match;
+              const m = latest.rev > old.rev ? latest : old;
+              const checking = {};
+              const emit = (kind, fields = {}, id = nextId()) => news.push({ id, kind, matchId: m.id, at: now, ...fields });
+              for (const side of sides) {
+                const score = m[side].score;
+                const balls = entry.balls[side];
+                const named = goals(m, side);
+                if (score != null) {
+                  for (const [nth, goal] of balls) {
+                    if (nth <= score) continue;
+                    emit("ruledOut", { side, nth, cancels: goal.id });
+                    balls.delete(nth);
+                  }
+                  // The first score we learn is where we start, not goals to celebrate now.
+                  for (let nth = (entry.score[side] ?? score) + 1; nth <= score; nth++) {
+                    balls.set(nth, { id: nextId(), since: now, confirmed: false });
+                  }
+                  entry.score[side] = score;
+                }
+                for (const [nth, goal] of balls) {
+                  if (goal.confirmed || score == null) continue;
+                  if (named.length >= nth || now - goal.since >= 45000 || m.state === "done") {
+                    goal.confirmed = true;
+                    emit("goal", { side, nth, event: named[nth - 1] || null }, goal.id);
+                  }
+                }
+                checking[side] = [...balls.values()].some((goal) => !goal.confirmed);
+              }
+              const previousReds = new Map();
+              for (const e of reds(old)) {
+                const key = redKey(e);
+                previousReds.set(key, (previousReds.get(key) || 0) + 1);
+              }
+              for (const event of reds(m)) {
+                const key = redKey(event);
+                const count = previousReds.get(key) || 0;
+                if (count) previousReds.set(key, count - 1);
+                else emit("red", { side: event.side, event });
+              }
+              if (old.state === "live" && m.state === "half") emit("half");
+              if (old.state === "half" && m.state === "live") emit("resume");
+              if (["live", "half", "pens"].includes(old.state) && m.state === "done") emit("end");
+              entry.match = { ...m, checking };
+            }
+            entry.seen = now;
+            snapshots.set(latest.id, entry.match);
+          }
+          news.sort((a, b) => scoreEventMinute(a.event) - scoreEventMinute(b.event));
+          return { matches: [...snapshots.values()], news };
+        },
+      };
+    }
+    // Names in Traditional Chinese, Simplified Chinese, English, Japanese and Korean, then the 2026-27 home, away and
+    // third kits: shirt, second colour, pattern, shorts, socks, sleeves. Patterns are s stripes,
+    // h hoops, b chest band,
+    // v halves, g diagonal halves, q quarters, c centre panel, d sash, x cross. They need a yearly update.
+    const CLUBS = {
+      "arsenal": ["兵工廠", "阿森纳", "Arsenal", "アーセナル", "아스널", "d81e26 - - ffffff d81e26 ffffff", "072867 - - 0d1b5c 0d1b5c 0d1b5c", "f8f5bb - - 13223f 13223f faf7b4"],
+      "manchester-city": ["曼城", "曼城", "Man City", "マンC", "맨시티", "b2d8f5 - - ffffff 1c214f 98c6eb", "030303 - - 000000 fccd10 000000", "f8fcfe - - 002c78 f4fbff f8fcfe"],
+      "brighton-hove-albion": ["布萊頓", "布莱顿", "Brighton", "ブライトン", "브라이턴", "1143db 7190ea s 1144dd 1144dd 1144dd", "f9f9fc - - ffffff 1144dd ffffff", "00567c - - 00587e 00587e 00587e"],
+      "liverpool": ["利物浦", "利物浦", "Liverpool", "リヴァプール", "리버풀", "d81e26 - - d81e26 d81e26 d81e26", "fcfcfc - - d81e26 ffffff ffffff", "040404 - - 000000 000000 000000"],
+      "aston-villa": ["維拉", "阿斯顿维拉", "Aston Villa", "アストン・ヴィラ", "애스턴 빌라", "67081b - - bbd5f2 bbd5f2 69091c", "0b0b0b - - 000000 000000 000000", "c4d8ef - - 69091c 69091c bbd5f2"],
+      "leeds-united": ["里茲聯", "利兹联", "Leeds", "リーズ", "리즈", "ffffff - - ffffff ffffff ffffff", "ffe41a - - 00002e ffe41a ffe41a", "060606 - - 000000 000000 060606"],
+      "brentford": ["布倫特福德", "布伦特福德", "Brentford", "ブレントフォード", "브렌트퍼드", "d81e26 ffffff s 000000 000000 ffffff", "000040 - - 00003a 000035 000030", "ffe41a ffff6c s ffed29 ffed29 ffed29"],
+      "chelsea": ["切爾西", "切尔西", "Chelsea", "チェルシー", "첼시", "1145d0 - - 1144cc ffffff 1143ca", "040404 - - 000000 f0d104 000000", "fcfcfc - - fcfcfc ffffff fcfcfc"],
+      "hull-city": ["赫爾城", "赫尔城", "Hull City", "ハル・シティ", "헐 시티", "ff9000 000000 s ffffff 000000 000000", "ffffff - - 000000 ffffff ffffff", "1a45c8 - - ffffff ffffff 305cde"],
+      "newcastle-united": ["紐卡索聯", "纽卡斯尔联", "Newcastle", "ニューカッスル", "뉴캐슬", "ededed 000000 s 000000 000000 ffffff", "101f35 - - 0c192c 0c192c 152640", "d8c6e0 - - cbc3e3 cbc3e3 cbc3e3"],
+      "tottenham-hotspur": ["熱刺", "热刺", "Tottenham", "トッテナム", "토트넘", "fdfdfd - - ffffff ffffff ffffff", "0a1e60 - - 000e4c 000e4c 000e4b", "aa96ea - - a690e9 a791ea a791ea"],
+      "bournemouth-afc": ["伯恩茅斯", "伯恩茅斯", "Bournemouth", "ボーンマス", "본머스", "000000 d81e26 s 000000 000000 000000", "a09bda - - 6152bc aba7e0 9d98d8", "e8e4dc - - 000000 faf9f6 faf9f6"],
+      "nottingham-forest": ["諾丁漢森林", "诺丁汉森林", "Nott'm Forest", "フォレスト", "노팅엄", "d81e26 - - ffffff d81e26 d81e26", "163429 - - 0a3023 0a3023 0a3023", "87d9ff - - 000055 000055 87d9ff"],
+      "everton": ["艾佛頓", "埃弗顿", "Everton", "エヴァートン", "에버턴", "0030b0 - - ffffff 0030b0 0030b0", "fbf9f7 - - 090040 ffffff ffffff", "466466 - - 2a3b3d 3e595b 425f61"],
+      "sunderland": ["桑德蘭", "桑德兰", "Sunderland", "サンダーランド", "선덜랜드", "d81e26 fafafa s 000000 000000 f8f8f8", "fc9dbc - - ff9fbf ff9fbf ff9fbf", "172091 - - 00008b 00008b 00008b"],
+      "coventry-city": ["科芬特里", "考文垂", "Coventry", "コヴェントリー", "코번트리", "41a0d9 ffffff s 62b5e5 62b5e5 62b5e5", "f5f3f1 - - f5f3f1 f5f3f1 f5f3f1", "ea8ecf - - e795df e795df e795df"],
+      "fulham": ["富勒姆", "富勒姆", "Fulham", "フラム", "풀럼", "fdfdfd - - 000000 ffffff ffffff", "000000 d81e26 q d81e26 d81e26 000000", "bbcceb - - add8e6 add8e6 add8e6"],
+      "ipswich-town": ["伊普斯威奇", "伊普斯维奇", "Ipswich", "イプスウィッチ", "입스위치", "203fa3 - - fefefe 0333a0 0333a0", "f7ebc8 - - 000000 f7ebc8 f7ebc8", "1a1a1a - - 000000 000000 131313"],
+      "crystal-palace": ["水晶宮", "水晶宫", "Crystal Palace", "C・パレス", "C. 팰리스", "fdfdfd d6303a d ffffff ffffff ffffff", "202020 - - 050505 000000 080808", "3a3fe0 d81e26 s 1a45c8 1a45c8 00005e"],
+      "manchester-united": ["曼聯", "曼联", "Man United", "マンU", "맨유", "d81e26 - - ffffff 000000 d81e26", "1a45c8 - - 1a45c8 1a45c8 1a45c8", "e6e5e1 - - faf9f6 faf9f6 faf9f6"],
+      "fc-barcelona": ["巴塞隆納", "巴塞罗那", "Barcelona", "バルセロナ", "바르셀로나", "b00a3c 051f64 s 050036 05003b c60943", "0a0a0c - - 7f20e0 000000 000000", "03bac9 89dad4 v 89dad4 88d9d3 88d9d3"],
+      "real-madrid": ["皇家馬德里", "皇家马德里", "Real Madrid", "R・マドリード", "레알 마드리드", "fcfcfc - - ffffff ffffff ffffff", "152e33 - - 162e32 162e32 162e32"],
+      "atletico-madrid": ["馬德里競技", "马德里竞技", "Atlético", "A・マドリード", "AT 마드리드", "ffffff d81e26 s 1a45c8 1a45c8 d81e26", "0f0f0f - - 000000 000000 000000", "d3d3d4 - - dadada d2d2d3 d3d3d4"],
+      "real-betis": ["皇家貝提斯", "皇家贝蒂斯", "Real Betis", "ベティス", "베티스", "f9fbfa 3b9d60 s ffffff 359b5c 359b5c", "006838 - - 005c29 005c29 005c29", "000003 0000a8 s 000000 0000bb 000003"],
+      "sevilla-fc": ["塞維亞", "塞维利亚", "Sevilla", "セビージャ", "세비야", "f9f9f9 - - ffffff d81e26 d81e26", "d81e26 - - d81e26 d81e26 d81e26", "000000 - - 000000 000000 000000"],
+      "athletic-club": ["畢爾包競技", "毕尔巴鄂竞技", "Athletic Club", "ビルバオ", "빌바오", "d81e26 ffffff s 000000 000000 ffffff", "000000 - - d81e26 d81e26 000000", "67d2f7 - - 5accf3 5acdf3 67d2f7"],
+      "villarreal-cf": ["比利亞雷亞爾", "比利亚雷亚尔", "Villarreal", "ビジャレアル", "비야레알", "ffe41a - - ffe41a ffe41a ffe41a", "cbcbcb - - cbcbcb cbcbcb 1880ff", "35b8b6 - - 22b6b4 22b6b4 35b8b6"],
+      "real-sociedad": ["皇家社會", "皇家社会", "Real Sociedad", "ソシエダ", "소시에다드", "ffffff 0011a2 s ffffff 0011a2 0011a1", "050505 - - 000000 000000 000000", "b61d2f - - b61d2f b61d2f b61d2f"],
+      "deportivo-alaves": ["阿拉維斯", "阿拉维斯", "Alavés", "アラベス", "알라베스", "ffffff 1a45c8 s ffffff ffffff ffffff", "140e11 - - 010101 000000 0c090a", "aaffef - - a9feee aaffef aaffef"],
+      "rcd-espanyol-de-barcelona": ["西班牙人", "西班牙人", "Espanyol", "エスパニョール", "에스파뇰", "f9f9f9 1a45c8 s 000000 000000 f9f9f9", "d81e26 - - d81e26 d81e26 d81e26", "b8f01a - - f0ff50 ffff5c b8f01a"],
+      "rayo-vallecano": ["巴列卡諾", "巴列卡诺", "Rayo", "ラージョ", "라요", "fdfdfd d81e26 d ffffff ffffff ffffff", "d81e26 ffffff d d81e26 d81e26 020202", "efc262 aa0000 d f1c463 f1c463 f1c463"],
+      "racing-santander": ["桑坦德競技", "桑坦德竞技", "Racing", "ラシン", "라싱", "fcfcfc - - 000000 368f28 ffffff", "022100 - - 021b01 021d01 021901", "161616 - - 000000 000000 161616"],
+      "rc-deportivo": ["拉科魯尼亞", "拉科鲁尼亚", "Deportivo", "デポルティーボ", "라코루냐", "1a45c8 ffffff s 1a45c8 1a45c8 1a45c8", "000000 - - 000000 000000 000000", "ffffff 1a45c8 x ffffff ffffff ffffff"],
+      "ca-osasuna": ["奧薩蘇納", "奥萨苏纳", "Osasuna", "オサスナ", "오사수나", "d81e26 - - 000055 000000 d81e26", "edece8 - - f0efeb f0efeb edece8", "090909 - - bebebe bebebe 090909"],
+      "valencia-cf": ["瓦倫西亞", "瓦伦西亚", "Valencia", "バレンシア", "발렌시아", "ffffff - - 000000 000000 ffffff", "024560 - - 024560 024560 024560", "ffffff - - ffffff ffc0e0 ffffff"],
+      "getafe": ["赫塔費", "赫塔费", "Getafe", "ヘタフェ", "헤타페", "1a45c8 - - 1a45c8 1a45c8 1a45c8", "7c1021 - - 7b0018 7b0018 7b0018", "c4dbff - - c2daff c2daff c2daff"],
+      "rc-celta": ["塞爾塔", "塞尔塔", "Celta", "セルタ", "셀타 비고", "90ccff - - f6f1ea 90ccff 90ccff", "0a2339 - - 091f33 081c2d 0a2339", "d30932 d64855 s 092034 d30430 d30932"],
+      "levante": ["萊萬特", "莱万特", "Levante", "レバンテ", "레반테", "86142c 080942 s 222730 222730 661424", "fcfcfc 060606 s fefefe ffffff fcfcfc"],
+      "elche-cf": ["埃爾切", "埃尔切", "Elche", "エルチェ", "엘체", "ffffff 008127 b ffffff ffffff ffffff", "640db5 - - 5f04b4 5f04b4 5f04b4", "0a5a1c - - 000000 000000 000000"],
+      "malaga": ["馬拉加", "马拉加", "Málaga", "マラガ", "말라가", "a1bde7 fefefe s 103e9e ffffff ffffff", "e0706f - - e9dedc e0706f e0706f", "000000 - - 000000 000000 000000"],
+      "lazio": ["拉齊奧", "拉齐奥", "Lazio", "ラツィオ", "라치오", "90c0ff - - ffffff ffffff 88bff7", "f8fafe - - 242d4e ffffff ffffff", "2a3150 - - 242d4e 242d4e 242d4e"],
+      "inter-milan": ["國際米蘭", "国际米兰", "Inter Milan", "インテル", "인터 밀란", "060606 1a45c8 s 000000 000000 000000", "f3f3ff - - ffffff ffffff ffffff", "717983 060606 b 000000 000000 707781"],
+      "ac-milan": ["AC 米蘭", "AC米兰", "AC Milan", "ミラン", "AC 밀란", "000000 d81e26 s ffffff 000000 000000", "fbfbfb - - ffffff ffffff fbfbfb", "3b3a3f - - 3b3a3f 3b3a3f 3b3a3f"],
+      "as-roma": ["羅馬", "罗马", "Roma", "ローマ", "로마", "960728 - - 681f30 980729 681f30", "eae1d8 - - ece3da ece3da ece3da", "46474b - - 000000 46474b 46474b"],
+      "como": ["科莫", "科莫", "Como", "コモ", "코모", "2057a8 - - ffffff 215aae 215aae", "fefefe - - 000055 ffffff fefefe", "141414 - - 010101 000000 141414"],
+      "juventus": ["尤文圖斯", "尤文图斯", "Juventus", "ユヴェントス", "유벤투스", "fcfcfc 080808 s ffffff ffffff fcfcfc", "fca6c3 - - 000000 ffa8c6 ffa8c6", "0a0a0a - - 000000 000000 0a0a0a"],
+      "frosinone": ["弗羅西諾內", "弗罗西诺内", "Frosinone", "フロジノーネ", "프로시노네", "efd05e - - f5d661 f5d661 f5d661", "f7f7ed - - fefef3 fefef3 fefef3", "101010 - - 000000 000000 000000"],
+      "bologna": ["波隆那", "博洛尼亚", "Bologna", "ボローニャ", "볼로냐", "cf0000 040447 s ffffff 00003c 00003c", "ffffff - - 00003c ffffff ffffff", "edc77c - - edc679 edc679 edc679"],
+      "atalanta": ["亞特蘭大", "亚特兰大", "Atalanta", "アタランタ", "아탈란타", "0a0a0a 005ae2 s 000000 000000 0a0a0a", "ffffff - - ffffff ffffff ffffff", "e2cab0 - - e2cab0 e2cab0 dcc3a8"],
+      "napoli": ["拿坡里", "那不勒斯", "Napoli", "ナポリ", "나폴리", "5f8ee6 - - ffffff 5f8ee6 5f8ee6", "ffffff - - ffffff ffffff ffffff", "d81e26 - - d81e26 d81e26 d81e26"],
+      "torino": ["都靈", "都灵", "Torino", "トリノ", "토리노", "6a222a - - ffffff 65001b 65001b", "ffffff 771a24 d 65001b 691b25 ffffff", "364153 - - 354052 354052 354052"],
+      "monza": ["蒙札", "蒙扎", "Monza", "モンツァ", "몬차", "d81e26 - - d81e26 d81e26 d81e26", "fafafa - - ffffff ffffff ffffff", "000000 d81e26 c 000000 000000 000000"],
+      "cagliari": ["卡利亞里", "卡利亚里", "Cagliari", "カリアリ", "칼리아리", "ae0c21 022249 v 022249 022249 022249", "ffffff - - ffffff ffffff ffffff", "09aadd - - 0fbaf0 0fbaf0 0fbaf0"],
+      "genoa": ["熱那亞", "热那亚", "Genoa", "ジェノア", "제노아", "ae1919 00263e v 002338 000040 001e31", "f2e8dc - - f2e8dc f2e8dc f2e8dc", "21354a - - f2002e 1f3246 1f3246"],
+      "sassuolo": ["薩索洛", "萨索洛", "Sassuolo", "サッスオーロ", "사수올로", "008737 000000 s 000000 000000 00a746", "f5f5f5 - - fefefe f5f5f5 f5f5f5", "0044ff 9ba3ff s 0044ff 0044ff 0044ff"],
+      "lecce": ["萊切", "莱切", "Lecce", "レッチェ", "레체", "ffe41a d81e26 s 000055 000055 ffe41a", "ffffff - - ffffff ffffff ffffff", "000058 - - 000055 000055 000055"],
+      "fiorentina": ["佛羅倫斯", "佛罗伦萨", "Fiorentina", "フィオレンティーナ", "피오렌티나", "542f84 - - 552a79 552a79 552a79", "fbfbfb - - ffffff ffffff ffffff", "1a45c8 - - 1a45c8 1a45c8 1a45c8"],
+      "udinese": ["烏迪內斯", "乌迪内斯", "Udinese", "ウディネーゼ", "우디네세", "ffffff 000000 s 000000 000000 ffffff", "00008d - - 000066 000066 000066", "e5e7da - - e5e7da e5e7da e5e7da"],
+      "venezia": ["威尼斯", "威尼斯", "Venezia", "ヴェネツィア", "베네치아", "0a0a0a 007d00 b 000000 000000 000000", "ece3da - - ece3da ece3da ece3da", "f93a50 - - f93950 000000 020202"],
+      "parma": ["帕爾馬", "帕尔马", "Parma", "パルマ", "파르마", "ffffff 000000 x 000000 000000 ffffff", "1067b1 ffd900 h ffcf00 ffcf00 ffcf00", "000000 - - 000000 000000 000000"],
+      "bayer-04-leverkusen": ["勒沃庫森", "勒沃库森", "Leverkusen", "レバークーゼン", "레버쿠젠", "000000 d81e26 s 000000 000000 000000", "d8e6e6 - - 587185 587185 d8e6e5", "fcfcfc - - ffffff fcfcfc fcfcfc"],
+      "sc-freiburg": ["弗萊堡", "弗赖堡", "Freiburg", "フライブルク", "프라이부르크", "d81e26 ffffff s d81e26 d81e26 d81e26", "ffffff - - ffffff ffffff ffffff", "5b0000 - - 000000 000000 030303"],
+      "borussia-dortmund": ["多特蒙德", "多特蒙德", "Dortmund", "ドルトムント", "도르트문트", "ffe000 - - 000000 000000 ffe300", "050505 - - 000000 000000 000000", "843eaf - - 843daf 843daf 843daf"],
+      "fc-bayern-munich": ["拜仁", "拜仁", "Bayern", "バイエルン", "바이에른", "d81e26 - - d81e26 d81e26 d81e26", "fdfdfd - - 000f5a ffffff ffffff", "14043f - - 0f0336 13003b 13003b"],
+      "rb-leipzig": ["萊比錫", "莱比锡", "RB Leipzig", "ライプツィヒ", "라이프치히", "fffdfd - - d81e26 d81e26 ffffff", "d81e26 - - d81e26 d81e26 d81e26", "9a2b49 - - 1d294f 1d294f 9a2b49"],
+      "fc-augsburg": ["奧格斯堡", "奥格斯堡", "Augsburg", "アウクスブルク", "아우크스부르크", "e5ded4 - - 680f00 ede6dc ede6dc", "01646d - - 016c76 016c76 016c76", "772128 - - 5c111b 5c111b 5c111b"],
+      "sv-07-elversberg": ["埃爾沃斯貝格", "埃尔弗斯贝格", "Elversberg", "エルフェアスベルク", "엘페르스베르크", "000000 ffffff q ffffff ffffff ffffff", "000000 - - 000000 000000 000000", "d81e26 - - d81e26 d81e26 d81e26"],
+      "eintracht-frankfurt": ["法蘭克福", "法兰克福", "Frankfurt", "フランクフルト", "프랑크푸르트", "c7171d 000000 s 000000 000000 000000", "fdfdfd - - 000000 ffffff ffffff", "d7d7d7 - - 859fcc d7d7d7 d7d7d7"],
+      "tsg-hoffenheim": ["霍芬海姆", "霍芬海姆", "Hoffenheim", "ホッフェンハイム", "호펜하임", "1a45c8 - - 1a45c8 1a45c8 ffffff", "e6e0d6 - - e0d9cc e0d9cc e0d9cc", "766fb2 b0aee2 s 6d66ac b7b5e8 b7b5e8"],
+      "sv-werder-bremen": ["文達不來梅", "云达不莱梅", "Werder", "ブレーメン", "브레멘", "009a59 fcfcfc s ffffff 009a59 009a59", "004432 - - 004432 004432 004432", "fa6c70 - - 006f6f ff7070 ff7070"],
+      "fc-koln": ["科隆", "科隆", "Köln", "ケルン", "쾰른", "ffffff - - ffffff ffffff ffffff", "d81e26 ff8989 s d81e26 d81e26 d81e26", "000055 - - 000055 000055 000055"],
+      "1-fsv-mainz-05": ["美因茲", "美因茨", "Mainz", "マインツ", "마인츠", "d81e26 - - d81e26 d81e26 d81e26", "fcfcfc - - ffffff ffffff ffffff", "505050 - - 555555 555555 555555"],
+      "vfb-stuttgart": ["斯圖加特", "斯图加特", "Stuttgart", "シュトゥットガルト", "슈투트가르트", "fcfcfc d81e26 b ffffff ffffff ffffff", "d81e26 ffffff b d81e26 d81e26 d81e26", "d2a564 000000 b d2a564 d2a564 d2a564"],
+      "hamburger-sv": ["漢堡", "汉堡", "Hamburg", "ハンブルガーSV", "함부르크", "ffffff - - d81e26 1a45c8 ffffff", "214b98 - - fefefe 000000 214b98", "881330 000066 s 000066 000066 881330"],
+      "sc-paderborn-07": ["帕德博恩", "帕德博恩", "Paderborn", "パーダーボルン", "파더보른", "0b0b0b - - 000000 000000 000000", "d81e26 ff6327 s d81e26 d81e26 d81e26", "bad1e5 - - bad6e6 bad6e6 bad6e6"],
+      "schalke-04": ["沙爾克 04", "沙尔克04", "Schalke 04", "シャルケ", "샬케 04", "0000c0 - - ffffff 1a45c8 1a45c8", "ffffff - - 00003a ffffff ffffff", "aafe00 - - 1a45c8 abff00 abff00"],
+      "1-fc-union-berlin": ["柏林聯合", "柏林联合", "Union Berlin", "U・ベルリン", "우니온", "d81e26 - - d81e26 d81e26 d81e26", "424242 - - 000000 000000 444444", "fffefb - - fff7dc fff7dc fef6da"],
+      "borussia-monchengladbach": ["門興", "门兴", "Gladbach", "ボルシアMG", "묀헨", "f5faf5 - - ffffff ffffff ffffff", "000000 - - 000000 000000 000000", "6fb0b0 - - 066c6e 066c6e 066b6d"],
+      "paris-saint-germain": ["巴黎聖日耳曼", "巴黎圣日耳曼", "PSG", "パリSG", "PSG", "1a2a8c d81e26 c 0000cc 0000cb 0000c5", "ffffff d81e26 c ffffff ffffff ffffff", "0c4a12 - - 011401 005400 020202"],
+      "marseille": ["馬賽", "马赛", "Marseille", "マルセイユ", "마르세유", "ffffff - - ffffff ffffff ffffff", "2b3044 - - 2c2c3e 2c2c3e 2c2c3e", "aebbed - - aebbed aebbed aebbed"],
+      "paris-fc": ["巴黎 FC", "巴黎FC", "Paris FC", "パリFC", "파리 FC", "000060 - - 000060 000060 000060", "87ceeb - - 87cdea 87ceeb 87ceeb", "edd6c5 - - f1dac9 f1dac8 edd6c5"],
+      "lyon": ["里昂", "里昂", "Lyon", "リヨン", "리옹", "ffffff da1a32 c 1a45c8 ffffff 1a45c8", "ee5562 - - 8c2b4c f35764 f35764", "121212 - - 000000 000000 000000"],
+      "as-monaco": ["摩納哥", "摩纳哥", "Monaco", "モナコ", "모나코", "d81e26 fcfcfc g d81e26 d81e26 fefefe", "542d34 - - 542d34 542d34 542d34", "e3f8f3 - - c2efe5 c4f0e6 e3f8f3"],
+      "stade-rennais-fc": ["雷恩", "雷恩", "Rennes", "レンヌ", "렌", "d81e26 - - 000000 000000 d81e26", "ffffff 000000 x ffffff ffffff ffffff", "ffa8c8 - - 000000 ffaac9 ffa8c8"],
+      "losc-lille": ["里爾", "里尔", "Lille", "リール", "릴", "d81e26 - - 221f65 221f65 d81e26", "fdfdfd - - ffffff ffffff ffffff", "24216a - - 191970 191970 191970"],
+      "lorient": ["洛里昂", "洛里昂", "Lorient", "ロリアン", "로리앙", "ff640d - - ffffff ffffff ff640d", "fbf4dd - - fffae4 fffae4 fffae4", "1a45c8 - - 00002e 00002a 00002a"],
+      "stade-brestois-29": ["布雷斯特", "布雷斯特", "Brest", "ブレスト", "브레스트", "d81e26 - - d81e26 d81e26 d81e26", "ffffff - - 00003a ffffff ffffff", "000055 - - 000055 000055 000055"],
+      "rc-lens": ["朗斯", "朗斯", "Lens", "ランス", "랑스", "fdee00 - - d81e26 d81e26 fdee00", "595959 - - 000000 000000 595959", "ffffff d81e26 d ffffff ffffff ffffff"],
+      "ogc-nice": ["尼斯", "尼斯", "Nice", "ニース", "니스", "000000 d81e26 s 000000 000000 060606", "ffffff - - ffffff ffffff ffffff"],
+      "toulouse-fc": ["圖盧茲", "图卢兹", "Toulouse", "トゥールーズ", "툴루즈", "3c0082 8445d9 s 3c0082 3c0082 3c0082", "fffbfc - - ffffff ffffff ffffff"],
+      "le-mans": ["利曼", "勒芒", "Le Mans", "ル・マン", "르망", "d81e26 e1c67a s d81e26 d81e26 d81e26", "ffe41a d81e26 h ffe41a ffe41a ffe41a", "00534d ffffff q 00514b 00514b 00514b"],
+      "troyes": ["特魯瓦", "特鲁瓦", "Troyes", "トロワ", "트루아", "1a45c8 - - 1a45c8 1a45c8 1a45c8", "f1dfcc - - fbecdc fcedde f1dfcc", "01c59d - - 01c59d 006d50 01c59d"],
+      "rc-strasbourg-alsace": ["史特拉斯堡", "斯特拉斯堡", "Strasbourg", "ストラスブール", "스트라스부르", "1a45c8 - - fcfcfc 1a45c8 1a45c8", "faf7f0 - - faf7f0 faf7f0 faf7f0", "000088 000000 s 000000 000000 000088"],
+      "aj-auxerre": ["歐塞爾", "欧塞尔", "Auxerre", "オセール", "오세르", "ffffff - - ffffff ffffff ffffff", "0e0e0e ffffff b 000000 000000 0e0e0e", "1a45c8 000000 s 1a45c8 1a45c8 1a45c8"],
+      "angers-sco": ["昂熱", "昂热", "Angers", "アンジェ", "앙제", "000000 ffffff s 000000 000000 000000", "ffffff - - ffffff ffffff ffffff"],
+      "havre-athletic-club": ["勒哈弗爾", "勒阿弗尔", "Le Havre", "ル・アーヴル", "르아브르", "88cbec - - 0d2142 0d2142 0d2142", "ecf3eb - - f0f7ef f0f7ef f0f7ef", "2e2427 - - 2e2427 2e2427 2e2427"],
+      "sporting-cp": ["葡萄牙體育", "葡萄牙体育", "Sporting CP", "スポルティング", "스포르팅", "ffffff 06442e h 000000 ffffff ffffff", "d3b06c - - d3b06c d3b06c d3b06c", "004f2f - - 004f2f 004f2f 004f2f"],
+      "galatasaray": ["加拉塔薩雷", "加拉塔萨雷", "Galatasaray", "ガラタサライ", "갈라타사라이", "fb9502 b11638 v b01638 b11638 b11638", "ffffff - - fefefe ffffff ffffff", "2c2c2c - - 2c2c2c 2c2c2c 2c2c2c"],
+      "fc-porto": ["波圖", "波尔图", "Porto", "ポルト", "포르투", "1a45c8 ffffff s 1a45c8 ffffff 1a45c8", "3a0019 - - 41001d 41001d 41001d", "bae0e3 - - bae0e3 bae0e3 bae0e3"],
+      "club-brugge": ["布魯日", "布鲁日", "Club Brugge", "クラブ・ブルッヘ", "브뤼허", "000000 0080ff s 000000 000000 000000", "f1eee4 - - ffffff ffffff ffffff", "5f8fc8 - - 4b5e96 4b5e96 5f8fc8"],
+      "fenerbahce": ["費內巴切", "费内巴切", "Fenerbahçe", "フェネルバフチェ", "페네르바흐체", "ffe600 00205b s fefefe ffffff ffe600", "e6dcaa fcfcfc s fefefe ffffff e6dcaa", "00116c - - 000060 000060 00116c"],
+      "fc-shakhtar-donetsk": ["頓內次克礦工", "顿涅茨克矿工", "Shakhtar", "シャフタール", "샤흐타르", "000000 fc882c s fd7d28 fd7d28 000000", "cfebef - - ffffff ffffff cdebef", "000000 - - 010101 000000 000000"],
+      "lask-linz": ["林茨", "林茨", "LASK", "LASK", "LASK", "ffffff 000000 s ffffff ffffff ffdd00", "000000 ce0000 q 000000 000000 000000", "d81e26 9c0000 s d81e26 d81e26 d81e26"],
+      "viking": ["維京", "维京", "Viking", "バイキング", "비킹", "0e1b2b - - ffffff 061528 061528", "f9f9f9 - - 061528 ffffff ffffff"],
+      "fk-bodoglimt": ["博德閃耀", "博德闪耀", "Bodø/Glimt", "ボデ/グリムト", "보되/글림트", "fada00 - - ffdd00 ffdd00 ffdd00", "fbf8f7 - - ede8d0 ede8d0 f9f8f8"],
+      "psv-eindhoven": ["PSV 恩荷芬", "PSV埃因霍温", "PSV", "PSV", "PSV", "d81e26 ffffff s ffffff ffffff ffffff", "ffffff - - ffffff ffffff ffffff", "00265c - - 00245a 00245a 00245a"],
+      "sk-slavia-praha": ["布拉格斯拉維亞", "布拉格斯拉维亚", "Slavia Prague", "スラヴィア", "슬라비아", "d81e26 ffffff v ffffff ffffff ffffff", "020000 - - 000000 000000 000000", "fefdda - - fffedb fffedb fffedb"],
+      "aek-athens": ["AEK 雅典", "雅典AEK", "AEK Athens", "AEKアテネ", "AEK 아테네", "000000 ffe200 s 000000 ffe200 000000", "070707 - - 000000 000000 070707", "77bbff - - 77bbff 77bbff 77bbff"],
+      "feyenoord": ["飛燕諾", "费耶诺德", "Feyenoord", "フェイエノールト", "페예노르트", "d81e26 ffffff v 000000 000000 d81e26", "71ccf8 - - ffffff 71ccf8 71ccf8", "2b2d41 - - 3d3f56 3d3f56 3d3f56"],
+      "sabah-baku": ["巴庫沙巴", "巴库萨巴赫", "Sabah Baku", "サバフ", "사바흐", "060606 - - 000000 000000 000000", "fcfcfc - - ffffff ffffff ffffff", "008000 - - 008000 008000 004000"],
+      "slovan-bratislava": ["斯洛萬", "斯洛万", "Slovan", "スロヴァン", "슬로반", "1a45c8 - - 1a45c8 1a45c8 1a45c8", "83c0ff - - 000060 80bfff 000060", "cecece - - d3d3d3 d3d3d3 d3d3d3"],
+    };
+    const realMatch = document.querySelector(".real-match");
+    let scoreBook = createScoreBook();
+    let footballLeague = null;
+    const real = {
+      list: [], index: 0, foot: 0, timer: 0, timerVersion: 0, fading: false, rotateAt: 0,
+      holdUntil: 0, queue: [], celebration: null, celebrationNews: null, call: null,
+    };
+    const scoreCurrent = () => real.list[real.index];
+    const isLive = (m) => Boolean(m && ["live", "half", "pens"].includes(m.state));
+    const scoreElement = (selector) => realMatch.querySelector(selector);
+    const scoreText = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+    const scoreTime = (m) => new Date(m.kickoff).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const scoreNumbers = (m) => m.home.score == null || m.away.score == null ? "–" : `${m.home.score} – ${m.away.score}`;
+
+    function clubDetails(side) {
+      return Object.prototype.hasOwnProperty.call(CLUBS, side.slug) ? CLUBS[side.slug] : null;
+    }
+
+    function clubName(side) {
+      const club = clubDetails(side);
+      return club ? club[Math.max(0, ["zh-TW", "zh-CN", "en", "ja", "ko"].indexOf(currentLanguage))] : side.name;
+    }
+
+    function realStateText(m) {
+      if (m.state === "live") return m.minute ? t("football_minute", { m: m.minute }) : t("football_live");
+      if ((m.state === "pens" || m.state === "done") && m.home.pens != null && m.away.pens != null) {
+        return `${t("football_pens")} ${m.home.pens}–${m.away.pens}`;
+      }
+      if (m.state !== "next") return t(`football_${m.state}`);
+      const date = new Date(m.kickoff);
+      const today = new Date();
+      const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+      date.setHours(0, 0, 0, 0);
+      today.setHours(0, 0, 0, 0);
+      if (+date === +today) return t("football_today");
+      if (+date === +tomorrow) return t("football_tomorrow");
+      const monthDay = `${date.getMonth() + 1}/${date.getDate()}`;
+      const day = date.getDay();
+      if (currentLanguage === "zh-TW") return `${monthDay} 週${"日一二三四五六"[day]}`;
+      if (currentLanguage === "zh-CN") return `${monthDay} 周${"日一二三四五六"[day]}`;
+      if (currentLanguage === "ja") return `${monthDay}(${"日月火水木金土"[day]})`;
+      if (currentLanguage === "ko") return `${monthDay}(${"일월화수목금토"[day]})`;
+      const weekday = date.toLocaleDateString("en-GB", { weekday: "short" });
+      const month = date.toLocaleDateString("en-GB", { month: "short" });
+      return `${weekday} ${date.getDate()} ${month}`;
+    }
+
+    const shortPlayer = (name) => (name.length > 11 && name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : name);
+
+    function sideLines(m, side, scorer) {
+      const byPlayer = new Map();
+      let latest = "";
+      for (const e of m.events || []) {
+        if (e.side !== side) continue;
+        const key = (e.kind === "red" ? "red:" : "") + e.player;
+        const line = byPlayer.get(key) || { red: e.kind === "red", name: shortPlayer(e.player || ""), minutes: [] };
+        const note = e.kind === "own" ? ` ${t("football_own_goal")}` : e.kind === "pen" ? ` ${t("football_penalty_goal")}` : "";
+        if (e.minute != null) line.minutes.push(formatMinute(e.minute, m.extra) + note);
+        byPlayer.set(key, line);
+        if (e.kind !== "red") latest = key;
+      }
+      const lines = [...byPlayer].map(([key, line]) => ({ ...line, latest: key === (scorer || latest) }));
+      const checking = m.checking[side];
+      const limit = checking ? 2 : 3;
+      if (lines.length > limit) lines.splice(0, lines.length - limit + 1, { name: t("football_more", { n: lines.length - limit + 1 }) });
+      if (checking) lines.push({ name: t("football_check"), checking: true });
+      else if (isLive(m) && lines.length < limit && m[side].score > (m.events || []).filter((e) => e.side === side && e.kind !== "red").length) {
+        lines.push({ name: t("football_goal"), latest: true });
+      }
+      const rank = m[side].rank;
+      // Both sides or neither: a table place beside the other side's red card compares nothing.
+      const quiet = !(m.events || []).length && !m.checking.home && !m.checking.away;
+      return !quiet || !rank || m.home.score + m.away.score > 0 ? lines : [{ name: t("football_rank", { n: rank.pos }) }, { name: t("football_points", { n: rank.pts }) }];
+    }
+
+    // Club crests are trademarks, so each side is marked by the shirt its players wear on the pitch.
+    let shirtSerial = 0;
+    function drawShirtIcon({ main, second, pattern, sleeve }) {
+      const make = (tag, attrs, parent) => {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+        return parent ? parent.appendChild(node) : node;
+      };
+      const body = "M20 3 C23 9 33 9 36 3 L42 6 V48 C34 50 22 50 14 48 V6 Z";
+      const sleeves = "M14 6 L3 13 C1.5 17 1.5 20 2 24 L11 26 L14 21 Z M42 6 L53 13 C54.5 17 54.5 20 54 24 L45 26 L42 21 Z";
+      const id = `shirt-${++shirtSerial}`;
+      const svg = make("svg", { viewBox: "0 0 56 52", "aria-hidden": "true" });
+      make("path", { d: body }, make("clipPath", { id }, svg));
+      make("path", { d: sleeves, fill: sleeve }, svg);
+      const art = make("g", { "clip-path": `url(#${id})` }, svg);
+      const bar = (x, y, width, height, fill = second) => make("rect", { x, y, width, height, fill }, art);
+      bar(0, 0, 56, 52, main);
+      if (pattern === "s") [17.5, 25.5, 33.5].forEach((x) => bar(x, 0, 4.5, 52));
+      else if (pattern === "h") [14, 27, 40].forEach((y) => bar(0, y, 56, 6.5));
+      else if (pattern === "b") bar(0, 18, 56, 10);
+      else if (pattern === "v") bar(28, 0, 28, 52);
+      else if (pattern === "c") bar(21, 0, 14, 52);
+      else if (pattern === "x") { bar(24, 0, 8, 52); bar(0, 18, 56, 8); }
+      else if (pattern === "q") { bar(28, 0, 28, 26); bar(0, 26, 28, 26); }
+      else if (pattern) make("path", { d: pattern === "g" ? "M44 4 V52 H12 Z" : "M33 4 H44 V14 L22 52 H12 V40 Z", fill: second }, art);
+      // A shaded edge, so it reads as cloth rather than a flat sign.
+      make("path", { d: "M39 0 H44 V52 H36 Z", fill: "rgba(0, 0, 0, 0.14)" }, art);
+      make("path", { d: `${body} ${sleeves}`, fill: "none", stroke: "rgba(255, 255, 255, 0.8)", "stroke-width": 1.5, "stroke-linejoin": "round" }, svg);
+      make("path", { d: "M20 3 C23 9 33 9 36 3", fill: "none", stroke: "#f3f6fb", "stroke-width": 2.6, "stroke-linecap": "round" }, svg);
+      return svg;
+    }
+
+    function paintRealMatch() {
+      const m = scoreCurrent();
+      if (!m) return;
+      const kits = kitsFor(m);
+      const celebration = real.celebration;
+      const scoredSide = celebration && celebration.matchId === m.id && celebration.until > Date.now() ? celebration.side : null;
+      realMatch.classList.toggle("rm-goal", Boolean(scoredSide));
+      for (const side of ["home", "away"]) {
+        const el = scoreElement(`.rm-${side}`);
+        const kit = kits[SIDE_TEAM[side]];
+        scoreText(el.querySelector("span"), clubName(m[side]));
+        const shirt = el.querySelector(".rm-shirt");
+        const look = [kit.main, kit.second, kit.pattern, kit.sleeve].join();
+        if (shirt.dataset.look !== look) {
+          shirt.dataset.look = look;
+          shirt.replaceChildren(drawShirtIcon(kit));
+        }
+        realMatch.style.setProperty(`--${side}`, kit.mark);
+        el.classList.toggle("rm-scored", scoredSide === side);
+        // A name too long for its half gets smaller type.
+        const label = el.querySelector("span");
+        el.classList.remove("rm-long");
+        el.classList.toggle("rm-long", label.scrollWidth > label.clientWidth);
+        scoreElement(`.rm-${side}-list`).replaceChildren(...sideLines(m, side, side === scoredSide ? real.celebrationNews?.event?.player : null).map((line) => {
+          const row = document.createElement("div");
+          if (line.red) row.appendChild(document.createElement("i")).className = "rm-red";
+          const name = row.appendChild(document.createElement("span"));
+          name.className = "rm-name";
+          name.textContent = line.name;
+          if (line.minutes && line.minutes.length) {
+            const minute = row.appendChild(document.createElement("span"));
+            minute.className = "rm-min";
+            minute.textContent = ` ${line.minutes.join(" ")}`;
+          }
+          row.classList.toggle("rm-check", Boolean(line.checking));
+          row.classList.toggle("rm-new", Boolean(line.latest && scoredSide === side));
+          return row;
+        }));
+      }
+      const score = scoreElement(".rm-score");
+      const waiting = ["next", "off", "void"].includes(m.state);
+      score.classList.toggle("rm-time", m.state === "next");
+      scoreText(score, m.state === "next" ? scoreTime(m) : scoreNumbers(m));
+      scoreElement(".rm-state").classList.toggle("rm-live", isLive(m));
+      scoreElement(".rm-state").classList.toggle("rm-playing", m.state === "live");
+      const stats = !waiting && m.stats;
+      for (const row of realMatch.querySelectorAll(".rm-stat, .rm-bar")) row.hidden = !stats;
+      scoreElement(".rm-venue").hidden = Boolean(stats);
+      scoreText(scoreElement(".rm-venue"), m.venue || "");
+      if (stats) {
+        const corners = [m.home.count.corners, m.away.count.corners];
+        for (const [name, label, pair] of [
+          ["ball", t("football_possession"), stats.ball.map((n) => `${n}%`)],
+          ["shots", t("football_shots_on"), stats.shots],
+          ["corners", t("football_corners"), corners],
+        ]) {
+          scoreText(scoreElement(`.rm-${name}`), label);
+          scoreText(scoreElement(`.rm-${name}-home`), `${pair[0]}`);
+          scoreText(scoreElement(`.rm-${name}-away`), `${pair[1]}`);
+        }
+        const [homeBar, awayBar] = realMatch.querySelectorAll(".rm-bar i");
+        homeBar.style.width = `${stats.ball[0]}%`;
+        homeBar.style.backgroundColor = kits.claude.mark;
+        awayBar.style.backgroundColor = kits.codex.mark;
+      }
+      scoreText(scoreElement(".rm-foot b"), footballLeague ? t(`football_league_${footballLeague.replace(/-/g, "_")}`) : "");
+      paintRealFoot();
+    }
+
+    function paintRealFoot() {
+      const m = scoreCurrent();
+      if (!m) return;
+      const others = real.list.filter((other) => other.id !== m.id);
+      const other = real.foot % 2 && others[(real.foot >> 1) % others.length];
+      const summary = other && (other.state === "next" ? scoreTime(other)
+        : ["off", "void"].includes(other.state) ? t(`football_${other.state}`) : scoreNumbers(other));
+      const state = scoreElement(".rm-state");
+      const label = realStateText(m);
+      scoreText(state, label);
+      if (state.title !== label) state.title = label;
+      scoreText(scoreElement(".rm-round"), other ? `${clubName(other.home)} · ${summary} · ${clubName(other.away)}`
+        : m.round ? t("football_round", { n: m.round }) : "");
+      // Another match's score needs the whole line in the longer languages.
+      scoreElement(".rm-foot b").hidden = Boolean(other);
+      const page = scoreElement(".rm-page");
+      const hidden = real.list.length < 2 || Boolean(other);
+      if (page.hidden !== hidden) page.hidden = hidden;
+      scoreText(page, real.list.length > 1 ? `${real.index + 1}/${real.list.length}` : "");
+    }
+    setInterval(() => {
+      real.foot = real.list.length > 1 ? real.foot + 1 : 0;
+      paintRealFoot();
+      pumpScoreNews();
+    }, 6000);
+
+    function clearScoreTimer() {
+      clearTimeout(real.timer);
+      real.timerVersion++;
+      if (real.fading) realMatch.classList.remove("rm-swap");
+      real.fading = false;
+    }
+
+    function selectScore(index) {
+      clearScoreTimer();
+      real.index = index;
+      real.foot = 0;
+      const m = scoreCurrent();
+      real.rotateAt = Date.now() + (isLive(m) ? 40000 : m.state === "next" ? 6000 : 9000);
+      setStage(isLive(m) ? m : null);
+      paintRealMatch();
+    }
+
+    function queueScoreRotation() {
+      if (real.fading) return;
+      clearScoreTimer();
+      if (real.list.length < 2) return;
+      const now = Date.now();
+      const busyUntil = Math.max(real.holdUntil, real.call?.until || 0, stage.act?.deadline || 0);
+      const at = Math.max(real.rotateAt, busyUntil);
+      const version = real.timerVersion;
+      real.timer = setTimeout(() => {
+        if (version !== real.timerVersion) return;
+        pumpScoreNews();
+        if (version !== real.timerVersion) return;
+        if (stage.act || real.call) return queueScoreRotation();
+        real.fading = true;
+        realMatch.classList.add("rm-swap");
+        real.timer = setTimeout(() => {
+          if (version !== real.timerVersion) return;
+          const live = real.holdUntil ? real.list.findIndex(isLive) : -1;
+          real.holdUntil = 0;
+          selectScore(live >= 0 ? live : (real.index + 1) % real.list.length);
+          queueScoreRotation();
+        }, 230);
+      }, Math.max(50, at - now));
+    }
+
+    function scoreCall(kind, m, side, now) {
+      real.call = { kind, matchId: m.id, side, until: now + (kind === "goal" ? 7000 : 2800) };
+      if (!document.hidden) window.usageRunFrames?.(real.call.until - now);
+    }
+
+    function celebrateReal(m, item) {
+      const now = Date.now();
+      if (item.expires <= now) return;
+      real.celebration = { matchId: m.id, side: item.side, until: now + 7000 };
+      real.celebrationNews = item;
+      scoreCall("goal", m, item.side, now);
+      paintRealMatch();
+      queueScoreRotation();
+    }
+
+    function pruneScoreNews(now) {
+      if (real.queue.some((item) => item.expires <= now)) real.queue = real.queue.filter((item) => item.expires > now);
+      if (stage.act && Math.min(stage.act.expires, stage.act.deadline) <= now) stopScoreScene();
+      if (real.call && real.call.until <= now) real.call = null;
+      if (real.celebration && real.celebration.until <= now) {
+        flashes.length = 0;
+        real.celebration = null;
+        real.celebrationNews = null;
+        paintRealMatch();
+      }
+    }
+
+    function pumpScoreNews(now = Date.now()) {
+      pruneScoreNews(now);
+      if (document.hidden || real.call || stage.act) return;
+      while (real.queue.length) {
+        const held = real.holdUntil > now;
+        const position = held ? real.queue.findIndex((entry) => entry.matchId === scoreCurrent()?.id || entry.kind === "ruledOut") : 0;
+        if (position < 0) return;
+        const [item] = real.queue.splice(position, 1);
+        const index = real.list.findIndex((m) => m.id === item.matchId);
+        if (index < 0) continue;
+        const m = real.list[index];
+        if (item.kind === "end") continue;
+        if (item.ambient && (index !== real.index || m.state !== "live")) continue;
+        if (item.kind === "goal" || item.kind === "red") {
+          if (item.kind === "red" && m.state !== "live") continue;
+          if (index !== real.index || real.fading) selectScore(index);
+          if (item.kind === "goal" && (m.state !== "live" || item.cardOnly)) {
+            celebrateReal(m, item);
+            return;
+          }
+          startScoreScene(item, now);
+        } else if (item.ambient) {
+          if (real.fading) continue;
+          startScoreScene(item, now);
+        } else {
+          if (item.kind !== "ruledOut" && index !== real.index) continue;
+          scoreCall(item.kind, m, item.side, now);
+        }
+        queueScoreRotation();
+        return;
+      }
+    }
+
+    window.usageApplyScores = function usageApplyScores(matches) {
+      const now = Date.now();
+      pruneScoreNews(now);
+      const old = scoreCurrent();
+      const previous = real.list;
+      const { matches: list, news } = scoreBook.ingest(matches, now);
+      clearScoreTimer();
+      real.list = list;
+      const hidden = !list.length;
+      const changed = realMatch.hidden !== hidden;
+      realMatch.hidden = hidden;
+      if (hidden) {
+        real.queue = [];
+        real.call = real.celebration = real.celebrationNews = null;
+        flashes.length = 0;
+        real.holdUntil = 0;
+        realMatch.classList.remove("rm-goal");
+        setStage(null);
+      } else {
+        const index = list.findIndex((m) => m.id === old?.id);
+        if (index < 0) {
+          real.holdUntil = 0;
+          const live = list.findIndex(isLive);
+          selectScore(live >= 0 ? live : 0);
+        } else {
+          real.index = index;
+          const m = scoreCurrent();
+          if (old.state === "live" && m.state === "done" && list.some(isLive)) {
+            real.rotateAt = real.holdUntil = now + 20000;
+          }
+          if (m.state !== "live") {
+            if (stage.act?.kind === "goal") real.queue.unshift(stage.act);
+            for (const item of real.queue) {
+              if (item.kind === "goal" && item.matchId === m.id) item.cardOnly = true;
+            }
+          }
+          setStage(isLive(m) ? m : null);
+          if (old.state === "live" && m.state === "live") queueMoments(old, m, now);
+        }
+
+        const cancellations = [];
+        for (const item of news) {
+          if (item.kind !== "ruledOut") continue;
+          real.queue = real.queue.filter((queued) => queued.id !== item.cancels);
+          if (stage.act?.id === item.cancels) stopScoreScene();
+          if (real.celebrationNews?.id === item.cancels) {
+            flashes.length = 0;
+            real.celebration = real.celebrationNews = real.call = null;
+          }
+          cancellations.push({ ...item, expires: item.at + 90000 });
+        }
+        if (news.some((item) => item.kind === "goal" || item.kind === "red")) real.queue = real.queue.filter((item) => !item.ambient);
+        if (stage.act?.ambient && news.length) stopScoreScene();
+        real.queue.unshift(...cancellations);
+        real.queue.push(...news.filter((item) => item.kind !== "ruledOut").map((item) => ({
+          ...item, expires: item.at + 90000,
+        })));
+        const snapshots = new Map(list.map((m) => [m.id, m]));
+        for (const item of real.queue) {
+          if (item.kind === "goal" && snapshots.get(item.matchId)?.state !== "live") item.cardOnly = true;
+        }
+        real.queue = real.queue.filter((item) => snapshots.has(item.matchId));
+        if (cancellations.length && real.queue[0] === cancellations[0]) {
+          const item = real.queue.shift();
+          scoreCall(item.kind, list.find((m) => m.id === item.matchId), item.side, now);
+        }
+        if (previous.length < 2 && list.length > 1 && !real.holdUntil) real.rotateAt = Math.max(real.rotateAt, now + 6000);
+        paintRealMatch();
+        pumpScoreNews(now);
+        queueScoreRotation();
+      }
+      if (changed) window.usageInvalidateContentHeight?.();
+    };
+
+    let footballTimer;
+    let footballDue = null;
+    let footballRequestedAt = null;
+
+    function footballBridge() {
+      const bridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.usage;
+      return bridge && typeof bridge.postMessage === "function" ? bridge : null;
+    }
+
+    function sendFootballAction(message) {
+      footballBridge()?.postMessage(JSON.stringify(message));
+    }
+
+    function scheduleFootballPoll(at) {
+      clearTimeout(footballTimer);
+      footballDue = at;
+      if (at !== null && !document.hidden && footballBridge()) {
+        footballTimer = setTimeout(requestFootballScores, Math.max(0, at - Date.now()));
+      }
+    }
+
+    function requestFootballScores() {
+      const bridge = footballBridge();
+      if (document.hidden || !bridge) return;
+      footballRequestedAt = Date.now();
+      // A lost reply must not leave the card waiting indefinitely.
+      scheduleFootballPoll(footballRequestedAt + 45000);
+      bridge.postMessage(JSON.stringify({ action: "football_scores" }));
+    }
+
+    window.usageFootballScores = function usageFootballScores({ league, matches, nextPollMs }) {
+      if (league !== footballLeague) {
+        window.usageApplyScores(null);
+        scoreBook = createScoreBook();
+        footballLeague = league;
+      }
+      window.usageApplyScores(matches);
+      scheduleFootballPoll(Number.isFinite(nextPollMs)
+        ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
+    };
+    window.usageFootballRefresh = requestFootballScores;
+
+    scoreElement(".rm-foot a").addEventListener("click", (event) => {
+      if (!footballBridge()) return;
+      event.preventDefault();
+      sendFootballAction({ action: "open_sportscore" });
+    });
+
+    realMatch.addEventListener("click", (event) => {
+      if (event.target.closest("a") || real.list.length < 2) return;
+      if (stage.act?.kind === "goal" && stage.act.expires > Date.now()) real.queue.unshift(stage.act);
+      real.holdUntil = 0;
+      selectScore((real.index + 1) % real.list.length);
+      queueScoreRotation();
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearTimeout(footballTimer);
+        return;
+      }
+      const now = Date.now();
+      if (footballRequestedAt === null || now - footballRequestedAt > 60000 || (footballDue !== null && now >= footballDue)) {
+        requestFootballScores();
+      } else {
+        scheduleFootballPoll(footballDue);
+      }
+      paintRealFoot();
+      pumpScoreNews();
+      if (real.call) window.usageRunFrames?.(Math.max(0, real.call.until - Date.now()));
+      else if (stage.act) window.usageRunFrames?.(Math.max(0, stage.act.deadline - Date.now()));
+    });
+
+    function drawScoreCrowd() {
+      ballCtx.save();
+      ballCtx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ballCtx.textBaseline = "middle";
+      ballCtx.lineJoin = "round";
+      // Name who is on the pitch, which is Claude against Codex unless the match shown is being played.
+      const { m, kits } = stage;
+      const y = pitchTopY - 25;
+      for (const side of ["home", "away"]) {
+        const team = SIDE_TEAM[side];
+        if (!m && (document.documentElement.classList.contains(`hide-${team}`) || document.body.classList.contains(`hide-${team}`))) continue;
+        const left = side === "home";
+        const x = left ? 14 : width - 14;
+        const label = m ? clubName(m[side]) : left ? "Claude Code" : "Codex";
+        ballCtx.beginPath();
+        ballCtx.arc(x, y, 3.5, 0, Math.PI * 2);
+        ballCtx.fillStyle = kits ? kits[team].mark : left ? "#f4a261" : "#4fc3f7";
+        ballCtx.fill();
+        ballCtx.lineWidth = 1;
+        ballCtx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+        ballCtx.stroke();
+        ballCtx.textAlign = left ? "left" : "right";
+        ballCtx.lineWidth = 3;
+        ballCtx.strokeStyle = "rgba(6, 10, 16, 0.88)";
+        ballCtx.fillStyle = "rgba(255, 255, 255, 0.92)";
+        const labelX = x + (left ? 8 : -8);
+        ballCtx.strokeText(label, labelX, y, width / 2 - 28);
+        ballCtx.fillText(label, labelX, y, width / 2 - 28);
+      }
+      ballCtx.restore();
+    }
+
+    function scoreCallText() {
+      const call = real.call;
+      const m = real.list.find((item) => item.id === call.matchId);
+      if (!m) return "";
+      if (call.kind === "goal" || call.kind === "ruledOut") {
+        const name = clubName(m[call.side]);
+        if (call.kind === "goal") {
+          const goal = t("football_goal");
+          if (currentLanguage === "ja") return `${name}、${goal}！`;
+          if (currentLanguage === "ko") return `${name} ${goal}!`;
+          return `${goal}! ${name}`;
+        }
+        const label = t("football_goal_ruled_out");
+        if (currentLanguage === "ja" || currentLanguage === "ko") return `${name} · ${label}`;
+        return `${currentLanguage === "en" ? label.toUpperCase() : label} ${name}`;
+      }
+      const label = t(`football_${call.kind}`);
+      return currentLanguage === "en" && call.kind === "resume" ? label.toUpperCase() : label;
+    }
+    // While a real match is on, the pitch plays that match: home is the left-hand side, shirts,
+    // possession, attacks, shots, corners, cards and goals follow the feed. The feed has no ball
+    // position, so where each pass goes is made up. With no live match it is Claude against Codex.
+    const SIDE_TEAM = { home: "claude", away: "codex" };
+    const stage = { id: null, m: null, kits: null, keepers: null, act: null, cornerTeam: null, share: 0.5, reds: { claude: 0, codex: 0 }, rain: [] };
+
+    const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const darker = (hex) => `rgb(${hexRgb(hex).map((c) => Math.round(c * 0.7)).join(",")})`;
+    const colourGap = (a, b) => Math.hypot(...hexRgb(a).map((c, i) => c - hexRgb(b)[i]));
+
+    const UNKNOWN_KITS = ["8a94a6 - - 26262c 8a94a6 8a94a6", "ffffff - - ffffff ffffff ffffff", "26262c - - 26262c 26262c 26262c"];
+    function readKit(text) {
+      const [main, second, pattern, shorts, socks, sleeve] = text.split(" ").map((c) => (/^\w{6}$/.test(c) ? (Math.max(...hexRgb(`#${c}`)) < 40 ? "#26262c" : `#${c}`) : c === "-" ? "" : c));
+      return { main, second, pattern, shorts, socks, sleeve, trim: sleeve };
+    }
+    // A sash, band or cross is too small a part of the shirt to be mistaken for the other side.
+    const shirtColours = (kit) => (/^[shvgqc]$/.test(kit.pattern) ? [kit.main, kit.second] : [kit.main]);
+    const shirtGap = (a, b) => Math.min(...shirtColours(a).map((x) => Math.min(...shirtColours(b).map((y) => colourGap(x, y)))));
+    // From a distance stripes blend, so compare the mixed colour of each shirt.
+    function overallGap(a, b) {
+      const [x, y] = [a, b].map((kit) => shirtColours(kit).map(hexRgb)).map((all) => [0, 1, 2].map((i) => all.reduce((sum, c) => sum + c[i], 0) / all.length));
+      return Math.hypot(...x.map((c, i) => c - y[i]));
+    }
+
+    // Dark green or navy lifted until it shows on the dark card. Black has no hue to keep.
+    function brighter(hex) {
+      const rgb = hexRgb(hex);
+      const top = Math.max(...rgb);
+      return top - Math.min(...rgb) < 14 ? "" : `#${rgb.map((c) => Math.round((c / top) * 150).toString(16).padStart(2, "0")).join("")}`;
+    }
+
+    // The home side wears its home kit. The away side does too, unless the shirts clash: then its
+    // away kit, then its third. The feed does not say what was worn, so this is the likeliest kit.
+    function kitsFor(m) {
+      const [home, away] = ["home", "away"].map((s) => (clubDetails(m[s])?.slice(5) || UNKNOWN_KITS).map(readKit));
+      const furthest = (gap) => away.reduce((a, b) => (gap(b, home[0]) > gap(a, home[0]) ? b : a));
+      let worn = away.find((kit) => shirtGap(kit, home[0]) > 150) || furthest(shirtGap);
+      if (shirtGap(worn, home[0]) < 90) worn = furthest(overallGap);
+      const colours = [home[0], worn].map((kit) => [kit.main, kit.second, brighter(kit.main), kit.sleeve, "#6b7383", "#e8ebf0"].filter((c) => c && Math.max(...hexRgb(c)) > 95));
+      // Black shirts vanish on the dark card, so bars and dots use a colour that shows and differs.
+      home[0].mark = colours[0][0];
+      worn.mark = colours[1].find((c) => colourGap(c, home[0].mark) > 90);
+      return { claude: home[0], codex: worn };
+    }
+
+    // Keepers wear a colour neither side has, as the rules ask.
+    function keeperKits(kits) {
+      const worn = [kits.claude.main, kits.codex.main];
+      const colours = {};
+      for (const team of ["claude", "codex"]) {
+        const gap = (c) => Math.min(...worn.map((w) => colourGap(c, w)));
+        const main = ["#ff8a1f", "#a56bff", "#ff5fa2", "#0fb5a4", "#f2e14c"].reduce((a, b) => (gap(b) > gap(a) ? b : a));
+        colours[team] = { main, trim: darker(main) };
+        worn.push(main);
+      }
+      return colours;
+    }
+    const HOUSE_KEEPERS = keeperKits({ claude: { main: "#f4a261" }, codex: { main: "#4fc3f7" } });
+
+    function stopScoreScene() {
+      if (stage.act?.player) stage.act.player.card = null;
+      stage.act = null;
+      stage.cornerTeam = null;
+      resetBall();
+      match.kicker = null;
+    }
+
+    function setStage(m) {
+      const id = m ? m.id : null;
+      const changed = id !== stage.id;
+      const phaseChanged = m?.state !== stage.m?.state;
+      if (changed || phaseChanged) {
+        stopScoreScene();
+        if (m && m.state !== "live") ball.vu = ball.vv = 0;
+      }
+      stage.m = m;
+      for (const side of ["home", "away"]) {
+        stage.reds[SIDE_TEAM[side]] = (m?.events || []).filter((e) => e.kind === "red" && e.side === side).length;
+      }
+      if (!changed) {
+        if (phaseChanged) window.usageRunFrames?.(5000);
+        return;
+      }
+      Object.assign(stage, { id, kits: m && kitsFor(m), keepers: m ? keeperKits(kitsFor(m)) : HOUSE_KEEPERS, share: m?.stats ? m.stats.ball[0] / 100 : 0.5 });
+      players.length = 0;
+      drawPitch();
+      ballCanvas.animate([{ opacity: 0 }, { opacity: 1 }], 500);
+      window.usageRunFrames?.(1500);
+    }
+
+    // 0-100, the same scale as quota used: how far a side pushes up.
+    function drive(team) {
+      if (stage.id == null) return team === "claude" ? claudeSessionPercent : codexSessionPercent;
+      const ball0 = stage.m.stats ? stage.m.stats.ball[team === "claude" ? 0 : 1] : 50;
+      const surge = stage.act && stage.act.team === team && stage.act.kind !== "card" ? 45 : 0;
+      return clamp((ball0 - 25) * 1.3 + surge, 10, 100);
+    }
+
+    function squadSize(team) {
+      if (stage.id == null) return targetCount(drive(team));
+      return stage.m.state === "live" ? Math.max(0, 7 - stage.reds[team]) : 0;
+    }
+
+    // Tackles lean towards whichever side is short of its real share of the ball.
+    function tackleEdge(team) {
+      if (stage.id == null) return attackSign(team) * (sessionPercentDiff / 100) * 0.4;
+      const target = stage.m.stats ? stage.m.stats.ball[0] / 100 : 0.5;
+      return clamp((target - stage.share) * attackSign(team) * 24, -0.97, 6);
+    }
+
+    // What changed since the last update becomes something to see before the next one.
+    function queueMoments(old, m, now) {
+      // Nobody is watching a resting panel, and acting out every shot would keep it from resting.
+      if (document.documentElement.classList.contains("usage-idle")) return;
+      const moments = [];
+      for (const side of ["home", "away"]) {
+        const team = SIDE_TEAM[side];
+        const more = (key) => Math.max(0, (m[side].count?.[key] || 0) - (old[side].count?.[key] || 0));
+        const add = (n, moment) => { for (let i = 0; i < n; i += 1) moments.push({ team, ...moment, ambient: true, matchId: m.id, expires: now + 90000 }); };
+        const [corners, on, off] = [more("corners"), more("on"), more("off")];
+        add(Math.min(2, corners), { kind: "corner" });
+        add(Math.min(2, on), { kind: "shot", on: true });
+        add(Math.min(2, off), { kind: "shot", on: false });
+        add(Math.min(2, Math.max(more("danger"), more("attacks") ? 1 : 0) - corners - on - off), { kind: "attack" });
+        add(Math.min(2, more("yellow")), { kind: "card", color: "#ffd23f" });
+        add(Math.min(3, more("subs")), { kind: "sub" });
+      }
+      moments.sort(() => Math.random() - 0.5);
+      const queued = real.queue.filter((item) => item.ambient);
+      real.queue.push(...moments.slice(0, Math.max(0, 7 - queued.length)));
+    }
+
+    function startScoreScene(item, now) {
+      const team = item.team || SIDE_TEAM[item.side];
+      const act = { ...item, team, age: 0, fired: false, deadline: now + 10000 };
+      if (item.kind === "red") {
+        Object.assign(act, { kind: "card", color: "#ef4444", red: true });
+        const squad = players.filter((p) => p.team === team && !p.leaving);
+        const target = squadSize(team);
+        const player = squad[target] || players.find((p) => p.team === team && p.leaving && !p.keeper)
+          || createPlayer(team, Math.max(1, target), false);
+        if (!players.includes(player)) players.push(player);
+        if (match.owner === player) passBall(player, attackSign(team));
+        player.leaving = true;
+        player.card = act.color;
+        act.player = player;
+      }
+      stage.act = act;
+      window.usageRunFrames?.(10000);
+    }
+
+    function scoreCornerDefense(p) {
+      if (!stage.cornerTeam || p.team === stage.cornerTeam || Math.abs(ball.u) < 0.41
+        || (ball.v > 0.18 && ball.v < 0.82)) return false;
+      const sign = Math.sign(ball.u);
+      if (p.u * sign > Math.abs(ball.u) - 0.140001) {
+        p.u = ball.u - sign * 0.140001;
+        const { x, y, scale } = projectPitch(p.u, p.v);
+        Object.assign(p, { x, y, scale });
+      }
+      return true;
+    }
+
+    function fire(player, v, isGoal) {
+      const sign = attackSign(player.team);
+      kickBall(player, sign * 0.56, v, 1.6);
+      if (isGoal) {
+        // Hard enough to cross the line from anywhere.
+        const du = sign * 0.486 - ball.u;
+        ball.vu = du * (1 - BALL_FRICTION) * 1.8;
+        ball.vv = (v - ball.v) * (1 - BALL_FRICTION) * 1.8;
+        match.trueGoal = true;
+      }
+      match.shot = true;
+    }
+
+    function directStage(stepScale) {
+      if (stage.id == null) return;
+      if (stage.m.state !== "live") {
+        match.owner = null;
+        Object.assign(ball, { u: ball.u * 0.96, v: 0.5 + (ball.v - 0.5) * 0.96, vu: 0, vv: 0 });
+        match.looseFor = 0;
+        return;
+      }
+      if (match.owner) stage.share += ((match.owner.team === "claude" ? 1 : 0) - stage.share) * 0.0016 * stepScale;
+      const act = stage.act;
+      if (stage.cornerTeam && act?.kind !== "corner" && (Math.abs(ball.u) < 0.41 || (ball.v > 0.18 && ball.v < 0.82))) {
+        stage.cornerTeam = null;
+      }
+      if (!act || match.restartIn > 0) return;
+      act.age += stepScale;
+      const sign = attackSign(act.team);
+      const done = () => { stage.act = null; };
+      const mine = match.owner?.team === act.team ? match.owner : null;
+      if (act.kind === "sub" || act.kind === "card") {
+        const squad = players.filter((p) => p.team === act.team && !p.keeper && !p.leaving);
+        if (!act.player) act.player = act.kind === "sub" ? squad[squad.length - 1] : squad.sort((a, b) => distanceBetween(a, ball) - distanceBetween(b, ball))[0];
+        if (!act.player) return done();
+        if (act.kind === "card") act.player.card = act.color;
+        if (act.kind === "card" && act.age < 190) return;
+        act.player.card = null;
+        if (act.kind === "sub" || act.red) {
+          act.player.leaving = true;
+          if (match.owner === act.player) passBall(act.player, sign);
+        }
+        return done();
+      }
+      if (act.kind === "corner") {
+        if (!act.fired) {
+          act.fired = true;
+          stage.cornerTeam = act.team;
+          act.v = ball.v < 0.5 ? 0.08 : 0.92;
+          match.owner = match.receiver = null;
+          ball.vu = (sign * 0.472 - ball.u) * (1 - BALL_FRICTION);
+          ball.vv = (act.v - ball.v) * (1 - BALL_FRICTION);
+          act.taker = nearestPlayers(act.team).sort((a, b) => (b.u - a.u) * sign)[0];
+        }
+        match.looseFor = 0;
+        if (act.age < 230) {
+          for (const p of players) if (!p.keeper && p !== act.taker && p.timer < 20) sendPlayer(p, sign * random(0.26, 0.42), random(0.3, 0.7), 0.0024, 90);
+          if (act.taker) movePlayerToward(act.taker, sign * 0.465, act.v, 0.0042, stepScale);
+          return;
+        }
+        if (act.taker) kickBall(act.taker, sign * random(0.33, 0.4), random(0.4, 0.6), 1.35);
+        else resetBall();
+        return done();
+      }
+      // Attack, shot and goal all start by getting the ball upfield.
+      if (act.fired) {
+        if (!match.trueGoal && act.age > act.until) done();
+        return;
+      }
+      if (match.owner && !mine && act.age > 30) {
+        const mate = nearestPlayers(act.team)[0];
+        if (mate) { kickBall(match.owner, mate.u, mate.v); match.receiver = mate; }
+      }
+      if (act.kind === "attack") return act.age > 300 ? done() : undefined;
+      const close = mine && 0.5 - mine.u * sign < 0.3;
+      if (!close && act.age < 330) return;
+      const shooter = mine || nearestPlayers(act.team)[0];
+      if (!shooter) return done();
+      const wide = Math.random() < 0.5 ? random(0.26, 0.36) : random(0.64, 0.74);
+      fire(shooter, act.kind === "goal" ? random(0.46, 0.54) : act.on ? random(0.45, 0.55) : wide, act.kind === "goal");
+      act.fired = true;
+      act.until = act.age + 90;
+    }
+
+    function drawCard(player) {
+      if (!player.card) return;
+      ballCtx.save();
+      ballCtx.translate(player.x, player.y - 25 * player.scale);
+      ballCtx.rotate(0.12);
+      ballCtx.fillStyle = player.card;
+      ballCtx.strokeStyle = "rgba(6, 10, 16, 0.8)";
+      ballCtx.lineWidth = 1;
+      ballCtx.fillRect(-3.5, -5, 7, 10);
+      ballCtx.strokeRect(-3.5, -5, 7, 10);
+      ballCtx.restore();
+    }
+
+    // Rain or snow when it is falling at the real ground.
+    function drawWeather(stepScale) {
+      const falling = stage.m?.weather;
+      if (!falling) return;
+      const top = pitchTopY - 55;
+      while (stage.rain.length < 70) stage.rain.push({ x: Math.random(), y: Math.random(), z: random(0.6, 1.2) });
+      const snow = falling === "snow";
+      ballCtx.strokeStyle = ballCtx.fillStyle = snow ? "rgba(255, 255, 255, 0.75)" : "rgba(205, 225, 245, 0.34)";
+      ballCtx.lineWidth = 0.9;
+      ballCtx.beginPath();
+      for (const d of stage.rain) {
+        d.y += (snow ? 0.0028 : 0.021) * d.z * stepScale;
+        d.x += (snow ? Math.sin(d.y * 9 + d.z * 20) * 0.0008 : -0.0026) * stepScale;
+        if (d.y > 1) Object.assign(d, { x: random(0, 1.12), y: 0 });
+        const [x, y] = [d.x * width, top + d.y * (height - top)];
+        ballCtx.moveTo(x, y);
+        if (snow) ballCtx.arc(x, y, d.z, 0, Math.PI * 2);
+        else ballCtx.lineTo(x + 1.6, y - 9 * d.z);
+      }
+      if (snow) ballCtx.fill();
+      else ballCtx.stroke();
+    }
+
+    // Someone here for the football can fold the project list away; the choice is remembered.
+    const foldChip = document.querySelector(".fold-chip");
+    function paintFold(folded) {
+      document.querySelector(".standings").classList.toggle("folded", folded);
+      foldChip.setAttribute("aria-expanded", String(!folded));
+      foldChip.textContent = t(folded ? "football_unfold" : "football_fold");
+    }
+    function paintScoreLanguage() {
+      paintRealMatch();
+      paintFold(foldChip.getAttribute("aria-expanded") === "false");
+    }
+    foldChip.addEventListener("click", () => {
+      const folded = !document.querySelector(".standings").classList.contains("folded");
+      sendFootballAction({ action: "set_world_cup_folded", folded });
+      paintFold(folded);
+      window.usageInvalidateContentHeight?.();
+    });
+    paintFold("{{WORLD_CUP_FOLDED}}" === "1");
+
     // Camera flashes in the stands after a goal.
     function drawFlashes(stepScale) {
-      if (match.scorer && Math.random() < 0.5 * stepScale) {
+      if ((match.scorer || real.celebration) && Math.random() < 0.5 * stepScale) {
         flashes.push({ x: random(4, width - 4), y: random(pitchTopY - 34, pitchTopY - 11), life: 1 });
       }
       for (const flash of flashes) {
@@ -2110,28 +3151,33 @@
 
     // Called out over the stands, clear of the cards and their numbers.
     function drawGoalCall(stepScale) {
-      if (!match.scorer) return;
-      match.goalAge += stepScale;
-      const grow = Math.min(1, match.goalAge / 14);
-      const size = 1 + Math.sin(grow * Math.PI) * 0.35;
+      const isReal = Boolean(real.call);
+      if (!isReal && (!match.scorer || !realMatch.hidden)) return drawScoreCrowd();
+      if (match.scorer) match.goalAge += stepScale;
+      const grow = isReal ? Math.min(1, ((real.call.kind === "goal" ? 7000 : 2800) - (real.call.until - Date.now())) / 230) : Math.min(1, match.goalAge / 14);
+      const size = 1 + Math.sin(grow * Math.PI) * (isReal && real.call.kind !== "goal" ? 0 : 0.35);
       ballCtx.save();
-      ballCtx.globalAlpha = Math.min(grow, Math.max(0, match.restartIn / 20));
+      ballCtx.globalAlpha = Math.min(grow, Math.max(0, isReal ? (real.call.until - Date.now()) / 330 : match.restartIn / 20));
       ballCtx.translate(width / 2, pitchTopY - 25);
       ballCtx.scale(size, size);
-      ballCtx.font = '900 25px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      // Only a goal shouts: a ruled-out one or the half-time whistle is plain news.
+      const loud = !isReal || real.call.kind === "goal";
+      ballCtx.font = `${loud ? "900 25px" : "700 18px"} -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
       ballCtx.textAlign = "center";
       ballCtx.textBaseline = "middle";
       ballCtx.lineJoin = "round";
       ballCtx.lineWidth = 6;
       ballCtx.strokeStyle = "rgba(6, 10, 16, 0.88)";
-      ballCtx.strokeText("GOAL!", 0, 0);
-      ballCtx.fillStyle = match.scorer.team === "claude" ? "#ffb877" : "#7fd6ff";
-      ballCtx.fillText("GOAL!", 0, 0);
+      const call = isReal ? scoreCallText() : "GOAL!";
+      ballCtx.strokeText(call, 0, 0, width * 0.82);
+      ballCtx.fillStyle = !loud ? "#dfe5ee" : isReal ? "#ffe9a8" : match.scorer.team === "claude" ? "#ffb877" : "#7fd6ff";
+      ballCtx.fillText(call, 0, 0, width * 0.82);
       ballCtx.restore();
     }
 
     function updatePlayers(stepScale) {
       syncPlayers();
+      directStage(stepScale);
       applyFormationPush();
       if (match.owner) {
         match.decideIn -= stepScale;
@@ -2145,6 +3191,7 @@
       const chasers = new Set();
       for (const team of ["claude", "codex"]) {
         if (match.restartIn > 0 || match.owner?.team === team) continue;
+        if (stage.cornerTeam && stage.cornerTeam !== team) continue;
         const [first, second] = nearestPlayers(team);
         if (first) chasers.add(first);
         // A second player joins in now and then, so the pressure comes and goes.
@@ -2156,9 +3203,14 @@
         p.kick = Math.max(0, p.kick - 0.07 * stepScale);
         p.dive = Math.max(0, p.dive - 0.022 * stepScale);
         if (p.leaving) {
+          if (p.card) {
+            Object.assign(p, projectPitch(p.u, p.v));
+            continue;
+          }
           movePlayerToward(p, p.u, 1.2, 0.0026 * p.pace, stepScale);
           continue;
         }
+        if (scoreCornerDefense(p)) continue;
         if (p.keeper) tryDive(p);
         if (chasers.has(p)) {
           movePlayerToward(p, ball.u + ball.vu * 14, ball.v + ball.vv * 14, (match.owner ? 0.0018 : 0.0027) * p.pace, stepScale);
@@ -2188,102 +3240,117 @@
       }
     }
 
-    function drawGroundShadow(u) {
-      // Long angled stadium floodlight / sun shadows
-      const theme = currentTheme;
-      const shadowDx = u * theme.shadowPerspective + theme.shadowDx;
-      const shadowDy = theme.shadowDy;
-      if (theme.shadowAlpha > 0.005) {
-        ballCtx.fillStyle = rgbCss(theme.shadowColor, theme.shadowAlpha);
-        ballCtx.beginPath();
-        ballCtx.moveTo(-2.0, 0.3);
-        ballCtx.lineTo(2.0, 0.3);
-        ballCtx.lineTo(shadowDx + 1.8, shadowDy);
-        ballCtx.quadraticCurveTo(shadowDx + 0.2, shadowDy + 0.9, shadowDx - 1.4, shadowDy);
-        ballCtx.closePath();
-        ballCtx.fill();
-      }
-
-      if (theme.altShadowAlpha > 0.005) {
-        const altDx = u * theme.altShadowPerspective + theme.altShadowDx;
-        ballCtx.fillStyle = rgbCss(theme.altShadowColor, theme.altShadowAlpha);
-        ballCtx.beginPath();
-        ballCtx.moveTo(-1.8, 0.2);
-        ballCtx.lineTo(1.8, 0.2);
-        ballCtx.lineTo(altDx + 1.8, theme.altShadowDy);
-        ballCtx.lineTo(altDx - 1.8, theme.altShadowDy);
-        ballCtx.closePath();
-        ballCtx.fill();
-      }
-
-      // Grounded contact shadow under cleats
-      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.contactShadowAlpha})`;
+    // Players are about 17 px tall on a standard display. Cast shadows look like extra legs there,
+    // so each one only gets a faint patch of shade to stand on.
+    function drawGroundShadow() {
+      ballCtx.fillStyle = "rgba(0, 0, 0, 0.2)";
       ballCtx.beginPath();
-      ballCtx.ellipse(0, 0.6, 4.0, 1.5, 0, 0, Math.PI * 2);
+      ballCtx.ellipse(0, 0.9, 4.6, 1.5, 0, 0, Math.PI * 2);
       ballCtx.fill();
+    }
+
+    function drawShirtPattern({ second, pattern }) {
+      ballCtx.fillStyle = second;
+      if (pattern === "s") {
+        ballCtx.fillRect(-1.95, -13.3, 1.3, 4.9);
+        ballCtx.fillRect(0.65, -13.3, 1.3, 4.9);
+      } else if (pattern === "h") {
+        ballCtx.fillRect(-2.95, -12.2, 5.9, 1.2);
+        ballCtx.fillRect(-2.7, -9.8, 5.4, 1.2);
+      } else if (pattern === "b") {
+        ballCtx.fillRect(-2.9, -11.8, 5.8, 1.7);
+      } else if (pattern === "c") {
+        ballCtx.fillRect(-1.1, -13.3, 2.2, 4.9);
+      } else if (pattern === "x") {
+        ballCtx.fillRect(-0.7, -13.3, 1.4, 4.9);
+        ballCtx.fillRect(-2.9, -11.8, 5.8, 1.4);
+      } else if (pattern === "q") {
+        ballCtx.fillRect(0, -13.3, 2.9, 2.4);
+        ballCtx.fillRect(-2.6, -10.9, 2.6, 2.5);
+      } else {
+        ballCtx.beginPath();
+        const shape = { v: [[0, -13.3], [3.2, -13.3], [2.5, -8.4], [0, -8.4]], g: [[3.2, -13.3], [2.5, -8.4], [-2.5, -8.4]], d: [[1.4, -13.3], [3.2, -13.3], [3, -12], [-0.9, -8.4], [-2.5, -8.4], [-2.6, -9.6]] };
+        for (const [x, y] of shape[pattern]) ballCtx.lineTo(x, y);
+        ballCtx.fill();
+      }
+    }
+
+    // Two lengths on a joint: angles are from straight down, positive to the front.
+    function limb(x, y, upper, lower, angle, bend, reach) {
+      const jointX = x + Math.sin(angle) * upper * reach;
+      const jointY = y + Math.cos(angle) * upper;
+      return [x, y, jointX, jointY, jointX + Math.sin(angle + bend) * lower * reach, jointY + Math.cos(angle + bend) * lower];
+    }
+
+    function strokeLimb(x0, y0, x1, y1, color, lineWidth) {
+      ballCtx.strokeStyle = color;
+      ballCtx.lineWidth = lineWidth;
+      ballCtx.beginPath();
+      ballCtx.moveTo(x0, y0);
+      ballCtx.lineTo(x1, y1);
+      ballCtx.stroke();
     }
 
     function drawPlayer(player) {
       const s = player.scale;
       const isClaude = player.team === "claude";
-      const jerseyMain = isClaude ? "#f4a261" : "#4fc3f7";
-      const jerseyShade = isClaude ? "#c97434" : "#248ec2";
-      const shortsColor = isClaude ? "#231a15" : "#14202e";
-      const sockColor = isClaude ? "#f29a56" : "#45b8ec";
+      const kit = player.keeper ? (stage.keepers || HOUSE_KEEPERS)[player.team] : stage.id != null ? stage.kits[player.team] : null;
+      const jerseyMain = kit ? kit.main : isClaude ? "#f4a261" : "#4fc3f7";
+      const jerseyShade = kit ? darker(kit.main) : isClaude ? "#c97434" : "#248ec2";
+      const shortsColor = kit?.shorts || (isClaude ? "#231a15" : "#14202e");
+      const sockColor = kit ? kit.socks || kit.main : isClaude ? "#f29a56" : "#45b8ec";
       const dir = player.facing;
       const cheering = isCheering(player);
       const swing = Math.sin((1 - player.kick) * Math.PI) * (player.kick > 0 ? 1 : 0);
       const fallen = player.dive > 0 ? Math.min(1, (1 - player.dive) * 5, player.dive * 3.5) : 0;
-      const stride = Math.sin(player.stridePhase) * player.moveIntensity * (1 - Math.max(swing, fallen));
-      const armSwing = -stride;
+      const run = Math.pow(player.moveIntensity, 0.6) * (1 - Math.max(swing, fallen));
+      // Seen from the front or the back, a step hardly moves sideways.
+      const reach = dir * (0.4 + 0.6 * player.across);
       const armsUp = cheering || fallen > 0.3;
 
       ballCtx.save();
       ballCtx.translate(player.x, player.y);
       ballCtx.scale(s, s);
 
-      drawGroundShadow(player.u);
+      drawGroundShadow();
 
       if (cheering) ballCtx.translate(0, -Math.abs(Math.sin(match.restartIn * 0.13 + player.pace * 9)) * 2.8);
       if (fallen > 0) ballCtx.rotate(dir * fallen * 1.3);
+      // Runners lean into it; the feet stay where they are.
+      else ballCtx.transform(1, 0, -dir * 0.11 * player.moveIntensity, 1, 0, 0);
 
-      // Back leg + cleat
-      const backFootX = -dir * stride * 3.4 - 0.7;
-      const backFootY = -Math.max(0, stride * 1.4);
-      ballCtx.strokeStyle = sockColor;
-      ballCtx.lineWidth = 1.6;
+      // The leg folds while it comes forward and is nearly straight while it carries the body.
+      const drawLeg = (side, phase, kick, skin, sock) => {
+        const angle = run * (0.12 + 0.72 * Math.sin(phase)) + kick * 1.15;
+        const bend = -(0.06 + run * (0.2 + 1.25 * Math.max(0, Math.cos(phase))));
+        const [hipX, hipY, kneeX, kneeY, footX, footY] = limb(side * 0.8, -6.9, 3.1, 3.4, angle, bend, reach);
+        strokeLimb(hipX, hipY, kneeX, kneeY, skin, 1.8);
+        strokeLimb(kneeX, kneeY, footX, footY, sock, 1.6);
+        ballCtx.fillStyle = "#11161d";
+        ballCtx.beginPath();
+        ballCtx.ellipse(footX + dir * 0.55, footY + 0.35, 1.55, 0.8, dir * (angle + bend) * -0.5, 0, Math.PI * 2);
+        ballCtx.fill();
+      };
+      const drawArm = (side, phase, color) => {
+        const [x0, y0, x1, y1, x2, y2] = limb(side * 2.6, -12.4, 2.3, 2.3, -run * 0.85 * Math.sin(phase), 0.15 + run * 1.35, reach);
+        ballCtx.strokeStyle = color;
+        ballCtx.lineWidth = 1.3;
+        ballCtx.beginPath();
+        ballCtx.moveTo(x0, y0);
+        ballCtx.lineTo(x1, y1);
+        ballCtx.lineTo(x2, y2);
+        ballCtx.stroke();
+        return [x0, y0, x1, y1];
+      };
       ballCtx.lineCap = "round";
-      ballCtx.beginPath();
-      ballCtx.moveTo(-0.8, -6.0);
-      ballCtx.lineTo(backFootX, backFootY - 0.6);
-      ballCtx.stroke();
-      ballCtx.fillStyle = "#11161d";
-      ballCtx.beginPath();
-      ballCtx.ellipse(backFootX + dir * 0.5, backFootY, 1.5, 0.85, 0, 0, Math.PI * 2);
-      ballCtx.fill();
+      ballCtx.lineJoin = "round";
+      // Both feet are off the ground for a moment between two steps.
+      ballCtx.translate(0, -run * 0.55 * Math.pow(Math.sin(player.stridePhase), 2));
 
-      // Back arm
-      ballCtx.strokeStyle = player.skin;
-      ballCtx.lineWidth = 1.3;
-      ballCtx.beginPath();
-      ballCtx.moveTo(-dir * 2.5, -12.3);
-      if (armsUp) ballCtx.lineTo(-dir * 4.2, -18.4);
-      else ballCtx.lineTo(-dir * 2.5 - armSwing * 2.2, -8.8);
-      ballCtx.stroke();
-
-      // Front leg + cleat
-      const frontFootX = dir * (stride * 3.6 + swing * 6) + 0.7;
-      const frontFootY = -Math.max(0, -stride * 1.4, swing * 3.4);
-      ballCtx.strokeStyle = sockColor;
-      ballCtx.lineWidth = 1.7;
-      ballCtx.beginPath();
-      ballCtx.moveTo(0.8, -6.0);
-      ballCtx.lineTo(frontFootX, frontFootY - 0.6);
-      ballCtx.stroke();
-      ballCtx.fillStyle = "#11161d";
-      ballCtx.beginPath();
-      ballCtx.ellipse(frontFootX + dir * 0.6, frontFootY, 1.6, 0.85, 0, 0, Math.PI * 2);
-      ballCtx.fill();
+      drawLeg(-dir, player.stridePhase + Math.PI, 0, darker(player.skin), darker(sockColor));
+      if (armsUp) strokeLimb(-dir * 2.5, -12.3, -dir * 4.2, -18.4, player.skin, 1.3);
+      else drawArm(-dir, player.stridePhase + Math.PI, player.skin);
+      drawLeg(dir, player.stridePhase, swing, player.skin, sockColor);
 
       // Shorts
       ballCtx.fillStyle = shortsColor;
@@ -2308,8 +3375,10 @@
       ballCtx.closePath();
       ballCtx.fill();
 
+      if (kit?.pattern) drawShirtPattern(kit);
+
       // Jersey side shading, crisp collar & subtle rim highlight
-      ballCtx.fillStyle = jerseyShade;
+      ballCtx.fillStyle = kit?.pattern ? "rgba(0, 0, 0, 0.26)" : jerseyShade;
       ballCtx.fillRect(-dir * 2.5, -13.0, dir * 1.25, 4.4);
       ballCtx.fillStyle = "rgba(255, 255, 255, 0.72)";
       ballCtx.fillRect(-1.1, -13.4, 2.2, 0.9);
@@ -2324,20 +3393,14 @@
       ballCtx.stroke();
 
       // Front arm + short sleeve
-      const handX = armsUp ? dir * 4.4 : dir * 2.6 + armSwing * 2.4;
-      const handY = armsUp ? -18.6 : -8.6;
-      ballCtx.strokeStyle = player.skin;
-      ballCtx.lineWidth = 1.3;
-      ballCtx.beginPath();
-      ballCtx.moveTo(dir * 2.6, -12.3);
-      ballCtx.lineTo(handX, handY);
-      ballCtx.stroke();
-      ballCtx.strokeStyle = jerseyMain;
-      ballCtx.lineWidth = 2.0;
-      ballCtx.beginPath();
-      ballCtx.moveTo(dir * 2.6, -12.7);
-      ballCtx.lineTo(armsUp ? dir * 3.3 : dir * 2.6 + armSwing * 0.9, armsUp ? -14.8 : -11.0);
-      ballCtx.stroke();
+      const sleeveColor = kit?.sleeve || kit?.trim || jerseyMain;
+      if (armsUp) {
+        strokeLimb(dir * 2.6, -12.3, dir * 4.4, -18.6, player.skin, 1.3);
+        strokeLimb(dir * 2.6, -12.7, dir * 3.3, -14.8, sleeveColor, 2);
+      } else {
+        const [x0, y0, x1, y1] = drawArm(dir, player.stridePhase, player.skin);
+        strokeLimb(x0, y0 - 0.2, x0 + (x1 - x0) * 0.6, y0 + (y1 - y0) * 0.6, sleeveColor, 2);
+      }
 
       // Head & hair
       ballCtx.fillStyle = player.skin;
@@ -2353,8 +3416,8 @@
     }
 
     function updateCoach(coach, stepScale) {
-      const percent = coach.team === "claude" ? claudeSessionPercent : codexSessionPercent;
-      const worried = percent >= 80;
+      const [mineSide, otherSide] = coach.team === "claude" ? ["home", "away"] : ["away", "home"];
+      const worried = stage.id != null ? stage.m[mineSide].score < stage.m[otherSide].score : drive(coach.team) >= 80;
       coach.timer -= stepScale;
       if (match.scorer) {
         coach.pose = match.scorer.team === coach.team ? "cheer" : "despair";
@@ -2400,7 +3463,7 @@
       ballCtx.scale(coach.scale * 1.12, coach.scale * 1.12);
       ballCtx.lineCap = "round";
       ballCtx.lineJoin = "round";
-      drawGroundShadow(coach.u);
+      drawGroundShadow();
       if (coach.pose === "cheer") ballCtx.translate(0, -Math.abs(Math.sin(match.restartIn * 0.12)) * 3.2);
 
       // Trousers and shoes
@@ -2474,6 +3537,8 @@
       drawables.sort((a, b) => a.y - b.y);
       const draw = { player: drawPlayer, coach: drawCoach, ball: drawBall };
       drawables.forEach((entry) => draw[entry.kind](entry.item));
+      players.forEach(drawCard);
+      drawWeather(stepScale);
       drawGoalCall(stepScale);
     }
 
@@ -3028,11 +4093,11 @@
       pitchCtx.fillStyle = rgbCss(theme.perimBoardColor);
       pitchCtx.fillRect(farL.x, horizonY + 1, farR.x - farL.x, 6.5);
       const midPerimX = width * 0.5;
-      pitchCtx.fillStyle = `rgba(244, 162, 97, ${theme.perimLedA})`;
+      pitchCtx.fillStyle = `rgba(${stage.id != null ? hexRgb(stage.kits.claude.mark) : "244, 162, 97"}, ${theme.perimLedA})`;
       pitchCtx.fillRect(farL.x + 2, horizonY + 3.2, midPerimX - farL.x - 16, 1.8);
       pitchCtx.fillStyle = `rgba(212, 175, 90, ${theme.perimLedA})`;
       pitchCtx.fillRect(midPerimX - 12, horizonY + 3.2, 24, 1.8);
-      pitchCtx.fillStyle = `rgba(79, 195, 247, ${theme.perimLedA})`;
+      pitchCtx.fillStyle = `rgba(${stage.id != null ? hexRgb(stage.kits.codex.mark) : "79, 195, 247"}, ${theme.perimLedA})`;
       pitchCtx.fillRect(midPerimX + 14, horizonY + 3.2, farR.x - midPerimX - 16, 1.8);
 
       // 5. Stadium side surround + perspective turf field
@@ -3324,13 +4389,10 @@
       const r = ball.r * pos.scale;
       ballCtx.save();
 
-      // Grounded shadow beneath ball
-      const theme = currentTheme;
-      const shadowOffsetX = ball.u * theme.ballShadowPersp + theme.ballShadowDx * pos.scale;
-      const shadowOffsetY = theme.ballShadowDy * pos.scale;
-      ballCtx.fillStyle = `rgba(0, 0, 0, ${theme.ballShadowAlpha})`;
+      // The same faint patch of shade as the players
+      ballCtx.fillStyle = "rgba(0, 0, 0, 0.2)";
       ballCtx.beginPath();
-      ballCtx.ellipse(ball.x + shadowOffsetX, ball.y + shadowOffsetY, r * 1.05, r * 0.55, 0, 0, Math.PI * 2);
+      ballCtx.ellipse(ball.x, ball.y + r * 0.85, r * 0.95, r * 0.4, 0, 0, Math.PI * 2);
       ballCtx.fill();
 
       // Crisp 3D-lit soccer ball
@@ -3374,7 +4436,7 @@
       ball.v = 0.5;
       ball.vu = random(-0.0015, 0.0015);
       ball.vv = random(-0.002, 0.002);
-      Object.assign(match, { owner: null, receiver: null, scorer: null, shot: false, restartIn: 0, looseFor: 0 });
+      Object.assign(match, { owner: null, receiver: null, scorer: null, shot: false, trueGoal: false, restartIn: 0, looseFor: 0 });
       for (const p of players) p.timer = random(0, 40);
       placeBall();
     }
@@ -3387,6 +4449,7 @@
 
     function updateBall(stepScale = 1) {
       const [fromU, fromV] = [ball.u, ball.v];
+      if (stage.m && stage.m.state !== "live") return;
       if (match.restartIn > 0) {
         match.restartIn -= stepScale;
         if (match.restartIn <= 0) resetBall();
@@ -3406,13 +4469,18 @@
         }
         const side = Math.sign(ball.u);
         if (Math.abs(ball.u) > 0.485) {
-          if (match.shot && ball.v > 0.41 && ball.v < 0.59) {
+          // A long frame can carry the ball beyond the line before it is drawn.
+          const crossing = (side * 0.485 - fromU) / (ball.u - fromU);
+          const throughNet = fromV + (ball.v - fromV) * crossing;
+          if ((match.trueGoal && throughNet > 0.41 && throughNet < 0.59)
+            || (realMatch.hidden && match.shot && ball.v > 0.41 && ball.v < 0.59)) {
             // In the net: celebrate, then kick off again.
             ball.u = side * 0.515;
             celebrateGoal();
           } else {
             ball.u = side * 0.485;
-            const keeper = players.find((p) => p.keeper && p.team === (side < 0 ? "claude" : "codex"));
+            if (match.trueGoal) stopScoreScene();
+            const keeper = players.find((p) => p.keeper && !p.leaving && p.team === (side < 0 ? "claude" : "codex") && !scoreCornerDefense(p));
             if (keeper) takeBall(keeper);
           }
         }
@@ -3454,7 +4522,6 @@
         console.error("STOP: 2 - Canvas has invalid dimensions", width, height);
         return;
       }
-      fitPercentColumns();
       measurePitchBounds();
       sizeCanvas(pitchCanvas, pitchCtx);
       sizeCanvas(ballCanvas, ballCtx);
@@ -3477,6 +4544,7 @@
       const dt = Math.min(Math.max(rawDt, 0.001), 0.05);
       const stepScale = dt * 60;
 
+      pumpScoreNews();
       syncPitchLayoutIfNeeded();
       if (width >= 10 && height >= 10) {
         ballCtx.clearRect(0, 0, width, height);
@@ -3523,6 +4591,7 @@
       ],
       footer: { rate: "速率：高負載", status: "狀態：✓ 已同步", today: "今日：$28.51 (11,150,000 tokens)", serviceAlerts: [], showInstall: false },
     });
+    requestFootballScores();
   </script>
 </body>
 </html>

@@ -1,0 +1,26 @@
+{
+  "match": {
+    "url": "/football/match/crystal-palace-vs-arsenal/jw2r09hkdv9orz8/",
+    "time": "2026-12-27T19:00:00+00:00",
+    "home": "Crystal Palace",
+    "away": "Arsenal",
+    "home_slug": "crystal-palace",
+    "away_slug": "arsenal",
+    "competition_slug": "english-premier-league",
+    "status": "upcoming",
+    "status_text": "Not started",
+    "live_minute": null,
+    "home_score": null,
+    "away_score": null,
+    "home_shootout_score": null,
+    "away_shootout_score": null,
+    "venue": "Selhurst Park",
+    "round": "Round 17",
+    "weather": {
+      "code": 3
+    },
+    "incidents": [],
+    "stats": []
+  },
+  "updated": "2026-12-27T17:53:42.270060+00:00"
+}

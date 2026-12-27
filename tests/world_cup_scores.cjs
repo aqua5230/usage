@@ -1,0 +1,638 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { spawnSync } = require("node:child_process");
+
+process.env.TZ = "Asia/Taipei";
+const read = (name) => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+const html = read("assets/panels/world_cup.html");
+const script = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
+const i18n = JSON.parse(read("i18n.json"));
+assert.match(html, /<section class="real-match" hidden>/);
+assert.match(html, /<a href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
+assert.doesNotMatch(html, /\bfetch\s*\(|\blocalStorage\b|<script[^>]*\bsrc=|<link[^>]*\bhref=/);
+assert.match(html, /\.rm-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
+assert.match(html, /\.rm-state \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
+const check = spawnSync(process.execPath, ["--check"], { input: script, encoding: "utf8" });
+assert.equal(check.status, 0, check.stderr);
+assert.equal((script.match(/innerHTML/g) || []).length, 0);
+assert.doesNotMatch(script, /\b(?:roundRect|structuredClone|findLast|toSorted)\b|\.at\(|\(\?<[=!]/);
+
+function extract(start, end) {
+  const a = script.indexOf(start);
+  const b = script.indexOf(end, a + 1);
+  assert.ok(a >= 0 && b > a, start);
+  return script.slice(a, b);
+}
+
+const core = extract("    function scoreEventMinute(", "    // Names in Traditional Chinese");
+const { createScoreBook, formatMinute } = vm.runInNewContext(core + "\n({createScoreBook, formatMinute})");
+const fixture = (id, rev, home = 0, away = 0, events = [], state = "live") => ({
+  id, rev, home: { name: "Home", slug: "arsenal", score: home, count: {} },
+  away: { name: "Away", slug: "chelsea", score: away, count: {} }, events, state,
+  kickoff: "2026-12-30T12:00:00Z", round: 7,
+});
+const event = (side, minute, kind = "goal") => ({ side, minute, kind, player: side + minute });
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+{
+  const book = createScoreBook();
+  book.ingest([fixture("late", 1, null)], 0);
+  const known = book.ingest([fixture("late", 2, 2, 0, [event("home", 14), event("home", 22)])], 1000);
+  assert.deepEqual(plain(known.news), []);
+  assert.deepEqual(plain(known.matches[0].checking), { home: false, away: false });
+  const third = book.ingest([fixture("late", 3, 3, 0, [14, 22, 60].map((n) => event("home", n)))], 2000);
+  assert.deepEqual(plain(third.news.map((n) => [n.kind, n.nth])), [["goal", 3]]);
+
+  book.ingest([fixture("same", 1)], 0);
+  assert.equal(book.ingest([fixture("same", 2, 1)], 1000).matches[0].checking.home, true);
+  const waited = book.ingest([fixture("same", 2, 1)], 61000);
+  assert.deepEqual(plain(waited.news.map((n) => n.kind)), ["goal"]);
+  assert.equal(waited.matches[0].checking.home, false);
+  assert.deepEqual(plain(book.ingest([fixture("same", 2, 1)], 62000).news), []);
+}
+
+{
+  const book = createScoreBook();
+  const put = (now, ...matches) => plain(book.ingest(matches, now));
+  assert.deepEqual(put(0, fixture("a", 1), fixture("b", 1, 2)).news, []);
+  const pending = put(100, fixture("a", 2, 1));
+  assert.deepEqual(pending.matches[0].checking, { home: true, away: false });
+  assert.equal(put(100000, fixture("a", 1)).matches[0].home.score, 1);
+  assert.deepEqual(put(100001, fixture("a", 2, 1, 0, [event("home", 1)])).news, []);
+  const correction = put(100002, fixture("a", 3, 0, 1));
+  assert.deepEqual(correction.news.map((n) => [n.kind, n.side, n.nth]), [["ruledOut", "home", 1]]);
+  assert.ok(correction.news[0].cancels);
+  assert.deepEqual(correction.matches[0].checking, { home: false, away: true });
+  assert.equal(put(145001, fixture("a", 4, 0, 2)).news.length, 0);
+  const first = put(145002, fixture("a", 5, 0, 2));
+  assert.deepEqual(first.news.map((n) => [n.kind, n.nth, n.event, n.at]), [["goal", 1, null, 145002]]);
+  assert.deepEqual(first.matches[0].checking, { home: false, away: true });
+  const final = put(145003, fixture("a", 6, 0, 2, [], "done"));
+  assert.deepEqual(final.news.map((n) => n.kind), ["goal", "end"]);
+  const undone = put(145004, fixture("a", 7, 0, 0, [], "done"));
+  assert.deepEqual(undone.news.map((n) => n.cancels), [first.news[0].id, final.news[0].id]);
+  assert.equal(new Set([...first.news, ...final.news, ...undone.news].map((n) => n.id)).size, 5);
+  assert.equal(put(145005, fixture("b", 2, 3)).matches[0].checking.home, true);
+  put(145006);
+  assert.deepEqual(put(145005 + 6 * 36e5 + 1, fixture("b", 1, 0)).matches[0].checking, { home: false, away: false });
+  assert.equal(put(145005 + 6 * 36e5 + 2, fixture("b", 1, 0)).matches[0].home.score, 0);
+}
+{
+  const book = createScoreBook();
+  book.ingest([fixture("a", 1), fixture("b", 1)], 0);
+  const { news } = plain(book.ingest([
+    fixture("a", 2, 2, 1, [event("home", 36, "own"), event("away", 35, "pen"), event("home", 26)], "half"),
+    fixture("b", 2, 0, 0, [event("away", 30, "red")]),
+  ], 1));
+  assert.deepEqual(news.map((n) => [n.kind, n.matchId, n.nth, n.event?.minute]), [
+    ["goal", "a", 1, 26], ["red", "b", undefined, 30], ["goal", "a", 1, 35], ["goal", "a", 2, 36],
+    ["half", "a", undefined, undefined],
+  ]);
+  assert.equal(book.ingest([fixture("a", 3, 2, 1, [], "live")], 2).news[0].kind, "resume");
+  assert.equal(formatMinute(105, false), "90+15'");
+  assert.equal(formatMinute(105, true), "105'");
+  assert.equal(formatMinute("45+2", false), "45+2'");
+}
+
+function panel({ bridge = false, hidden = false, folded } = {}) {
+  const timers = new Map();
+  const requests = [];
+  const messages = [];
+  const invalidations = [];
+  const lettering = [];
+  const elements = new Map();
+  const listeners = new Map();
+  let next = 0;
+  function node() {
+    const classes = new Set();
+    const children = new Map();
+    const attributes = new Map();
+    return {
+      listeners: new Map(), hidden: false, style: { setProperty() {} }, textContent: "", dataset: {}, contents: [],
+      querySelectorAll(key) { return [node(), node()]; },
+      querySelector(key) { if (!children.has(key)) children.set(key, node()); return children.get(key); },
+      classList: {
+        add(...names) { names.forEach((n) => classes.add(n)); },
+        remove(...names) { names.forEach((n) => classes.delete(n)); },
+        contains(n) { return classes.has(n); },
+        toggle(n, on) { if (on) classes.add(n); else classes.delete(n); },
+      },
+      setAttribute(k, v) { attributes.set(k, v); },
+      getAttribute(k) { return attributes.get(k); },
+      appendChild(n) { this.contents.push(n); return n; },
+      replaceChildren(...n) { this.contents = n; },
+      addEventListener(name, cb) { this.listeners.set(name, cb); },
+    };
+  }
+  const document = {
+    hidden, documentElement: node(), body: node(), createElement: node, createElementNS: node,
+    addEventListener(name, cb) { listeners.set(name, cb); },
+    querySelector(key) { if (!elements.has(key)) elements.set(key, node()); return elements.get(key); },
+  };
+  document.querySelector(".real-match").hidden = true;
+  const ctx = vm.createContext({
+    document, fixture, event, now: 100000,
+    I18N: i18n,
+    webkit: bridge ? { messageHandlers: { usage: { postMessage: (body) => messages.push(JSON.parse(body)) } } } : undefined,
+    usageInvalidateContentHeight() { invalidations.push(true); },
+    Date: class extends Date {
+      constructor(...args) { super(...(args.length ? args : [ctx.now])); }
+      static now() { return ctx.now; }
+    },
+    performance: { now: () => ctx.now },
+    setTimeout(cb, delay) { timers.set(++next, { cb, at: ctx.now + delay }); return next; },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval(cb) { listeners.set("footer", cb); },
+    usageRunFrames(ms) { requests.push(ms); },
+    ballCtx: new Proxy({}, { get: (obj, key) => obj[key] || ((name) => { if (key === "fillText") lettering.push(name); }) }),
+    ballCanvas: { animate() {} },
+  });
+  ctx.window = ctx;
+  vm.runInContext(`
+    let currentLanguage = "zh-TW", width = 480, height = 500, pitchTopY = 250, pitchBottomY = 430;
+    const drawPitch = () => {};
+    let latestState = null, projectRange = "1d";
+    const FALLBACK_LANGUAGE = "en";
+    const applyStaticText = () => {};
+    const updateScoreboard = () => {}, updateDuel = () => {};
+    const renderProjects = () => {}, applyFooter = () => {};
+    let seed = 521;
+    Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  ` + extract("    function languageTable(", "    function cssVar(")
+    + extract("    const ball = {", "    function drawGroundShadow(")
+      .replace("{{WORLD_CUP_FOLDED}}", folded ?? "{{WORLD_CUP_FOLDED}}")
+    + extract("    function resetBall(", "    function syncPitchLayoutIfNeeded(")
+    + extract("    window.usageSetLanguage =", "    function renderBigScore(")
+    + extract("    window.usageApplyState =", '    document.addEventListener("click"')
+    + script.slice(script.lastIndexOf("    requestFootballScores();"))
+    + `
+    const put = (...list) => usageApplyScores(list);
+    const tick = () => { pumpScoreNews(); updateBall(1); updatePlayers(1); };
+    const snapshot = () => [
+      scoreCurrent()?.id, stage.act?.kind, real.call?.kind, real.celebration?.side,
+    ];
+  `, ctx);
+  const run = (code) => vm.runInContext(code, ctx);
+  function advance(ms) {
+    ctx.now += ms;
+    for (const [id, timer] of timers) {
+      if (timer.at > ctx.now) continue;
+      timers.delete(id);
+      timer.cb();
+    }
+  }
+  const frame = new vm.Script("tick()");
+  function frames(n) {
+    for (let i = 0; i < n; i++) {
+      advance(1000 / 60);
+      frame.runInContext(ctx);
+    }
+  }
+  return { run, frames, advance, timers, listeners, document, requests, lettering, messages, invalidations };
+}
+
+{
+  // The away side changes only when the shirts clash, as in real life.
+  const p = panel();
+  const worn = (home, away) => plain(p.run(`(() => {
+    const { claude, codex } = kitsFor({ home: { slug: "${home}" }, away: { slug: "${away}" } });
+    const kits = CLUBS["${away}"] ? CLUBS["${away}"].slice(5) : UNKNOWN_KITS;
+    return [kits.findIndex((kit) => readKit(kit).main === codex.main), colourGap(claude.mark, codex.mark) > 90];
+  })()`));
+  assert.deepEqual(worn("manchester-united", "chelsea"), [0, true]);
+  assert.deepEqual(worn("manchester-united", "nottingham-forest"), [1, true]);
+  assert.deepEqual(worn("newcastle-united", "tottenham-hotspur"), [2, true]);
+  assert.deepEqual(worn("crystal-palace", "arsenal"), [0, true]);
+  assert.deepEqual(worn("no-such-club", "another-unknown"), [1, true]);
+}
+
+{
+  // REPORT 1: the shot must be interrupted before the ball crosses.
+  const p = panel();
+  p.run('put(fixture("a", 1)); put(fixture("a", 2, 1, 0, [event("home", 4)])); for (let i = 0; !match.trueGoal && i < 500; i++) tick(); if (!match.trueGoal) throw Error("Goal did not fire")');
+  p.run('put(fixture("a", 3, 1, 0, [event("home", 4)], "half"))');
+  assert.deepEqual(plain(p.run('[match.trueGoal, match.shot, match.owner, stage.act, real.call.kind]')), [false, false, null, null, "goal"]);
+  p.run('put(fixture("a", 4, 1, 0, [event("home", 4)]))');
+  p.frames(800);
+  assert.equal(p.run("players.filter((p) => !p.leaving).length"), 14);
+  assert.ok(p.run("match.owner || Math.abs(ball.vu) + Math.abs(ball.vv) > 0"));
+}
+{
+  // REPORT 3: repeated revisions and the other side cannot confirm an old wait.
+  const p = panel();
+  p.run('put(fixture("a", 1)); put(fixture("a", 2, 1))');
+  p.advance(60000);
+  p.run('put(fixture("a", 2, 1)); put(fixture("a", 3, 0, 1))');
+  assert.equal(p.run("real.call.kind"), "ruledOut");
+  assert.equal(p.run("scoreCurrent().checking.away"), true);
+  assert.equal(p.run("real.queue.some((n) => n.kind === 'goal') || Boolean(stage.act)"), false);
+}
+{
+  // REPORT 4: every goal has its own kick and call, across both teams and matches.
+  const p = panel();
+  p.run(`let calls = []; const originalCelebrate = celebrateReal;
+    celebrateReal = (m, item) => { calls.push([m.id, item.side, item.nth, Math.abs(ball.u)]); originalCelebrate(m, item); };
+    put(fixture("a", 1), fixture("b", 1));
+    put(fixture("a", 2, 2, 1, [event("home", 11), event("away", 14), event("home", 16)]),
+      fixture("b", 2, 0, 1, [event("away", 12)]));`);
+  assert.equal(p.run("real.call"), null);
+  p.frames(3000);
+  assert.deepEqual(plain(p.run("calls")), [
+    ["a", "home", 1, 0.515], ["b", "away", 1, 0.515], ["a", "away", 1, 0.515], ["a", "home", 2, 0.515],
+  ]);
+}
+{
+  // REPORT 5: cancellation works while queued, mid-flight, and during celebration.
+  for (const timing of ["queued", "flight", "shown"]) {
+    const p = panel();
+    p.run('put(fixture("a", 1));');
+    if (timing === "queued") p.document.hidden = true;
+    p.run('put(fixture("a", 2, 1, 0, [event("home", 10)]));');
+    if (timing === "flight") p.run('for (let i = 0; !match.trueGoal && i < 500; i++) tick(); if (!match.trueGoal) throw Error("Goal did not fire")');
+    if (timing === "shown") {
+      p.frames(420);
+      assert.equal(p.run("real.celebration.side"), "home");
+    }
+    p.run('put(fixture("a", 3))');
+    assert.deepEqual(plain(p.run("[real.call.kind, real.celebration, stage.act, Boolean(match.trueGoal), real.queue.length]")),
+      ["ruledOut", null, null, false, 0]);
+  }
+}
+{
+  // REPORT 6: stale fade callbacks are harmless even when invoked after cancellation.
+  const p = panel();
+  p.run('put(fixture("a", 1), fixture("b", 1))');
+  p.advance(40000);
+  assert.equal(p.run("real.fading"), true);
+  const stale = [...p.timers.values()][0].cb;
+  p.run('put(fixture("a", 2, 1, 0, [event("home", 4)]), fixture("b", 1))');
+  stale();
+  assert.deepEqual(plain(p.run("snapshot().slice(0,2)")), ["a", "goal"]);
+  p.frames(900);
+  p.advance(40000);
+  assert.equal(p.run("real.fading"), true);
+  const cleared = [...p.timers.values()][0].cb;
+  p.run("usageApplyScores(null)");
+  cleared();
+  assert.equal(p.run("realMatch.hidden"), true);
+}
+{
+  // REPORT 8: waking discards both a partially played goal and a waiting goal.
+  const p = panel();
+  p.run('put(fixture("a", 1)); put(fixture("a", 2, 2, 0, [event("home", 1), event("home", 2)])); for (let i = 0; !match.trueGoal && i < 500; i++) tick(); if (!match.trueGoal) throw Error("Goal did not fire")');
+  p.advance(3600000);
+  p.listeners.get("visibilitychange")();
+  assert.deepEqual(plain(p.run("[real.queue.length, stage.act, real.call, match.trueGoal]")), [0, null, null, false]);
+  p.frames(600);
+  assert.equal(p.run("real.celebration"), null);
+}
+{
+  // REPORT 9: a cross-match red card uses the latest squad size and clears on interruption.
+  const p = panel();
+  p.run('put(fixture("a", 1), fixture("b", 1)); put(fixture("a", 1), fixture("b", 2, 0, 1, [event("home", 2, "red"), event("away", 3)]))');
+  p.frames(5);
+  assert.deepEqual(plain(p.run('[stage.id, stage.reds.claude, players.filter((p) => p.team === "claude" && !p.leaving).length, players.filter((p) => p.card).length]')), ["b", 1, 6, 1]);
+  p.run('put(fixture("a", 1), fixture("b", 3, 0, 1, [event("home", 2, "red"), event("away", 3)], "half"))');
+  assert.equal(p.run("players.some((p) => p.card)"), false);
+}
+{
+  // REPORT 10 and 13: final score stays visible, with a language-independent celebration.
+  const p = panel();
+  p.run('put(fixture("a", 1), fixture("b", 1)); put(fixture("a", 2, 1, 0, [], "done"), fixture("b", 1))');
+  assert.deepEqual(plain(p.run("snapshot()")), ["a", undefined, "goal", "home"].map((x) => x ?? null));
+  for (const [language, call] of Object.entries({
+    "zh-TW": "進球! 兵工廠", "zh-CN": "进球! 阿森纳", ja: "アーセナル、ゴール！", ko: "아스널 골!", en: "Goal! Arsenal",
+  })) {
+    p.run(`usageSetLanguage(${JSON.stringify(language)})`);
+    assert.equal(p.run("scoreCallText()"), call);
+  }
+  p.run('usageSetLanguage("en"); put(fixture("a", 2, 1, 0, [], "done"), fixture("b", 1)); drawGoalCall(1)');
+  assert.equal(p.run('scoreElement(".rm-home").classList.contains("rm-scored")'), true);
+  assert.equal(p.lettering.pop(), "Goal! Arsenal");
+  assert.equal(p.run('foldChip.textContent'), "Hide");
+  p.run('usageApplyState({ language: "zh-TW" })');
+  assert.equal(p.run('foldChip.textContent'), "收起");
+  assert.equal(p.run('scoreElement(".rm-state").textContent'), "比賽結束");
+  p.advance(19999);
+  assert.equal(p.run("scoreCurrent().id"), "a");
+  p.advance(1);
+  p.advance(230);
+  assert.equal(p.run("scoreCurrent().id"), "b");
+}
+{
+  // REPORT 14: excess moments request animation only as they actually start.
+  const p = panel();
+  p.run(`put(fixture("a", 1)); const many = fixture("a", 2);
+    many.home.count = many.away.count = { corners: 30, on: 30, off: 30, yellow: 30, subs: 30, danger: 200 };
+    put(many);`);
+  assert.equal(p.run("real.queue.length"), 6);
+  assert.equal(p.requests.filter((ms) => ms === 10000).length, 1);
+  assert.ok(p.requests.every((ms) => ms <= 40000));
+}
+
+{
+  const p = panel();
+  p.run(`put(fixture("a", 1)); const next = fixture("a", 2);
+    next.home.count = { corners: 1 }; put(next);`);
+  let samples = 0;
+  for (let i = 0; i < 300; i++) {
+    p.frames(1);
+    samples += Number(p.run(`Boolean(stage.cornerTeam && Math.abs(ball.u) >= 0.41 && (ball.v <= 0.18 || ball.v >= 0.82))`));
+    assert.ok(p.run(`!stage.cornerTeam || Math.abs(ball.u) < 0.41 || (ball.v > 0.18 && ball.v < 0.82)
+      || players.every((p) => p.leaving || p.team === stage.cornerTeam || Math.abs(p.u - ball.u) >= 0.14)`));
+  }
+  assert.ok(samples > 0);
+}
+{
+  const p = panel();
+  p.run(`
+    let frameCount = 0, goalsPlayed = 0, state = "live", rev = 0;
+    const tally = [0, 0], incidents = [], reds = [0, 0];
+    const counts = [{}, {}];
+    const current = () => {
+      const m = fixture("stress", ++rev, ...tally, [...incidents], state);
+      m.home.count = { ...counts[0] }; m.away.count = { ...counts[1] };
+      return m;
+    };
+    put(current());
+    const celebrateOriginal = celebrateGoal;
+    celebrateGoal = () => {
+      if (!match.trueGoal || stage.act?.kind !== "goal" || !stage.act.fired
+          || Math.sign(ball.u) !== attackSign(stage.act.team)) throw Error("Unconfirmed pitch goal");
+      goalsPlayed++;
+      celebrateOriginal();
+    };
+    let previousScene, duration = 0;
+    function stress() {
+      if (frameCount++ % 98 === 0) {
+        const i = Math.random() < 0.5 ? 0 : 1;
+        const side = i ? "away" : "home";
+        const action = Math.floor(Math.random() * 10);
+        if (action === 0) {
+          tally[i]++;
+          incidents.push(event(side, frameCount));
+        } else if (action === 1 && tally[i]) {
+          tally[i]--;
+          for (let j = incidents.length - 1; j >= 0; j--) {
+            if (incidents[j].side === side && incidents[j].kind === "goal") { incidents.splice(j, 1); break; }
+          }
+        } else if (action === 2) {
+          state = state === "live" ? "half" : "live";
+        } else if (action === 3 && reds[i] < 4) {
+          reds[i]++;
+          incidents.push(event(side, frameCount, "red"));
+        } else {
+          const key = ["corners", "on", "off", "attacks", "yellow", "subs"][action % 6];
+          counts[i][key] = (counts[i][key] || 0) + 1;
+        }
+        put(current());
+      }
+      tick();
+      if (stage.act !== previousScene) { previousScene = stage.act; duration = 0; }
+      if (stage.act && ++duration > 720) throw Error("Scene exceeded 12 seconds");
+      if (![ball.u, ball.v, ball.vu, ball.vv, ball.x, ball.y, ball.angle].every(Number.isFinite)
+          || players.some((p) => ![p.u, p.v, p.x, p.y, p.scale, p.stridePhase].every(Number.isFinite))) {
+        throw Error("Non-finite pitch coordinates at frame " + frameCount);
+      }
+    }
+  `);
+  const batch = new Array(1000).fill("now += 1000/60; stress();").join("\n");
+  for (let i = 0; i < 12; i++) p.run(batch);
+  assert.equal(p.run("frameCount"), 12000);
+  assert.ok(p.run("goalsPlayed") > 0);
+}
+
+{
+  const p = panel();
+  p.run('now = Date.parse("2026-12-27T16:00:00Z"); put(fixture("a", 1, null, null, [], "next"))');
+  for (const [language, label] of Object.entries({
+    "zh-TW": "12/30 週三", "zh-CN": "12/30 周三", ja: "12/30(水)", ko: "12/30(수)", en: "Wed 30 Dec",
+  })) {
+    p.run(`usageSetLanguage(${JSON.stringify(language)})`);
+    assert.equal(p.run('scoreElement(".rm-state").textContent'), label);
+  }
+  p.run('now = Date.parse("2026-12-29T15:59:59Z"); paintRealFoot()');
+  assert.equal(p.run('scoreElement(".rm-state").textContent'), "Tomorrow");
+  p.advance(1100);
+  p.listeners.get("footer")();
+  assert.equal(p.run('scoreElement(".rm-state").textContent'), "Today");
+  p.run(`const label = scoreElement(".rm-state");
+    Object.defineProperty(label, "textContent", { get: () => "Today", set: () => { throw Error("Unchanged label written"); } });`);
+  p.listeners.get("footer")();
+}
+
+const leagueClubs = {
+  "english-premier-league": `
+    arsenal manchester-city brighton-hove-albion liverpool aston-villa
+    leeds-united brentford chelsea hull-city newcastle-united
+    tottenham-hotspur bournemouth-afc nottingham-forest everton sunderland
+    coventry-city fulham ipswich-town crystal-palace manchester-united
+  `.trim().split(/\s+/),
+  "spanish-la-liga": `
+    fc-barcelona real-madrid atletico-madrid real-betis sevilla-fc
+    athletic-club villarreal-cf real-sociedad deportivo-alaves rcd-espanyol-de-barcelona
+    rayo-vallecano racing-santander rc-deportivo ca-osasuna valencia-cf
+    getafe rc-celta levante elche-cf malaga
+  `.trim().split(/\s+/),
+  "italian-serie-a": `
+    lazio inter-milan ac-milan as-roma como
+    juventus frosinone bologna atalanta napoli
+    torino monza cagliari genoa sassuolo
+    lecce fiorentina udinese venezia parma
+  `.trim().split(/\s+/),
+  "bundesliga": `
+    bayer-04-leverkusen sc-freiburg borussia-dortmund fc-bayern-munich rb-leipzig
+    fc-augsburg sv-07-elversberg eintracht-frankfurt tsg-hoffenheim sv-werder-bremen
+    fc-koln 1-fsv-mainz-05 vfb-stuttgart hamburger-sv sc-paderborn-07
+    schalke-04 1-fc-union-berlin borussia-monchengladbach
+  `.trim().split(/\s+/),
+  "french-ligue-1": `
+    paris-saint-germain marseille paris-fc lyon as-monaco
+    stade-rennais-fc losc-lille lorient stade-brestois-29 rc-lens
+    ogc-nice toulouse-fc le-mans troyes rc-strasbourg-alsace
+    aj-auxerre angers-sco havre-athletic-club
+  `.trim().split(/\s+/),
+  "uefa-champions-league": `
+    real-madrid fc-barcelona paris-saint-germain como real-betis
+    borussia-dortmund liverpool sporting-cp arsenal aston-villa
+    manchester-city galatasaray inter-milan fc-porto club-brugge
+    villarreal-cf fenerbahce fc-bayern-munich atletico-madrid manchester-united
+    fc-shakhtar-donetsk lask-linz vfb-stuttgart viking napoli
+    rb-leipzig losc-lille fk-bodoglimt as-roma rc-lens
+    psv-eindhoven sk-slavia-praha aek-athens feyenoord sabah-baku
+    slovan-bratislava
+  `.trim().split(/\s+/),
+};
+
+{
+  const expected = [...new Set(Object.values(leagueClubs).flat())].sort();
+  const p = panel();
+  assert.deepEqual(plain(p.run("Object.keys(CLUBS).sort()")), expected);
+  p.run(`
+    for (const [slug, club] of Object.entries(CLUBS)) {
+      const [names, kits] = [club.slice(0, 5), club.slice(5)];
+      if (names.some((name) => !name) || names[2].length > 14 || kits.length < 2
+        || !kits.every((kit) => /^[0-9a-f]{6} (- -|[0-9a-f]{6} [shbvgqcdx])( [0-9a-f]{6}){3}$/.test(kit))) {
+        throw Error("Malformed club: " + slug);
+      }
+      for (const away of [...Object.keys(CLUBS), "toString"]) {
+        const { claude, codex } = kitsFor({ home: { slug }, away: { slug: away } });
+        if (slug === away) continue;
+        if (shirtGap(claude, codex) < 90 && overallGap(claude, codex) < 70) throw Error("Clashing kits: " + slug + " / " + away);
+        if (!(colourGap(claude.mark, codex.mark) > 90)) throw Error("Clashing marks: " + slug + " / " + away);
+      }
+    }
+  `);
+  assert.equal(p.run('clubName({ slug: "toString", name: "Source Name" })'), "Source Name");
+  assert.equal(p.run('kitsFor({ home: { slug: "toString" }, away: {} }).claude.main'), "#8a94a6");
+  for (const [language, name] of Object.entries({
+    "zh-TW": "兵工廠", "zh-CN": "阿森纳", en: "Arsenal", ja: "アーセナル", ko: "아스널",
+  })) {
+    p.run(`usageSetLanguage(${JSON.stringify(language)})`);
+    assert.equal(p.run('clubName(fixture("a", 1).home)'), name);
+    for (const league of Object.keys(leagueClubs)) {
+      p.run(`usageFootballScores({ league: "${league}", matches: [fixture("a", 1)] })`);
+      assert.equal(p.run('scoreElement(".rm-foot b").textContent'), i18n[language]["football_league_" + league.replace(/-/g, "_")]);
+    }
+  }
+}
+
+const scoresAction = { action: "football_scores" };
+const reply = (p, nextPollMs, matches = '[fixture("a", 1)]', league = "english-premier-league") =>
+  p.run(`usageFootballScores({ league: "${league}", matches: ${matches}, nextPollMs: ${JSON.stringify(nextPollMs)} })`);
+
+{
+  const p = panel({ bridge: true });
+  assert.deepEqual(p.messages, [scoresAction]);
+  assert.equal(p.run("realMatch.hidden && stage.m === null"), true);
+  p.run("drawScoreCrowd()");
+  assert.deepEqual(p.lettering, ["Claude Code", "Codex"]);
+  assert.equal(p.timers.size, 1);
+  p.advance(44999);
+  assert.equal(p.messages.length, 1);
+  p.advance(1);
+  assert.deepEqual(p.messages, [scoresAction, scoresAction]);
+  assert.equal(p.timers.size, 1);
+  p.run("usageFootballRefresh()");
+  assert.equal(p.messages.length, 3);
+  assert.equal(p.timers.size, 1);
+
+  reply(p, 0);
+  assert.equal(p.run("!realMatch.hidden"), true);
+  assert.equal(p.run('scoreElement(".rm-state").classList.contains("rm-live")'), true);
+  assert.equal(p.timers.size, 1);
+  p.advance(4999);
+  assert.equal(p.messages.length, 3);
+  p.advance(1);
+  assert.equal(p.messages.length, 4);
+
+  reply(p, 3600001);
+  p.advance(3599999);
+  assert.equal(p.messages.length, 4);
+  p.advance(1);
+  assert.equal(p.messages.length, 5);
+
+  for (const delay of [undefined, "5000", null]) {
+    reply(p, delay);
+    assert.equal(p.timers.size, 0);
+    p.advance(100000);
+    assert.equal(p.messages.length, 5);
+  }
+}
+
+{
+  const p = panel({ bridge: true, hidden: true });
+  const visible = (on) => {
+    p.document.hidden = !on;
+    p.listeners.get("visibilitychange")();
+  };
+  p.run("usageFootballRefresh()");
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.timers.size, 0);
+  visible(true);
+  assert.deepEqual(p.messages, [scoresAction]);
+
+  reply(p, 20000);
+  visible(false);
+  p.advance(5000);
+  visible(true);
+  assert.equal(p.messages.length, 1);
+  assert.equal(p.timers.size, 1);
+  p.advance(14999);
+  assert.equal(p.messages.length, 1);
+  visible(false);
+  p.advance(1);
+  p.run("usageFootballRefresh()");
+  assert.equal(p.messages.length, 1);
+  assert.equal(p.timers.size, 0);
+  visible(true);
+  assert.equal(p.messages.length, 2);
+
+  visible(false);
+  reply(p, 3600000);
+  assert.equal(p.timers.size, 0);
+  p.advance(60000);
+  visible(true);
+  assert.equal(p.messages.length, 2);
+  visible(false);
+  p.advance(1);
+  visible(true);
+  assert.equal(p.messages.length, 3);
+
+  visible(false);
+  p.advance(45000);
+  assert.equal(p.messages.length, 3);
+  visible(true);
+  assert.equal(p.messages.length, 4);
+  assert.equal(p.timers.size, 1);
+}
+
+{
+  const p = panel({ bridge: true });
+  p.run(`
+    const applied = [];
+    const originalApply = usageApplyScores;
+    usageApplyScores = (matches) => { applied.push(matches); originalApply(matches); };
+  `);
+  reply(p, 60000, '[fixture("shared-id", 1)]');
+  reply(p, 60000, '[fixture("shared-id", 2)]');
+  reply(p, 60000, '[{ ...fixture("shared-id", 3, 1, 0, [event("home", 10)]), kickoff: "2000-01-01" }]', "spanish-la-liga");
+  assert.deepEqual(plain(p.run("applied.map((matches) => matches && matches[0].rev)")), [null, 1, 2, null, 3]);
+  assert.deepEqual(plain(p.run("snapshot()")), ["shared-id", null, null, null]);
+  assert.equal(p.run("real.queue.length"), 0);
+  assert.equal(p.run("stage.m.state"), "live");
+  assert.equal(p.run('scoreElement(".rm-foot b").textContent'), "西甲");
+  reply(p, undefined, "null", "off");
+  assert.equal(p.run("realMatch.hidden && stage.m === null"), true);
+}
+
+for (const [folded, initiallyFolded] of [[undefined, false], ["0", false], ["1", true]]) {
+  const p = panel({ bridge: true, folded });
+  const fold = () => p.run('document.querySelector(".standings").classList.contains("folded")');
+  assert.equal(fold(), initiallyFolded);
+  assert.equal(p.run('foldChip.getAttribute("aria-expanded")'), String(!initiallyFolded));
+  p.run("foldChip").listeners.get("click")();
+  assert.equal(fold(), !initiallyFolded);
+  assert.equal(p.run('foldChip.getAttribute("aria-expanded")'), String(initiallyFolded));
+  assert.deepEqual(p.messages, [scoresAction, { action: "set_world_cup_folded", folded: !initiallyFolded }]);
+  assert.equal(p.invalidations.length, 1);
+}
+
+for (const bridge of [false, true]) {
+  const p = panel({ bridge });
+  let prevented = false;
+  p.run('scoreElement(".rm-foot a")').listeners.get("click")({ preventDefault() { prevented = true; } });
+  assert.equal(prevented, bridge);
+  if (bridge) {
+    assert.deepEqual(p.messages, [scoresAction, { action: "open_sportscore" }]);
+  } else {
+    p.run("usageFootballRefresh()");
+    p.listeners.get("visibilitychange")();
+    p.advance(3600000);
+    assert.deepEqual(p.messages, []);
+    assert.equal(p.timers.size, 0);
+    assert.equal(p.run("realMatch.hidden"), true);
+  }
+}
