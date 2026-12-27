@@ -43,8 +43,8 @@ def first_token_date(cube: Mapping[str, Any]) -> str | None:
     return earliest
 
 
-def recorded_days(cube: Mapping[str, Any], date_from: str, date_to: str) -> int | None:
-    """Count days in range since the first recorded usage, or None before any was recorded.
+def recorded_start(cube: Mapping[str, Any], date_from: str, date_to: str) -> date | None:
+    """Find the first day to include in the average, or None before any usage was recorded.
 
     Claude Code's activity dates can start weeks before the first token record, and an
     average over those days would come out too low.
@@ -52,8 +52,7 @@ def recorded_days(cube: Mapping[str, Any], date_from: str, date_to: str) -> int 
     earliest = first_token_date(cube)
     if earliest is None or earliest > date_to:
         return None
-    start = date.fromisoformat(max(date_from, earliest))
-    return (date.fromisoformat(date_to) - start).days + 1
+    return date.fromisoformat(max(date_from, earliest))
 
 
 def daily_chart_days(

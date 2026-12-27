@@ -13,7 +13,7 @@ from tests.test_report_filter_js import NODE_HARNESS
 from ui import html_report
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
-from ui.report_share import REPORT_SHARE_JS, render_share_dialog
+from ui.report_share import REPORT_SHARE_JS, _picture_tokens, render_share_dialog
 
 NODE = shutil.which("node")
 LANGUAGES = ["zh-TW", "en", "zh-CN", "ja", "ko"]
@@ -30,6 +30,22 @@ def test_window_offers_a_picture_first_and_hides_names_by_default(lang: str) -> 
     assert positions[1] < dialog.index('class="share-or"') < dialog.index("data-share-file-mask")
     assert dialog.index("data-share-file-mask") < positions[2]
     assert "data-share-preview" in dialog and "report_share" not in dialog
+
+
+@pytest.mark.parametrize(
+    ("lang", "tokens", "expected"),
+    [
+        ("en", 999_499_999, ("999", "M")),
+        ("en", 999_500_000, ("1", "B")),
+        ("en", 999_500, ("1", "M")),
+        ("zh-TW", 99_994_999, ("9,999", "萬")),
+        ("zh-TW", 99_995_000, ("1", "億")),
+    ],
+)
+def test_a_total_that_rounds_up_moves_to_the_next_unit(
+    lang: str, tokens: int, expected: tuple[str, str]
+) -> None:
+    assert _picture_tokens(tokens, lang) == expected
 
 
 def _annual_data(tokens: dict[str, int], streak: int, *, peak: bool = True) -> dict[str, Any]:
@@ -193,7 +209,10 @@ assert.deepEqual(legend(many), [
   ['Codex', '18%', '#879a39'],
   [expected.other, '22%', '#6f6e69'],
 ]);
-assert.equal(content(many, 'footer'), 'getusage.app');
+const footer = many.querySelector('footer');
+assert.equal(footer.textContent.replace(content(many, 'small'), ''), 'getusage.app');
+assert.match(content(many, 'small'), /^2025\/05–2026\/05/);
+assert.equal(content(draw(configs.noData), 'small'), '');
 assert.doesNotMatch(many.textContent, /Secret|unknown/);
 
 window.usageReportFilter.applyBounds({from: '2026-05-19', to: '2026-05-19'});
@@ -239,3 +258,11 @@ assert.deepEqual(hero(draw(configs.noData)), ['0']);
         [NODE or "node", str(path)], check=False, capture_output=True, text=True, encoding="utf-8"
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_html_download_discloses_contents_for_both_checkbox_states() -> None:
+    from ui.report_share import render_share_dialog
+
+    html = render_share_dialog("en")
+    assert "Opens in any browser, fixed to the dates you picked" in html
+    assert "Includes every date, with project and task names" in html

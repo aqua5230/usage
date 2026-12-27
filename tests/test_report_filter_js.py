@@ -1417,6 +1417,10 @@ for (const masked of [false, true]) {
     `project,${masked ? 'Project 3' : 'old'},20.0,50,—`,
   ]);
 }
+// A priced model whose only record is that ledger row has no known cost either.
+cube.rows = [cube.rows[2]];
+run(makeEnvironment(cube));
+assert.equal(window.usageReportFilter.buildCsv(false).split('\r\n')[2], 'model,free,100.0,50,—');
 """
     path = tmp_path / "csv-project-prices.cjs"
     path.write_text(script, encoding="utf-8")
@@ -1468,16 +1472,26 @@ def test_csv_excludes_unattributed_from_top_ten_and_appends_it_last(tmp_path: Pa
     ]
     assert [row["name"] for row in plain_projects] == [
         *[f"project-{i:02d}" for i in range(1, 11)],
+        "Other projects",
         "No project recorded",
     ]
+    assert plain_projects[-2] == {
+        "type": "project",
+        "name": "Other projects",
+        "share_pct": "4.4",
+        "tokens": "90",
+        "cost_usd": "1.00",
+    }
     assert plain_projects[-1]["cost_usd"] == "—"
     masked_projects = [
         row for row in csv_module.DictReader(masked_text.splitlines()) if row["type"] == "project"
     ]
     assert [row["name"] for row in masked_projects] == [
         *[f"Project {i}" for i in range(1, 11)],
+        "Other projects",
         "No project recorded",
     ]
+    assert masked_projects[-2] == plain_projects[-2]
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1662,7 +1676,8 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
   run(singleEnv);
   assert.equal(
     singleEnv.cards.tokens.querySelector('i').textContent,
-    `↑50% ${{shareConfig.vsPrevious}}\\n${{shareConfig.kpiAverage.replace('{{value}}', '150')}}`,
+    `↑50% ${{shareConfig.vsPrevious}}\\n`
+      + shareConfig.kpiAverageSince.replace('{{value}}', '150').replace('{{date}}', '12/22'),
   );
   singleEnv.shortcutButtons.find((button) => button.dataset.range === 'today').fire('click');
   assert.equal(singleEnv.cards.tokens.querySelector('i'), null);
@@ -1707,7 +1722,7 @@ def test_weekly_trend_threshold_and_half_away_rounding_match_python_and_js(
     assert expected_summary_part in py_summary
 
     cube = {
-        "today": "2026-01-11",
+        "today": "2026-01-12",
         "dates": ["2025-10-27", "2025-12-29", "2026-01-05", "2026-01-11"],
         "agents": [{"id": "codex", "name": "Codex"}],
         "models": [{"name": "gpt", "cost_known": True}],
@@ -2375,18 +2390,23 @@ def test_project_list_one_percent_cutoff_and_mask_labels_match_python_and_js(
     assert Texts(py_01, "name").values == ["proj-01", "proj-02", "proj-03", expected_other]
     assert Texts(py_01, "pct").values == ["99.0%", "0.8%", "0.1%", "0.1%"]
 
-    # CSV still includes proj-04 on 05-20.
-    csv_09 = list(
-        csv_module.DictReader(
-            io.StringIO(html_report._build_csv_data(slice_data("2026-05-20"), lang))
-        )
-    )
-    assert [row["name"] for row in csv_09 if row["type"] == "project"] == [
-        "proj-01",
-        "proj-02",
-        "proj-03",
-        "proj-04",
-    ]
+    for masked in (False, True):
+        csv_09 = html_report._build_csv_data(slice_data("2026-05-20"), lang, mask_projects=masked)
+        rows = [
+            row for row in csv_module.DictReader(io.StringIO(csv_09)) if row["type"] == "project"
+        ]
+        assert [row["name"] for row in rows] == [
+            *([f"Project {i}" for i in range(1, 4)] if masked else projects[:3]),
+            expected_other,
+        ]
+        assert rows[-1] == {
+            "type": "project",
+            "name": expected_other,
+            "share_pct": "0.9",
+            "tokens": "9",
+            "cost_usd": "0.0900",
+        }
+        assert sum(int(row["tokens"]) for row in rows) == 1000
 
     config = json.loads(html_report._share_config_json(lang, interactive=True))
     prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
@@ -2410,7 +2430,11 @@ assert.deepEqual(readProjects(), [
   ['proj-03', '19.1%'],
   [{json.dumps(expected_other)}, '0.9%'],
 ]);
-assert.equal(window.usageReportFilter.buildCsv(false).includes('proj-04'), true);
+for (const masked of [false, true]) {{
+  const csv = window.usageReportFilter.buildCsv(masked);
+  assert.equal(csv.includes('proj-04'), false);
+  assert.ok(csv.includes('project,' + {json.dumps(expected_other)} + ',0.9,9,0.0900'));
+}}
 
 window.usageReportFilter.applyBounds({{from: '2026-05-21', to: '2026-05-21'}});
 assert.deepEqual(readProjects(), [
@@ -2693,7 +2717,7 @@ def test_averages_start_at_the_first_recorded_day_in_python_and_js(tmp_path: Pat
         "comparison": {"period": "all", "has_prev": False},
     }
     narrative = "Your biggest project was steady, at 61% of usage."
-    average = "190 a day on average"
+    average = "190 a day since 05/11"
     assert html_report._narrative(data, "en", False) == narrative
     data["summary"] |= {"cost_usd": 11.0, "active_days": 20}
     assert html_report._summary_cards(data, "en")[0][3] == average
@@ -2830,4 +2854,130 @@ assert.deepEqual(buildCsv(true, (name) => numbers[name]).split('\r\n').slice(1, 
     result = subprocess.run(
         [NODE or "node", str(path)], check=False, capture_output=True, text=True, encoding="utf-8"
     )
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    ("today", "start", "end", "peak", "partial"),
+    [
+        ("2026-10-25", "2026-08-10", "2026-10-25", "10/12", True),
+        ("2026-10-26", "2026-08-10", "2026-10-25", "10/19", False),
+        ("2026-10-25", "2026-08-10", "2026-10-18", "10/12", False),
+        ("2026-10-25", "2026-10-19", "2026-10-25", None, False),
+    ],
+)
+def test_report_date_controls_sunday_week_completeness(
+    tmp_path: Path, today: str, start: str, end: str, peak: str | None, partial: bool
+) -> None:
+    from ui import html_report
+
+    days = (date.fromisoformat(end) - date.fromisoformat(start)).days + 1
+    dates = [(date.fromisoformat(start) + timedelta(days=i)).isoformat() for i in range(days)]
+    daily = [{"date": day, "tokens": 100 * (i // 7 + 1), "cost": 0} for i, day in enumerate(dates)]
+    cube = {
+        "today": today,
+        "dates": dates,
+        "projects": ["studio"],
+        "agents": [{"id": "codex", "name": "Codex"}],
+        "models": [{"name": "gpt", "cost_known": True}],
+        "rows": [[i, 0, 0, 0, day["tokens"], 0, 0, 0, 0, 1] for i, day in enumerate(daily)],
+    }
+    data = {"cube": cube, "daily_trend": daily, "date_from": start, "date_to": end}
+    rendered = html_report._render_trend_section(data, "en", date.fromisoformat(end))
+    assert ('weekly-column partial"' in rendered) is partial
+    assert ('weekly-column peak"' in rendered) is bool(peak)
+    if peak:
+        assert f"week of {peak}" in rendered
+    if partial:
+        assert "in progress" in rendered
+
+    if NODE is None:
+        return
+    script = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = script.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
+        "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
+    )
+    script += f"""
+const env = makeEnvironment({json.dumps(cube)});
+Object.assign(shareConfig, {html_report._share_config_json("en", interactive=True)});
+run(env);
+const summary = window.usageReportFilter.applyBounds({{from: '{start}', to: '{end}'}});
+assert.equal(summary.peakWeek || null, {json.dumps(peak)});
+const rows = env.trendSection.querySelectorAll('.weekly-column');
+assert.equal(Boolean(rows.length), {json.dumps(bool(peak))});
+if (rows.length) {{
+  assert.equal(rows.at(-1).classList.contains('partial'), {json.dumps(partial)});
+  const comparison = env.trendSection.querySelector('.trend-summary').textContent;
+  assert.ok(comparison.includes('week of {peak}'));
+  if ({json.dumps(partial)}) {{
+    assert.equal(rows.at(-1).querySelector('.delta').textContent, 'in progress');
+  }}
+}}
+"""
+    path = tmp_path / "sunday.cjs"
+    path.write_text(script, encoding="utf-8")
+    result = subprocess.run([NODE, str(path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
+@pytest.mark.parametrize(
+    ("selector", "expected"),
+    [
+        (
+            ".prompt-aside",
+            "This week only; work handed to other tools counts toward "
+            "the conversation that sent it",
+        ),
+        (".work-untitled", "Untitled conversation"),
+    ],
+)
+def test_weekly_quota_work_table_labels(tmp_path: Path, selector: str, expected: str) -> None:
+    from ui.report_quota import REPORT_QUOTA_JS, quota_config
+
+    script = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
+    script = script.replace("__REPORT_DAILY_CHART_JS__", "''").replace("__REPORT_FILTER_JS__", "''")
+    script += f"""
+const today = '2026-10-25';
+const usage = {{
+  quotas: [{{
+    name: 'Claude Code', started: '2026-10-19 00:00', resets: '2026-10-26 00:00', used_pct: 4,
+  }}],
+  rows: [[today, 0, 0, 4]], sessions: [[0, 0, false]],
+  conversations: [{{project_idx: 0, date: '10/25', title: ''}}],
+}};
+const data = new Element('script', '', JSON.stringify(usage));
+const sections = Object.fromEntries(['projects', 'conversations'].map((name) => {{
+  const section = new Element('section');
+  section.append(new Element('div', 'prompt'), new Element('div', 'quota-body'));
+  const query = section.querySelector.bind(section);
+  section.querySelector = (selector) => query(
+    selector === '[data-quota-body]' ? '.quota-body' : selector
+  );
+  return [`[data-quota-section="${{name}}"]`, section];
+}}));
+const document = {{
+  querySelector: (s) => s === '#usage-quota-data' ? data : sections[s],
+  createElement: (tag) => new Element(tag),
+  documentElement: {{lang: 'en'}},
+}};
+const window = {{usageReportFilter: {{cube: {{today, projects: ['Secret Project']}}}}}};
+const shareConfig = {{quota: {json.dumps(quota_config("en"))}}};
+{REPORT_QUOTA_JS}
+const section = sections['[data-quota-section="conversations"]'];
+for (const from of ['2026-04-01', '2026-09-26']) {{
+  window.usageReportQuota.rebuild({{bounds: {{from, to: today}}}});
+  assert.equal(section.querySelector({json.dumps(selector)})?.textContent, {json.dumps(expected)});
+  const project = section.querySelector('.work-project');
+  assert.equal(project.textContent, 'Secret Project');
+  assert.equal(project.children[0].getAttribute('data-mask'), 'project');
+  assert.ok(!section.querySelector('.work-title').textContent.includes('Secret Project'));
+}}
+window.usageReportQuota.rebuild({{bounds: {{from: today, to: today}}, isToday: true}});
+assert.equal(section.querySelector('.prompt-aside').textContent,
+  'Work handed to other tools counts toward the conversation that sent it');
+"""
+    path = tmp_path / "quota-work.cjs"
+    path.write_text(script, encoding="utf-8")
+    result = subprocess.run([NODE or "node", str(path)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

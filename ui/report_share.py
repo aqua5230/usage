@@ -43,11 +43,16 @@ _TOKEN_UNITS = {
 
 def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
     units = _TOKEN_UNITS.get(lang, _TOKEN_UNITS["en"])
+    larger = None
     for scale, unit in units:
         if tokens >= scale:
             value = Decimal(tokens) / scale
             rounded = half_up(value, 0 if value >= 100 else 1)
+            # 999.9M rounds up to 1,000M, which reads better as 1B.
+            if larger and rounded * scale >= larger[0]:
+                return "1", larger[1]
             return (f"{rounded:,.1f}".removesuffix(".0"), unit)
+        larger = (scale, unit)
     return f"{tokens:,}", ""
 
 
@@ -105,6 +110,14 @@ def _picture_tools(
     ]
 
 
+def _picture_note(lang: str, contribution: Mapping[str, Any]) -> str:
+    """Say which months the picture covers, for readers who only ever see the picture."""
+    if not contribution.get("start") or not contribution.get("end"):
+        return ""
+    start, end = (date.fromisoformat(contribution[key]) for key in ("start", "end"))
+    return _t(lang, "report_image_note", start=f"{start:%Y/%m}", end=f"{end:%Y/%m}")
+
+
 def picture_config(lang: str, data: Mapping[str, Any], peak_time: str) -> dict[str, Any]:
     contribution = data.get("contribution") or {}
     wrapped = data.get("wrapped") or {}
@@ -125,6 +138,7 @@ def picture_config(lang: str, data: Mapping[str, Any], peak_time: str) -> dict[s
         "streak": streak,
         "activeDays": active_days,
         "peak": peak,
+        "note": _picture_note(lang, contribution),
         "grid": _picture_grid(contribution, streak),
         "tools": _picture_tools(lang, wrapped.get("agent_tokens", {}), total_tokens),
         "bounds": (
@@ -139,12 +153,16 @@ def render_share_dialog(lang: str, picker: str = "") -> str:
     def text(key: str) -> str:
         return html.escape(_t(lang, f"report_share_{key}"))
 
-    def copy_button(kind: str) -> str:
+    def copy_button(kind: str, hint: str) -> str:
         return (
             f'<button class="share-action" type="button" data-share-file="{kind}">'
-            f"<b>{text(f'{kind}_title')}</b><small>{text(f'{kind}_hint')}</small></button>"
+            f"<b>{text(f'{kind}_title')}</b><small>{hint}</small></button>"
         )
 
+    html_hint = (
+        f"<span data-html-masked-hint>{text('html_hint')}</span>"
+        f"<span data-html-full-hint>{text('html_full_hint')}</span>"
+    )
     picker_row = f"\n          {picker}" if picker else ""
     return f"""<dialog class="share-dialog" data-share-dialog>
     <div class="share-modal">
@@ -157,8 +175,8 @@ def render_share_dialog(lang: str, picker: str = "") -> str:
           <button class="share-secondary" type="button" data-share-file="copy">{text("copy_image")}</button>{picker_row}
           <p class="share-or">{text("full_data")}</p>
           <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> {text("file_mask_toggle")}</label>
-          {copy_button("html")}
-          {copy_button("csv")}
+          {copy_button("html", html_hint)}
+          {copy_button("csv", text("csv_hint"))}
           <div class="share-toast" data-share-toast role="status" aria-live="polite"></div>
         </div>
       </div>
@@ -192,6 +210,7 @@ REPORT_SHARE_JS = r"""(() => {
   let pictureId = 'classic';
   let revision = 0;
   let requested = null;
+  let loading = Promise.resolve();
   let needsFit = false;
   const picker = document.querySelector('[data-picture-uri]');
   const radios = picker ? Array.from(picker.querySelectorAll('input')) : [];
@@ -237,7 +256,7 @@ REPORT_SHARE_JS = r"""(() => {
       const radio = event.target;
       if (!radio.checked) return;
       try { window.localStorage.setItem(storageKey, radio.value); } catch {}
-      select(radio.value);
+      loading = select(radio.value);
     });
   }
 
@@ -277,7 +296,7 @@ REPORT_SHARE_JS = r"""(() => {
         el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
       card.append(el('div', '', bar, legend));
     }
-    card.append(el('footer', 'picture-foot', 'getusage.app'));
+    card.append(el('footer', 'picture-foot', 'getusage.app', el('small', '', text.note)));
     return card;
   }
 
@@ -352,7 +371,7 @@ REPORT_SHARE_JS = r"""(() => {
     else preview.style.height = `${HEIGHT * preview.clientWidth / WIDTH}px`;
     if (radio) {
       radio.scrollIntoView({block: 'nearest', inline: 'nearest'});
-      if (radio.value !== requested) select(radio.value);
+      if (radio.value !== requested) loading = select(radio.value);
     }
   }
 
@@ -418,6 +437,15 @@ REPORT_SHARE_JS = r"""(() => {
     digits.forEach((image) => { image.style.visibility = 'hidden'; });
   }
 
+  // Saving right after a change must wait, or it saves the style that was there before.
+  async function settled() {
+    let last;
+    do {
+      last = loading;
+      await last;
+    } while (last !== loading);
+  }
+
   async function toBlob() {
     if (!picture || !window.htmlToImage?.toCanvas) throw new Error('html-to-image unavailable');
     // Keep the export mounted while the preview can switch to a different card.
@@ -448,6 +476,7 @@ REPORT_SHARE_JS = r"""(() => {
 
   async function save() {
     try {
+      await settled();
       const name = buildShareFilename('png', text.bounds, pictureId);
       downloadBlob(await toBlob(), name);
       showShareToast(text.share_saved);
@@ -460,7 +489,7 @@ REPORT_SHARE_JS = r"""(() => {
   async function copy() {
     try {
       // Safari only allows this when the clipboard gets the pending picture right away.
-      await navigator.clipboard.write([new ClipboardItem({'image/png': toBlob()})]);
+      await navigator.clipboard.write([new ClipboardItem({'image/png': settled().then(toBlob)})]);
       showShareToast(text.share_copied);
     } catch (error) {
       console.error(error);

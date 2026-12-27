@@ -627,8 +627,7 @@ td:first-child{color:var(--muted)}
   .hchart::before{left:0;background-size:50% 100%}
   .haxis{margin-left:0}
   .haxis span:nth-child(2),.haxis span:nth-child(4){display:none}
-  .hchart .hlabel,.tools-section .hchart .tool-head{padding-left:10px}
-  .hchart .htail:has(small)>small{left:10px}
+  .hchart .htail:has(small)>small{left:0}
   .hchart .model-child .hlabel{padding-left:22px}
 }
 /* Rows that open and rows that do not share one height and one label edge. */
@@ -736,12 +735,13 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .quota-spent{font-size:var(--fs-3);line-height:1.3}
 .quota-used{font-size:var(--fs-6);line-height:1.2;font-weight:600;letter-spacing:-.01em}
 
-.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 128px 80px 182px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
-.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 80px 182px 168px 50px;column-gap:14px}
+.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px 160px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
+.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 140px 50px 80px 158px 168px 50px;column-gap:14px}
 .work-title{display:flex;align-items:baseline;min-width:0;color:var(--text);font-size:var(--fs-3);font-weight:500}
+.work-untitled{color:var(--muted)}
 .work-title i{flex:none;align-self:center;width:9px;height:9px;margin-right:12px;border-radius:2px;print-color-adjust:exact}
 .work-title>span,.work-project,.work-also,.work-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.work-also{white-space:normal}
+.work-also{white-space:normal;overflow-wrap:anywhere}
 .work-main{color:var(--text)}
 .work-spent{color:var(--text);font-size:var(--fs-3);font-weight:600}
 
@@ -882,6 +882,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .share-or{margin:14px 0 0;color:var(--muted);font-size:var(--fs-2)}
 .share-action{display:grid;justify-content:start;justify-items:start;gap:2px;padding:10px 14px;background:none;font:inherit;text-align:left;white-space:normal}
 .share-action b{font-size:var(--fs-2);font-weight:600}
+.share-side:has([data-share-file-mask]:checked) [data-html-full-hint],.share-side:not(:has([data-share-file-mask]:checked)) [data-html-masked-hint]{display:none}
 .share-action small{color:var(--muted);font-size:var(--fs-1)}
 
 .share-picture{width:1080px;height:1350px;padding:56px 60px 52px;display:flex;flex-direction:column;justify-content:space-between;background:#111010;color:#e6e4d9;font-family:"Helvetica Neue","PingFang TC","Noto Sans TC",sans-serif;line-height:1.2;transform-origin:0 0}
@@ -908,7 +909,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .picture-legend>div{white-space:nowrap}
 .picture-legend b{display:block;margin-top:4px;font-size:64px;line-height:1.1}
 .picture-legend i{display:inline-block;width:26px;height:26px;margin-right:12px;border-radius:5px}
-.picture-foot{color:#92bfdb;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
+.picture-foot small{color:#b7b5ac;font-size:28px;font-weight:500;letter-spacing:0}
+.picture-foot{display:flex;align-items:baseline;justify-content:space-between;color:#92bfdb;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
 
 @media (max-width:940px){
   header{display:block}
@@ -954,7 +956,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
   .share-picker{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:64px;max-height:none;overflow-x:auto}
 }
 @media (max-width:560px){
-  .hchart .hlabel,.tools-section .hchart .tool-head,.hchart .htail:has(small)>small{padding-left:0;left:0}
   .wrapped-total{font-size:1.35rem}
   .persona-hours{gap:2px}
 }
@@ -969,6 +970,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 .skin-line,.skin-hero{display:flex;justify-content:center;align-items:center;white-space:nowrap}
 .skin-line>span{flex:none;white-space:pre}
+.skin-note{line-height:1.15}.skin-url small{margin-right:36px;font-size:28px;font-weight:600}
 .skin.is-left :is(.skin-lead,.skin-streak,.skin-hero){justify-content:flex-start}
 .skin-hero{align-items:flex-end}
 /* A capital digit is .716 of the font size in Helvetica and Arial. */
@@ -1021,7 +1023,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
           <button class="share-secondary" type="button" data-share-file="copy">複製圖片</button>
           <p class="share-or">或分享完整資料</p>
           <label class="share-file-mask"><input type="checkbox" data-share-file-mask checked> 隱藏專案和工作名稱</label>
-          <button class="share-action" type="button" data-share-file="html"><b>完整報告 .html</b><small>用瀏覽器打開，跟這頁一樣</small></button>
+          <button class="share-action" type="button" data-share-file="html"><b>完整報告 .html</b><small><span data-html-masked-hint>用瀏覽器打開，日期固定在現在選的</span><span data-html-full-hint>含全部日期，以及專案和工作名稱</span></small></button>
           <button class="share-action" type="button" data-share-file="csv"><b>數字表格 .csv</b><small>用 Excel 或 Numbers 打開</small></button>
           <div class="share-toast" data-share-toast role="status" aria-live="polite"></div>
         </div>
@@ -1032,7 +1034,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
   
   <div class="summary-band">
   <p class="narrative">還沒有可以回顧的用量。先用 Claude Code、Codex、Antigravity、Grok 或 Muse 跑幾次，再回來看這份報告。</p>
-  <section class="cards"><div class="card"><span>燒掉 Tokens</span><b title="0">≈ 0</b></div><div class="card"><span>API 等值</span><b>$0.00</b></div><div class="card"><span>活躍日</span><b>0 / 7 天</b><i>7 天沒用</i></div></section>
+  <section class="cards"><div class="card"><span>燒掉 Tokens</span><b title="0">≈ 0</b></div><div class="card"><span>API 估價，非實付</span><b>$0.00</b></div><div class="card"><span>活躍日</span><b>0 / 7 天</b><i>7 天沒用</i></div></section>
   </div>
   </div>
   <p class="sponsor">
@@ -1072,7 +1074,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年我燒掉的 tokens","hero":["0",""],"activity":["這一年有 "," 天在用"],"streak":0,"activeDays":0,"peak":"","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"tools":[],"bounds":{"from":"2026-05-18","to":"2026-05-24"}}};
+const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年我燒掉的 tokens","hero":["0",""],"activity":["這一年有 "," 天在用"],"streak":0,"activeDays":0,"peak":"","note":"2026/05–2026/05，佔比以 token 計","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"tools":[],"bounds":{"from":"2026-05-18","to":"2026-05-24"}}};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1320,7 +1322,21 @@ async function downloadHtml(maskProjects) {
       else delete dataset.exportShortcut;
     }
     // Without the data behind them these buttons would do nothing.
-    if (maskProjects) root.querySelectorAll('.date-filter').forEach((el) => { el.style.display = 'none'; });
+    if (maskProjects) {
+      root.querySelectorAll('.date-filter, .daily-chart-toggle, .project-model-detail, .daily-tooltip')
+        .forEach((el) => el.remove());
+      root.querySelectorAll('.project-section [data-project-index]').forEach((row) => {
+        ['data-project-index', 'tabindex', 'aria-expanded', 'aria-label', 'role']
+          .forEach((attr) => row.removeAttribute(attr));
+      });
+      // Rows that never opened keep an empty space for the arrow, so clear those too.
+      root.querySelectorAll('.project-section .arrow').forEach((arrow) => arrow.remove());
+      root.querySelectorAll('.daily-chart-svg.is-hovering').forEach((chart) => chart.classList.remove('is-hovering'));
+      root.querySelectorAll('.daily-bar').forEach((bar) => {
+        bar.removeAttribute('tabindex');
+        bar.style.cursor = 'auto';
+      });
+    }
     return '<!doctype html>\n' + root.outerHTML;
   });
   const blob = new Blob([html], {type: 'text/html'});
@@ -1860,7 +1876,8 @@ document.addEventListener('click', async (e) => {
   function drawConversation(item, position, singleDay) {
     const [[main, spent], ...others] = sorted(item.shares);
     const project = projectLabel(item.project_idx);
-    const title = el('span', '', item.title || projectLabel(item.project_idx));
+    const title = item.title ? el('span', '', item.title)
+      : el('span', 'work-untitled', text.quota_conv_untitled);
     if (item.title) {
       title.setAttribute('data-mask-as', String(text.mask_work).replace('{n}', String(position + 1)));
       title.title = item.title;
@@ -1905,7 +1922,7 @@ document.addEventListener('click', async (e) => {
     const aside = !range.hasUse ? [text.quota_past_note] : range.wholeWeek ? [text.quota_week_note] : legend;
     [['projects', heading, aside, drawQuotas],
       ['conversations', String(text.quota_conv_section).replace('{when}', range.when),
-        [text.quota_conv_note], drawConversations]].forEach(([name, title, note, draw]) => {
+        [range.wholeWeek ? text.quota_conv_week_note : text.quota_conv_note], drawConversations]].forEach(([name, title, note, draw]) => {
       const section = document.querySelector(`[data-quota-section="${name}"]`);
       if (!section) return;
       section.hidden = !range.hasUse && name === 'conversations';
@@ -2665,14 +2682,26 @@ document.addEventListener('click', async (e) => {
     }
   }
 
+  function projectRowsWithOther(summary) {
+    const {ranked, unattributed} = projectSummaryRows(summary.rows);
+    const displayed = ranked.slice(0, 10)
+      .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
+    const namedOrUnattributed = [...displayed, ...unattributed];
+    const tokens = summary.tokens - namedOrUnattributed.reduce((sum, project) => sum + project.tokens, 0);
+    const cost = Math.max(0, summary.cost - namedOrUnattributed.reduce((sum, project) => sum + project.cost, 0));
+    const remaining = ranked.slice(displayed.length);
+    const other = tokens > 0 ? {
+      tokens, cost, costKnown: !remaining.length || remaining.some((project) => project.costKnown),
+    } : null;
+    return {displayed, unattributed, other};
+  }
+
   function rebuildProjects(summary) {
     if (!projectSection) return;
     const list = projectSection.querySelector('.rank-list');
     if (!list) return;
     list.replaceChildren();
-    const {ranked, unattributed} = projectSummaryRows(summary.rows);
-    const displayed = ranked.slice(0, 10)
-      .filter((project, index) => index < 3 || project.tokens * 100 >= summary.tokens);
+    const {displayed, unattributed, other} = projectRowsWithOther(summary);
     const fold = displayed.length > 5 + 1 ? document.createElement('details') : null;
     if (fold) {
       const folded = displayed.slice(5);
@@ -2695,14 +2724,10 @@ document.addEventListener('click', async (e) => {
       bindProjectRow(row);
     });
     if (fold) list.append(fold);
-    const remaining = summary.tokens - [...displayed, ...unattributed].reduce((sum, project) => sum + project.tokens, 0);
-    if (remaining > 0) {
-      const cost = Math.max(0, summary.cost - [...displayed, ...unattributed].reduce((sum, project) => sum + project.cost, 0));
-      const others = ranked.slice(displayed.length);
-      const otherCostKnown = others.length ? others.some((project) => project.costKnown) : true;
-      const other = createRankRow(shareConfig.projectOthers, {tokens: remaining, cost}, summary.tokens, 'var(--color-rest)', {costKnown: otherCostKnown, showShare: true});
-      other.dataset.projectOther = 'true';
-      list.append(other);
+    if (other) {
+      const row = createRankRow(shareConfig.projectOthers, other, summary.tokens, 'var(--color-rest)', {showShare: true});
+      row.dataset.projectOther = 'true';
+      list.append(row);
     }
     if (unattributed.length) {
       const item = {
@@ -2712,7 +2737,7 @@ document.addEventListener('click', async (e) => {
       };
       list.append(createRankRow(shareConfig.unattributedProjects, item, summary.tokens, 'var(--color-rest)', {costKnown: item.costKnown, showShare: true}));
     }
-    if (!ranked.length && !unattributed.length && remaining <= 0) {
+    if (!displayed.length && !unattributed.length && !other) {
       const empty = document.createElement('div');
       empty.className = 'empty';
       empty.textContent = `→ ${shareConfig.emptyProjects}`;
@@ -2785,10 +2810,14 @@ document.addEventListener('click', async (e) => {
         ? String(shareConfig.kpiUsual || '').replace('{value}', formatTokens(roundHalfAway(summary.usualTokens)))
         : '')
       : deltaText(summary.tokens, summary.previousTokens, summary.hasPrevious, summary.usualWeek);
+    const averageTemplate = summary.recordedFrom > summary.bounds.from
+      ? shareConfig.kpiAverageSince
+      : shareConfig.kpiAverage;
     const average = !summary.isSingleDay && summary.tokens > 0
-      ? String(shareConfig.kpiAverage || '').replace('{value}', formatTokens(roundHalfAway(
-        summary.tokens / daysBetween(summary.recordedFrom, summary.bounds.to)
-      )))
+      ? String(averageTemplate || '').replace('{date}', summary.recordedFrom.slice(5).replace('-', '/'))
+        .replace('{value}', formatTokens(roundHalfAway(
+          summary.tokens / daysBetween(summary.recordedFrom, summary.bounds.to)
+        )))
       : '';
     const tokenSub = [tokenDelta, average].filter(Boolean).join('\n');
     const costKnown = summary.cost > 0 || summary.unpricedTokens < summary.tokens || !summary.tokens;
@@ -2930,7 +2959,8 @@ document.addEventListener('click', async (e) => {
   }
 
   function weekIsInProgress(week, dateTo) {
-    return isoWeekDate(week.year, week.week, 7) > dateTo;
+    const end = isoWeekDate(week.year, week.week, 7);
+    return end > dateTo || Boolean(cube.today && formatDate(end) >= cube.today);
   }
 
   function roundHalfAway(value) {
@@ -2950,9 +2980,7 @@ document.addEventListener('click', async (e) => {
   }
 
   function trendSummaryText(weekly, dateTo) {
-    const completed = weekly.length && weekIsInProgress(weekly[weekly.length - 1], dateTo)
-      ? weekly.slice(0, -1)
-      : weekly;
+    const completed = weekly.filter((week) => !weekIsInProgress(week, dateTo));
     if (completed.length < 2) return `→ ${shareConfig.trendCompareFirst}`;
     const last = completed[completed.length - 1];
     const week = formatDate(isoWeekDate(last.year, last.week, 1)).slice(5).replace('-', '/');
@@ -3066,7 +3094,7 @@ document.addEventListener('click', async (e) => {
       tokensNode.textContent = formatTokens(week.tokens);
       row.append(tokensNode);
       const delta = document.createElement('span');
-      if (idx === weekly.length - 1 && dateTo && weekIsInProgress(week, dateTo)) {
+      if (weekIsInProgress(week, dateTo)) {
         delta.className = 'delta flat';
         delta.textContent = shareConfig.trendWeekInProgress;
       } else if (idx > 0 && !(idx === 1 && firstPartial)) {
@@ -3318,27 +3346,26 @@ document.addEventListener('click', async (e) => {
     const lines = ['type,name,share_pct,tokens,cost_usd'];
     if (!summary) return `${lines[0]}\r\n`;
     const total = summary.tokens;
-    const {ranked, unattributed} = projectSummaryRows(summary.rows);
-    const displayed = ranked.slice(0, 10);
+    const {displayed, unattributed, other} = projectRowsWithOther(summary);
+    function writeProject(name, {tokens, cost, costKnown}) {
+      const share = total ? tokens / total * 100 : 0;
+      lines.push([
+        'project', csvField(name), formatPercent(share).slice(0, -1),
+        String(Math.round(tokens)), csvCost(cost, costKnown),
+      ].join(','));
+    }
     displayed.forEach((project, index) => {
       const shown = displayName(project.name);
       const name = !maskProjects ? shown : numberOf ? numberOf(shown) : `Project ${index + 1}`;
-      const share = total ? project.tokens / total * 100 : 0;
-      lines.push([
-        'project', csvField(name), formatPercent(share).slice(0, -1),
-        String(Math.round(project.tokens)), csvCost(project.cost, project.costKnown),
-      ].join(','));
+      writeProject(name, project);
     });
+    if (other) writeProject(shareConfig.projectOthers, other);
     if (unattributed.length) {
       const tokens = unattributed.reduce((sum, project) => sum + project.tokens, 0);
       const cost = unattributed.reduce((sum, project) => sum + project.cost, 0);
       const costKnown = unattributed.some((project) => project.costKnown);
       const shown = shareConfig.unattributedProjects || displayName(unattributed[0].name);
-      const share = total ? tokens / total * 100 : 0;
-      lines.push([
-        'project', csvField(shown), formatPercent(share).slice(0, -1),
-        String(Math.round(tokens)), csvCost(cost, costKnown),
-      ].join(','));
+      writeProject(shown, {tokens, cost, costKnown});
     }
     const models = Object.entries(aggregateRows(summary.rows, 2))
       .map(([modelIndex, item]) => ({modelIndex: Number(modelIndex), ...item}))
@@ -3351,7 +3378,7 @@ document.addEventListener('click', async (e) => {
       lines.push([
         'model', csvField(name), formatPercent(share).slice(0, -1),
         String(Math.round(item.tokens)),
-        csvCost(item.cost, Boolean(model && model.cost_known)),
+        csvCost(item.cost, item.costKnown),
       ].join(','));
     });
     return `${lines.join('\r\n')}\r\n`;
@@ -3661,7 +3688,16 @@ function drawSkin(skin, text, glyphs) {
     tools.style.color = skin.foot;
     card.append(tools);
   }
-  line('url', skin.url, skin.footAccent, 'getusage.app');
+  const url = line('url', skin.url, skin.footAccent, 'getusage.app');
+  if (text.note) {
+    const color = skin.noteInk || skin.foot;
+    if (skin.note) line('note', skin.note, color, text.note.replace(/[,，、]\s*/, '\n'));
+    else {
+      const note = make('small', '', text.note);
+      note.style.color = color;
+      url.firstElementChild.prepend(note);
+    }
+  }
   return card;
 }
 
@@ -3714,6 +3750,7 @@ function fitSkin(card) {
   let pictureId = 'classic';
   let revision = 0;
   let requested = null;
+  let loading = Promise.resolve();
   let needsFit = false;
   const picker = document.querySelector('[data-picture-uri]');
   const radios = picker ? Array.from(picker.querySelectorAll('input')) : [];
@@ -3759,7 +3796,7 @@ function fitSkin(card) {
       const radio = event.target;
       if (!radio.checked) return;
       try { window.localStorage.setItem(storageKey, radio.value); } catch {}
-      select(radio.value);
+      loading = select(radio.value);
     });
   }
 
@@ -3799,7 +3836,7 @@ function fitSkin(card) {
         el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
       card.append(el('div', '', bar, legend));
     }
-    card.append(el('footer', 'picture-foot', 'getusage.app'));
+    card.append(el('footer', 'picture-foot', 'getusage.app', el('small', '', text.note)));
     return card;
   }
 
@@ -3874,7 +3911,7 @@ function fitSkin(card) {
     else preview.style.height = `${HEIGHT * preview.clientWidth / WIDTH}px`;
     if (radio) {
       radio.scrollIntoView({block: 'nearest', inline: 'nearest'});
-      if (radio.value !== requested) select(radio.value);
+      if (radio.value !== requested) loading = select(radio.value);
     }
   }
 
@@ -3940,6 +3977,15 @@ function fitSkin(card) {
     digits.forEach((image) => { image.style.visibility = 'hidden'; });
   }
 
+  // Saving right after a change must wait, or it saves the style that was there before.
+  async function settled() {
+    let last;
+    do {
+      last = loading;
+      await last;
+    } while (last !== loading);
+  }
+
   async function toBlob() {
     if (!picture || !window.htmlToImage?.toCanvas) throw new Error('html-to-image unavailable');
     // Keep the export mounted while the preview can switch to a different card.
@@ -3970,6 +4016,7 @@ function fitSkin(card) {
 
   async function save() {
     try {
+      await settled();
       const name = buildShareFilename('png', text.bounds, pictureId);
       downloadBlob(await toBlob(), name);
       showShareToast(text.share_saved);
@@ -3982,7 +4029,7 @@ function fitSkin(card) {
   async function copy() {
     try {
       // Safari only allows this when the clipboard gets the pending picture right away.
-      await navigator.clipboard.write([new ClipboardItem({'image/png': toBlob()})]);
+      await navigator.clipboard.write([new ClipboardItem({'image/png': settled().then(toBlob)})]);
       showShareToast(text.share_copied);
     } catch (error) {
       console.error(error);

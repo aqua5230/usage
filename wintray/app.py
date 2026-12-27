@@ -125,6 +125,9 @@ if os.name == "nt":
     _win_dll: Any = getattr(ctypes, "WinDLL")  # noqa: B009
     _user32 = _win_dll("user32", use_last_error=True)
     _kernel32 = _win_dll("kernel32", use_last_error=True)
+    if hasattr(_user32, "SetProcessDpiAwarenessContext"):
+        _user32.SetProcessDpiAwarenessContext.argtypes = [wintypes.HANDLE]
+        _user32.SetProcessDpiAwarenessContext.restype = wintypes.BOOL
     _user32.GetDpiForWindow.argtypes = [wintypes.HWND]
     _user32.GetDpiForWindow.restype = wintypes.UINT
     _user32.SetWindowPos.argtypes = [
@@ -224,6 +227,9 @@ UPDATE_ALERT_BODY_LIMIT = 2000
 # szTip is 128 WCHARs including the terminator; pystray raises ValueError past that.
 TOOLTIP_MAX_LENGTH = 127
 PANEL_WIDTH = 380
+# After a display scale change the taskbar resizes a moment later than the panel.
+WORK_AREA_RECHECK_SECONDS = 0.5
+WORK_AREA_RECHECKS = 10
 # Keep the Edge profile between launches so the panel's localStorage survives.
 _WEBVIEW_STORAGE_DIR = Path.home() / ".usage" / "webview"
 _TOAST_AUMID = "com.lollapalooza.usage"
@@ -479,6 +485,17 @@ JS_SHIM = (
   }, true);
   document.addEventListener('keydown', function(event) {
     if (event.key === 'Escape') closeMenu();
+  });
+})();
+
+// The panel's CSS height can stay the same when WebView2 changes its pixel ratio.
+(function watchResolution() {
+  if (!window.matchMedia) return;
+  var media = window.matchMedia('(resolution: ' + window.devicePixelRatio + 'dppx)');
+  media.addEventListener('change', function onResolutionChange() {
+    media.removeEventListener('change', onResolutionChange);
+    watchResolution();
+    if (window.usageRequestContentHeight) window.usageRequestContentHeight();
   });
 })();
 
@@ -1007,6 +1024,9 @@ class _WindowsTrayController:
         # Physical pixels: pywebview truncates logical positions at fractional scales.
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
+        self._right_edge: int | None = None
+        self._placed_work_area: tuple[int, int, int, int] | None = None
+        self._scale_settles_at = 0.0
         self.stopping = threading.Event()
         self._notify_lock = threading.Lock()
         self.refresh_lock = threading.Lock()
@@ -1036,7 +1056,7 @@ class _WindowsTrayController:
         self._history_scan_at: float | None = None
         self._content_height: int | None = None
         self._awaiting_panel_state = False
-        self._page_scale: float | None = None
+        self._page_scale: tuple[float, float | None] | None = None
         self._window_mutations: deque[Callable[[], None]] = deque()
         self._window_mutation_lock = threading.Lock()
         self._window_mutation_scheduled = False
@@ -1302,14 +1322,44 @@ class _WindowsTrayController:
         every CSS <-> physical conversion uses the ratio the page reports and
         falls back to the display scale until it has reported one.
         """
-        return self._page_scale or self._window_dpi_scale()
+        display_scale = self._window_dpi_scale()
+        if self._page_scale is None:
+            return display_scale
+        page_scale, reported_display_scale = self._page_scale
+        # The display scale can change before WebView2 reports its new DPR.
+        if reported_display_scale and display_scale:
+            return page_scale * display_scale / reported_display_scale
+        return page_scale
 
     def _apply_page_scale(self, value: object) -> None:
         if isinstance(value, bool) or not isinstance(value, int | float):
             return
         scale = float(value)
         if math.isfinite(scale) and 0.5 <= scale <= 8.0:
-            self._page_scale = scale
+            changed = self._page_scale is not None and self._page_scale[0] != scale
+            self._page_scale = scale, self._window_dpi_scale()
+            if changed:
+                self._scale_settles_at = (
+                    time.monotonic() + WORK_AREA_RECHECK_SECONDS * WORK_AREA_RECHECKS
+                )
+                self._recheck_work_area()
+
+    def _recheck_work_area(self, checks: int = WORK_AREA_RECHECKS) -> None:
+        """Place the panel again if the taskbar resizes after the page changed scale."""
+
+        def check() -> None:
+            if self.stopping.is_set():
+                return
+            if self.visible:
+                target = self._placement_target(False, self._content_scale() or 1.0)
+                if target is not None and target[1] != self._placed_work_area:
+                    self._place_window()
+            if checks > 1:
+                self._recheck_work_area(checks - 1)
+
+        timer = threading.Timer(WORK_AREA_RECHECK_SECONDS, check)
+        timer.daemon = True
+        timer.start()
 
     def _pywebview_scale_ratio(self) -> float:
         """Correction for pywebview's resize()/move(), which apply the display scale."""
@@ -1319,7 +1369,7 @@ class _WindowsTrayController:
             return 1.0
         return content / display
 
-    def _apply_geometry_without_showing(self, width: int, height: int, x: int, y: int) -> bool:
+    def _apply_geometry_without_showing(self, width: int, height: int, x: float, y: float) -> bool:
         if os.name != "nt" or self.window is None:
             return False
         scale = self._content_scale()
@@ -1437,17 +1487,20 @@ class _WindowsTrayController:
 
         return min(screens, key=lambda screen: distance(screen[0]))[1]
 
-    def _saved_window_position(self) -> tuple[int, int] | None:
+    def _saved_window_position(self) -> tuple[tuple[int, int] | None, int | None]:
         value = _load_preferences().get("usage.windowPosition")
         if not isinstance(value, dict):
-            return None
-        x, y = value.get("x"), value.get("y")
+            return None, None
+        x, y, right = value.get("x"), value.get("y"), value.get("right")
         if isinstance(x, bool) or isinstance(y, bool):
-            return None
-        if not isinstance(x, (int, float)) or not isinstance(y, (int, float)):
-            return None
-        scale = self._content_scale() or 1.0
-        return (int(round(x / scale)), int(round(y / scale)))
+            return None, None
+        if not isinstance(x, int | float) or not isinstance(y, int | float):
+            return None, None
+        if not math.isfinite(x) or not math.isfinite(y):
+            return None, None
+        if type(right) is not int or right <= x:
+            right = None
+        return (round(x), round(y)), right
 
     def _current_window_position(self) -> tuple[int, int] | None:
         if self.window is None:
@@ -1485,8 +1538,8 @@ class _WindowsTrayController:
 
     @staticmethod
     def _clamp_window_position(
-        position: tuple[int, int], work_area: tuple[int, int, int, int], width: int, height: int
-    ) -> tuple[int, int]:
+        position: tuple[float, int], work_area: tuple[int, int, int, int], width: float, height: int
+    ) -> tuple[float, float]:
         left, top, right, bottom = work_area
         return (
             min(max(position[0], left + 12), max(left + 12, right - width - 12)),
@@ -1500,40 +1553,64 @@ class _WindowsTrayController:
         left, top, right, bottom = work_area
         return (max(left + 12, right - width - 12), max(top + 12, bottom - height - 12))
 
-    # The legibility floor uses physical pixels: CSS zoom times the rendered scale.
-    def _panel_minimum_scale(self) -> float:
-        return MIN_PANEL_SCALE / (self._content_scale() or 1.0)
-
-    def _placement_target(
-        self, force_default: bool
-    ) -> tuple[tuple[int, int] | None, tuple[int, int, int, int]] | None:
-        if force_default:
-            anchor = None
-        elif self._positioned_this_show:
-            position = self._physical_window_position() if self.panel_picker.is_open else None
-            if position is not None:
-                scale = self._content_scale() or 1.0
-                anchor = (round(position[0] / scale), round(position[1] / scale))
-            else:
-                anchor = self._current_window_position() or self._saved_window_position()
-            # Keep the desired anchor so a temporary clamp does not cause drift.
-            unclamped = self._unclamped_physical_position()
-            if unclamped is not None:
-                scale = self._content_scale() or 1.0
-                anchor = (int(round(unclamped[0] / scale)), int(round(unclamped[1] / scale)))
-        else:
-            anchor = self._saved_window_position()
-        work_area = (
-            self._native_work_area_for_point(anchor)
-            or self._work_area_for_point(anchor)
+    def _placement_work_area(
+        self, point: tuple[int, int] | None
+    ) -> tuple[int, int, int, int] | None:
+        return (
+            self._native_work_area_for_point(point)
+            or self._work_area_for_point(point)
             or self._working_area()
         )
+
+    def _dragged_right_edge(
+        self, position: tuple[int, int], work_area: tuple[int, int, int, int], scale: float
+    ) -> int | None:
+        width = getattr(getattr(self.window, "native", None), "Width", 0)
+        if type(width) is int and width > 0:
+            return self._nearer_right_edge(position[0], width, work_area, scale)
+        return None
+
+    @staticmethod
+    def _nearer_right_edge(
+        x: int, width: int, work_area: tuple[int, int, int, int], scale: float
+    ) -> int | None:
+        right_edge = x + width
+        if round(work_area[2] * scale) - right_edge < x - round(work_area[0] * scale):
+            return right_edge
+        return None
+
+    def _placement_target(
+        self, force_default: bool, scale: float
+    ) -> tuple[tuple[int, int] | None, tuple[int, int, int, int], int | None] | None:
+        dragged = False
+        if force_default:
+            anchor, right_edge = None, None
+        elif self._positioned_this_show:
+            # Keep the desired anchor so a temporary clamp does not cause drift.
+            anchor, right_edge = self._unclamped_physical_position(), self._right_edge
+            if anchor is None:
+                anchor, right_edge = self._physical_window_position(), None
+                dragged = True
+        else:
+            anchor, right_edge = self._saved_window_position()
+        monitor_position = (
+            self._placed_position if self._positioned_this_show and not dragged else anchor
+        )
+        point = (
+            (round(monitor_position[0] / scale), round(monitor_position[1] / scale))
+            if not force_default and monitor_position is not None
+            else None
+        )
+        work_area = self._placement_work_area(point)
         if work_area is None:
             return None
-        return anchor, work_area
+        if dragged and anchor is not None:
+            right_edge = self._dragged_right_edge(anchor, work_area, scale)
+        return anchor, work_area, right_edge
 
     def _place_window(self, *, force_default: bool = False) -> None:
-        placement = self._placement_target(force_default)
+        placement_scale = self._content_scale() or 1.0
+        placement = self._placement_target(force_default, placement_scale)
         work_area = placement[1] if placement is not None else None
         maximum = (
             float(work_area[3] - work_area[1] - 24)
@@ -1541,7 +1618,8 @@ class _WindowsTrayController:
             else float(PANEL_HEIGHTS[self.active_panel_id])
         )
         natural_height = self.panel_height()
-        minimum_scale = self._panel_minimum_scale()
+        # Legibility is measured in physical pixels: CSS zoom times the rendered scale.
+        minimum_scale = MIN_PANEL_SCALE / placement_scale
         scale = fit_scale(natural_height, maximum, minimum_scale)
         scroll = natural_height * minimum_scale > maximum
         zoom_applied = self._apply_panel_zoom(scale, scroll=scroll)
@@ -1549,7 +1627,9 @@ class _WindowsTrayController:
             return
 
         def place() -> None:
-            self._place_window_on_ui_thread(force_default=force_default, placement=placement)
+            self._place_window_on_ui_thread(
+                force_default=force_default, zoom_work_area=work_area, zoom_scale=placement_scale
+            )
 
         self._dispatch_window_mutation(place)
 
@@ -1557,44 +1637,52 @@ class _WindowsTrayController:
         self,
         *,
         force_default: bool = False,
-        placement: tuple[tuple[int, int] | None, tuple[int, int, int, int]] | None = None,
+        zoom_work_area: tuple[int, int, int, int] | None = None,
+        zoom_scale: float | None = None,
     ) -> None:
         if self.window is None or self.stopping.is_set():
             return
-        if placement is None:
-            placement = self._placement_target(force_default)
-        if placement is None:
-            return
-        anchor, work_area = placement
-        native_work_area = self._native_work_area_for_point(anchor)
-        if native_work_area is not None and native_work_area != work_area:
-            work_area = native_work_area
-            natural_height = self.panel_height()
-            maximum = float(work_area[3] - work_area[1] - 24)
-            minimum_scale = self._panel_minimum_scale()
-            scale = fit_scale(natural_height, maximum, minimum_scale)
-            scroll = natural_height * minimum_scale > maximum
-            zoom_applied = self._apply_panel_zoom(
-                scale, scroll=scroll, on_ui_thread=self.panel_picker.is_open
-            )
-            if not zoom_applied and scale < 1.0:
-                return
-        left, top, right, bottom = work_area
-        maximum = float(bottom - top - 24)
-        natural_height = self.panel_height()
-        fitted_width, fitted_height, scale = fit_panel_size(
-            PANEL_WIDTH, natural_height, maximum, self._panel_minimum_scale()
-        )
-        width = int(round(fitted_width))
-        height = min(int(round(fitted_height)), max(0, bottom - top - 24))
-        position = (
-            anchor
-            if anchor is not None
-            else self._default_window_position(work_area, width, height)
-        )
-        x, y = self._clamp_window_position(position, work_area, width, height)
         content_scale = self._content_scale()
         placement_scale = content_scale or 1.0
+        placement = self._placement_target(force_default, placement_scale)
+        if placement is None:
+            return
+        anchor, work_area, right_edge = placement
+        self._placed_work_area = work_area
+        _, top, right, bottom = work_area
+        maximum = float(bottom - top - 24)
+        natural_height = self.panel_height()
+        minimum_scale = MIN_PANEL_SCALE / placement_scale
+        fitted_width, fitted_height, scale = fit_panel_size(
+            PANEL_WIDTH, natural_height, maximum, minimum_scale
+        )
+        if zoom_scale is not None and (
+            zoom_work_area != work_area or zoom_scale != placement_scale
+        ):
+            scroll = natural_height * minimum_scale > maximum
+            if not self._apply_panel_zoom(scale, scroll=scroll, on_ui_thread=True) and scale < 1.0:
+                return
+        width = min(round(fitted_width), max(0, right - work_area[0] - 24))
+        height = min(int(round(fitted_height)), max(0, bottom - top - 24))
+        physical_width = round(width * placement_scale)
+        if anchor is None:
+            default_x, default_y = self._default_window_position(work_area, width, height)
+            anchor = (round(default_x * placement_scale), round(default_y * placement_scale))
+            right_edge = round((right - 12) * placement_scale)
+        elif not self._positioned_this_show and right_edge is None:
+            # Legacy preferences only have the physical left/top saved. Use the
+            # first fitted width to choose an edge while restoring those coordinates.
+            right_edge = self._nearer_right_edge(
+                anchor[0], physical_width, work_area, placement_scale
+            )
+        if right_edge is not None:
+            anchor = (right_edge - physical_width, anchor[1])
+        x, y = self._clamp_window_position(
+            (anchor[0] / placement_scale, round(anchor[1] / placement_scale)),
+            work_area,
+            physical_width / placement_scale,
+            height,
+        )
         logger.debug(
             "Panel placement work_area=%s content_scale=%s display_scale=%s "
             "natural_height=%s fit_scale=%s x=%s y=%s width=%s height=%s",
@@ -1626,7 +1714,7 @@ class _WindowsTrayController:
             )
             if tuple(int(round(value)) for value in current_geometry) == target_geometry:
                 self._positioned_this_show = True
-                self._remember_placement(position, placement_scale)
+                self._remember_placement(anchor, right_edge)
                 self.panel_picker.reposition()
                 return
         # pywebview's resize()/move() activate the window. The page then reports focus
@@ -1638,24 +1726,33 @@ class _WindowsTrayController:
             self.window.resize(int(round(width * ratio)), int(round(height * ratio)))
             self.window.move(int(round(x * ratio)), int(round(y * ratio)))
         self._positioned_this_show = True
-        self._remember_placement(position, placement_scale)
+        self._remember_placement(anchor, right_edge)
         self.panel_picker.reposition()
 
-    def _remember_placement(self, position: tuple[int, int], scale: float) -> None:
+    def _remember_placement(self, position: tuple[int, int], right_edge: int | None) -> None:
         """Record where the panel was wanted and where the window really landed."""
-        self._pre_clamp_anchor = (
-            int(round(position[0] * scale)),
-            int(round(position[1] * scale)),
-        )
+        self._pre_clamp_anchor = position
+        self._right_edge = right_edge
         self._placed_position = self._physical_window_position()
 
     def _unclamped_physical_position(self) -> tuple[int, int] | None:
         """The wanted position, unless the window has moved since it was placed."""
         if self._placed_position is None:
             return None
-        if self._physical_window_position() != self._placed_position:
+        position = self._physical_window_position()
+        if position != self._placed_position and not self._pushed_by_taskbar(position):
             return None
         return self._pre_clamp_anchor
+
+    def _pushed_by_taskbar(self, position: tuple[int, int] | None) -> bool:
+        """Windows lifts the panel straight up when the taskbar grows after a scale change."""
+        return (
+            position is not None
+            and self._placed_position is not None
+            and time.monotonic() < self._scale_settles_at
+            and position[0] == self._placed_position[0]
+            and position[1] < self._placed_position[1]
+        )
 
     def _dispatch_window_mutation(self, mutation: Callable[[], None]) -> None:
         """Serialize geometry mutations onto the native WinForms UI thread."""
@@ -1711,13 +1808,22 @@ class _WindowsTrayController:
                     logger.warning("Window mutation failed", exc_info=True)
 
     def _save_window_position(self) -> None:
-        # Logical coordinates are tied to the window's current monitor DPI.
-        position = self._unclamped_physical_position() or self._physical_window_position()
+        position = self._unclamped_physical_position()
+        right_edge = self._right_edge
         if position is None:
-            return
+            position = self._physical_window_position()
+            if position is None:
+                return
+            scale = self._content_scale() or 1.0
+            point = (round(position[0] / scale), round(position[1] / scale))
+            area = self._placement_work_area(point)
+            right_edge = self._dragged_right_edge(position, area, scale) if area else None
+        saved = {"x": position[0], "y": position[1]}
+        if right_edge is not None:
+            saved["right"] = right_edge
         with PREFERENCES_LOCK:
             preferences = _load_preferences()
-            preferences["usage.windowPosition"] = {"x": position[0], "y": position[1]}
+            preferences["usage.windowPosition"] = saved
             _save_preferences(preferences)
 
     def reset_panel_position(self, _icon: Any = None, _item: Any = None) -> None:
@@ -3377,6 +3483,10 @@ def run_app(
     if not _acquire_single_instance_lock():
         _show_already_running_notice()
         return
+
+    # pywebview's system-DPI default does not opt in to live per-monitor changes.
+    if hasattr(_user32, "SetProcessDpiAwarenessContext"):
+        _user32.SetProcessDpiAwarenessContext(-4)  # DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2
 
     from wintray.unblock import unblock_bundled_dlls
 

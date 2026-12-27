@@ -248,14 +248,40 @@ const bannerButton = make('<button data-share-open>Make a share image</button>')
 const bannerText = make('<p>Your year in tokens</p>');
 const original = [make(shareTrigger), shareDialog, bannerText, preview, bannerButton];
 children.push(...original);
+const controls = new Map(Object.entries({
+  '.date-filter': [make('<div class="date-filter">Choose a date</div>')],
+  '.daily-chart-toggle': [make('<div class="daily-chart-toggle">Change chart mode</div>')],
+  '.project-model-detail': [
+    make('<div class="project-model-detail">Expanded project details</div>'),
+  ],
+  '.project-section [data-project-index]': [make('<div>Project row</div>')],
+}));
+const arrow = {html: '<span class="arrow">▾</span>', remove() { this.html = ''; }};
+const row = controls.get('.project-section [data-project-index]')[0];
+row.attrs = {'data-project-index': '1', 'tabindex': '0', 'aria-expanded': 'true',
+  'aria-label': 'Collapse Project 1', 'role': 'button'};
+row.removeAttribute = (name) => { delete row.attrs[name]; };
+Object.defineProperty(row, 'html', {get: () => '<div '
+  + Object.entries(row.attrs).map(([name, value]) => `${name}="${value}"`).join(' ')
+  + '>' + arrow.html + 'Project row</div>'});
+const clonedControls = [...controls.values()].flat();
+for (const control of clonedControls) {
+  control.style = {};
+  control.remove = () => clonedControls.splice(clonedControls.indexOf(control), 1);
+}
+controls.set('.project-section .arrow', [arrow]);
 const document = {
   querySelectorAll: (selector) =>
     selector === '[data-share-dialog], [data-share-open], .year-thumbs'
     ? [original[0], shareDialog, preview, bannerButton] : [],
   querySelector: () => null,
   documentElement: {cloneNode: () => ({
-    querySelectorAll: () => [],
-    outerHTML: '<html><body>' + children.map(node => node.html).join('') + '</body></html>',
+    querySelectorAll: (selectors) =>
+      selectors.split(',').flatMap((s) => controls.get(s.trim()) || []),
+    get outerHTML() {
+      const body = [...children, ...clonedControls].map(node => node.html).join('');
+      return '<html><body>' + body + '</body></html>';
+    },
   })},
 };
 const reportRoot = {querySelectorAll: () => []};
@@ -271,6 +297,15 @@ __FUNCTION__
   assert.doesNotMatch(html, /file:\/\/\/|private-user|TEST_THUMBNAIL/);
   assert.doesNotMatch(html, /data-picture-uri|data-panel|matrix|data-share-open/);
   assert.doesNotMatch(html, /BANNER_THUMBNAIL|year-thumbs|Make a share image/);
+  if (__MASKED__) {
+    assert.doesNotMatch(html, /date-filter|daily-chart-toggle|project-model-detail/);
+    assert.doesNotMatch(html, /data-project-index|tabindex|aria-expanded|aria-label/);
+    assert.doesNotMatch(html, /role="button"|▾/);
+    assert.match(html, /Project row/);
+  } else {
+    assert.match(html, /Expanded project details/);
+    assert.match(html, /tabindex="0"/);
+  }
   assert.match(html, /Your year in tokens/);
   assert.deepEqual(children, original);
   assert.equal(shareDialog.open, true);
