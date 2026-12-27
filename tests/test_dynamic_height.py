@@ -69,6 +69,13 @@ def test_script_reports_the_rendered_device_pixel_ratio_with_the_height() -> Non
     assert "lastPostedDpr = null;" in CONTENT_HEIGHT_SCRIPT
 
 
+def test_a_passing_scrollbar_takes_no_width_unless_the_panel_has_to_scroll() -> None:
+    # A 17px scrollbar wrapped a line in Sketchbook, which grew the window, dropped the
+    # scrollbar and unwrapped the line again: the panel shook 30 times a second.
+    assert "html:not([data-panel-scroll])::-webkit-scrollbar" in CONTENT_HEIGHT_SCRIPT
+    assert 'root.toggleAttribute("data-panel-scroll", !!scroll)' in CONTENT_HEIGHT_SCRIPT
+
+
 def test_world_cup_pitch_has_a_fixed_minimum_height() -> None:
     # The pitch spacer used to keep its current laid-out height while the panel
     # was measured. That height follows the window, so switching from a taller
