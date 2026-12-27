@@ -154,6 +154,7 @@ function panel({ bridge = false, hidden = false, folded } = {}) {
     let currentLanguage = "zh-TW", width = 480, height = 500, pitchTopY = 250, pitchBottomY = 430;
     const drawPitch = () => {};
     let latestState = null, projectRange = "1d";
+    const root = { style: { setProperty() {} } };
     const FALLBACK_LANGUAGE = "en";
     const applyStaticText = () => {};
     const updateScoreboard = () => {}, updateDuel = () => {};
@@ -161,6 +162,7 @@ function panel({ bridge = false, hidden = false, folded } = {}) {
     let seed = 521;
     Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   ` + extract("    function languageTable(", "    function cssVar(")
+    + extract("    const TOOLS = {", "    window.usageApplyState =")
     + extract("    const ball = {", "    function drawGroundShadow(")
       .replace("{{WORLD_CUP_FOLDED}}", folded ?? "{{WORLD_CUP_FOLDED}}")
     + extract("    function resetBall(", "    function syncPitchLayoutIfNeeded(")
