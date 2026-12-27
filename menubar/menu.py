@@ -27,11 +27,13 @@ from menubar.prefs import (
     toggle_quota_threshold,
 )
 from panels.picker_state import PickerState
+from usage_common.football_scores import LEAGUES, OFF, football_league
 from usage_common.i18n import _t
 
 
 class _SwitchMenuApp(Protocol):
     language: str
+    active_panel: Any
     picker_state: PickerState
     _switch_menu_action_taken: bool
     _beginner_menu_target: Any
@@ -137,6 +139,10 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     )
     hide_parent.setSubmenu_(hide_submenu)
     menu.addItem_(hide_parent)
+    football_target = None
+    if getattr(getattr(app, "active_panel", None), "id", None) == "world_cup":
+        football_parent, football_target = build_football_menu(app)
+        menu.addItem_(football_parent)
     # General app settings.
     menu.addItem_(NSMenuItem.separatorItem())
     menu.addItem_(build_language_menu(app))
@@ -247,6 +253,33 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     # cleanup. The floating window survives the menu, so the same call would
     # read as "cancelling the menu threw my panel away".
     app._resync_popover_after_menu()
+    del football_target
+
+
+def build_football_menu(app: _SwitchMenuApp) -> tuple[Any, Any]:
+    from menubar.football import FootballMenuTarget
+
+    title = _t(app.language, "football_menu")
+    parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, "", "")
+    submenu = NSMenu.alloc().initWithTitle_(title)
+    target = FootballMenuTarget.alloc().init()
+    target.app = app
+    selected = football_league()
+    for league in (*LEAGUES, OFF):
+        if league == OFF:
+            submenu.addItem_(NSMenuItem.separatorItem())
+        submenu.addItem_(
+            build_menu_item(
+                app.language,
+                f"football_league_{league.replace('-', '_')}",
+                "selectFootballLeague:",
+                target=target,
+                represented=league,
+                state=league == selected,
+            )
+        )
+    parent.setSubmenu_(submenu)
+    return parent, target
 
 
 def build_language_menu(app: Any) -> Any:

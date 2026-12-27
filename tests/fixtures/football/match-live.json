@@ -1,0 +1,107 @@
+{
+  "match": {
+    "url": "/football/match/manchester-united-vs-nottingham-forest/ednm9whwl40wryo/",
+    "time": "2026-12-27T16:30:00+00:00",
+    "home": "Manchester United",
+    "away": "Nottingham Forest",
+    "home_slug": "manchester-united",
+    "away_slug": "nottingham-forest",
+    "competition_slug": "english-premier-league",
+    "status": "live",
+    "status_text": "2nd half",
+    "live_minute": "66",
+    "home_score": "2",
+    "away_score": "0",
+    "home_shootout_score": null,
+    "away_shootout_score": null,
+    "venue": "Old Trafford",
+    "round": "Round 17",
+    "weather": {
+      "code": 51
+    },
+    "incidents": [
+      {
+        "time": 28,
+        "type": "Yellow card",
+        "side": "home",
+        "player": "Bruno Fernandes"
+      },
+      {
+        "time": 45,
+        "type": "Substitution",
+        "side": "away",
+        "player": ""
+      },
+      {
+        "time": 47,
+        "type": "Goal",
+        "side": "home",
+        "player": "Youri Tielemans",
+        "is_goal": true
+      },
+      {
+        "time": 49,
+        "type": "Yellow card",
+        "side": "away",
+        "player": "Liam Delap"
+      },
+      {
+        "time": 51,
+        "type": "Goal",
+        "side": "home",
+        "player": "Marcus Rashford",
+        "is_goal": true
+      },
+      {
+        "time": 54,
+        "type": "Yellow card",
+        "side": "home",
+        "player": "Harry Maguire"
+      },
+      {
+        "time": 54,
+        "type": "Yellow card",
+        "side": "away",
+        "player": "Ousmane Diomande"
+      }
+    ],
+    "stats": [
+      {
+        "label": "Ball Possession",
+        "home": 61,
+        "away": 39
+      },
+      {
+        "label": "Shots on Target",
+        "home": 3,
+        "away": 2
+      },
+      {
+        "label": "Shots off Target",
+        "home": 3,
+        "away": 4
+      },
+      {
+        "label": "Attacks",
+        "home": 91,
+        "away": 69
+      },
+      {
+        "label": "Dangerous Attacks",
+        "home": 54,
+        "away": 29
+      },
+      {
+        "label": "Corners",
+        "home": 7,
+        "away": 1
+      },
+      {
+        "label": "Yellow Cards",
+        "home": 2,
+        "away": 2
+      }
+    ]
+  },
+  "updated": "2026-12-27T17:53:40.827519+00:00"
+}

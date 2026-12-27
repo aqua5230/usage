@@ -437,6 +437,7 @@ class AppDelegate(NSObject):
         NSApp.terminate_(sender)
 
     def applicationWillTerminate_(self, notification: Any) -> None:
+        self._football_terminating = True
         self._stop_poll_timer()
         cleanup_fsevents(self._fs_stream)
         self._fs_stream = None
@@ -603,6 +604,7 @@ class AppDelegate(NSObject):
         panel = panels.get_panel(panel_id)
         save_active_panel_id(panel.id)
         self.active_panel = panel
+        self._football_panel_generation = object()
         self.popover_controller.switchToPanel_(panel)
         self.picker_state.mark_seen(panel.id)
         self._set_panel_window_size(_popover_size(self.latest_state, panel), restored=True)

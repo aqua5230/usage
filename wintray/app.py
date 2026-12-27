@@ -59,6 +59,7 @@ from menubar.prefs import (
 from panels.activity import PanelActivity
 from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
+from panels.football import FootballRequests
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
 from panels.payload import _load_panel_html, _state_payload, resolve_resource
 from panels.picker_state import PANEL_BY_ID, PickerState
@@ -77,6 +78,13 @@ from updates import gate as update_gate
 from updates.release_notes import alert_release_notes
 from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
+from usage_common.football_scores import (
+    SPORTSCORE_URL,
+    football_league,
+    football_projects_folded,
+    save_football_league,
+    save_football_projects_folded,
+)
 from usage_common.i18n import _t
 from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 from usage_common.pricing import calculate_cost
@@ -378,6 +386,7 @@ JS_SHIM = (
       var extra = item.preferenceKey ? { preference_key: item.preferenceKey } :
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
+        item.league ? { league: item.league } :
         item.mode ? { mode: item.mode } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
@@ -891,6 +900,8 @@ def panel_html(filename: str) -> str:
     if filename == PICKER_FILENAME:
         return html.replace("<head>", f"<head>\n<script>\n{WINDOWS_BRIDGE}\n</script>", 1)
     html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
+    if "{{WORLD_CUP_FOLDED}}" in html:
+        html = html.replace("{{WORLD_CUP_FOLDED}}", str(int(football_projects_folded())))
     html = inject_content_height_script(html)
     marker = "<head>"
     return _without_power_glyph(html.replace(marker, f"{marker}\n{JS_SHIM}", 1))
@@ -993,6 +1004,8 @@ class _WindowsTrayController:
         self.interval = max(30, interval)
         self.language = detect_lang()
         self.active_panel_id = _active_panel_id()
+        self._football_requests = FootballRequests()
+        self._football_panel_generation = object()
         self.picker_state = PickerState(self.active_panel_id)
         self.panel_picker = PanelPicker(self, _panel_url, _picker_background_color, _user32)
         self.tray_provider = load_tray_provider()
@@ -2355,6 +2368,7 @@ class _WindowsTrayController:
         if self.visible:
             self._save_window_position()
             self.visible = False
+            self._football_requests.cancel()
             self._panel_activity.stop()
             self._positioned_this_show = False
             if self.panel_picker.is_open:
@@ -2409,6 +2423,8 @@ class _WindowsTrayController:
             return
         url = _panel_url(self.panel_filename(panel_id))
         self._activity_ready = False
+        self._football_panel_generation = object()
+        self._football_requests.cancel()
         self.active_panel_id = panel_id
         # Deliberately keep the previous panel's measured height instead of
         # resetting to None: on_loaded() clamps the window to fit before the
@@ -2485,7 +2501,7 @@ class _WindowsTrayController:
     def _panel_menu_data(self) -> list[dict[str, object]]:
         """Return fresh, localized data for the HTML panel menu."""
         entries = wintray_menu.entries_for_surface(
-            wintray_menu.windows_menu_model(), wintray_menu.PANEL
+            wintray_menu.windows_menu_model(self.active_panel_id), wintray_menu.PANEL
         )
         return [_panel_menu_entry(self, entry) for entry in entries]
 
@@ -3001,10 +3017,45 @@ class _WindowsTrayController:
         # open, so two quick clicks would each load, change and save the preferences, and
         # the later save would drop the earlier change. Actions run one at a time; opening
         # the menu and reporting the height never write, so they skip the queue.
-        if _panel_action(message) in {"open_menu", "content_height", "open_panel_picker"}:
+        if _panel_action(message) in ("open_menu", "content_height", "open_panel_picker"):
             return self._handle_panel_message_now(message)
         with self._panel_action_lock:
             return self._handle_panel_message_now(message)
+
+    def _handle_football_action(self, action: str, payload: dict[str, Any]) -> None:
+        window = self.window
+        generation = self._football_panel_generation
+
+        def current() -> bool:
+            return (
+                window is not None
+                and window is self.window
+                and self.visible
+                and self.active_panel_id == "world_cup"
+                and generation is self._football_panel_generation
+                and not self.stopping.is_set()
+            )
+
+        def reply(script: str) -> None:
+            if current():
+                # Synchronous evaluate_js waits for this GUI thread. Submit directly
+                # to WebView2 so navigation and window teardown stay serialized.
+                window.native.browser.webview.ExecuteScriptAsync(script)
+
+        if not current():
+            return
+        if action == "football_scores" or (
+            action == "set_football_league" and save_football_league(payload.get("league"))
+        ):
+            self._dispatch_window_mutation(
+                lambda: self._football_requests.request(
+                    self._dispatch_window_mutation, current, reply
+                )
+            )
+        elif action == "set_world_cup_folded":
+            save_football_projects_folded(payload.get("folded"))
+        elif action == "open_sportscore":
+            webbrowser.open(SPORTSCORE_URL)
 
     def _handle_panel_message_now(self, message: object) -> list[dict[str, object]] | None:
         if self.stopping.is_set():
@@ -3026,6 +3077,14 @@ class _WindowsTrayController:
                 # The scale first: applying the height re-places the window.
                 self._apply_page_scale(payload.get("dpr"))
                 self._apply_content_height(payload.get("height"))
+                return None
+            if action in (
+                "football_scores",
+                "set_world_cup_folded",
+                "open_sportscore",
+                "set_football_league",
+            ):
+                self._handle_football_action(action, payload)
                 return None
             if action == "set_card_order":
                 # Shared with macOS: drops invalid orders and appends missing cards.
@@ -3208,6 +3267,7 @@ class _WindowsTrayController:
 
     def quit(self, _icon: Any = None, _item: Any = None) -> None:
         self.stopping.set()
+        self._football_requests.cancel()
         self._panel_activity.stop()
         if self.quota_label is not None:
             self.quota_label.close()
@@ -3260,6 +3320,7 @@ def _menu_check_value(
 ) -> bool:
     checks = {
         "tray_provider": lambda: controller.tray_provider == argument,
+        "football_league": lambda: football_league() == argument,
         "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
         "label_provider": lambda: argument in load_label_providers(controller.tray_provider),

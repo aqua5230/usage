@@ -1,0 +1,18 @@
+{
+  "tables": [
+    {
+      "rows": [
+        {
+          "team_slug": "real-madrid",
+          "pos": 1,
+          "pts": 18
+        },
+        {
+          "team_slug": "fc-barcelona",
+          "pos": 2,
+          "pts": 15
+        }
+      ]
+    }
+  ]
+}
