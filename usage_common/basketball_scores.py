@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 lollapalooza <https://github.com/aqua5230>
 
-"""Select one NBA or CBA game for the desktop panel."""
+"""NBA and CBA score cards for the desktop panel."""
 
 from __future__ import annotations
 
@@ -22,10 +22,12 @@ from usage_common.sportscore import (
     IDLE_POLL,
     LIVE_POLL,
     MIN_POLL,
+    RECENT_FINAL,
     Row,
     _Batch,
     _Cache,
     _choice,
+    _favorites,
     _Feed,
     _fetch,
     _integer,
@@ -34,6 +36,8 @@ from usage_common.sportscore import (
     _revision,
     _rows,
     _save_choice,
+    _save_favorite,
+    _tier,
     _timestamp,
 )
 from usage_common.sportscore import Cancelled as Cancelled
@@ -42,6 +46,7 @@ LEAGUES = ("national-basketball-association", "chinese-basketball-association")
 OFF = "off"
 DEFAULT_LEAGUE = LEAGUES[0]
 LEAGUE_KEY = "usage.basketballLeague"
+FAVORITES_KEY = "usage.basketballFavorites"
 _LABELS = dict(zip(LEAGUES, ("NBA", "CBA"), strict=True))
 _EXPECTED_DURATION = {LEAGUES[0]: 9000, LEAGUES[1]: 7200}
 _STATES = {
@@ -73,8 +78,8 @@ _PERIOD_ORDER = {
 }
 _SIDES = ("home", "away")
 _LOOK_AHEAD = 48 * 3600
-_RECENT = 6 * 3600
 _FINAL_GRACE = 3 * 3600
+_MAX_CARDS = 12
 
 type _Key = tuple[str, str]
 
@@ -85,6 +90,14 @@ def basketball_league() -> str:
 
 def save_basketball_league(value: object) -> bool:
     return _save_choice(LEAGUE_KEY, value, LEAGUES)
+
+
+def basketball_favorites() -> list[str]:
+    return _favorites(FAVORITES_KEY)
+
+
+def save_basketball_favorite(team: object, on: object) -> bool:
+    return _save_favorite(FAVORITES_KEY, team, on)
 
 
 def _key(raw: Row) -> _Key:
@@ -141,6 +154,7 @@ def _convert(raw: Row, league: str, wall: float) -> Row:
         state = "next"
     card = _card(league, state)
     card.update(
+        id="|".join(_key(raw)),
         status=None if state == "next" else _period(raw.get("status_text")),
         kickoff=int(kickoff),
         periods=periods,
@@ -148,7 +162,9 @@ def _convert(raw: Row, league: str, wall: float) -> Row:
     for side in _SIDES:
         slug = raw[f"{side}_slug"]
         name, abbr, color = team_display(slug, raw[side], "en")
-        card[side] = dict(slug=slug, name=name, abbr=abbr, color=color, score=_score(raw, side))
+        card[side] = dict(
+            slug=slug, name=name, abbr=abbr, color=color, score=_score(raw, side), record=None
+        )
     return card
 
 
@@ -172,6 +188,8 @@ class _Game:
 class _League(_Cache):
     games: dict[_Key, _Game] = field(default_factory=dict)
     pinned: _Key | None = None
+    records: dict[str, Row] = field(default_factory=dict)
+    records_until: float = -math.inf
 
     def draft(self) -> Self:
         return replace(super().draft(), games=self.games.copy())
@@ -189,13 +207,13 @@ def _eligible(game: _Game, wall: float, now: float) -> bool:
         return now <= game.live_until(wall, now)
     if state == "done":
         end = game.ended
-        if end is None or not 0 <= wall - end <= _RECENT:
+        if end is None or not 0 <= wall - end <= RECENT_FINAL:
             return False
         midnight_at, grace_end = _final_deadlines(end)
         return wall < midnight_at or wall <= grace_end
     if state == "next":
         return -900 < start - wall <= _LOOK_AHEAD
-    return state == "void" and -_RECENT <= start - wall <= _LOOK_AHEAD
+    return state == "void" and -RECENT_FINAL <= start - wall <= _LOOK_AHEAD
 
 
 def _order(game: _Game) -> tuple[int, float, float, _Key]:
@@ -210,15 +228,41 @@ def _order(game: _Game) -> tuple[int, float, float, _Key]:
     return (2 if state == "next" else 3), _kickoff(game.raw), 0, _key(game.raw)
 
 
-def _select(state: _League, wall: float, now: float) -> _Game | None:
-    if state.pinned is not None:
-        game = state.games[state.pinned]
-        return game if _eligible(game, wall, now) else None
-    return min(
+def _manual(state: _League, game: str | None, wall: float, now: float) -> _Game | None:
+    if game is None:
+        return None
+    url, _, kickoff = game.rpartition("|")
+    entry = state.games.get((url, kickoff))
+    return entry if entry is not None and _eligible(entry, wall, now) else None
+
+
+def _game_tier(game: _Game, favorites: tuple[str, ...], wall: float) -> int:
+    return _tier(game.raw, favorites, game.card["state"], wall, game.ended)
+
+
+def _select(state: _League, wall: float, now: float, favorites: tuple[str, ...]) -> _Game | None:
+    pinned = state.games.get(state.pinned) if state.pinned is not None else None
+
+    def order(game: _Game) -> tuple[int, tuple[int, float, float, _Key]]:
+        return _game_tier(game, favorites, wall), _order(game)
+
+    best = min(
         (game for game in state.games.values() if _eligible(game, wall, now)),
-        key=_order,
+        key=order,
         default=None,
     )
+    if (
+        pinned is not None
+        and pinned.card["state"] == "live"
+        and _eligible(pinned, wall, now)
+        and (
+            best is None
+            or _game_tier(best, favorites, wall) != 0
+            or _game_tier(pinned, favorites, wall) == 0
+        )
+    ):
+        return pinned
+    return best
 
 
 def _score_increased(incoming: Row, previous: Row) -> bool:
@@ -305,7 +349,14 @@ class ScoreFeed(_Feed[_League]):
             card["rev"] = self._revision
         return _Game(raw, card, version, now, checked, ended, changed)
 
-    def _collect(self, batch: _Batch, state: _League, league: str) -> None:
+    def _collect(
+        self,
+        batch: _Batch,
+        state: _League,
+        league: str,
+        favorites: tuple[str, ...],
+        game: str | None,
+    ) -> None:
         today = datetime.fromtimestamp(batch.wall, UTC).date()
         previous = state.games.copy()
         fresh_days = set()
@@ -342,8 +393,25 @@ class ScoreFeed(_Feed[_League]):
         }
         if state.pinned not in state.games:
             state.pinned = None
+        self._collect_selected(batch, state, league, previous, favorites, game)
+        self._standings(batch, state, league)
+
+    def _collect_selected(
+        self,
+        batch: _Batch,
+        state: _League,
+        league: str,
+        previous: dict[_Key, _Game],
+        favorites: tuple[str, ...],
+        selected: str | None,
+    ) -> None:
+        manual = _manual(state, selected, batch.wall, batch.started)
         pinned = state.pinned
-        game = state.games[pinned] if pinned else _select(state, batch.wall, batch.started)
+        game = manual or _select(state, batch.wall, batch.started, favorites)
+        if manual is None and pinned is not None:
+            fixed = state.games[pinned]
+            if game is None or _game_tier(game, favorites, batch.wall) != 0:
+                game = fixed
         if game is None:
             return
         key = _key(game.raw)
@@ -360,26 +428,63 @@ class ScoreFeed(_Feed[_League]):
         ):
             game = self._detail(batch, league, key, game, old)
             state.games[key] = game
+        if manual is not None:
+            return
         state.pinned = key if game.card["state"] == "live" else None
         now = self._monotonic()
         wall = batch.wall + now - batch.started
-        if pinned is not None and (state.pinned is None or not _eligible(game, wall, now)):
-            alternative = min(
-                (
-                    entry
-                    for other, entry in state.games.items()
-                    if other != key
-                    and entry.card["state"] == "live"
-                    and _eligible(entry, wall, now)
-                ),
-                key=_order,
-                default=None,
-            )
-            if alternative is not None:
+        if pinned == key and (state.pinned is None or not _eligible(game, wall, now)):
+            alternative = _select(state, wall, now, favorites)
+            if alternative is not None and alternative.card["state"] == "live":
                 other = _key(alternative.raw)
                 detail = self._detail(batch, league, other, alternative, previous.get(other))
                 state.games[other] = detail
                 state.pinned = other if detail.card["state"] == "live" else None
+
+    def _collect_missing_detail(
+        self, batch: _Batch, state: _League, league: str, game: str
+    ) -> _League:
+        entry = _manual(state, game, batch.wall, batch.started)
+        if (
+            entry is None
+            or entry.card["state"] not in ("live", "done")
+            or entry.checked != -math.inf
+        ):
+            return state
+        draft = state.draft()
+        key = _key(entry.raw)
+        draft.games[key] = self._detail(batch, league, key, entry, None)
+        return draft
+
+    def _standings(self, batch: _Batch, state: _League, league: str) -> None:
+        now = self._monotonic()
+        if batch.started < state.records_until or batch.deadline - now <= 1:
+            return
+        # Keep time for the ownership check even when optional standings time out.
+        deadline = min(now + 5, batch.deadline - 1)
+        error, answered, attempts = batch.error, batch.answered, batch.attempted
+        try:
+            data = batch.get("standings", deadline=deadline, slug=league)
+        except TimeoutError:
+            data = None
+            batch.error = "TimeoutError"
+        if attempts != batch.attempted:
+            state.records_until = now + 3600
+        if not batch.limited:
+            if batch.error != error and batch.error:
+                self._logger.debug("SportScore standings failed: %s", batch.error)
+            batch.error, batch.answered = error, answered
+        tables = _rows(data.get("tables")) if data is not None else []
+        if not tables or not all(isinstance(table.get("rows"), list) for table in tables):
+            return
+        records = {}
+        for table in tables:
+            for row in _rows(table["rows"]):
+                slug = row.get("team_slug")
+                wins, losses = (_integer(row.get(key), 999) for key in ("w", "l"))
+                if isinstance(slug, str) and wins is not None and losses is not None:
+                    records[slug] = {"w": wins, "l": losses}
+        state.records = records
 
     def _detail(
         self, batch: _Batch, league: str, key: _Key, fixture: _Game, old: _Game | None
@@ -447,28 +552,75 @@ class ScoreFeed(_Feed[_League]):
         return detail
 
     def _reply(
-        self, league: str, state: _League, wall: float, now: float, blocked: float, quota: float
+        self,
+        league: str,
+        state: _League,
+        wall: float,
+        now: float,
+        blocked: float,
+        quota: float,
+        favorites: tuple[str, ...],
+        game: str | None,
     ) -> Row:
-        game = _select(state, wall, now)
-        card = deepcopy(game.card) if game else _card(league)
+        automatic = _select(state, wall, now, favorites)
+        selected = _manual(state, game, wall, now) or automatic
         eligible = [entry for entry in state.games.values() if _eligible(entry, wall, now)]
+
+        # Open on 1/n. Scores stay out of the order, so pages do not move during a game.
+        def order(entry: _Game) -> tuple[bool, int, int, float, str]:
+            status = entry.card["state"]
+            done = status == "done"
+            return (
+                entry is not automatic,
+                _game_tier(entry, favorites, wall),
+                0 if status == "live" else 1 if done else 2,
+                -(entry.ended or 0) if done else _kickoff(entry.raw),
+                entry.card["id"],
+            )
+
+        visible = sorted(eligible, key=order)[:_MAX_CARDS]
+        if selected is not None and selected not in visible:
+            visible[-1] = selected
+            visible.sort(key=order)
         kickoff = min(
             (_kickoff(entry.raw) - wall for entry in eligible if entry.card["state"] == "next"),
             default=math.inf,
         )
-        fast = state.pinned is not None or kickoff <= IDLE_POLL
+        fast = (
+            state.pinned is not None
+            or any(entry.card["state"] == "live" for entry in eligible)
+            or kickoff <= IDLE_POLL
+        )
         regular = state.last_poll + (LIVE_POLL if fast else IDLE_POLL)
         if not fast:
             regular = min(regular, now + kickoff - IDLE_POLL)
         earliest = max(blocked, state.last_poll + MIN_POLL)
         target = max(earliest, regular) if blocked <= now else earliest
-        if game and card["state"] == "done" and quota <= now and game.ended is not None:
-            midnight_at, grace_end = _final_deadlines(game.ended)
-            expires = min(game.ended + _RECENT + 0.001, max(midnight_at, grace_end + 0.001))
+        if (
+            selected
+            and selected.card["state"] == "done"
+            and quota <= now
+            and selected.ended is not None
+        ):
+            midnight_at, grace_end = _final_deadlines(selected.ended)
+            expires = min(
+                selected.ended + RECENT_FINAL + 0.001, max(midnight_at, grace_end + 0.001)
+            )
             target = min(target, now + expires - wall)
-        if game and card["state"] == "live" and quota <= now:
-            target = min(target, game.live_until(wall, now) + 0.001)
-        return {"card": card, "nextPollMs": math.ceil(max(0, target - now) * 1000)}
+        if selected and selected.card["state"] == "live" and quota <= now:
+            target = min(target, selected.live_until(wall, now) + 0.001)
+        cards = [deepcopy(entry.card) for entry in visible]
+        for card in cards:
+            for side in _SIDES:
+                team = card[side]
+                team["record"] = deepcopy(state.records.get(team["slug"]))
+        return {
+            "league": league,
+            "cards": cards,
+            "selected": selected.card["id"] if selected is not None else None,
+            "favorites": list(favorites),
+            "nextPollMs": math.ceil(max(0, target - now) * 1000),
+        }
 
     def poll(
         self,
@@ -493,13 +645,40 @@ class ScoreFeed(_Feed[_League]):
         current: Callable[[float], bool] = lambda _: True,
         language: str = "en",
     ) -> tuple[Row, int | None]:
+        result = self.poll_payload(league, now, cancel=cancel, current=current, language=language)
+        card = next(
+            (card for card in result["cards"] if card["id"] == result["selected"]),
+            None,
+        )
+        return card or _card(league if league in LEAGUES else DEFAULT_LEAGUE), result["nextPollMs"]
+
+    def poll_payload(
+        self,
+        league: str,
+        now: float | None = None,
+        *,
+        cancel: Event | None = None,
+        current: Callable[[float], bool] = lambda _: True,
+        language: str = "en",
+        favorites: tuple[str, ...] | None = None,
+        game: str | None = None,
+    ) -> Row:
+        if favorites is None:
+            favorites = tuple(basketball_favorites())
         if league == OFF:
-            return _card(DEFAULT_LEAGUE), None
+            return {
+                "league": OFF,
+                "cards": [],
+                "selected": None,
+                "favorites": list(favorites),
+                "nextPollMs": None,
+            }
         league = league if league in LEAGUES else DEFAULT_LEAGUE
-        result = self._poll(league, now, cancel=cancel, current=current)
-        card = result["card"]
-        for side in _SIDES:
-            if card[side] is not None:
+        result = self._poll(
+            league, now, cancel=cancel, current=current, favorites=favorites, game=game
+        )
+        for card in result["cards"]:
+            for side in _SIDES:
                 team = card[side]
                 team["name"], _, _ = team_display(team["slug"], team["name"], language)
-        return card, result["nextPollMs"]
+        return result

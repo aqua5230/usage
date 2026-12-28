@@ -13,20 +13,22 @@ from dataclasses import dataclass, field
 from threading import Event, Thread
 
 from usage_common import basketball_scores
-from usage_common.football_scores import OFF, ScoreFeed, football_league
+from usage_common.football_scores import OFF, ScoreFeed, football_favorites, football_league
 from usage_common.sportscore import Cancelled
 
 type Dispatch = Callable[[Callable[[], None]], None]
 type Reply = Callable[[str], None]
 type IsCurrent = Callable[[], bool]
 type PollGuard = Callable[[float], bool]
-type Payload[Feed] = Callable[[Feed | None, str, str, Event | None, PollGuard], dict[str, object]]
+type Payload[Feed] = Callable[[Feed | None, _Request, PollGuard], dict[str, object]]
 
 
 @dataclass
 class _Request:
     league: str
     language: str
+    game: str | None
+    favorites: tuple[str, ...]
     cancel: Event = field(default_factory=Event)
     callbacks: list[tuple[IsCurrent, Reply]] = field(default_factory=list)
 
@@ -51,37 +53,56 @@ class ScoreRequests[Feed]:
         league: Callable[[], str],
         callback: str,
         payload: Payload[Feed],
+        favorites: Callable[[], list[str]],
     ) -> None:
         self.feed = feed
         self._league = league
         self._callback = callback
         self._payload = payload
+        self._favorites = favorites
+        self._game: str | None = None
         self._job: _Request | None = None
 
     def cancel(self) -> None:
+        self._game = None
         if (job := self._job) is not None:
             job.cancel.set()
 
-    def request(
+    def refresh(
         self, dispatch: Dispatch, current: IsCurrent, reply: Reply, *, language: str = "en"
+    ) -> None:
+        self.request(dispatch, current, reply, language=language, game=self._game)
+
+    def request(
+        self,
+        dispatch: Dispatch,
+        current: IsCurrent,
+        reply: Reply,
+        *,
+        language: str = "en",
+        game: str | None = None,
     ) -> None:
         if not current():
             return
         league = self._league()
+        favorites = tuple(self._favorites())
         job = self._job
-        if league != OFF and job is not None and job.language == language and job.current(league):
+        if (
+            league != OFF
+            and job is not None
+            and (job.language, job.game, job.favorites) == (language, game, favorites)
+            and job.current(league)
+        ):
             job.callbacks.append((current, reply))
             return
         self.cancel()
-        self._job = None
+        self._game = game if league != OFF else None
+        job = _Request(league, language, self._game, favorites, callbacks=[(current, reply)])
         if league == OFF:
-            reply(
-                _script(
-                    self._callback, self._payload(self.feed, OFF, language, None, lambda _: True)
-                )
-            )
+            self._job = None
+            reply(_script(self._callback, self._payload(self.feed, job, lambda _: True)))
             return
-        job = self._job = _Request(league, language, callbacks=[(current, reply)])
+        self._job = job
         Thread(target=self._poll, args=(dispatch, job), daemon=True).start()
 
     def _poll(self, dispatch: Dispatch, job: _Request) -> None:
@@ -104,13 +125,13 @@ class ScoreRequests[Feed]:
 
         script = None
         try:
-            payload = self._payload(self.feed, job.league, job.language, job.cancel, current)
+            payload = self._payload(self.feed, job, current)
             script = _script(self._callback, payload)
         except Cancelled:
             pass
         except Exception:
             logging.getLogger(__name__).exception("Score poll failed for %s", job.league)
-            payload = self._payload(None, job.league, job.language, None, current)
+            payload = self._payload(None, job, current)
             script = _script(self._callback, payload)
         finally:
             dispatch(lambda: self._finish(job, script))
@@ -119,43 +140,56 @@ class ScoreRequests[Feed]:
         if self._job is not job:
             return
         self._job = None
-        if script is not None:
+        if script is not None and job.favorites == tuple(self._favorites()):
             for current, reply in job.callbacks:
                 if not job.cancel.is_set() and job.league == self._league() and current():
                     reply(script)
 
 
 def _football_payload(
-    feed: ScoreFeed | None, league: str, _language: str, cancel: Event | None, current: PollGuard
+    feed: ScoreFeed | None, job: _Request, current: PollGuard
 ) -> dict[str, object]:
     if feed is None:
-        return {"league": league, "matches": [], "nextPollMs": 60_000}
-    if league == OFF:
-        return feed.poll(OFF)
-    return feed.poll(league, cancel=cancel, current=current)
+        return {
+            "league": job.league,
+            "matches": [],
+            "favorites": list(job.favorites),
+            "nextPollMs": 60_000,
+        }
+    return feed.poll(job.league, cancel=job.cancel, current=current, favorites=job.favorites)
 
 
 def _basketball_payload(
     feed: basketball_scores.ScoreFeed | None,
-    league: str,
-    language: str,
-    cancel: Event | None,
+    job: _Request,
     current: PollGuard,
 ) -> dict[str, object]:
-    if league == OFF:
-        return {"league": OFF, "card": None, "nextPollMs": None}
-    if feed is None:
-        return {"league": league, "card": None, "nextPollMs": 60_000}
-    card, next_poll_ms = feed.poll_with_schedule(
-        league, cancel=cancel, current=current, language=language
+    if feed is None or job.league == OFF:
+        return {
+            "league": job.league,
+            "cards": [],
+            "selected": None,
+            "favorites": list(job.favorites),
+            "nextPollMs": None if job.league == OFF else 60_000,
+        }
+    return feed.poll_payload(
+        job.league,
+        cancel=job.cancel,
+        current=current,
+        language=job.language,
+        favorites=job.favorites,
+        game=job.game,
     )
-    return {"league": league, "card": card, "nextPollMs": next_poll_ms}
 
 
 class FootballRequests(ScoreRequests[ScoreFeed]):
     def __init__(self) -> None:
         super().__init__(
-            ScoreFeed(), lambda: football_league(), "usageFootballScores", _football_payload
+            ScoreFeed(),
+            lambda: football_league(),
+            "usageFootballScores",
+            _football_payload,
+            football_favorites,
         )
 
 
@@ -166,4 +200,5 @@ class BasketballRequests(ScoreRequests[basketball_scores.ScoreFeed]):
             basketball_scores.basketball_league,
             "usageBasketballScores",
             _basketball_payload,
+            basketball_scores.basketball_favorites,
         )

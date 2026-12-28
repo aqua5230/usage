@@ -1185,7 +1185,9 @@ def test_basketball_bridge_handles_requests_from_current_view(
         _panel_window_is_visible=lambda: True,
     )
     calls: list[object] = []
-    monkeypatch.setattr(football, "_request", lambda app, view, panel_id: calls.append(panel_id))
+    monkeypatch.setattr(
+        football, "_request", lambda app, view, panel_id, **kwargs: calls.append(panel_id)
+    )
     monkeypatch.setattr("menubar.football.webbrowser.open", calls.append)
 
     for source in (object(), view):
@@ -1217,24 +1219,32 @@ def test_basketball_request_forwards_localized_card_and_poll_schedule(
     pending: Queue[Callable[[], None]] = Queue()
     scripts: list[str] = []
     requests = BasketballRequests()
-    card: dict[str, object] = {"home": {"name": "湖人"}}
+    card: dict[str, object] = {"id": "game-id", "home": {"name": "湖人"}}
     calls: list[tuple[str, object]] = []
 
-    def poll(selected: str, **kwargs: object) -> tuple[dict[str, object], int]:
+    def poll(selected: str, **kwargs: object) -> dict[str, object]:
         calls.append((selected, kwargs["language"]))
         if failed:
             raise OSError("feed unavailable")
-        return card, 1234
+        return {
+            "league": selected,
+            "cards": [card],
+            "selected": card["id"],
+            "favorites": [],
+            "nextPollMs": 1234,
+        }
 
     monkeypatch.setattr(requests, "_league", lambda: league)
-    monkeypatch.setattr(requests.feed, "poll_with_schedule", poll)
+    monkeypatch.setattr(requests.feed, "poll_payload", poll)
     requests.request(pending.put, lambda: True, scripts.append, language="zh-TW")
     pending.get(timeout=5)()
     assert calls == [(league, "zh-TW")]
     assert scripts[0].startswith("window.usageBasketballScores?.(")
     assert json.loads(scripts[0].removeprefix("window.usageBasketballScores?.(")[:-1]) == {
         "league": league,
-        "card": None if failed else card,
+        "cards": [] if failed else [card],
+        "selected": None if failed else card["id"],
+        "favorites": [],
         "nextPollMs": 60_000 if failed else 1234,
     }
 
@@ -1242,6 +1252,59 @@ def test_basketball_request_forwards_localized_card_and_poll_schedule(
     requests.request(pending.put, lambda: True, scripts.append, language="zh-TW")
     assert (
         scripts[-1]
-        == 'window.usageBasketballScores?.({"league": "off", "card": null, "nextPollMs": null})'
+        == 'window.usageBasketballScores?.({"league": "off", "cards": [], "selected": null, '
+        '"favorites": [], "nextPollMs": null})'
     )
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("changed", ["game", "favorites"])
+def test_score_requests_replace_pending_job_when_selection_or_favorites_change(
+    monkeypatch: pytest.MonkeyPatch, changed: str
+) -> None:
+    from collections.abc import Callable
+    from queue import Queue
+    from threading import Event
+
+    from panels.football import BasketballRequests
+    from usage_common import basketball_scores
+
+    pending: Queue[Callable[[], None]] = Queue()
+    scripts: list[str] = []
+    entered, release = Event(), Event()
+    requests = BasketballRequests()
+    calls: list[tuple[object, object]] = []
+    cancellations: list[Event] = []
+
+    def poll(
+        league: str, *, game: str, favorites: tuple[str, ...], cancel: Event, **kwargs: object
+    ) -> dict[str, object]:
+        calls.append((game, favorites))
+        cancellations.append(cancel)
+        if len(calls) == 1:
+            entered.set()
+            assert release.wait(5)
+        return {"league": league, "selected": game, "favorites": list(favorites)}
+
+    monkeypatch.setattr(requests.feed, "poll_payload", poll)
+    requests.request(pending.put, lambda: True, scripts.append, game="first")
+    try:
+        assert entered.wait(5)
+        requests.request(pending.put, lambda: True, scripts.append, game="first")
+        if changed == "favorites":
+            assert basketball_scores.save_basketball_favorite("team", True)
+            requests.refresh(pending.put, lambda: True, scripts.append)
+            expected: tuple[str, tuple[str, ...]] = ("first", ("team",))
+        else:
+            requests.request(pending.put, lambda: True, scripts.append, game="second")
+            expected = ("second", ())
+        pending.get(timeout=5)()
+        assert calls == [("first", ()), expected]
+        assert cancellations[0].is_set() and not cancellations[1].is_set()
+        assert len(scripts) == 1
+        payload = json.loads(scripts[0].removeprefix("window.usageBasketballScores?.(")[:-1])
+        assert (payload["selected"], payload["favorites"]) == (expected[0], list(expected[1]))
+    finally:
+        release.set()
+    pending.get(timeout=5)()
+    assert len(scripts) == 1

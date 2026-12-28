@@ -27,6 +27,7 @@ from usage_common.sportscore import (
     _Batch,
     _Cache,
     _choice,
+    _favorites,
     _Feed,
     _folded,
     _integer,
@@ -35,7 +36,9 @@ from usage_common.sportscore import (
     _revision,
     _rows,
     _save_choice,
+    _save_favorite,
     _save_folded,
+    _tier,
 )
 from usage_common.sportscore import MAX_BYTES as MAX_BYTES
 from usage_common.sportscore import SPORTSCORE_URL as SPORTSCORE_URL
@@ -58,6 +61,7 @@ LEAGUES = (
 OFF = "off"
 DEFAULT_LEAGUE = LEAGUES[0]
 LEAGUE_KEY = "usage.footballLeague"
+FAVORITES_KEY = "usage.footballFavorites"
 FOLDED_KEY = "usage.worldCupProjectsFolded"
 LIVE = {"live", "half", "pens"}
 STATES = {
@@ -87,6 +91,14 @@ def football_league() -> str:
 
 def save_football_league(value: object) -> bool:
     return _save_choice(LEAGUE_KEY, value, LEAGUES)
+
+
+def football_favorites() -> list[str]:
+    return _favorites(FAVORITES_KEY)
+
+
+def save_football_favorite(team: object, on: object) -> bool:
+    return _save_favorite(FAVORITES_KEY, team, on)
 
 
 def football_projects_folded() -> bool:
@@ -395,7 +407,14 @@ class ScoreFeed(_Feed[_League]):
             state.future, state.future_until = future, batch.started + 21600
         return future, fresh
 
-    def _collect(self, batch: _Batch, state: _League, league: str) -> None:
+    def _collect(
+        self,
+        batch: _Batch,
+        state: _League,
+        league: str,
+        _favorites: tuple[str, ...],
+        _game: str | None,
+    ) -> None:
         today = datetime.fromtimestamp(batch.wall, UTC)
         self._standings(batch, state, league)
         seen: dict[str, tuple[Row, bool]] = {}
@@ -431,7 +450,15 @@ class ScoreFeed(_Feed[_League]):
         )
 
     def _reply(
-        self, league: str, state: _League, wall: float, now: float, blocked: float, quota: float
+        self,
+        league: str,
+        state: _League,
+        wall: float,
+        now: float,
+        blocked: float,
+        quota: float,
+        favorites: tuple[str, ...],
+        _game: str | None,
     ) -> Row:
         matches = []
         expiry = kickoff = detail_due = math.inf
@@ -457,7 +484,12 @@ class ScoreFeed(_Feed[_League]):
                     kickoff = min(kickoff, start - wall)
             elif status == "done" and start + 18000 > wall:
                 detail_due = min(detail_due, entry.checked + 600)
-            matches.append(entry.card)
+            ended = None
+            if status == "done":
+                ended = _timestamp(entry.raw.get("finished_at"))
+                if ended is None or not start <= ended <= wall:
+                    ended = min(wall, start + 7200)
+            matches.append((_tier(entry.raw, favorites, status, wall, ended), entry.card))
         fast = fast or kickoff <= 600
         local_date = datetime.fromtimestamp(wall).date() + timedelta(days=1)
         midnight_in = datetime.combine(local_date, midnight()).timestamp() - wall
@@ -472,7 +504,8 @@ class ScoreFeed(_Feed[_League]):
             target = min(target, expiry)
         return {
             "league": league,
-            "matches": deepcopy(matches),
+            "matches": deepcopy([card for _, card in sorted(matches, key=lambda match: match[0])]),
+            "favorites": list(favorites),
             "nextPollMs": math.ceil(max(0, target - now) * 1000),
         }
 
@@ -483,8 +516,11 @@ class ScoreFeed(_Feed[_League]):
         *,
         cancel: Event | None = None,
         current: Callable[[float], bool] = lambda _: True,
+        favorites: tuple[str, ...] | None = None,
     ) -> Row:
+        if favorites is None:
+            favorites = tuple(football_favorites())
         if league == OFF:
-            return {"league": OFF, "matches": [], "nextPollMs": None}
+            return {"league": OFF, "matches": [], "favorites": list(favorites), "nextPollMs": None}
         league = league if league in LEAGUES else DEFAULT_LEAGUE
-        return self._poll(league, now, cancel=cancel, current=current)
+        return self._poll(league, now, cancel=cancel, current=current, favorites=favorites)

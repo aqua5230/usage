@@ -48,14 +48,26 @@
   .deck { position: relative; background: #240d19; border-top: 2px solid #12050c; padding: 9px 8px 9px; }
   .match { margin-bottom: 8px; }
   .match > .cap { display: flex; align-items: baseline; gap: 7px; padding: 0 5px 6px; font-size: 11.5px; color: #f3dfc0; } .match [data-league] { font-weight: 800; color: #ffcf5c; } .match a { margin-left: auto; color: #d9bfa6; font-size: 10px; text-decoration: none; }
+  .match [data-league], .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .match a, .match [data-next-game] { flex: none; white-space: nowrap; }
+  .match[data-multiple="true"], .match [data-next-game] { cursor: pointer; }
+  .match button { border: 0; border-radius: 4px; padding: 0; box-shadow: none; background: none; color: inherit; transform: none; }
+  .match button:focus { outline: 2px solid currentColor; outline-offset: -2px; }
+  .match [data-next-game] { font: inherit; font-variant-numeric: tabular-nums; }
   .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 6px; } .duel [data-team] { display: contents; }
   .tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 56px; padding: 0 20px 0 11px; background: var(--team); color: var(--team-ink); border-radius: 9px 0 0 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); margin-right: -5px; grid-row: 1; }
   [data-team="away"] .tb { grid-template-columns: auto minmax(0, 1fr); padding: 0 11px 0 20px; border-radius: 0 9px 9px 0; clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -5px; text-align: right; }
   .tb { position: relative; } .tb::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .07) 25%, transparent 28%, transparent 62%, rgba(255, 255, 255, .07) 69%, transparent 76%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -5px 12px rgba(20, 5, 12, .2); }
   .who { min-width: 0; } [data-team="away"] .who { padding-left: 4px; } [data-team="home"] .who { padding-right: 4px; } .who > * { display: block; } .match [data-abbr] { font: italic 900 19px/1 var(--num); letter-spacing: .02em; } .match [data-name] { font-size: 11px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who .abbr-line { display: flex; align-items: center; height: 19px; } [data-team="away"] .abbr-line { flex-direction: row-reverse; }
+  .match [data-favorite] { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
+  .match [data-favorite] svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .65; }
+  .match [data-favorite][aria-pressed="true"] svg { fill: #ffcf5c; stroke: #2a0f1c; stroke-width: 1.5; opacity: 1; }
   .match [data-total] { font: italic 900 41px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding-right: 3px; opacity: .74; } .match [data-lead="true"] [data-total] { opacity: 1; } [data-team="away"] [data-total] { order: -1; padding: 0; }
   .qs { grid-row: 2; display: grid; grid-template-columns: repeat(var(--columns, 4), 1fr); height: 27px; align-items: center; background: #ffeac2; color: var(--ink); padding: 0 26px 0 8px; border-radius: 8px 0 0 8px; } [data-team="away"] .qs { padding: 0 8px 0 26px; border-radius: 0 8px 8px 0; }
   .match [data-q] { font: italic 800 16px/1 var(--num); text-align: center; font-variant-numeric: tabular-nums; } .match [data-q][data-live="true"] { background: var(--ink); color: #ffe3ac; border-radius: 4px; padding: 3px 0; margin: 0 2px; }
+  .match[data-state="next"] [data-team] .qs { grid-template-columns: minmax(0, 1fr); padding: 0 8px; }
+  .match [data-record] { font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .duel { position: relative; } .mid { position: absolute; left: 50%; bottom: 0; height: 27px; transform: translateX(-50%); display: flex; align-items: center; font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); }
   .projects { background: #ffeac2; color: var(--ink); border-radius: 9px; padding: 8px 11px 4px; }
   .projects header, .footer { display: flex; align-items: center; gap: 7px; } .projects header [data-label] { margin-right: auto; font-size: 13px; font-weight: 800; }
@@ -101,8 +113,12 @@
     <section class="court" data-court aria-hidden="true"></section>
     <section class="deck">
       <div class="match" data-game hidden>
-        <div class="cap"><b data-league></b><span data-status></span><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
-        <div class="duel"><div data-team="home"><div class="tb"><div class="who"><i data-abbr></i><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div><div data-team="away"><div class="tb"><div class="who"><i data-abbr></i><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div><span class="mid" data-i18n="basketball_quarters"></span></div>
+        <div class="cap"><b data-league></b><span data-status></span><button type="button" data-next-game hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
+        <div class="duel">
+          <div data-team="home"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
+          <div data-team="away"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
+          <span class="mid" data-i18n="basketball_quarters"></span>
+        </div>
       </div>
       <div class="projects"><header><b data-i18n="projects_title">Project Usage</b><button data-action="toggle-project-range">Today ⇄</button><button data-action="analyze" data-i18n="analyze_usage">Report</button></header><div data-projects></div></div>
       <section class="footer">
@@ -2718,6 +2734,19 @@ const Human = (gl, M, S) => {
     });
 
     // ── The real game ───────────────────────────────────────────────────────
+    const gameBox = document.querySelector("[data-game]");
+    let cards = [];
+    let manualGame = null;
+    let favorites = new Set();
+
+    function paintFavorite(button, slug) {
+      const on = favorites.has(slug);
+      const label = t(on ? "score_favorite_remove" : "score_favorite_add");
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-pressed", String(on));
+    }
+
     function gameStatus(game) {
       const clock = new Date(game.kickoff * 1000);
       if (game.state === "next") {
@@ -2744,13 +2773,23 @@ const Human = (gl, M, S) => {
     };
 
     function renderGame() {
-      const box = document.querySelector("[data-game]");
+      const box = gameBox;
       const wasHidden = box.hidden;
       box.hidden = !card;
       if (card) {
         box.dataset.state = card.state;
         setText(box.querySelector("[data-league]"), card.league);
         setText(box.querySelector("[data-status]"), gameStatus(card));
+        const nextGame = box.querySelector("[data-next-game]");
+        const index = cards.findIndex((game) => game.id === card.id);
+        const multiple = cards.length > 1 && index >= 0;
+        box.dataset.multiple = String(multiple);
+        nextGame.hidden = !multiple;
+        nextGame.title = t("score_next_game");
+        nextGame.setAttribute("aria-label", nextGame.title);
+        setText(nextGame, multiple ? `${index + 1}/${cards.length} ⇄` : "");
+        const pregame = card.state === "next";
+        box.querySelector(".mid").hidden = pregame;
         const columns = Math.max(4, Math.min(6, card.periods.length));
         const first = card.periods.length - columns;
         for (const [key, other] of [["home", "away"], ["away", "home"]]) {
@@ -2761,9 +2800,18 @@ const Human = (gl, M, S) => {
           row.style.setProperty("--columns", columns);
           setText(row.querySelector("[data-abbr]"), team.abbr);
           setText(row.querySelector("[data-name]"), team.name);
-          setText(row.querySelector("[data-total]"), team.score == null || card.state === "next" ? "–" : `${team.score}`);
+          paintFavorite(row.querySelector("[data-favorite]"), team.slug);
+          setText(row.querySelector("[data-total]"), team.score == null || pregame ? "–" : `${team.score}`);
           row.dataset.lead = team.score != null && team.score > (card[other].score ?? Infinity);
-          row.querySelector(".qs").replaceChildren(...Array.from({ length: columns }, (_, index) => {
+          const quarters = row.querySelector(".qs");
+          if (pregame) {
+            const record = document.createElement("span");
+            record.dataset.record = "";
+            record.textContent = team.record ? t("basketball_record", team.record) : "–";
+            quarters.replaceChildren(record);
+            continue;
+          }
+          quarters.replaceChildren(...Array.from({ length: columns }, (_, index) => {
             const period = card.periods[index + Math.max(0, first)];
             const cell = document.createElement("span");
             cell.dataset.q = "";
@@ -2784,13 +2832,13 @@ const Human = (gl, M, S) => {
       return baskets.slice(0, 3);
     }
 
-    const gameKey = (game) => game ? JSON.stringify([game.league, game.kickoff, game.home.slug, game.away.slug]) : "";
+    const gameKey = (game) => game ? JSON.stringify([game.league, game.id ?? [game.kickoff, game.home.slug, game.away.slug]]) : "";
     let gameReceivedAt = null;
 
-    window.usageApplyGame = function usageApplyGame(next) {
+    window.usageApplyGame = function usageApplyGame(next, { cached = false } = {}) {
       const now = Date.now();
       const stale = gameReceivedAt !== null && now - gameReceivedAt > 180000;
-      gameReceivedAt = now;
+      if (!cached) gameReceivedAt = now;
       const before = card;
       card = next && next.home && next.away && next.state !== "off" ? next : null;
       renderGame();
@@ -2813,6 +2861,7 @@ const Human = (gl, M, S) => {
     let pollTimer;
     let pollDue = null;
     let askedAt = null;
+    let lastVisibleAt = document.hidden ? null : Date.now();
 
     function schedulePoll(at) {
       clearTimeout(pollTimer);
@@ -2825,20 +2874,50 @@ const Human = (gl, M, S) => {
       askedAt = Date.now();
       // A lost reply must not leave the card waiting indefinitely.
       schedulePoll(askedAt + 45000);
-      bridge().postMessage(JSON.stringify({ action: "basketball_scores" }));
+      bridge().postMessage(JSON.stringify({ action: "basketball_scores", game: manualGame ?? undefined }));
     }
 
-    window.usageBasketballScores = function usageBasketballScores({ card: next, nextPollMs }) {
-      window.usageApplyGame(next);
+    window.usageBasketballScores = function usageBasketballScores({ cards: nextCards, selected, favorites: nextFavorites, nextPollMs }) {
+      cards = nextCards;
+      if (nextFavorites) favorites = new Set(nextFavorites);
+      const manual = cards.find((game) => game.id === manualGame);
+      if (!manual) manualGame = null;
+      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null);
       schedulePoll(Number.isFinite(nextPollMs) ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
     };
 
+    gameBox.addEventListener("click", (event) => {
+      if (!card || event.target.closest("a")) return;
+      const button = event.target.closest("[data-favorite]");
+      if (button) {
+        const slug = card[button.dataset.favorite].slug;
+        const on = !favorites.has(slug);
+        if (on) favorites.add(slug);
+        else favorites.delete(slug);
+        paintFavorite(button, slug);
+        bridge()?.postMessage(JSON.stringify({ action: "set_score_favorite", team: slug, on }));
+        return;
+      }
+      const index = cards.findIndex((game) => game.id === card.id);
+      if (cards.length < 2 || index < 0) return;
+      const next = cards[(index + 1) % cards.length];
+      manualGame = next.id;
+      window.usageApplyGame(next, { cached: true });
+      requestScores();
+    });
+
     document.addEventListener("visibilitychange", () => {
+      const now = Date.now();
       if (document.hidden) {
+        lastVisibleAt = now;
         clearTimeout(pollTimer);
         return;
       }
-      const now = Date.now();
+      if (lastVisibleAt !== null && now - lastVisibleAt > 60000) {
+        manualGame = null;
+        if (cards.length) window.usageApplyGame(cards[0], { cached: true });
+      }
+      lastVisibleAt = now;
       if (askedAt === null || now - askedAt > 60000 || (pollDue !== null && now >= pollDue)) requestScores();
       else schedulePoll(pollDue);
     });

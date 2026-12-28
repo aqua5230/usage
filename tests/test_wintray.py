@@ -2255,7 +2255,8 @@ def test_football_menu_and_actions_follow_current_windows_document(
     assert football_scores.football_league() == "off"
     assert (
         scripts.pop()
-        == 'window.usageFootballScores?.({"league": "off", "matches": [], "nextPollMs": null})'
+        == 'window.usageFootballScores?.({"league": "off", "matches": [], "favorites": [], '
+        '"nextPollMs": null})'
     )
     controller.handle_panel_message('{"action":"set_world_cup_folded","folded":"true"}')
     assert football_scores.football_projects_folded() is False
@@ -6296,7 +6297,8 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     assert basketball_scores.basketball_league() == "off"
     assert (
         scripts.pop()
-        == 'window.usageBasketballScores?.({"league": "off", "card": null, "nextPollMs": null})'
+        == 'window.usageBasketballScores?.({"league": "off", "cards": [], "selected": null, '
+        '"favorites": [], "nextPollMs": null})'
     )
     opened: list[str] = []
     monkeypatch.setattr("wintray.app.webbrowser.open", opened.append)
@@ -6312,8 +6314,10 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
         reply: Callable[[str], None],
         *,
         language: str,
+        game: str | None = None,
     ) -> None:
         assert current() and language == "ja"
+        assert game is None
         replies.append(reply)
 
     monkeypatch.setattr(controller._basketball_requests, "request", request)
@@ -6334,3 +6338,57 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     controller.handle_panel_message('{"action":"set_basketball_league","league":"off"}')
     assert basketball_scores.basketball_league() == basketball_scores.LEAGUES[1]
     assert scripts == ["current scores"]
+
+
+def test_windows_score_actions_validate_game_and_reply_after_saving_favorite(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from usage_common import basketball_scores, football_scores
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "ko"
+    controller.visible = True
+    scripts: list[str] = []
+    webview = SimpleNamespace(ExecuteScriptAsync=scripts.append)
+    controller.window = SimpleNamespace(
+        native=SimpleNamespace(browser=SimpleNamespace(webview=webview))
+    )
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    assert basketball_scores.save_basketball_league("off")
+    assert football_scores.save_football_league("off")
+    for panel, callback in (
+        ("basketball", "usageBasketballScores"),
+        ("world_cup", "usageFootballScores"),
+    ):
+        controller.active_panel_id = panel
+        controller.handle_panel_message('{"action":"set_score_favorite","team":7,"on":true}')
+        controller.handle_panel_message('{"action":"set_score_favorite","team":"team","on":"true"}')
+        assert not scripts
+        controller.handle_panel_message(
+            json.dumps({"action": "set_score_favorite", "team": "team", "on": True})
+        )
+        assert len(scripts) == 1
+        assert json.loads(scripts.pop().removeprefix(f"window.{callback}?.(")[:-1])[
+            "favorites"
+        ] == ["team"]
+    assert basketball_scores.basketball_favorites() == ["team"]
+    assert football_scores.football_favorites() == ["team"]
+    controller.handle_panel_message('{"action":"set_score_favorite","team":"team","on":false}')
+    assert (
+        json.loads(scripts.pop().removeprefix("window.usageFootballScores?.(")[:-1])["favorites"]
+        == []
+    )
+    assert basketball_scores.basketball_favorites() == ["team"]
+
+    games: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        controller._basketball_requests,
+        "request",
+        lambda dispatch, current, reply, *, language, game: games.append((language, game)),
+    )
+    controller.active_panel_id = "basketball"
+    controller.handle_panel_message('{"action":"basketball_scores","game":{}}')
+    controller.handle_panel_message('{"action":"basketball_scores","game":null}')
+    controller.handle_panel_message('{"action":"basketball_scores","game":"/g/|time"}')
+    controller.handle_panel_message('{"action":"basketball_scores"}')
+    assert games == [("ko", "/g/|time"), ("ko", None)]

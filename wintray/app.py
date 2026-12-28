@@ -78,11 +78,16 @@ from updates import gate as update_gate
 from updates.release_notes import alert_release_notes
 from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
-from usage_common.basketball_scores import basketball_league, save_basketball_league
+from usage_common.basketball_scores import (
+    basketball_league,
+    save_basketball_favorite,
+    save_basketball_league,
+)
 from usage_common.football_scores import (
     SPORTSCORE_URL,
     football_league,
     football_projects_folded,
+    save_football_favorite,
     save_football_league,
     save_football_projects_folded,
 )
@@ -3059,13 +3064,39 @@ class _WindowsTrayController:
         if action == "open_sportscore":
             webbrowser.open(SPORTSCORE_URL)
             return
+        if action == "set_score_favorite":
+            save_favorite = (
+                save_basketball_favorite if panel_id == "basketball" else save_football_favorite
+            )
+            if save_favorite(payload.get("team"), payload.get("on")):
+                requests = (
+                    self._basketball_requests
+                    if panel_id == "basketball"
+                    else self._football_requests
+                )
+                self._dispatch_window_mutation(
+                    lambda: requests.refresh(
+                        self._dispatch_window_mutation,
+                        current,
+                        reply,
+                        language=self.language if panel_id == "basketball" else "en",
+                    )
+                )
+            return
         if panel_id == "basketball":
+            game = payload.get("game") if action == "basketball_scores" else None
+            if action == "basketball_scores" and "game" in payload and not isinstance(game, str):
+                return
             if action == "basketball_scores" or (
                 action == "set_basketball_league" and save_basketball_league(payload.get("league"))
             ):
                 self._dispatch_window_mutation(
                     lambda: self._basketball_requests.request(
-                        self._dispatch_window_mutation, current, reply, language=self.language
+                        self._dispatch_window_mutation,
+                        current,
+                        reply,
+                        language=self.language,
+                        game=game,
                     )
                 )
         elif action == "football_scores" or (
@@ -3107,6 +3138,7 @@ class _WindowsTrayController:
                 "set_football_league",
                 "basketball_scores",
                 "set_basketball_league",
+                "set_score_favorite",
             ):
                 self._handle_score_action(action, payload)
                 return None

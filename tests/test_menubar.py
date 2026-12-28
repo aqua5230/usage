@@ -912,7 +912,8 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
     cast(Any, off.target).selectFootballLeague_(off)
     assert football_scores.football_league() == "off"
     assert scripts == [
-        'window.usageFootballScores?.({"league": "off", "matches": [], "nextPollMs": null})'
+        'window.usageFootballScores?.({"league": "off", "matches": [], "favorites": [], '
+        '"nextPollMs": null})'
     ]
 
     guards: list[Callable[[], bool]] = []
@@ -4437,7 +4438,8 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     cast(Any, off.target).selectBasketballLeague_(off)
     assert basketball_scores.basketball_league() == "off"
     assert scripts == [
-        'window.usageBasketballScores?.({"league": "off", "card": null, "nextPollMs": null})'
+        'window.usageBasketballScores?.({"league": "off", "cards": [], "selected": null, '
+        '"favorites": [], "nextPollMs": null})'
     ]
     cancelled.clear()
     closed[0](None)
@@ -4446,3 +4448,60 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     _FakeMenu.instances = []
     menubar_menu.build_switch_menu(cast(Any, app), object())
     assert all(item.title != "Basketball Scores" for item in _FakeMenu.instances[0].items)
+
+
+def test_macos_score_actions_validate_game_and_reply_after_saving_favorite(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from menubar import football
+    from panels.football import BasketballRequests, FootballRequests
+    from usage_common import basketball_scores, football_scores
+
+    scripts: list[str] = []
+    view = SimpleNamespace(
+        evaluateJavaScript_completionHandler_=lambda script, handler: scripts.append(script)
+    )
+    window = object()
+    app = SimpleNamespace(
+        language="ja",
+        active_panel=SimpleNamespace(id="basketball"),
+        popover=window,
+        _football_observed_window=window,
+        popover_controller=SimpleNamespace(currentContentView=lambda: view),
+        _panel_window_is_visible=lambda: True,
+    )
+    monkeypatch.setattr(football, "_basketball_requests", BasketballRequests())
+    monkeypatch.setattr(football, "_requests", FootballRequests())
+    assert basketball_scores.save_basketball_league("off")
+    assert football_scores.save_football_league("off")
+    for panel, callback, team in (
+        ("basketball", "usageBasketballScores", "celtics"),
+        ("world_cup", "usageFootballScores", "arsenal"),
+    ):
+        app.active_panel.id = panel
+        invalid = {"action": "set_score_favorite", "team": ["team"], "on": True}
+        assert football.handle_action(app, view, invalid)
+        assert not scripts
+        favorite = {"action": "set_score_favorite", "team": team, "on": True}
+        assert football.handle_action(app, object(), favorite)
+        assert not scripts
+        assert football.handle_action(app, view, favorite)
+        assert len(scripts) == 1
+        assert json.loads(scripts.pop().removeprefix(f"window.{callback}?.(")[:-1])[
+            "favorites"
+        ] == [team]
+    assert basketball_scores.basketball_favorites() == ["celtics"]
+    assert football_scores.football_favorites() == ["arsenal"]
+
+    games: list[tuple[str, str | None]] = []
+    monkeypatch.setattr(
+        football._basketball_requests,
+        "request",
+        lambda dispatch, current, reply, *, language, game: games.append((language, game)),
+    )
+    app.active_panel.id = "basketball"
+    assert football.handle_action(app, view, {"action": "basketball_scores", "game": 1})
+    assert football.handle_action(app, view, {"action": "basketball_scores", "game": None})
+    assert football.handle_action(app, view, {"action": "basketball_scores", "game": "/g/|time"})
+    assert football.handle_action(app, view, {"action": "basketball_scores"})
+    assert games == [("ja", "/g/|time"), ("ja", None)]
