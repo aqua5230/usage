@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-28
+
 ### Added
 - **New panel: Basketball Night.** Claude Code and Codex play a full game on a lit court, with a bench, a referee and a crowd. Each 20% of the 5-hour quota lights one foul lamp. When it runs out, a player leaves the court.
 - **Basketball Night shows real NBA and CBA scores.** Pick a league in the settings menu, or hide scores. The two real teams take the court in colors close to their own, and a new basket on the scoreboard is acted out on the floor. The score and quarters are real; how the ball goes in is not. Scores come from SportScore about once a minute, only while the panel is open.
@@ -18,10 +20,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 - **The World Cup 2026 panel is now called Soccer Night.** It shows league and Champions League matches, so the old name no longer fit. If you use it, it stays selected.
 - **Hide Claude Code or Codex in Soccer Night and another tool takes its place:** Antigravity, Grok or Muse. If none is available, that side wears gray.
+- **Firefly Forest now responds to your AI and your quota.** While an AI is working, fireflies gather at its card and the flowers on its vine open. At 80% used the vine turns yellow; at 90% it turns red and drops a few leaves.
 
 ### Fixed
 - **On Windows, the panel no longer jumps left the first time you open it after updating from an older version.** It stays where you left it.
 - **The Antigravity status line no longer shows an old 5-hour number after the weekly limit runs out.** Antigravity turns the 5-hour limit off at that point, so the status line now shows 0%, the same as the panel.
+- **Sketchbook no longer shakes up and down.** A scrollbar that appeared for a moment could make the panel grow and shrink over and over.
 - **On Windows, quitting usage no longer crashes now and then.**
 - **On Windows, a panel no longer flashes a pale strip at the bottom when it grows taller.**
 
