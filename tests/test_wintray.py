@@ -2348,7 +2348,7 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
     ]
     assert menu[2] == {
         "i18nKey": "switch_panel",
-        "label": "Switch Panel…  5 new",
+        "label": "Switch Panel…  6 new",
         "action": "open_panel_picker",
     }
     hidden_sections = cast(list[dict[str, object]], menu[3]["children"])
@@ -2527,7 +2527,7 @@ def test_panel_and_tray_menus_render_the_shared_model(
     assert [
         "separator" if item is FakeMenu.SEPARATOR else item.label for item in tray_menu.items[1:]
     ] == [
-        "Switch Panel…  5 new",
+        "Switch Panel…  6 new",
         *[
             "separator"
             if isinstance(entry, wintray_menu.MenuSeparator)
@@ -6249,3 +6249,88 @@ def test_refresh_worker_keeps_agy_group_selected_during_build(
     assert seen == ["CLAUDE AND GPT MODELS"]
     assert controller.latest_state.agy_session.percent == 15
     assert not controller._refresh_queued
+
+
+def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from usage_common import basketball_scores
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "ja"
+    controller.active_panel_id = "classic"
+    controller.visible = True
+    scripts: list[str] = []
+    urls: list[str] = []
+    webview = SimpleNamespace(ExecuteScriptAsync=scripts.append)
+    controller.window = SimpleNamespace(
+        native=SimpleNamespace(browser=SimpleNamespace(webview=webview)),
+        load_url=urls.append,
+        hide=lambda: None,
+    )
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    monkeypatch.setattr(controller, "_save_window_position", lambda: None)
+    monkeypatch.setattr(controller, "_sync_webview2_visibility", lambda: None)
+    monkeypatch.setattr(wintray, "_panel_url", lambda filename: f"file:///usage-{filename}")
+    assert not any(
+        item.get("i18nKey") == "basketball_menu" for item in controller._panel_menu_data()
+    )
+
+    controller.switch_panel("basketball")
+    assert urls[-1] == "file:///usage-basketball.html"
+    entry = next(
+        item for item in controller._panel_menu_data() if item.get("i18nKey") == "basketball_menu"
+    )
+    choices = cast(list[dict[str, Any]], entry["children"])
+    assert [row.get("league") for row in choices] == [*basketball_scores.LEAGUES, None, "off"]
+    assert [row["league"] for row in choices if row.get("checked")] == [
+        basketball_scores.DEFAULT_LEAGUE
+    ]
+    tray = wintray_menu.entries_for_surface(
+        wintray_menu.windows_menu_model("basketball"), wintray_menu.TRAY
+    )
+    assert not any(getattr(entry, "i18n_key", None) == "basketball_menu" for entry in tray)
+
+    controller.handle_panel_message('{"action":"set_basketball_league","league":"off"}')
+    assert basketball_scores.basketball_league() == "off"
+    assert (
+        scripts.pop()
+        == 'window.usageBasketballScores?.({"league": "off", "card": null, "nextPollMs": null})'
+    )
+    opened: list[str] = []
+    monkeypatch.setattr("wintray.app.webbrowser.open", opened.append)
+    controller.handle_panel_message('{"action":"open_sportscore"}')
+    assert opened == ["https://sportscore.com/"]
+
+    replies: list[Callable[[str], None]] = []
+    cancelled: list[bool] = []
+
+    def request(
+        _dispatch: Callable[[Callable[[], None]], None],
+        current: Callable[[], bool],
+        reply: Callable[[str], None],
+        *,
+        language: str,
+    ) -> None:
+        assert current() and language == "ja"
+        replies.append(reply)
+
+    monkeypatch.setattr(controller._basketball_requests, "request", request)
+    monkeypatch.setattr(controller._basketball_requests, "cancel", lambda: cancelled.append(True))
+    controller.handle_panel_message(
+        '{"action":"set_basketball_league","league":"chinese-basketball-association"}'
+    )
+    assert basketball_scores.basketball_league() == basketball_scores.LEAGUES[1]
+    replies[0]("current scores")
+    controller.show_panel()
+    assert cancelled == [True]
+    controller.visible = True
+    replies[0]("before hide")
+    controller.handle_panel_message('{"action":"basketball_scores"}')
+    controller.switch_panel("classic")
+    assert cancelled == [True, True]
+    replies[1]("before switch")
+    controller.handle_panel_message('{"action":"set_basketball_league","league":"off"}')
+    assert basketball_scores.basketball_league() == basketball_scores.LEAGUES[1]
+    assert scripts == ["current scores"]

@@ -224,6 +224,15 @@ PANEL_SPECS: tuple[PanelSpec, ...] = (
         codex_card_height=0.0,
         service_alert_height=32.0,
     ),
+    PanelSpec(
+        "basketball",
+        "panel_basketball",
+        "basketball.html",
+        claude_card_height=0.0,
+        codex_card_height=0.0,
+        service_alert_height=32.0,
+        recent=True,
+    ),
     # 1358 = the previous 1038px estimate + 128px Grok + 192px Muse.
     # This is estimated, not measured; verify clipping visually after packaging.
     PanelSpec(

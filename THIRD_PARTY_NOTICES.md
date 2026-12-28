@@ -122,3 +122,22 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## MakeHuman
+
+The people in `assets/panels/basketball.html` are built from the base mesh,
+targets and default rig bundled with
+[MakeHuman](https://github.com/makehumancommunity/makehuman), released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+
+## CMU Graphics Lab Motion Capture Database
+
+Running, dribbling, defending and shooting in `assets/panels/basketball.html`
+are adapted from subjects 06, 102 and 124, using the BVH conversion by
+Bruce Hahne (cgspeed).
+
+The data used in this project was obtained from
+[mocap.cs.cmu.edu](http://mocap.cs.cmu.edu/). The database was created with
+funding from NSF EIA-0196217.

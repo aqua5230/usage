@@ -24,5 +24,8 @@ def apply_choice(app: Any, choice: str) -> None:
     refresh_terse_sidecar()
     app.latest_state.language = app.language
     app._inject_web_language(app.language)
+    from menubar.football import refresh_basketball_scores
+
+    refresh_basketball_scores(app)
     # Rows carry pre-rendered text, so rebuild the state in the new language.
     app._refresh(queue_if_busy=True)

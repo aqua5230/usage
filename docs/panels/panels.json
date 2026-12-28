@@ -180,6 +180,18 @@
     }
   },
   {
+    "id": "basketball",
+    "width": 364.0,
+    "height": 812.0,
+    "names": {
+      "en": "Basketball Night",
+      "zh-TW": "籃球主場",
+      "zh-CN": "篮球主场",
+      "ja": "バスケットボールナイト",
+      "ko": "바스켓볼 나이트"
+    }
+  },
+  {
     "id": "catppuccin",
     "width": 364.0,
     "height": 1358.0,

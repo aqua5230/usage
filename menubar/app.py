@@ -80,6 +80,7 @@ from menubar.actions import (
 from menubar.chrome import (
     _make_alert,
 )
+from menubar.football import cancel_score_requests
 from menubar.fsevents_watch import FileEventChanges, cleanup_fsevents, setup_fsevents
 from menubar.popover import (
     PopoverViewController,
@@ -438,6 +439,7 @@ class AppDelegate(NSObject):
 
     def applicationWillTerminate_(self, notification: Any) -> None:
         self._football_terminating = True
+        cancel_score_requests()
         self._stop_poll_timer()
         cleanup_fsevents(self._fs_stream)
         self._fs_stream = None
@@ -605,6 +607,7 @@ class AppDelegate(NSObject):
         save_active_panel_id(panel.id)
         self.active_panel = panel
         self._football_panel_generation = object()
+        cancel_score_requests()
         self.popover_controller.switchToPanel_(panel)
         self.picker_state.mark_seen(panel.id)
         self._set_panel_window_size(_popover_size(self.latest_state, panel), restored=True)

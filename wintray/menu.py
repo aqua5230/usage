@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from menubar.prefs import QUOTA_THRESHOLD_PRESETS
-from usage_common.football_scores import LEAGUES, OFF
+from usage_common import basketball_scores, football_scores
 from usage_common.usage_lang import LANGUAGE_CHOICES
 
 type MenuSurface = Literal["panel", "tray"]
@@ -34,6 +34,7 @@ type CheckKey = Literal[
     "quota_aware",
     "statusline",
     "football_league",
+    "basketball_league",
 ]
 
 PANEL: MenuSurface = "panel"
@@ -173,30 +174,34 @@ def windows_menu_model(panel_id: str = "") -> tuple[MenuEntry, ...]:
         )
         for code in ("auto", *LANGUAGE_CHOICES)
     )
-    football: tuple[MenuEntry, ...] = ()
-    if panel_id == "world_cup":
+    score_menu: tuple[MenuEntry, ...] = ()
+    if panel_id in ("world_cup", "basketball"):
+        basketball = panel_id == "basketball"
+        sport = "basketball" if basketball else "football"
+        scores = basketball_scores if basketball else football_scores
+        check: CheckKey = "basketball_league" if basketball else "football_league"
         choices: list[MenuEntry] = []
-        for league in (*LEAGUES, OFF):
-            if league == OFF:
+        for league in (*scores.LEAGUES, scores.OFF):
+            if league == scores.OFF:
                 choices.append(MenuSeparator(_PANEL_ONLY))
             choices.append(
                 MenuCommand(
-                    f"football_league_{league.replace('-', '_')}",
-                    "set_football_league",
-                    checked_by="football_league",
+                    f"{sport}_league_{league.replace('-', '_')}",
+                    f"set_{sport}_league",
+                    checked_by=check,
                     argument_name="league",
                     argument_value=league,
                     radio=True,
                     keep_menu_open=True,
                 )
             )
-        football = (MenuGroup("football_menu", tuple(choices)),)
+        score_menu = (MenuGroup(f"{sport}_menu", tuple(choices)),)
     return (
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("switch_panel", "open_panel_picker", surfaces=_BOTH),
         MenuGroup("hide_sections_menu", hidden_sections),
-        *football,
+        *score_menu,
         MenuGroup(
             "tray_taskbar_menu",
             (

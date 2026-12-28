@@ -788,7 +788,7 @@ def test_switch_panel_menu_contains_update_items(
     assert blog_item.action == "openBlog:"
 
     (picker_item,) = [item for item in main_menu.items if item.title.startswith("Switch Panel")]
-    assert picker_item.title == "Switch Panel…  5 new"
+    assert picker_item.title == "Switch Panel…  6 new"
     assert picker_item.action == "openPanelPicker:"
     assert picker_item.submenu is None
 
@@ -4385,3 +4385,64 @@ def test_launch_at_login_failure_shows_alert_and_keeps_plist(
     assert messages == [_t("zh-TW", "launch_at_login_failed", error="permission denied"), "shown"]
     assert plist.read_text(encoding="utf-8") == "plist"
     assert login_item.is_enabled() is True
+
+
+def test_basketball_menu_refreshes_and_closing_cancels_scores(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from menubar import football
+    from usage_common import basketball_scores
+
+    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
+    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
+    monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
+    scripts: list[str] = []
+    closed: list[Any] = []
+    cancelled: list[bool] = []
+    visible = True
+    view = SimpleNamespace(
+        evaluateJavaScript_completionHandler_=lambda script, handler: scripts.append(script)
+    )
+    app = SimpleNamespace(
+        language="en",
+        mock=True,
+        active_panel=SimpleNamespace(id="basketball"),
+        picker_state=SimpleNamespace(menu_title=lambda _: "Switch Panel"),
+        popover=object(),
+        popover_controller=SimpleNamespace(currentContentView=lambda: view),
+        _panel_window_is_visible=lambda: visible,
+        _resync_popover_after_menu=lambda: None,
+    )
+    observer = SimpleNamespace(
+        addObserverForName_object_queue_usingBlock_=lambda name, window, queue, callback: (
+            closed.append(callback)
+        )
+    )
+    monkeypatch.setattr(
+        football, "NSNotificationCenter", SimpleNamespace(defaultCenter=lambda: observer)
+    )
+    monkeypatch.setattr(football._basketball_requests, "cancel", lambda: cancelled.append(True))
+
+    _FakeMenu.instances = []
+    menubar_menu.build_switch_menu(cast(Any, app), object())
+    menu = _FakeMenu.instances[0]
+    entry = next(item for item in menu.items if item.title == "Basketball Scores")
+    choices = [item for item in cast(_FakeMenu, entry.submenu).items if item.title != "---"]
+    assert [item.title for item in choices] == ["NBA", "CBA", "Hide Scores"]
+    assert [item.representedObject() for item in choices if item.state] == [
+        basketball_scores.DEFAULT_LEAGUE
+    ]
+
+    off = choices[-1]
+    cast(Any, off.target).selectBasketballLeague_(off)
+    assert basketball_scores.basketball_league() == "off"
+    assert scripts == [
+        'window.usageBasketballScores?.({"league": "off", "card": null, "nextPollMs": null})'
+    ]
+    cancelled.clear()
+    closed[0](None)
+    assert cancelled == [True]
+    visible = False
+    _FakeMenu.instances = []
+    menubar_menu.build_switch_menu(cast(Any, app), object())
+    assert all(item.title != "Basketball Scores" for item in _FakeMenu.instances[0].items)

@@ -27,7 +27,7 @@ from menubar.prefs import (
     toggle_quota_threshold,
 )
 from panels.picker_state import PickerState
-from usage_common.football_scores import LEAGUES, OFF, football_league
+from usage_common import basketball_scores, football_scores
 from usage_common.i18n import _t
 
 
@@ -40,6 +40,8 @@ class _SwitchMenuApp(Protocol):
     _quota_aware_menu_target: Any
 
     def _resync_popover_after_menu(self) -> None: ...
+
+    def _panel_window_is_visible(self) -> bool: ...
 
 
 def build_menu_item(
@@ -139,10 +141,11 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     )
     hide_parent.setSubmenu_(hide_submenu)
     menu.addItem_(hide_parent)
-    football_target = None
-    if getattr(getattr(app, "active_panel", None), "id", None) == "world_cup":
-        football_parent, football_target = build_football_menu(app)
-        menu.addItem_(football_parent)
+    score_target = None
+    panel_id = getattr(getattr(app, "active_panel", None), "id", None)
+    if panel_id == "world_cup" or (panel_id == "basketball" and app._panel_window_is_visible()):
+        score_parent, score_target = build_score_menu(app, panel_id)
+        menu.addItem_(score_parent)
     # General app settings.
     menu.addItem_(NSMenuItem.separatorItem())
     menu.addItem_(build_language_menu(app))
@@ -253,26 +256,37 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     # cleanup. The floating window survives the menu, so the same call would
     # read as "cancelling the menu threw my panel away".
     app._resync_popover_after_menu()
-    del football_target
+    del score_target
 
 
-def build_football_menu(app: _SwitchMenuApp) -> tuple[Any, Any]:
-    from menubar.football import FootballMenuTarget
+def build_score_menu(app: _SwitchMenuApp, panel_id: str) -> tuple[Any, Any]:
+    from menubar.football import BasketballMenuTarget, FootballMenuTarget
 
-    title = _t(app.language, "football_menu")
+    leagues: tuple[str, ...]
+    if panel_id == "basketball":
+        sport = "basketball"
+        leagues = basketball_scores.LEAGUES
+        target = BasketballMenuTarget.alloc().init()
+        selected = basketball_scores.basketball_league()
+        action = "selectBasketballLeague:"
+    else:
+        sport = "football"
+        leagues = football_scores.LEAGUES
+        target = FootballMenuTarget.alloc().init()
+        selected = football_scores.football_league()
+        action = "selectFootballLeague:"
+    title = _t(app.language, f"{sport}_menu")
     parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, "", "")
     submenu = NSMenu.alloc().initWithTitle_(title)
-    target = FootballMenuTarget.alloc().init()
     target.app = app
-    selected = football_league()
-    for league in (*LEAGUES, OFF):
-        if league == OFF:
+    for league in (*leagues, football_scores.OFF):
+        if league == football_scores.OFF:
             submenu.addItem_(NSMenuItem.separatorItem())
         submenu.addItem_(
             build_menu_item(
                 app.language,
-                f"football_league_{league.replace('-', '_')}",
-                "selectFootballLeague:",
+                f"{sport}_league_{league.replace('-', '_')}",
+                action,
                 target=target,
                 represented=league,
                 state=league == selected,

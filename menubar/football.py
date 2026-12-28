@@ -11,7 +11,8 @@ from AppKit import NSWindowWillCloseNotification
 from Foundation import NSNotificationCenter, NSObject
 from PyObjCTools.AppHelper import callAfter
 
-from panels.football import FootballRequests
+from panels.football import BasketballRequests, FootballRequests
+from usage_common.basketball_scores import save_basketball_league
 from usage_common.football_scores import (
     SPORTSCORE_URL,
     save_football_league,
@@ -19,11 +20,17 @@ from usage_common.football_scores import (
 )
 
 _requests = FootballRequests()
+_basketball_requests = BasketballRequests()
 
 
-def _current_view(app: Any) -> Any:
+def cancel_score_requests() -> None:
+    _requests.cancel()
+    _basketball_requests.cancel()
+
+
+def _current_view(app: Any, panel_id: str = "world_cup") -> Any:
     if (
-        getattr(getattr(app, "active_panel", None), "id", None) == "world_cup"
+        getattr(getattr(app, "active_panel", None), "id", None) == panel_id
         and not getattr(app, "_football_terminating", False)
         and getattr(app, "popover", None) is not None
         and app._panel_window_is_visible()
@@ -34,36 +41,51 @@ def _current_view(app: Any) -> Any:
 
 def handle_action(app: Any, view: Any, payload: dict[str, Any]) -> bool:
     action = payload.get("action")
-    if action not in ("football_scores", "set_world_cup_folded", "open_sportscore"):
+    if action == "basketball_scores":
+        refresh_basketball_scores(app, source=view)
+        return True
+    if action == "open_sportscore":
+        if _current_view(app) is view or _current_view(app, "basketball") is view:
+            webbrowser.open(SPORTSCORE_URL)
+        return True
+    if action not in ("football_scores", "set_world_cup_folded"):
         return False
     if _current_view(app) is not view:
         return True
     if action == "football_scores":
         _request(app, view)
-    elif action == "set_world_cup_folded":
-        save_football_projects_folded(payload.get("folded"))
     else:
-        webbrowser.open(SPORTSCORE_URL)
+        save_football_projects_folded(payload.get("folded"))
     return True
 
 
-def _request(app: Any, view: Any) -> None:
+def refresh_basketball_scores(app: Any, *, source: Any = None) -> None:
+    view = _current_view(app, "basketball")
+    if view is not None and (source is None or source is view):
+        _request(app, view, "basketball")
+
+
+def _request(app: Any, view: Any, panel_id: str = "world_cup") -> None:
     if getattr(app, "_football_observed_window", None) is not app.popover:
         center = NSNotificationCenter.defaultCenter()
         if (observer := getattr(app, "_football_close_observer", None)) is not None:
             center.removeObserver_(observer)
         app._football_close_observer = center.addObserverForName_object_queue_usingBlock_(
-            NSWindowWillCloseNotification, app.popover, None, lambda _: _requests.cancel()
+            NSWindowWillCloseNotification, app.popover, None, lambda _: cancel_score_requests()
         )
         app._football_observed_window = app.popover
     generation = getattr(app, "_football_panel_generation", None)
-    _requests.request(
+    basketball = panel_id == "basketball"
+    requests = _basketball_requests if basketball else _requests
+    options = {"language": app.language} if basketball else {}
+    requests.request(
         callAfter,
         lambda: (
-            _current_view(app) is view
+            _current_view(app, panel_id) is view
             and generation is getattr(app, "_football_panel_generation", None)
         ),
         lambda script: view.evaluateJavaScript_completionHandler_(script, None),
+        **options,
     )
 
 
@@ -74,3 +96,12 @@ class FootballMenuTarget(NSObject):  # type: ignore[misc]
         view = _current_view(self.app)
         if view is not None and save_football_league(sender.representedObject()):
             _request(self.app, view)
+
+
+class BasketballMenuTarget(NSObject):  # type: ignore[misc]
+    app = objc.ivar()
+
+    def selectBasketballLeague_(self, sender: Any) -> None:
+        view = _current_view(self.app, "basketball")
+        if view is not None and save_basketball_league(sender.representedObject()):
+            _request(self.app, view, "basketball")

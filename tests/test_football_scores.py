@@ -779,3 +779,40 @@ def test_deadline_replies_while_transport_still_blocks() -> None:
         assert feed.poll(scores.LEAGUES[1])["league"] == scores.LEAGUES[1]
     finally:
         release.set()
+
+
+@pytest.mark.parametrize(("source", "expected"), [(None, 2), (NOW - 1, 2), (NOW, 2), (NOW + 60, 1)])
+def test_failed_detail_only_allows_score_decrease_from_newer_fixture(
+    source: float | None, expected: int
+) -> None:
+    server = Server()
+    game = sample("match-live")
+    row = game["match"]
+    game["updated"] = NOW
+    server.add(game)
+    initial = server.feed.poll(LEAGUE)["matches"][0]
+    assert (initial["home"]["score"], initial["away"]["score"]) == (2, 0)
+
+    server.now += 60
+    row.update(updated=source, home_score=1, away_score=1)
+    server.matches[match_id(row)] = TimeoutError("detail offline")
+    card = server.feed.poll(LEAGUE)["matches"][0]
+    assert (card["home"]["score"], card["away"]["score"]) == (expected, 1)
+
+
+@pytest.mark.parametrize("detail_available", [True, False])
+def test_finished_match_keeps_observed_extra_time(detail_available: bool) -> None:
+    server = Server()
+    game = sample("match-live")
+    row = game["match"]
+    row.update(status_text="Extra time", live_minute=110)
+    server.add(game)
+    assert server.feed.poll(LEAGUE)["matches"][0]["extra"] is True
+
+    server.now += 60
+    row.update(status="finished", status_text="Finished")
+    game["updated"] = server.now
+    if not detail_available:
+        server.matches[match_id(row)] = OSError("detail offline")
+    card = server.feed.poll(LEAGUE)["matches"][0]
+    assert card["state"] == "done" and card["extra"] is True

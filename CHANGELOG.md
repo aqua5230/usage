@@ -5,6 +5,20 @@
 All notable changes to usage are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- **New panel: Basketball Night.** Claude Code and Codex play a full game on a lit court, with a bench, a referee and a crowd. Each 20% of the 5-hour quota lights one foul lamp. When it runs out, a player leaves the court.
+- **Basketball Night shows real NBA and CBA scores.** Pick a league in the settings menu, or hide scores. The two real teams take the court in colors close to their own, and a new basket on the scoreboard is acted out on the floor. The score and quarters are real; how the ball goes in is not. Scores come from SportScore about once a minute, only while the panel is open.
+- **The share image in the report has a Basketball Night design**, which makes 28.
+
+### Fixed
+- **World Cup 2026 no longer replays old goals.** Opening the panel after a while away shows the current score and waits for the next goal.
+- **A disallowed goal disappears completely in World Cup 2026.** The scorer leaves the card and the players stop celebrating. A brief connection problem can no longer take a goal away and then play it again.
+- **World Cup 2026 names the right scorer** when a goal comes just after half-time or when an earlier scorer is missing. Extra-time goals keep their minute after the match ends, and a missing corner count shows a dash instead of "null".
+- **In World Cup 2026, a hidden tool with nothing to replace it no longer plays in its own colors.** That side wears gray.
+- **Live scores stay on screen when part of an update fails.** The panel used to wait up to 10 minutes before trying again.
+
 ## [0.36.3] - 2026-12-27
 
 ### Changed

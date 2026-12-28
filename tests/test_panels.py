@@ -90,6 +90,7 @@ def test_registered_panel_ids_are_unique() -> None:
         "black_hole",
         "lepidoptera",
         "world_cup",
+        "basketball",
         "catppuccin",
         "maple",
         "felt",
@@ -124,6 +125,7 @@ def test_registered_panel_i18n_keys() -> None:
         "panel_black_hole",
         "panel_lepidoptera",
         "panel_world_cup",
+        "panel_basketball",
         "panel_catppuccin",
         "panel_maple",
         "panel_felt",
@@ -570,7 +572,7 @@ def test_world_cup_bridge_dispatches_json_from_its_own_view(
         calls.append((app, source, payload))
         return True
 
-    monkeypatch.setattr(web_panel, "handle_football_action", handle)
+    monkeypatch.setattr(web_panel, "handle_score_action", handle)
     bridge = web_panel.UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, view)
     message = SimpleNamespace(
         frameInfo=lambda: SimpleNamespace(isMainFrame=lambda: True),
@@ -1165,3 +1167,81 @@ assert(updates > 0 && updates <= 6);
 assert(idleCalls.every((entry) => entry.dt === 0 && entry.sleighAlpha === 0));
 """
     subprocess.run([node, "-e", script, html, idle_js], check=True)
+
+
+def test_basketball_bridge_handles_requests_from_current_view(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from menubar import football
+    from panels import web_panel
+
+    view = object()
+    app = SimpleNamespace(
+        active_panel=SimpleNamespace(id="basketball"),
+        popover=object(),
+        popover_controller=SimpleNamespace(currentContentView=lambda: view),
+        _panel_window_is_visible=lambda: True,
+    )
+    calls: list[object] = []
+    monkeypatch.setattr(football, "_request", lambda app, view, panel_id: calls.append(panel_id))
+    monkeypatch.setattr("menubar.football.webbrowser.open", calls.append)
+
+    for source in (object(), view):
+        bridge = web_panel.UsageScriptBridge.alloc().initWithDelegate_webView_(app, source)
+        for action in ("basketball_scores", "football_scores", "open_sportscore"):
+            message = SimpleNamespace(
+                frameInfo=lambda: SimpleNamespace(isMainFrame=lambda: True),
+                body=lambda action=action: json.dumps({"action": action}),
+            )
+            bridge.userContentController_didReceiveScriptMessage_(None, message)
+    assert calls == ["basketball", "https://sportscore.com/"]
+
+    spec = next(spec for spec in PANEL_SPECS if spec.id == "basketball")
+    assert spec.html_filename == "basketball.html"
+    assert spec.recent
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_basketball_request_forwards_localized_card_and_poll_schedule(
+    monkeypatch: pytest.MonkeyPatch, failed: bool
+) -> None:
+    from collections.abc import Callable
+    from queue import Queue
+
+    from panels.football import BasketballRequests
+    from usage_common import basketball_scores
+
+    league = basketball_scores.DEFAULT_LEAGUE
+    pending: Queue[Callable[[], None]] = Queue()
+    scripts: list[str] = []
+    requests = BasketballRequests()
+    card: dict[str, object] = {"home": {"name": "湖人"}}
+    calls: list[tuple[str, object]] = []
+
+    def poll(selected: str, **kwargs: object) -> tuple[dict[str, object], int]:
+        calls.append((selected, kwargs["language"]))
+        if failed:
+            raise OSError("feed unavailable")
+        return card, 1234
+
+    monkeypatch.setattr(requests, "_league", lambda: league)
+    monkeypatch.setattr(requests.feed, "poll_with_schedule", poll)
+    requests.request(pending.put, lambda: True, scripts.append, language="zh-TW")
+    pending.get(timeout=5)()
+    assert calls == [(league, "zh-TW")]
+    assert scripts[0].startswith("window.usageBasketballScores?.(")
+    assert json.loads(scripts[0].removeprefix("window.usageBasketballScores?.(")[:-1]) == {
+        "league": league,
+        "card": None if failed else card,
+        "nextPollMs": 60_000 if failed else 1234,
+    }
+
+    league = "off"
+    requests.request(pending.put, lambda: True, scripts.append, language="zh-TW")
+    assert (
+        scripts[-1]
+        == 'window.usageBasketballScores?.({"league": "off", "card": null, "nextPollMs": null})'
+    )
+    assert len(calls) == 1
