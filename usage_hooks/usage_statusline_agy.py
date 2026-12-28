@@ -372,6 +372,9 @@ def _quota_parts(data: Dict[str, Any], bar_width: int) -> List[Tuple[str, str, s
         (weekly_key, _t("weekly")),
     ):
         entry = _as_dict(quota.get(key))
+        if entry.get("disabled") is True:
+            # The CLI keeps the old fraction on a window that no longer applies; the app shows 0%.
+            entry = {"remaining_fraction": 1.0}
         remaining = _as_float(entry.get("remaining_fraction"))
         if remaining is None:
             if key in cached_quota:

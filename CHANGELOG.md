@@ -19,6 +19,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The World Cup 2026 panel is now called Soccer Night.** It shows league and Champions League matches, so the old name no longer fit. If you use it, it stays selected.
 - **Hide Claude Code or Codex in Soccer Night and another tool takes its place:** Antigravity, Grok or Muse. If none is available, that side wears gray.
 
+### Fixed
+- **The Antigravity status line no longer shows an old 5-hour number after the weekly limit runs out.** Antigravity turns the 5-hour limit off at that point, so the status line now shows 0%, the same as the panel.
+
 ## [0.36.3] - 2026-12-27
 
 ### Changed
