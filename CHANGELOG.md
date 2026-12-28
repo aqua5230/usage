@@ -19,6 +19,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The World Cup 2026 panel is now called Soccer Night.** It shows league and Champions League matches, so the old name no longer fit. If you use it, it stays selected.
 - **Hide Claude Code or Codex in Soccer Night and another tool takes its place:** Antigravity, Grok or Muse. If none is available, that side wears gray.
 
+### Fixed
+- **On Windows, the panel no longer jumps left the first time you open it after updating from an older version.** It stays where you left it.
+
 ## [0.36.3] - 2026-12-27
 
 ### Changed
