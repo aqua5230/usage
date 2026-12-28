@@ -532,4 +532,7 @@ class _Feed[CacheT: _Cache](ABC):
                 quota = self._budget.quota_until(ended)
                 blocked = max(quota, self._budget.rate_until, self._retry_until, state.resume_at)
             wall = self._clock() if now is None else now
-            return self._reply(league, state, wall, ended, blocked, quota, favorites, game)
+            reply = self._reply(league, state, wall, ended, blocked, quota, favorites, game)
+            if quota > ended and not (reply.get("matches") or reply.get("cards")):
+                reply["waiting"] = True
+            return reply

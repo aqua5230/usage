@@ -48,6 +48,7 @@
   /* 球場下面：跟上面同一套燈箱做法 */
   .deck { position: relative; background: #240d19; border-top: 2px solid #12050c; padding: 9px 8px 9px; }
   .match { margin-bottom: 8px; }
+  .match.score-waiting { padding: 6px 11px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
   .match > .cap { display: flex; align-items: baseline; gap: 7px; padding: 0 5px 6px; font-size: 11.5px; color: #f3dfc0; } .match [data-league] { font-weight: 800; color: #ffcf5c; } .match a { margin-left: auto; color: #d9bfa6; font-size: 10px; text-decoration: none; }
   .match [data-league], .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .match a, .match [data-next-game] { flex: none; white-space: nowrap; }
@@ -121,6 +122,7 @@
           <span class="mid" data-i18n="basketball_quarters"></span>
         </div>
       </div>
+      <div class="match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</div>
       <div class="projects"><header><b data-i18n="projects_title">Project Usage</b><button data-action="toggle-project-range">Today ⇄</button><button data-action="analyze" data-i18n="analyze_usage">Report</button></header><div data-projects></div></div>
       <section class="footer">
         <div class="service-alerts" data-footer="service-alerts" hidden></div>
@@ -2736,6 +2738,7 @@ const Human = (gl, M, S) => {
 
     // ── The real game ───────────────────────────────────────────────────────
     const gameBox = document.querySelector("[data-game]");
+    const scoreWaiting = document.querySelector(".score-waiting");
     let cards = [];
     let manualGame = null;
     let favorites = new Set();
@@ -2773,10 +2776,12 @@ const Human = (gl, M, S) => {
       return 0.299 * (value >> 16) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255) > 158;
     };
 
-    function renderGame() {
+    function renderGame(waiting = !scoreWaiting.hidden) {
       const box = gameBox;
-      const wasHidden = box.hidden;
+      const waitingHidden = !waiting || Boolean(card);
+      const changed = box.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
       box.hidden = !card;
+      scoreWaiting.hidden = waitingHidden;
       if (card) {
         box.dataset.state = card.state;
         setText(box.querySelector("[data-league]"), card.league);
@@ -2822,7 +2827,7 @@ const Human = (gl, M, S) => {
           }));
         }
       }
-      if (wasHidden !== box.hidden) window.usageInvalidateContentHeight?.();
+      if (changed) window.usageInvalidateContentHeight?.();
     }
 
     // SportScore gives the score, not the play, so a rise is split into baskets that add up to it.
@@ -2836,13 +2841,13 @@ const Human = (gl, M, S) => {
     const gameKey = (game) => game ? JSON.stringify([game.league, game.id ?? [game.kickoff, game.home.slug, game.away.slug]]) : "";
     let gameReceivedAt = null;
 
-    window.usageApplyGame = function usageApplyGame(next, { cached = false } = {}) {
+    window.usageApplyGame = function usageApplyGame(next, { cached = false, waiting: scoreQueued = false } = {}) {
       const now = Date.now();
       const stale = gameReceivedAt !== null && now - gameReceivedAt > 180000;
       if (!cached) gameReceivedAt = now;
       const before = card;
       card = next && next.home && next.away && next.state !== "off" ? next : null;
-      renderGame();
+      renderGame(scoreQueued);
       document.dispatchEvent(new CustomEvent("game:update", { detail: card }));
       if (!before || !card || gameKey(before) !== gameKey(card)) return;
       const replay = before.state === "live" && !stale && !document.documentElement.classList.contains("usage-idle");
@@ -2878,12 +2883,12 @@ const Human = (gl, M, S) => {
       bridge().postMessage(JSON.stringify({ action: "basketball_scores", game: manualGame ?? undefined }));
     }
 
-    window.usageBasketballScores = function usageBasketballScores({ cards: nextCards, selected, favorites: nextFavorites, nextPollMs }) {
+    window.usageBasketballScores = function usageBasketballScores({ league, cards: nextCards, selected, favorites: nextFavorites, nextPollMs, waiting }) {
       cards = nextCards;
       if (nextFavorites) favorites = new Set(nextFavorites);
       const manual = cards.find((game) => game.id === manualGame);
       if (!manual) manualGame = null;
-      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null);
+      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null, { waiting: league !== "off" && waiting });
       schedulePoll(Number.isFinite(nextPollMs) ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
     };
 

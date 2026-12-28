@@ -98,7 +98,10 @@ class TaskbarObstacles:
         self.snapshot: tuple[int, float, tuple[Rect, ...]] = (0, 0.0, ())
         self._stop = threading.Event()
         self._wake = threading.Event()
-        threading.Thread(target=self._watch, name="usage-taskbar-layout", daemon=True).start()
+        self._thread = threading.Thread(
+            target=self._watch, name="usage-taskbar-layout", daemon=True
+        )
+        self._thread.start()
 
     def watch(self, layout: TaskbarLayout | None) -> None:
         """Scan this taskbar, at once if it is new or changed. ``None`` pauses scanning."""
@@ -141,6 +144,8 @@ class TaskbarObstacles:
                         buttons = root.FindAll(automation.TreeScope.Descendants, condition)
                         rects: list[Rect] = []
                         for button in buttons:
+                            if self._stop.is_set():
+                                return
                             current = button.Current
                             bounds = current.BoundingRectangle
                             if not current.IsOffscreen and not bounds.IsEmpty:
@@ -166,3 +171,6 @@ class TaskbarObstacles:
     def close(self) -> None:
         self._stop.set()
         self._wake.set()
+
+    def join(self, timeout: float) -> None:
+        self._thread.join(timeout)

@@ -553,6 +553,24 @@ def test_rolling_request_budget_is_shared(window: int, limit: int) -> None:
     assert server.calls.total() > calls.total()
 
 
+@pytest.mark.parametrize(("blocked", "cached"), [(True, False), (True, True), (False, False)])
+def test_waiting_requires_quota_and_no_matches(blocked: bool, cached: bool) -> None:
+    server = Server()
+    if cached:
+        live = sample("match-live")
+        live["updated"] = NOW
+        server.add(live)
+        assert server.feed.poll(LEAGUE)["matches"]
+    if blocked:
+        server.feed._requests.extendleft([-1] * 40)
+    reply = server.feed.poll(LEAGUE)
+    assert bool(reply["matches"]) is cached
+    if blocked and not cached:
+        assert reply["waiting"] is True
+    else:
+        assert "waiting" not in reply
+
+
 def test_live_freshness_uses_success_and_source_age() -> None:
     server = Server()
     live = sample("match-live")
