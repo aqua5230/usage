@@ -9,6 +9,16 @@ const read = (name) => fs.readFileSync(path.join(__dirname, "..", name), "utf8")
 const html = read("assets/panels/world_cup.html");
 const script = /<script>([\s\S]*?)<\/script>/.exec(html)[1];
 const i18n = JSON.parse(read("i18n.json"));
+const favoriteStrings = {
+  "zh-TW": ["設為愛隊", "取消愛隊"],
+  "zh-CN": ["关注球队", "取消关注"],
+  en: ["Follow this team", "Unfollow this team"],
+  ja: ["お気に入りに追加", "お気に入りから外す"],
+  ko: ["응원 팀으로 설정", "응원 팀 해제"],
+};
+for (const [language, [add, remove]] of Object.entries(favoriteStrings)) {
+  Object.assign(i18n[language], { score_favorite_add: add, score_favorite_remove: remove });
+}
 assert.match(html, /<section class="real-match" hidden>/);
 assert.match(html, /<a href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
 assert.doesNotMatch(html, /\bfetch\s*\(|\blocalStorage\b|<script[^>]*\bsrc=|<link[^>]*\bhref=/);
@@ -96,7 +106,7 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.equal(formatMinute("45+2", false), "45+2'");
 }
 
-function panel({ bridge = false, hidden = false, folded } = {}) {
+function panel({ bridge = false, hidden = false, folded, reduced = false } = {}) {
   const timers = new Map();
   const requests = [];
   const messages = [];
@@ -131,7 +141,11 @@ function panel({ bridge = false, hidden = false, folded } = {}) {
     addEventListener(name, cb) { listeners.set(name, cb); },
     querySelector(key) { if (!elements.has(key)) elements.set(key, node()); return elements.get(key); },
   };
-  document.querySelector(".real-match").hidden = true;
+  const matchCard = document.querySelector(".real-match");
+  const favorite = (side) => matchCard.querySelector(`.rm-${side}`).querySelector("[data-favorite]");
+  matchCard.hidden = true;
+  for (const side of ["home", "away"]) favorite(side).dataset.favorite = side;
+  const animations = [];
   const ctx = vm.createContext({
     document, fixture, event, now: 100000,
     I18N: i18n,
@@ -147,7 +161,8 @@ function panel({ bridge = false, hidden = false, folded } = {}) {
     setInterval(cb) { listeners.set("footer", cb); },
     usageRunFrames(ms) { requests.push(ms); },
     ballCtx: new Proxy({}, { get: (obj, key) => obj[key] || ((name) => { if (key === "fillText") lettering.push(name); }) }),
-    ballCanvas: { animate() {} },
+    matchMedia: () => ({ matches: reduced }),
+    ballCanvas: { animate(...args) { animations.push(args); } },
   });
   ctx.window = ctx;
   vm.runInContext(`
@@ -192,7 +207,14 @@ function panel({ bridge = false, hidden = false, folded } = {}) {
       frame.runInContext(ctx);
     }
   }
-  return { run, frames, advance, timers, listeners, document, requests, lettering, messages, invalidations };
+  function click(targets = {}) {
+    matchCard.listeners.get("click")({ target: { closest: (selector) => targets[selector] } });
+  }
+  function visible(on) {
+    document.hidden = !on;
+    listeners.get("visibilitychange")();
+  }
+  return { run, frames, advance, timers, listeners, document, requests, lettering, messages, invalidations, favorite, click, visible, animations };
 }
 
 {
@@ -640,6 +662,97 @@ for (const bridge of [false, true]) {
 }
 
 const test = require("node:test");
+
+function favoriteMatches(p, options = {}) {
+  const { favorites = ["arsenal"], firstState = "live" } = options;
+  p.run(`
+    const followed = (rev = 1, home = 0, events = []) => fixture("followed", rev, home, 0, events, "${firstState}");
+    const other = (rev = 1, home = 0, events = []) => {
+      const game = fixture("other", rev, home, 0, events);
+      game.home.slug = "everton";
+      game.away.slug = "fulham";
+      return game;
+    };
+    const feed = (matches, favorites) => usageFootballScores({ league: "english-premier-league", matches, favorites });
+    feed([followed(), other()], ${JSON.stringify(favorites)});
+  `);
+}
+
+test("W10 toggles a local favorite without changing matches and reconciles the native favorites", () => {
+  const p = panel({ bridge: true });
+  favoriteMatches(p);
+  const home = p.favorite("home"), away = p.favorite("away");
+  const pressed = () => [home.getAttribute("aria-pressed"), away.getAttribute("aria-pressed")];
+  assert.deepEqual(pressed(), ["true", "false"]);
+  p.click({ "[data-favorite]": home });
+  assert.deepEqual(pressed(), ["false", "false"]);
+  p.click({ "[data-favorite]": away });
+  assert.deepEqual(pressed(), ["false", "true"]);
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+  assert.deepEqual(p.messages, [scoresAction,
+    { action: "set_score_favorite", team: "arsenal", on: false },
+    { action: "set_score_favorite", team: "chelsea", on: true },
+  ]);
+  p.run('feed([followed(), other()], ["arsenal"])');
+  assert.deepEqual(pressed(), ["true", "false"]);
+  for (const [language, [add, remove]] of Object.entries(favoriteStrings)) {
+    p.run(`usageSetLanguage("${language}")`);
+    assert.deepEqual([home.title, home.getAttribute("aria-label"), away.title, away.getAttribute("aria-label")], [remove, remove, add, add]);
+  }
+});
+
+test("W11 the demo holds page-local favorites across score updates", () => {
+  const p = panel();
+  favoriteMatches(p, { favorites: [] });
+  const home = p.favorite("home");
+  p.click({ "[data-favorite]": home });
+  p.run("put(followed(2), other())");
+  assert.equal(home.getAttribute("aria-pressed"), "true");
+  p.click({ "[data-favorite]": home });
+  assert.equal(home.getAttribute("aria-pressed"), "false");
+  assert.deepEqual(p.messages, []);
+});
+
+test("W12 respects the native order when a favorite is about to play ahead of another live match", () => {
+  const p = panel();
+  favoriteMatches(p, { firstState: "next" });
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+});
+
+test("W13 keeps a live favorite on screen, discards other goals and allows manual rotation", () => {
+  const p = panel({ reduced: true });
+  favoriteMatches(p);
+  p.advance(45000);
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+  assert.equal(p.run("real.fading"), false);
+  p.run('feed([followed(), other(2, 1, [event("home", 10)])], ["arsenal"])');
+  assert.deepEqual(plain(p.run("snapshot()")), ["followed", null, null, null]);
+  assert.deepEqual(plain(p.run("real.queue")), []);
+  p.click({ a: {} });
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+  p.click();
+  assert.equal(p.run("scoreCurrent().id"), "other");
+  assert.equal(p.run('scoreElement(".rm-score").textContent'), "1 – 0");
+  assert.deepEqual(plain(p.run("snapshot()")), ["other", null, null, null]);
+  assert.deepEqual(p.animations, []);
+  p.advance(40000);
+  p.advance(230);
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+});
+
+test("W14 a long absence returns to the first match in the latest incoming order", () => {
+  const p = panel();
+  favoriteMatches(p);
+  p.click();
+  p.visible(false);
+  p.advance(60000);
+  p.visible(true);
+  assert.equal(p.run("scoreCurrent().id"), "other");
+  p.visible(false);
+  p.advance(60001);
+  p.visible(true);
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+});
 
 test("W1 trims the latest excess goals without trimming red cards or unknown scores", () => {
   const p = panel();

@@ -38,6 +38,9 @@ MAX_BYTES = 2 * 1024 * 1024
 MIN_POLL = 55
 LIVE_POLL = 60
 IDLE_POLL = 600
+RECENT_FINAL = 6 * 3600
+_TEAM_SLUG = re.compile(r"[a-z0-9-]{1,80}")
+_MAX_FAVORITES = 30
 
 type Row = dict[str, Any]
 
@@ -63,11 +66,56 @@ def _save_folded(key: str, value: object) -> None:
         _save_pref(key, value)
 
 
-def _save_pref(key: str, value: str | bool) -> None:
+def _save_pref(key: str, value: str | bool | list[str]) -> None:
     with PREFERENCES_LOCK:
         prefs = _load_preferences()
         prefs[key] = value
         _save_preferences(prefs)
+
+
+def _favorites(key: str) -> list[str]:
+    value = _load_preferences().get(key)
+    if not isinstance(value, list) or len(value) > _MAX_FAVORITES:
+        return []
+    if any(not isinstance(slug, str) or not _TEAM_SLUG.fullmatch(slug) for slug in value):
+        return []
+    return list(dict.fromkeys(value))
+
+
+def _save_favorite(key: str, team: object, on: object) -> bool:
+    if not isinstance(team, str) or not _TEAM_SLUG.fullmatch(team) or not isinstance(on, bool):
+        return False
+    with PREFERENCES_LOCK:
+        favorites = _favorites(key)
+        if on:
+            if team in favorites:
+                return True
+            if len(favorites) >= _MAX_FAVORITES:
+                return False
+            favorites.append(team)
+        elif team in favorites:
+            favorites.remove(team)
+        else:
+            return True
+        _save_pref(key, favorites)
+    return True
+
+
+def _tier(
+    match: Row, favorites: tuple[str, ...], state: str, wall: float, ended: float | None
+) -> int:
+    favorite = match["home_slug"] in favorites or match["away_slug"] in favorites
+    if state in ("live", "half", "pens"):
+        return 0 if favorite else 2
+    if favorite and (
+        state == "done"
+        and ended is not None
+        and 0 <= wall - ended <= RECENT_FINAL
+        or state == "next"
+        and 0 <= _kickoff(match) - wall <= 12 * 3600
+    ):
+        return 1
+    return 3
 
 
 class _NoRedirect(HTTPRedirectHandler):
@@ -236,25 +284,31 @@ class _Batch:
         self.answered = False
         self.attempted = 0
 
-    def check(self) -> None:
+    def check(self, deadline: float | None = None) -> None:
         if self.cancel.is_set():
             raise Cancelled
-        if self.feed._monotonic() >= self.deadline:
+        if self.feed._monotonic() >= (self.deadline if deadline is None else deadline):
             raise TimeoutError
 
-    def guard(self) -> None:
-        self.check()
-        if not self.current(self.deadline - self.feed._monotonic()):
+    def guard(self, deadline: float | None = None) -> None:
+        deadline = self.deadline if deadline is None else deadline
+        self.check(deadline)
+        if not self.current(deadline - self.feed._monotonic()):
             raise Cancelled
-        self.check()
+        self.check(deadline)
 
-    def get(self, endpoint: str, **params: str) -> Row | None:
-        self.check()
+    def get(self, endpoint: str, *, deadline: float | None = None, **params: str) -> Row | None:
+        until = self.deadline if deadline is None else deadline
+
+        def check() -> None:
+            self.check(until)
+
+        check()
         feed = self.feed
         budget = feed._budget
         if self.blocked or self.limited:
             return None
-        self.guard()
+        self.guard(until)
         if not budget.slots.acquire(blocking=False):
             self.blocked = feed._monotonic() + 5
             return None
@@ -263,7 +317,7 @@ class _Batch:
         def send() -> None:
             data, failure = None, None
             try:
-                self.check()
+                check()
                 with budget.lock:
                     now = feed._monotonic()
                     blocked = budget.available(now)
@@ -272,10 +326,10 @@ class _Batch:
                         budget.requests.append(now)
                         self.sent = True
                 if not self.blocked:
-                    self.check()
+                    check()
                     self.attempted += 1
                     path = f"{endpoint}/?" + urlencode({"sport": feed._sport, **params})
-                    data = feed._send(path, self.check)
+                    data = feed._send(path, check)
             except Exception as exc:
                 failure = exc
                 if isinstance(exc, HTTPError):
@@ -300,9 +354,9 @@ class _Batch:
 
         Thread(target=send, daemon=True).start()
         while not result.done():
-            self.check()
-            wait((result,), timeout=max(0.0, min(0.05, self.deadline - feed._monotonic())))
-        self.check()
+            check()
+            wait((result,), timeout=max(0.0, min(0.05, until - feed._monotonic())))
+        check()
         try:
             data = result.result()
         except HTTPError as exc:
@@ -352,11 +406,31 @@ class _Feed[CacheT: _Cache](ABC):
         self._revision = 0
 
     @abstractmethod
-    def _collect(self, batch: _Batch, state: CacheT, league: str) -> None: ...
+    def _collect(
+        self,
+        batch: _Batch,
+        state: CacheT,
+        league: str,
+        favorites: tuple[str, ...],
+        game: str | None,
+    ) -> None: ...
+
+    def _collect_missing_detail(
+        self, batch: _Batch, state: CacheT, league: str, game: str
+    ) -> CacheT:
+        return state
 
     @abstractmethod
     def _reply(
-        self, league: str, state: CacheT, wall: float, now: float, blocked: float, quota: float
+        self,
+        league: str,
+        state: CacheT,
+        wall: float,
+        now: float,
+        blocked: float,
+        quota: float,
+        favorites: tuple[str, ...],
+        game: str | None,
     ) -> Row: ...
 
     def _fixtures(
@@ -389,6 +463,8 @@ class _Feed[CacheT: _Cache](ABC):
         *,
         cancel: Event | None = None,
         current: Callable[[float], bool] = lambda _: True,
+        favorites: tuple[str, ...] = (),
+        game: str | None = None,
     ) -> Row:
         batch = _Batch(self, cancel or Event(), current, self._clock() if now is None else now)
         with self._lock:
@@ -398,22 +474,35 @@ class _Feed[CacheT: _Cache](ABC):
             state = self._leagues.setdefault(league, self._cache_type())
             with self._budget.lock:
                 blocked = max(self._budget.available(started), self._retry_until, state.resume_at)
-            if started >= max(blocked, state.last_poll + MIN_POLL):
+            full = started >= state.last_poll + MIN_POLL
+            if started >= blocked and (full or game is not None):
                 # Publish only after the batch and its panel ownership have been verified.
-                draft = state.draft()
                 try:
-                    self._collect(batch, draft, league)
-                    batch.guard()
+                    if full:
+                        draft = state.draft()
+                        self._collect(batch, draft, league, favorites, game)
+                    else:
+                        assert game is not None
+                        draft = self._collect_missing_detail(batch, state, league, game)
+                    if draft is not state:
+                        batch.guard()
                 except TimeoutError:
                     if batch.cancel.is_set():
                         raise Cancelled from None
                     return self._reply(
-                        league, state, batch.wall, self._monotonic(), started + MIN_POLL, 0
+                        league,
+                        state,
+                        batch.wall,
+                        self._monotonic(),
+                        started + MIN_POLL,
+                        0,
+                        favorites,
+                        game,
                     )
                 else:
                     state = self._leagues[league] = draft
                 finally:
-                    if batch.sent:
+                    if full and batch.sent:
                         state.last_poll = started
                 state.resume_at = batch.blocked
                 if batch.limited:
@@ -427,12 +516,12 @@ class _Feed[CacheT: _Cache](ABC):
                     longest = 120 if batch.answered else 600
                     self._retry_delay = min(longest, self._retry_delay * 2)
                     self._retry_until = self._monotonic() + self._retry_delay
-                elif not batch.blocked:
+                elif not batch.blocked and batch.sent:
                     with self._budget.lock:
                         self._rate_delay = 30
                     self._retry_delay = 30
                     self._retry_until = 0
-                if batch.error != self._logged_error:
+                if (batch.sent or batch.error) and batch.error != self._logged_error:
                     if batch.error:
                         self._logger.warning("SportScore request failed: %s", batch.error)
                     self._logged_error = batch.error
@@ -443,4 +532,4 @@ class _Feed[CacheT: _Cache](ABC):
                 quota = self._budget.quota_until(ended)
                 blocked = max(quota, self._budget.rate_until, self._retry_until, state.resume_at)
             wall = self._clock() if now is None else now
-            return self._reply(league, state, wall, ended, blocked, quota)
+            return self._reply(league, state, wall, ended, blocked, quota, favorites, game)

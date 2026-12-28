@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Added
 - **New panel: Basketball Night.** Claude Code and Codex play a full game on a lit court, with a bench, a referee and a crowd. Each 20% of the 5-hour quota lights one foul lamp. When it runs out, a player leaves the court.
 - **Basketball Night shows real NBA and CBA scores.** Pick a league in the settings menu, or hide scores. The two real teams take the court in colors close to their own, and a new basket on the scoreboard is acted out on the floor. The score and quarters are real; how the ball goes in is not. Scores come from SportScore about once a minute, only while the panel is open.
+- **Follow your teams in both score panels.** Click the star next to a team in Basketball Night, or the shirt in World Cup 2026. You can also pick teams under Followed Teams in the score menu. Their game comes first when it is live, just finished or starts within 12 hours.
+- **Click the score card in Basketball Night to see the next game.** Before tip-off it shows each team's wins and losses.
 - **The share image in the report has a Basketball Night design**, which makes 28.
 
 ### Fixed

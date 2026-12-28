@@ -40,6 +40,7 @@ class Server:
         self.start = self.now = stamp(now)
         self.fixtures: list[Row] = []
         self.details: dict[str, Row] = {}
+        self.standings: Row | OSError = {"tables": [{"rows": []}]}
         self.failure: int | None = None
         self.calls: list[str] = []
         self.feed = scores.ScoreFeed(self.fetch, lambda: self.now, lambda: self.now - self.start)
@@ -58,6 +59,10 @@ class Server:
         url = urlsplit(path)
         params = parse_qs(url.query)
         assert params["sport"] == ["basketball"]
+        if url.path == "standings/":
+            if isinstance(self.standings, OSError):
+                raise self.standings
+            return self.standings
         if url.path == "fixtures/":
             return {
                 "matches": [
@@ -80,6 +85,7 @@ def test_live_sample_shape() -> None:
     server.detail(sample("match-live"))
     card, delay = server.feed.poll_with_schedule(NBA, language="zh-TW")
     assert set(card) == {
+        "id",
         "league",
         "state",
         "status",
@@ -90,6 +96,7 @@ def test_live_sample_shape() -> None:
         "periods",
     }
     assert card["league"] == "NBA" and card["state"] == "live" and card["status"] == "q4"
+    assert card["id"] == sample("match-live")["match"]["url"] + "|2026-12-28T02:00:00+00:00"
     assert card["kickoff"] == stamp("2026-12-28T02:00:00+00:00") and card["rev"] > 0
     assert card["home"] == {
         "slug": "los-angeles-clippers",
@@ -97,6 +104,7 @@ def test_live_sample_shape() -> None:
         "abbr": "LAC",
         "color": "#c8102e",
         "score": 104,
+        "record": None,
     }
     assert card["periods"] == [
         {"home": 30, "away": 34},
@@ -666,3 +674,254 @@ def test_partial_failures_do_not_outlast_the_live_card() -> None:
         delays.append(delay)
         server.now += delay / 1000
     assert max(delays) <= 120_001
+
+
+@pytest.mark.parametrize(
+    "bad", ["celtics", {"team": "celtics"}, ["valid", False], ["Boston"], ["a" * 81], ["a"] * 31]
+)
+def test_favorite_preferences_reject_corrupt_lists(bad: object) -> None:
+    prefs._save_preferences({scores.FAVORITES_KEY: bad})
+    assert scores.basketball_favorites() == []
+
+
+def test_favorites_validate_limit_deduplicate_and_stay_separate() -> None:
+    for team in ("", "Upper", "a/b", "a\n", "é", "a" * 81, 12):
+        assert not scores.save_basketball_favorite(team, True)
+    assert not scores.save_basketball_favorite("team", 1)
+    longest = "x" * 80
+    favorites = [longest, *[f"team-{i}" for i in range(29)]]
+    for team in favorites:
+        assert scores.save_basketball_favorite(team, True)
+    assert scores.save_basketball_favorite(longest, True)
+    assert not scores.save_basketball_favorite("extra", True)
+    assert scores.basketball_favorites() == favorites
+    assert football_scores.save_football_favorite(longest, True)
+    assert scores.save_basketball_favorite(longest, False)
+    assert scores.save_basketball_favorite(longest, False)
+    assert scores.save_basketball_favorite("extra", True)
+    assert prefs._load_preferences() == {
+        "usage.basketballFavorites": [*favorites[1:], "extra"],
+        "usage.footballFavorites": [longest],
+    }
+
+
+def _test_game(server: Server, name: str, offset: int, status: str, **fields: object) -> Row:
+    row: Row = sample("match-live")["match"]
+    row.update(
+        url=f"/{name}/",
+        time=iso(server.now + offset),
+        status=status,
+        home_slug=name,
+        away_slug="visitor",
+        updated=iso(server.now),
+    )
+    row.update(fields)
+    server.fixtures.append(row)
+    server.detail({"match": row})
+    return row
+
+
+def _card_id(row: Row) -> str:
+    return f"{row['url']}|{row['time']}"
+
+
+def test_basketball_cards_sort_by_tier_and_auto_selection_keeps_existing_tiebreak() -> None:
+    server = Server()
+    closer = _test_game(server, "close", -1200, "live", home_score=90, away_score=90)
+    earlier = _test_game(server, "earlier", -1800, "live", home_score=90, away_score=80)
+    near = _test_game(server, "near", 12 * 3600, "upcoming")
+    far = _test_game(server, "far", 12 * 3600 + 1, "upcoming")
+    done = _test_game(server, "done", -3600, "finished", finished_at=iso(server.now - 60))
+    favorite_live = _test_game(server, "favorite-live", -600, "live")
+    favorites = ("near", "far", "done", "favorite-live")
+    result = server.feed.poll_payload(NBA, favorites=favorites)
+    assert result["favorites"] == list(favorites)
+    assert [card["id"] for card in result["cards"]] == [
+        _card_id(row) for row in (favorite_live, done, near, earlier, closer, far)
+    ]
+    assert result["selected"] == _card_id(favorite_live)
+    assert [path for path in server.calls if path.startswith("match/")] == [
+        "match/?sport=basketball&slug=favorite-live"
+    ]
+    assert Server().feed.poll_payload(NBA)["cards"] == []
+    assert Server().feed.poll_payload(NBA)["selected"] is None
+
+    fresh = Server()
+    fresh.fixtures = [earlier, closer]
+    fresh.detail({"match": earlier})
+    fresh.detail({"match": closer})
+    result = fresh.feed.poll_payload(NBA)
+    assert [card["id"] for card in result["cards"]] == [_card_id(closer), _card_id(earlier)]
+    assert result["selected"] == _card_id(closer)
+
+
+def test_basketball_cap_keeps_the_selected_card_and_sorts_tied_kickoffs_by_id() -> None:
+    server = Server()
+    rows = [
+        _test_game(
+            server,
+            f"team-{index:02}",
+            -3600,
+            "live",
+            home_score=90,
+            away_score=90 if index == 13 else 80,
+        )
+        for index in reversed(range(14))
+    ]
+    result = server.feed.poll_payload(NBA)
+    ids = sorted(map(_card_id, rows))
+    assert [card["id"] for card in result["cards"]] == [ids[-1], *ids[:11]]
+    assert result["selected"] == ids[-1]
+    result = server.feed.poll_payload(NBA, game=ids[12])
+    assert [card["id"] for card in result["cards"]] == [ids[-1], *ids[:10], ids[12]]
+    assert result["selected"] == ids[12]
+
+
+def test_basketball_pages_open_on_the_latest_final_and_stay_put_while_browsing() -> None:
+    server = Server()
+    older = _test_game(server, "older", -9000, "finished", finished_at=iso(server.now - 3000))
+    latest = _test_game(server, "latest", -8000, "finished", finished_at=iso(server.now - 60))
+    later = _test_game(server, "later", 9000, "upcoming")
+    sooner = _test_game(server, "sooner", 6000, "upcoming")
+    pages = [_card_id(row) for row in (latest, older, sooner, later)]
+    for game in (None, *pages):
+        result = server.feed.poll_payload(NBA, game=game)
+        assert [card["id"] for card in result["cards"]] == pages
+        assert result["selected"] == (game or pages[0])
+
+
+def test_manual_selection_leaves_pin_until_favorite_live_takes_over() -> None:
+    server = Server()
+    first = _test_game(server, "first", -1800, "live", home_score=90, away_score=90)
+    other = _test_game(server, "other", -1200, "live", home_score=100, away_score=90)
+    near = _test_game(server, "near", 3600, "upcoming")
+    assert server.feed.poll_payload(NBA)["selected"] == _card_id(first)
+    server.now += 60
+    result = server.feed.poll_payload(NBA, game=_card_id(other), favorites=("near", "other"))
+    assert result["selected"] == _card_id(other)
+    assert server.feed._leagues[NBA].pinned == (first["url"], first["time"])
+    assert server.feed.poll_payload(NBA, game="missing", favorites=("near",))["selected"] == (
+        _card_id(first)
+    )
+    assert server.feed.poll_payload(NBA, game=_card_id(near))["selected"] == _card_id(near)
+    server.now += 60
+    before = len(server.calls)
+    result = server.feed.poll_payload(NBA, favorites=("other",))
+    assert result["selected"] == _card_id(other)
+    assert [path for path in server.calls[before:] if path.startswith("match/")] == [
+        "match/?sport=basketball&slug=other"
+    ]
+    assert server.feed._leagues[NBA].pinned == (other["url"], other["time"])
+
+
+@pytest.mark.parametrize("status", ["live", "finished"])
+def test_switch_fetches_only_uncached_detail_and_keeps_live_schedule(status: str) -> None:
+    server = Server()
+    first = _test_game(server, "first", -1800, "live", home_score=90, away_score=90)
+    other = _test_game(server, "other", -1200, status, home_score=100, away_score=90)
+    server.detail({"match": dict(other, home_score=101)})
+    assert server.feed.poll_payload(NBA)["selected"] == _card_id(first)
+    server.now += 10
+    before = len(server.calls)
+    result = server.feed.poll_payload(NBA, game=_card_id(other))
+    assert result["selected"] == _card_id(other)
+    assert next(c for c in result["cards"] if c["id"] == result["selected"])["home"]["score"] == 101
+    assert server.calls[before:] == ["match/?sport=basketball&slug=other"]
+    assert result["nextPollMs"] == 50_000
+    assert server.feed.poll_payload(NBA, game=_card_id(other)) == result
+    assert len(server.calls) == before + 1
+
+
+def test_unselected_live_card_keeps_fast_poll_without_a_pin() -> None:
+    server = Server()
+    _test_game(server, "other", -1200, "live")
+    upcoming = _test_game(server, "favorite", 3600, "upcoming")
+    result = server.feed.poll_payload(NBA, favorites=("favorite",))
+    assert result["selected"] == _card_id(upcoming)
+    assert server.feed._leagues[NBA].pinned is None
+    assert result["nextPollMs"] == 60_000
+
+
+@pytest.mark.parametrize("gate", ["retry", "rate", "quota"])
+def test_switch_detail_obeys_retry_and_shared_budget(gate: str) -> None:
+    server = Server()
+    _test_game(server, "first", -1800, "live", home_score=90, away_score=90)
+    other = _test_game(server, "other", -1200, "live", home_score=100, away_score=90)
+    server.feed.poll_payload(NBA)
+    if gate == "retry":
+        server.feed._retry_until = 20
+    elif gate == "rate":
+        server.feed._budget.rate_until = 20
+    else:
+        server.feed._budget.requests.extendleft([-40.0] * 40)
+    server.now += 10
+    before = len(server.calls)
+    result = server.feed.poll_payload(NBA, game=_card_id(other))
+    assert result["selected"] == _card_id(other)
+    assert len(server.calls) == before
+    server.now += 10
+    assert server.feed.poll_payload(NBA, game=_card_id(other))["selected"] == _card_id(other)
+    assert server.calls[before:] == ["match/?sport=basketball&slug=other"]
+
+
+@pytest.mark.parametrize(
+    ("league", "fixture", "home", "away"),
+    [
+        (NBA, "standings-national", ("boston-celtics", 23, 8), ("san-antonio-spurs", 28, 6)),
+        (
+            CBA,
+            "standings-chinese",
+            ("beijing-shougang-ducks", 17, 1),
+            ("zhejiang-golden-bulls", 16, 3),
+        ),
+    ],
+)
+def test_standings_join_by_slug_and_refresh_hourly_without_blocking_scores(
+    league: str, fixture: str, home: tuple[str, int, int], away: tuple[str, int, int]
+) -> None:
+    server = Server()
+    row = _test_game(
+        server,
+        "upcoming",
+        4 * 3600,
+        "upcoming",
+        competition_slug=league,
+        home_slug=home[0],
+        away_slug=away[0],
+    )
+    server.standings = sample(fixture)
+    result = server.feed.poll_payload(league)
+    assert result["selected"] == _card_id(row)
+    [card] = result["cards"]
+    assert card["home"]["record"] == {"w": home[1], "l": home[2]}
+    assert card["away"]["record"] == {"w": away[1], "l": away[2]}
+    request = f"standings/?sport=basketball&slug={league}"
+    assert server.calls.count(request) == 1
+    server.standings = OSError("standings unavailable")
+    server.now += 3540
+    assert server.feed.poll_payload(league)["cards"] == [card]
+    assert server.calls.count(request) == 1
+    server.now += 60
+    result = server.feed.poll_payload(league)
+    assert result["cards"] == [card] and result["nextPollMs"] == 600_000
+    assert server.calls.count(request) == 2
+    server.now += 60
+    assert server.feed.poll_payload(league)["cards"] == [card]
+    assert server.calls.count(request) == 2
+
+
+def test_standings_deadline_keeps_fixture_and_detail_results() -> None:
+    server = Server()
+    row = _test_game(server, "live", -1200, "live", home_score=104)
+    server.detail({"match": dict(row, home_score=105)})
+
+    def fetch(path: str) -> Row:
+        if path.startswith("standings/"):
+            server.now += 6
+        return server.fetch(path)
+
+    feed = scores.ScoreFeed(fetch, lambda: server.now, lambda: server.now - server.start)
+    result = feed.poll_payload(NBA)
+    assert result["cards"][0]["home"]["score"] == 105
+    assert result["selected"] == _card_id(row)
+    assert result["nextPollMs"] == 54_000

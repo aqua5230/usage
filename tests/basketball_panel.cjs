@@ -8,7 +8,20 @@ const vm = require("node:vm");
 const read = (name) => fs.readFileSync(path.join(__dirname, "..", name), "utf8").replace(/\r\n/g, "\n");
 const html = read("assets/panels/basketball.html");
 const idle = read("assets/panels/panel_idle.js");
-const i18n = read("i18n.json");
+const i18n = JSON.parse(read("i18n.json"));
+const scoreStrings = {
+  "zh-TW": ["設為愛隊", "取消愛隊", "換下一場", "{w} 勝 {l} 敗"],
+  "zh-CN": ["关注球队", "取消关注", "换下一场", "{w} 胜 {l} 负"],
+  en: ["Follow this team", "Unfollow this team", "Next game", "{w}–{l}"],
+  ja: ["お気に入りに追加", "お気に入りから外す", "次の試合", "{w}勝{l}敗"],
+  ko: ["응원 팀으로 설정", "응원 팀 해제", "다음 경기", "{w}승 {l}패"],
+};
+for (const [language, [add, remove, next, record]] of Object.entries(scoreStrings)) {
+  Object.assign(i18n[language], {
+    score_favorite_add: add, score_favorite_remove: remove, score_next_game: next, basketball_record: record,
+  });
+}
+const i18nBundle = JSON.stringify(i18n);
 
 function extract(start, end) {
   const a = html.indexOf(start, html.indexOf("<script>"));
@@ -19,10 +32,10 @@ function extract(start, end) {
 
 const noop = () => {};
 const gradient = { addColorStop: noop };
-function load({ reduced = false, webgl = false, seed = 1831 } = {}) {
+function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = {}) {
   let now = 0, nextId = 1, mutations = [], observer, clippedDraws = 0;
   const frames = new Map(), timers = new Map();
-  const events = [];
+  const events = [], messages = [];
   function emitter(target) {
     const handlers = new Map();
     return Object.assign(target, {
@@ -60,6 +73,8 @@ function load({ reduced = false, webgl = false, seed = 1831 } = {}) {
       append: noop,
       appendChild: noop,
 
+      setAttribute(key, value) { this[key] = value; },
+      getAttribute(key) { return this[key]; },
       toggleAttribute(key, value) { this[key] = value; },
     });
   }
@@ -94,12 +109,15 @@ function load({ reduced = false, webgl = false, seed = 1831 } = {}) {
   const document = Object.assign(root, {
     hidden: false, head: element(), body: element(), documentElement: element(), hasFocus: () => false,
     querySelector: (sel) => ({ "[data-scene]": main, "[data-court]": court, ".board": board })[sel] || elementQuery(sel),
-    getElementById: () => ({textContent: i18n}),
+    getElementById: () => ({textContent: i18nBundle}),
     createElement: (tag) => tag === "canvas" ? makeCanvas() : element(),
   });
   const nodes = new Map();
   function elementQuery(sel) { if (!nodes.has(sel)) nodes.set(sel, element()); return nodes.get(sel); }
-  document.querySelector("[data-game]").hidden = true;
+  const gameBox = document.querySelector("[data-game]");
+  gameBox.hidden = true;
+  const team = (side) => gameBox.querySelector(`[data-team="${side}"]`);
+  for (const side of ["home", "away"]) team(side).querySelector("[data-favorite]").dataset.favorite = side;
   const math = Object.create(Math);
   math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 2 ** 32);
   class FakeDate extends Date { static now() { return now; } }
@@ -107,6 +125,7 @@ function load({ reduced = false, webgl = false, seed = 1831 } = {}) {
   const resolution = new Map();
   const global = emitter({
     document, Math: math, Date: FakeDate, atob,
+    webkit: bridge ? { messageHandlers: { usage: { postMessage: (message) => messages.push(JSON.parse(message)) } } } : undefined,
     devicePixelRatio: 1,
     matchMedia(query) {
       if (query === "(prefers-reduced-motion: reduce)") return media;
@@ -137,7 +156,7 @@ function load({ reduced = false, webgl = false, seed = 1831 } = {}) {
   document.addEventListener("game:score", (e) => events.push(e.detail));
   function flush() { const pending = mutations; mutations = []; if (pending.length) observer?.(pending); }
   return {
-    global, document, view: global.view, events, media, resolution, main,
+    global, document, view: global.view, events, media, resolution, main, gameBox, team, messages,
     get clippedDraws() { return clippedDraws; },
     game: global.usageApplyGame, state: global.usageApplyState,
     advance(ms) {
@@ -156,6 +175,13 @@ function load({ reduced = false, webgl = false, seed = 1831 } = {}) {
       flush();
     },
     frames: () => frames.size,
+    click(targets = {}) {
+      gameBox.dispatchEvent({ type: "click", target: { closest: (selector) => targets[selector] } });
+    },
+    visible(on) {
+      document.hidden = !on;
+      document.dispatchEvent({ type: "visibilitychange" });
+    },
     score(key) { return document.querySelector("[data-game]").querySelector(`[data-team="${key}"]`).querySelector("[data-total]").textContent; },
     node(name, key) { return document.querySelector(`[data-${name}="${key}"]`); },
   };
@@ -324,4 +350,146 @@ test("B10 a hidden team with no substitute wears neutral grey", () => {
     p.state({ language: "en" });
     assert.ok(!weekly().includes("hidden"));
   }
+});
+
+const first = card(60, 60, { id: "game-a|100" });
+const second = card(80, 70, { id: "game-b|100" });
+const reply = (p, cards, selected, favorites) => p.global.usageBasketballScores({ league: "NBA", cards, selected, favorites });
+const favorite = (p, side) => p.team(side).querySelector("[data-favorite]");
+const pressed = (button) => button.getAttribute("aria-pressed");
+
+test("B11 toggles each favorite immediately and reconciles with the bridge without changing games", () => {
+  const p = load({ bridge: true });
+  reply(p, [first, second], first.id, ["celtics"]);
+  const home = favorite(p, "home"), away = favorite(p, "away");
+  assert.deepEqual([pressed(home), pressed(away)], ["false", "true"]);
+  p.click({ "[data-favorite]": home });
+  assert.equal(pressed(home), "true");
+  p.click({ "[data-favorite]": away });
+  assert.equal(pressed(away), "false");
+  assert.equal(p.score("home"), "60");
+  assert.deepEqual(p.messages, [
+    { action: "basketball_scores" },
+    { action: "set_score_favorite", team: "lakers", on: true },
+    { action: "set_score_favorite", team: "celtics", on: false },
+  ]);
+  reply(p, [first, second], first.id, ["celtics"]);
+  assert.deepEqual([pressed(home), pressed(away)], ["false", "true"]);
+  for (const [language, [add, remove, next]] of Object.entries(scoreStrings)) {
+    p.global.usageSetLanguage(language);
+    assert.deepEqual([home.title, home.getAttribute("aria-label"), away.title, away.getAttribute("aria-label")], [add, add, remove, remove]);
+    assert.equal(p.gameBox.querySelector("[data-next-game]").title, next);
+  }
+});
+
+test("B12 the demo keeps favorites in the page across score updates", () => {
+  const p = load();
+  reply(p, [first], first.id);
+  const home = favorite(p, "home");
+  p.click({ "[data-favorite]": home });
+  reply(p, [first], first.id);
+  assert.equal(pressed(home), "true");
+  p.click({ "[data-favorite]": home });
+  assert.equal(pressed(home), "false");
+  assert.deepEqual(p.messages, []);
+});
+
+test("B13 follows selection, cycles cached games with a native button, and retains a manual selection by ID", () => {
+  const p = load({ bridge: true });
+  const next = p.gameBox.querySelector("[data-next-game]");
+  assert.match(html, /<button type="button" data-next-game hidden>/);
+  reply(p, [first, second], second.id, []);
+  assert.equal(p.score("home"), "80");
+  assert.equal(next.textContent, "2/2 ⇄");
+  assert.equal(next.hidden, false);
+  reply(p, [first, second], first.id, []);
+  assert.equal(next.textContent, "1/2 ⇄");
+  p.click({ a: p.gameBox.querySelector("a") });
+  assert.equal(p.messages.length, 1);
+  assert.equal(p.score("home"), "60");
+  p.click();
+  assert.equal(p.score("home"), "80");
+  assert.deepEqual(p.messages.slice(-1), [{ action: "basketball_scores", game: second.id }]);
+  reply(p, [second, first], first.id, []);
+  assert.equal(p.score("home"), "80");
+  assert.equal(next.textContent, "1/2 ⇄");
+  p.click({ "[data-next-game]": next });
+  assert.equal(p.score("home"), "60");
+  p.click({ "[data-next-game]": next });
+  assert.equal(p.score("home"), "80");
+  assert.deepEqual(p.messages.slice(-2), [first, second].map(({ id }) => ({ action: "basketball_scores", game: id })));
+  reply(p, [first], first.id, []);
+  assert.equal(p.score("home"), "60");
+  assert.equal(next.hidden, true);
+  p.click();
+  assert.equal(p.messages.length, 4);
+  reply(p, [first, second], first.id, []);
+  assert.equal(p.score("home"), "60");
+  reply(p, [], null, []);
+  assert.equal(p.gameBox.hidden, true);
+});
+
+test("B14 switching game IDs clears pending baskets and baselines unrelated scores", () => {
+  const p = load();
+  reply(p, [first, second], first.id);
+  reply(p, [{ ...first, home: { ...first.home, score: 67 }, away: { ...first.away, score: 66 } }, second], first.id);
+  for (let i = 0; !p.view().forced && i < 400; i++) p.tick();
+  assert.ok(p.view().forced && p.view().queue.length >= 2);
+  const count = p.events.length;
+  p.click();
+  assert.equal(p.score("home"), "80");
+  assert.equal(p.view().forced, null);
+  assert.equal(p.view().queue.length, 0);
+  assert.equal(p.events.length, count);
+});
+
+test("B15 a long absence returns to the first card and clears the manual request", () => {
+  const p = load({ bridge: true });
+  reply(p, [first, second], first.id, []);
+  p.click();
+  p.visible(false);
+  p.advance(60000);
+  p.visible(true);
+  assert.equal(p.score("home"), "80");
+  assert.deepEqual(p.messages.slice(-1), [{ action: "basketball_scores", game: second.id }]);
+  p.visible(false);
+  p.advance(60001);
+  p.visible(true);
+  assert.equal(p.score("home"), "60");
+  assert.deepEqual(p.messages.slice(-1), [{ action: "basketball_scores" }]);
+  reply(p, [first, second], second.id, []);
+  assert.equal(p.score("home"), "80");
+});
+
+test("B16 localizes pregame records, preserves unknowns and restores live quarters", () => {
+  const p = load();
+  const next = { ...first, state: "next", home: { ...first.home, record: { w: 23, l: 0 } }, away: { ...first.away, record: null } };
+  const cells = (side) => p.team(side).querySelector(".qs").nodes.map((node) => node.textContent);
+  const label = p.gameBox.querySelector(".mid");
+  reply(p, [next], next.id);
+  assert.equal(label.hidden, true);
+  for (const [language, [, , , record]] of Object.entries(scoreStrings)) {
+    p.global.usageSetLanguage(language);
+    assert.deepEqual(cells("home"), [record.replace("{w}", "23").replace("{l}", "0")]);
+    assert.deepEqual(cells("away"), ["–"]);
+  }
+  reply(p, [first], first.id);
+  assert.equal(label.hidden, false);
+  assert.deepEqual(cells("home"), ["28", "18", "10", "–"]);
+});
+
+test("B17 a cached card shown on return preserves the 180-second score baseline", () => {
+  const p = load();
+  reply(p, [first, second], first.id);
+  p.click();
+  p.visible(false);
+  p.advance(180001);
+  p.visible(true);
+  assert.equal(p.score("home"), "60");
+  const next = { ...first, home: { ...first.home, score: 66 } };
+  reply(p, [next, second], first.id);
+  assert.equal(p.score("home"), "66");
+  assert.deepEqual(p.events, []);
+  reply(p, [{ ...next, home: { ...next.home, score: 68 } }, second], first.id);
+  assert.deepEqual(p.events.map(({ key, points }) => [key, points]), [["home", 2]]);
 });

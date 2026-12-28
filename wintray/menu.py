@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -35,6 +36,8 @@ type CheckKey = Literal[
     "statusline",
     "football_league",
     "basketball_league",
+    "football_favorite",
+    "basketball_favorite",
 ]
 
 PANEL: MenuSurface = "panel"
@@ -57,6 +60,8 @@ class MenuCommand:
     enabled: bool = True
     keep_menu_open: bool = False
     hint: bool = False
+    # A name that is not translated through i18n_key, such as a team.
+    title: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,7 +81,9 @@ class MenuSeparator:
 type MenuEntry = MenuCommand | MenuGroup | MenuSeparator
 
 
-def windows_menu_model(panel_id: str = "") -> tuple[MenuEntry, ...]:
+def windows_menu_model(
+    panel_id: str = "", teams: Sequence[tuple[str, str]] = ()
+) -> tuple[MenuEntry, ...]:
     """Describe both Windows menus once; renderers select their own surface."""
     tray_providers: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
@@ -195,6 +202,21 @@ def windows_menu_model(panel_id: str = "") -> tuple[MenuEntry, ...]:
                     keep_menu_open=True,
                 )
             )
+        if teams:
+            favorite: CheckKey = "basketball_favorite" if basketball else "football_favorite"
+            rows = tuple(
+                MenuCommand(
+                    "",
+                    "set_score_favorite",
+                    checked_by=favorite,
+                    argument_name="team",
+                    argument_value=slug,
+                    keep_menu_open=True,
+                    title=name,
+                )
+                for slug, name in teams
+            )
+            choices += (MenuSeparator(_PANEL_ONLY), MenuGroup("score_favorites_menu", rows))
         score_menu = (MenuGroup(f"{sport}_menu", tuple(choices)),)
     return (
         MenuCommand("panel_blog", "open_blog"),

@@ -89,7 +89,12 @@ def test_off_and_preferences(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
 
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "prefs.json")
     server = Server()
-    assert server.feed.poll(scores.OFF) == {"league": "off", "matches": [], "nextPollMs": None}
+    assert server.feed.poll(scores.OFF) == {
+        "league": "off",
+        "matches": [],
+        "favorites": [],
+        "nextPollMs": None,
+    }
     assert server.calls == {}
     assert scores.football_league() == LEAGUE
     assert scores.football_projects_folded() is False
@@ -269,6 +274,7 @@ def test_detail_failure_preserves_good_result_but_live_expires() -> None:
     assert server.feed.poll(LEAGUE) == {
         "league": LEAGUE,
         "matches": original,
+        "favorites": [],
         "nextPollMs": 60_000,
     }
     server.now = NOW + 181
@@ -816,3 +822,63 @@ def test_finished_match_keeps_observed_extra_time(detail_available: bool) -> Non
         server.matches[match_id(row)] = OSError("detail offline")
     card = server.feed.poll(LEAGUE)["matches"][0]
     assert card["state"] == "done" and card["extra"] is True
+
+
+def test_every_club_in_the_panel_has_a_menu_name_in_each_language() -> None:
+    from panels.football import _club_names
+
+    html = (Path(__file__).parents[1] / "assets/panels/world_cup.html").read_text(encoding="utf-8")
+    table = html[html.index("const CLUBS = {") :]
+    table = table[: table.index("};")]
+    clubs = _club_names()
+    assert list(clubs) == [line.split('"')[1] for line in table.splitlines() if '": [' in line]
+    assert len(clubs) > 100
+    assert clubs["arsenal"] == {
+        "zh-TW": "兵工廠",
+        "zh-CN": "阿森纳",
+        "en": "Arsenal",
+        "ja": "アーセナル",
+        "ko": "아스널",
+    }
+
+
+def test_football_favorites_reorder_cached_matches_stably_by_tier() -> None:
+    server = Server()
+    rows = (
+        ("other-live", -1800, "live"),
+        ("favorite-live", -1200, "live"),
+        ("favorite-next", 7200, "upcoming"),
+        ("favorite-final", -6000, "finished"),
+        ("other-next", 3600, "upcoming"),
+        ("favorite-old-final", -40000, "finished"),
+    )
+    for name, offset, status in rows:
+        time = datetime.fromtimestamp(NOW + offset, UTC).isoformat()
+        row = dict(
+            sample("match-live")["match"],
+            url=f"/{name}/",
+            time=time,
+            home_slug=name,
+            away_slug="visitor",
+            status=status,
+        )
+        server.add({"match": row}, day=time[:10])
+    original = server.feed.poll(LEAGUE)
+    assert [m["id"] for m in original["matches"]] == [
+        "/other-live/",
+        "/favorite-live/",
+        "/other-next/",
+        "/favorite-next/",
+        "/favorite-old-final/",
+        "/favorite-final/",
+    ]
+    before = server.calls.copy()
+    favorites = [name for name, _, _ in rows if name.startswith("favorite-")]
+    for name in favorites:
+        assert scores.save_football_favorite(name, True)
+    result = server.feed.poll(LEAGUE)
+    expected = [1, 3, 5, 0, 2, 4]
+    assert result["matches"] == [original["matches"][i] for i in expected]
+    assert result["favorites"] == favorites
+    assert result["nextPollMs"] == original["nextPollMs"]
+    assert server.calls == before
