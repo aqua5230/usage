@@ -7,23 +7,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-28
+
 ### Added
-- **New panel: Basketball Night.** Claude Code and Codex play a full game on a lit court, with a bench, a referee and a crowd. Each 20% of the 5-hour quota lights one foul lamp. When it runs out, a player leaves the court.
-- **Basketball Night shows real NBA and CBA scores.** Pick a league in the settings menu, or hide scores. The two real teams take the court in colors close to their own, and a new basket on the scoreboard is acted out on the floor. The score and quarters are real; how the ball goes in is not. Scores come from SportScore about once a minute, only while the panel is open.
-- **Soccer Night shows real matches.** Pick the Premier League, LaLiga, Serie A, Bundesliga, Ligue 1 or the Champions League in the settings menu, or hide scores. During a match the two real teams play on the pitch, and a new goal is acted out. The score and scorers are real; the passes are not. Scores come from SportScore about once a minute, only while the panel is open.
-- **Follow your teams in both score panels.** Click the star next to a team in Basketball Night, or the shirt in Soccer Night. You can also pick teams under Followed Teams in the score menu. Their game comes first when it is live, just finished or starts within 12 hours.
-- **Click the score card in Basketball Night to see the next game.** Before tip-off it shows each team's wins and losses.
-- **The share image in the report has a Basketball Night design**, which makes 28.
+- **New panel: Basketball Night, where Claude Code plays Codex and you can follow NBA and CBA scores.** When a game is on, the two real teams take the court, and each score is acted out. It starts with the NBA. Under Basketball Scores in the settings menu you can switch to the CBA or hide scores. Click the score card for the next game. Each 20% of the 5-hour quota lights a foul lamp, and a player leaves the court when it runs out. The report has a share image to match.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-basketball.en.webp" alt="The Basketball Night panel, with an NBA game on the right" width="560">
+- **Follow your teams in the basketball and soccer panels, and their games come first.** Click the star next to a basketball team or the shirt of a soccer team, or pick them in the score menus.
 
 ### Changed
-- **The World Cup 2026 panel is now called Soccer Night.** It shows league and Champions League matches, so the old name no longer fit. If you use it, it stays selected.
-- **Hide Claude Code or Codex in Soccer Night and another tool takes its place:** Antigravity, Grok or Muse. If none is available, that side wears gray.
+- **The World Cup 2026 panel is now Soccer Night, with scores from Europe's top five leagues and the Champions League.** During a match the two real teams play on the pitch, and goals are acted out. It starts with the Premier League. Under Soccer Scores in the settings menu you can change the league or hide scores. If you hide Claude Code or Codex, Antigravity, Grok or Muse plays instead.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-soccer.en.webp" alt="The Soccer Night panel by day and at night, with a Premier League score" width="560">
+- **In Firefly Forest, fireflies gather at an AI's card while it works, and its vine blooms.** The vine turns yellow at 80% used. At 90% it turns red and drops a few leaves.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-firefly.en.webp" alt="The Firefly Forest panel with Claude Code working on the left and quotas running low on the right" width="560">
+
+Scores come from SportScore about once a minute while the panel is open. Nothing is fetched when it is closed.
 
 ### Fixed
-- **On Windows, the panel no longer jumps left the first time you open it after updating from an older version.** It stays where you left it.
-- **The Antigravity status line no longer shows an old 5-hour number after the weekly limit runs out.** Antigravity turns the 5-hour limit off at that point, so the status line now shows 0%, the same as the panel.
-- **On Windows, quitting usage no longer crashes now and then.**
-- **On Windows, a panel no longer flashes a pale strip at the bottom when it grows taller.**
+These went wrong in older versions and are fixed once you update.
+
+- **Sketchbook no longer shakes up and down.** In older versions it could keep growing and shrinking without stopping.
+- **After Antigravity's weekly limit runs out, its status line shows 0% for the 5-hour limit, like the panel.** Older versions kept showing the last number.
+- **Quitting usage on Windows no longer crashes now and then.**
+- **On Windows, the bottom of the panel no longer flashes a pale strip when it grows taller.**
 
 ## [0.36.3] - 2026-12-27
 
