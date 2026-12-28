@@ -1048,6 +1048,7 @@ class _WindowsTrayController:
         self._pre_clamp_anchor: tuple[int, int] | None = None
         self._placed_position: tuple[int, int] | None = None
         self._right_edge: int | None = None
+        self._right_edge_pending = False
         self._placed_work_area: tuple[int, int, int, int] | None = None
         self._scale_settles_at = 0.0
         self.stopping = threading.Event()
@@ -1692,12 +1693,15 @@ class _WindowsTrayController:
             default_x, default_y = self._default_window_position(work_area, width, height)
             anchor = (round(default_x * placement_scale), round(default_y * placement_scale))
             right_edge = round((right - 12) * placement_scale)
-        elif not self._positioned_this_show and right_edge is None:
+        elif right_edge is None and (not self._positioned_this_show or self._right_edge_pending):
             # Legacy preferences only have the physical left/top saved. Use the
             # first fitted width to choose an edge while restoring those coordinates.
-            right_edge = self._nearer_right_edge(
-                anchor[0], physical_width, work_area, placement_scale
-            )
+            # Until the page reports its height, that width comes from a high guess.
+            self._right_edge_pending = self._content_height is None
+            if not self._right_edge_pending:
+                right_edge = self._nearer_right_edge(
+                    anchor[0], physical_width, work_area, placement_scale
+                )
         if right_edge is not None:
             anchor = (right_edge - physical_width, anchor[1])
         x, y = self._clamp_window_position(
