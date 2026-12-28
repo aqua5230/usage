@@ -1129,6 +1129,25 @@ def test_dragging_from_left_to_right_reanchors_the_next_switch(live_panel: Simpl
     assert native.Left + native.Width == right
 
 
+def test_saved_left_edge_stays_put_when_the_first_height_was_a_high_guess(
+    live_panel: SimpleNamespace,
+) -> None:
+    controller, native = live_panel.controller, live_panel.native
+    prefs._save_preferences({"usage.windowPosition": {"x": 1300, "y": 40}})
+    controller.active_panel_id = "sketchbook"
+    controller._content_height = None
+    controller.visible = True
+    controller._place_window()
+    assert native.Width < 380  # The guessed height does not fit, so the panel starts narrow.
+
+    controller.on_loaded()
+    controller.handle_panel_message({"action": "content_height", "height": 650})
+    assert (native.Left, native.Width) == (1300, 380)
+
+    controller.handle_panel_message({"action": "content_height", "height": 1300})
+    assert native.Left + native.Width == 1680
+
+
 def test_saved_right_edge_survives_restart_at_a_new_dpi(live_panel: SimpleNamespace) -> None:
     controller, native = live_panel.controller, live_panel.native
     prefs._save_preferences({"usage.windowPosition": {"x": 1300, "y": 40}})
