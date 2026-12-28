@@ -59,6 +59,13 @@ def _use_estimated_panel_height(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def _ignore_the_real_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Drawing a menu row creates the shared NSApplication, and panels then shrink to fit
+    # the screen running the tests.
+    monkeypatch.setattr(menubar_popover, "NSApp", lambda: None)
+
+
 class _FakeMenu:
     last: _FakeMenu | None = None
     instances: list[_FakeMenu] = []
@@ -878,9 +885,6 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
     from menubar import football
     from usage_common import football_scores
 
-    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
-    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
-    monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
     scripts: list[str] = []
     view = SimpleNamespace(
         evaluateJavaScript_completionHandler_=lambda script, handler: scripts.append(script)
@@ -895,21 +899,16 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
         _panel_window_is_visible=lambda: True,
         _resync_popover_after_menu=lambda: None,
     )
-    _FakeMenu.instances = []
-    menubar_menu.build_switch_menu(cast(Any, app), object())
-    menu = _FakeMenu.instances[0]
-    titles = [item.title for item in menu.items]
-    index = titles.index("Soccer Scores")
-    assert titles[index - 1] == "Hide Sections"
-    submenu = cast(_FakeMenu, menu.items[index].submenu)
-    choices = [item for item in submenu.items if item.title != "---"]
+    entry, target = menubar_menu.build_score_menu(cast(Any, app), "world_cup")
+    assert entry.title() == "Soccer Scores"
+    rows = [item for item in entry.submenu().itemArray() if not item.isHidden()]
+    choices = [item for item in rows if not item.isSeparatorItem()]
     assert [item.representedObject() for item in choices] == [*football_scores.LEAGUES, "off"]
-    assert [item.representedObject() for item in choices if item.state] == [
+    assert [item.representedObject() for item in choices if item.state()] == [
         football_scores.DEFAULT_LEAGUE
     ]
-    assert submenu.items[-2].title == "---"
-    off = choices[-1]
-    cast(Any, off.target).selectFootballLeague_(off)
+    assert rows[-2].isSeparatorItem()
+    choices[-1].view().mouseUp_(None)
     assert football_scores.football_league() == "off"
     assert scripts == [
         'window.usageFootballScores?.({"league": "off", "matches": [], "favorites": [], '
@@ -928,6 +927,15 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
     assert guards[-1]()
     app._football_terminating = True
     assert not guards[-1]()
+
+    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
+    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
+    monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
+    monkeypatch.setattr(menubar_menu, "build_score_menu", lambda *_: (entry, target))
+    _FakeMenu.instances = []
+    menubar_menu.build_switch_menu(cast(Any, app), object())
+    items = cast(list[Any], _FakeMenu.instances[0].items)
+    assert items[items.index(entry) - 1].title == "Hide Sections"
 
 
 @pytest.mark.parametrize(
@@ -4394,9 +4402,6 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     from menubar import football
     from usage_common import basketball_scores
 
-    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
-    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
-    monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
     scripts: list[str] = []
     closed: list[Any] = []
     cancelled: list[bool] = []
@@ -4424,33 +4429,42 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     )
     monkeypatch.setattr(football._basketball_requests, "cancel", lambda: cancelled.append(True))
 
-    _FakeMenu.instances = []
-    menubar_menu.build_switch_menu(cast(Any, app), object())
-    menu = _FakeMenu.instances[0]
-    entry = next(item for item in menu.items if item.title == "Basketball Scores")
-    choices = [item for item in cast(_FakeMenu, entry.submenu).items if item.title != "---"]
-    assert [item.title for item in choices] == ["NBA", "CBA", "Hide Scores", "Followed Teams"]
-    teams = cast(_FakeMenu, choices.pop().submenu).items
-    assert len(teams) == 30 and not any(item.state for item in teams)
-    lakers = next(item for item in teams if item.title == "LAL  Lakers")
+    entry, target = menubar_menu.build_score_menu(cast(Any, app), "basketball")
+    assert entry.title() == "Basketball Scores"
+    *choices, team_parent = [i for i in entry.submenu().itemArray() if not i.isSeparatorItem()]
+    assert [item.title() for item in choices] == ["NBA", "CBA", "Hide Scores"]
+    assert team_parent.title() == "Followed Teams"
+    teams = team_parent.submenu().itemArray()
+    assert len(teams) == 30 and not any(item.state() for item in teams)
+    # AppKit closes the menu on a click unless the row has its own view.
+    assert all(item.view() is not None for item in (*choices, *teams))
+    lakers = next(item for item in teams if item.title() == "LAL  Lakers")
     refreshed: list[bool] = []
     monkeypatch.setattr(
         football._basketball_requests, "refresh", lambda *_, **__: refreshed.append(True)
     )
-    for state, expected in ((0, ["los-angeles-lakers"]), (1, [])):
-        sender = SimpleNamespace(
-            representedObject=lakers.representedObject, state=lambda state=state: state
-        )
-        cast(Any, lakers.target).toggleFavoriteTeam_(sender)
+    for expected in (["los-angeles-lakers"], []):
+        lakers.view().mouseUp_(None)
         assert basketball_scores.basketball_favorites() == expected
+        assert lakers.state() == bool(expected)
     assert refreshed == [True, True]
-    assert [item.representedObject() for item in choices if item.state] == [
+    assert [item.representedObject() for item in choices if item.state()] == [
         basketball_scores.DEFAULT_LEAGUE
     ]
 
-    off = choices[-1]
-    cast(Any, off.target).selectBasketballLeague_(off)
+    nba, cba, off = choices
+    with monkeypatch.context() as patch:
+        patch.setattr(football._basketball_requests, "request", lambda *_, **__: None)
+        cba.view().mouseUp_(None)
+    assert [item.state() for item in choices] == [0, 1, 0]
+    cba_teams = [item.title() for item in team_parent.submenu().itemArray()]
+    assert cba_teams and "LAL  Lakers" not in cba_teams
+
+    cancelled.clear()
+    off.view().mouseUp_(None)
     assert basketball_scores.basketball_league() == "off"
+    assert [item.state() for item in choices] == [0, 0, 1]
+    assert team_parent.isHidden()
     assert scripts == [
         'window.usageBasketballScores?.({"league": "off", "cards": [], "selected": null, '
         '"favorites": [], "nextPollMs": null})'
@@ -4458,10 +4472,14 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     cancelled.clear()
     closed[0](None)
     assert cancelled == [True]
-    visible = False
-    _FakeMenu.instances = []
-    menubar_menu.build_switch_menu(cast(Any, app), object())
-    assert all(item.title != "Basketball Scores" for item in _FakeMenu.instances[0].items)
+    monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
+    monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
+    monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
+    monkeypatch.setattr(menubar_menu, "build_score_menu", lambda *_: (entry, target))
+    for visible in (True, False):
+        _FakeMenu.instances = []
+        menubar_menu.build_switch_menu(cast(Any, app), object())
+        assert (entry in cast(list[Any], _FakeMenu.instances[0].items)) is visible
 
 
 def test_macos_score_actions_validate_game_and_reply_after_saving_favorite(
@@ -4519,3 +4537,38 @@ def test_macos_score_actions_validate_game_and_reply_after_saving_favorite(
     assert football.handle_action(app, view, {"action": "basketball_scores", "game": "/g/|time"})
     assert football.handle_action(app, view, {"action": "basketball_scores"})
     assert games == [("ja", "/g/|time"), ("ja", None)]
+
+
+def test_soccer_menu_fills_in_teams_when_the_new_league_arrives(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from menubar import football
+    from usage_common import football_scores
+
+    view = SimpleNamespace(evaluateJavaScript_completionHandler_=lambda script, handler: None)
+    window = object()
+    app = SimpleNamespace(
+        language="en",
+        active_panel=SimpleNamespace(id="world_cup"),
+        popover=window,
+        popover_controller=SimpleNamespace(currentContentView=lambda: view),
+        _panel_window_is_visible=lambda: True,
+        _football_observed_window=window,
+    )
+    teams: list[tuple[str, str]] = []
+    replies: list[Any] = []
+    monkeypatch.setattr(football._requests, "teams", lambda _: teams)
+    monkeypatch.setattr(
+        football._requests, "request", lambda dispatch, current, reply: replies.append(reply)
+    )
+    entry, _target = menubar_menu.build_score_menu(cast(Any, app), "world_cup")
+    *leagues, team_parent = [i for i in entry.submenu().itemArray() if not i.isSeparatorItem()]
+    serie_a = next(item for item in leagues if item.representedObject() == "italian-serie-a")
+    serie_a.view().mouseUp_(None)
+    assert football_scores.football_league() == "italian-serie-a"
+    assert team_parent.isHidden()
+
+    teams.append(("inter-milan", "Inter"))
+    replies[0]("script")
+    assert not team_parent.isHidden()
+    assert [item.title() for item in team_parent.submenu().itemArray()] == ["Inter"]
