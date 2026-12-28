@@ -793,3 +793,23 @@ def test_all_unknown_cached_buckets_do_not_fall_back_to_cli_full() -> None:
     parts = usage_statusline_agy._quota_parts(data, 4)
     assert len(parts) == 2
     assert all("--" in part[0] for part in parts)
+
+
+def test_quota_parts_shows_a_disabled_window_as_unused_like_the_app(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # agy keeps the last fraction on the 5-hour bucket after the weekly limit runs out.
+    monkeypatch.setenv("USAGE_LANG", "en")
+    data = {
+        "model": {"id": "gemini-4-hydrogen-high"},
+        "quota": {
+            "gemini-5h": {"disabled": True, "remaining_fraction": 0.72, "reset_in_seconds": 1500},
+            "gemini-weekly": {"remaining_fraction": 0, "reset_in_seconds": 9000},
+        },
+    }
+
+    five_hour, weekly = usage_statusline_agy._quota_parts(data, 4)
+
+    assert "0%" in five_hour[2] and "28%" not in five_hour[2]
+    assert five_hour[0] == five_hour[1]  # no reset time for a window that does not apply
+    assert "100%" in weekly[2]

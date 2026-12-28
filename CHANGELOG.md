@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The share image in the report has a Basketball Night design**, which makes 28.
 
 ### Fixed
+- **The Antigravity status line no longer shows an old 5-hour number after the weekly limit runs out.** Antigravity turns the 5-hour limit off at that point, so the status line now shows 0%, the same as the panel.
 - **World Cup 2026 no longer replays old goals.** Opening the panel after a while away shows the current score and waits for the next goal.
 - **A disallowed goal disappears completely in World Cup 2026.** The scorer leaves the card and the players stop celebrating. A brief connection problem can no longer take a goal away and then play it again.
 - **World Cup 2026 names the right scorer** when a goal comes just after half-time or when an earlier scorer is missing. Extra-time goals keep their minute after the match ends, and a missing corner count shows a dash instead of "null".
