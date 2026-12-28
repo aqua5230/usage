@@ -14,7 +14,12 @@ from usage_common import prefs
 from wintray import app as wintray
 from wintray import login_item
 from wintray import menu as wintray_menu
-from wintray.prefs import load_tray_value_mode, save_tray_value_mode
+from wintray.prefs import (
+    load_panel_background,
+    load_tray_value_mode,
+    save_panel_background,
+    save_tray_value_mode,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -190,3 +195,14 @@ chooseUsed().catch((error) => { console.error(error); process.exitCode = 1; });
     assert json.loads(message) == {"action": "set_tray_value_mode", "mode": "used"}
     controller.handle_panel_message(message)
     assert load_tray_value_mode() == "used"
+
+
+def test_panel_background_is_remembered_for_that_panel_only() -> None:
+    save_panel_background("basketball", "#240d19")
+    assert load_panel_background("basketball") == "#240d19"
+    assert load_panel_background("classic") is None
+    save_panel_background("basketball", None)
+    assert load_panel_background("basketball") == "#240d19"
+    # pywebview parses this value while creating the window, so a bad one must not reach it.
+    save_panel_background("basketball", "red")
+    assert load_panel_background("basketball") is None

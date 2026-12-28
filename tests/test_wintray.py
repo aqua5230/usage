@@ -2819,6 +2819,9 @@ def test_run_app_wires_pystray_and_pywebview(
         nonlocal controller
         controller = app
         app.window = view
+        app._page_calls = cast(
+            Any, SimpleNamespace(close=lambda timeout: events.append(("drain", timeout)))
+        )
         app.quota_label = cast(
             Any,
             SimpleNamespace(
@@ -2894,7 +2897,7 @@ def test_run_app_wires_pystray_and_pywebview(
         "tray_menu",
         "run_detached",
         ("start", "edgechromium", str(wintray._WEBVIEW_STORAGE_DIR), False),
-        "close_label" if quitting else "close_scan",
+        *(["close_label", ("drain", 2.0)] if quitting else [("drain", 2.0), "close_scan"]),
         *([("wait_for_quit", 3.0), "destroy_returned"] if quitting else []),
         "release",
         ("join", 10.0),

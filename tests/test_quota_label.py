@@ -518,7 +518,9 @@ def test_label_follows_provider_quota_and_persisted_toggle(monkeypatch: pytest.M
     updates: list[tuple[object, ...]] = []
     closes: list[bool] = []
     label = SimpleNamespace(
-        update=lambda *args: updates.append(args), close=lambda: closes.append(True)
+        update=lambda *args: updates.append(args),
+        close=lambda: closes.append(True),
+        obstacles=None,
     )
     monkeypatch.setattr(app, "TaskbarQuotaLabel", lambda _panel, _menu: label)
     prefs._save_preferences({"quota_label_enabled": True, "tray_provider": "codex"})
@@ -708,6 +710,15 @@ def test_taskbar_label_replaces_numeric_icon_and_toggle_restores_it(
     assert controller.icon.icon == "numeric"
     controller.toggle_quota_label()
     assert controller.icon.icon is plain_icon
+
+
+def test_no_label_opens_once_quitting(monkeypatch: pytest.MonkeyPatch) -> None:
+    prefs._save_preferences({"quota_label_enabled": True})
+    controller = app._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(app, "TaskbarQuotaLabel", lambda *_: pytest.fail("label opened"))
+    controller.stopping.set()
+    controller._update_quota_label_on_ui_thread()
+    assert controller.quota_label is None
 
 
 def test_quit_closes_label(monkeypatch: pytest.MonkeyPatch) -> None:

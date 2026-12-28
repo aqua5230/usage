@@ -117,8 +117,10 @@ from wintray.panel_picker import PICKER_FILENAME, PanelPicker, configure_user32
 from wintray.prefs import (
     TrayProvider,
     TrayValueMode,
+    load_panel_background,
     load_tray_provider,
     load_tray_value_mode,
+    save_panel_background,
     save_tray_provider,
     save_tray_value_mode,
 )
@@ -1268,6 +1270,7 @@ class _WindowsTrayController:
                 logger.debug("Unable to set panel background", exc_info=True)
 
         self._dispatch_window_mutation(apply)
+        save_panel_background(loaded_panel_id, background)
 
     def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
         # pywebview runs this handler on its own thread, so the next switch can
@@ -2338,9 +2341,12 @@ class _WindowsTrayController:
             self._dispatch_window_mutation(self._update_quota_label_on_ui_thread)
 
     def _update_quota_label_on_ui_thread(self) -> None:
+        if self.stopping.is_set():
+            return
         if not self.quota_label_enabled:
             if self.quota_label is not None:
                 self.quota_label.close()
+                self._closing_scan = self.quota_label.obstacles
                 self.quota_label = None
             return
         if self.quota_label is None:
@@ -3396,9 +3402,10 @@ class _WindowsTrayController:
     def _quit(self) -> None:
         self._cancel_score_requests()
         self._panel_activity.stop()
-        if self.quota_label is not None:
-            self.quota_label.close()
-            self._closing_scan = self.quota_label.obstacles
+        label = self.quota_label
+        if label is not None:
+            label.close()
+            self._closing_scan = label.obstacles
             self.quota_label = None
         with self._file_event_lock:
             timer = self._file_event_refresh_timer
@@ -3698,7 +3705,10 @@ def run_app(
         easy_drag=False,
         on_top=True,
         hidden=True,
-        background_color=_system_background_color(),
+        # A hidden WebView2 can first show in the color it was created with, whatever
+        # it is given later, so start from the color this panel had last time.
+        background_color=load_panel_background(controller.active_panel_id)
+        or _system_background_color(),
     )
     if window is None:
         raise RuntimeError("pywebview did not create a window")
@@ -3723,13 +3733,15 @@ def run_app(
             if controller._begin_shutdown():
                 controller._cancel_score_requests()
                 controller._panel_activity.stop()
-                if controller.quota_label is not None:
-                    # The label's window died with the UI thread; only its scan is left to stop.
-                    controller._closing_scan = controller.quota_label.obstacles
-                    controller._closing_scan.close()
+                if controller._page_calls is not None:
+                    controller._page_calls.close(PAGE_CALL_SECONDS)
             else:
                 # quit() can still be returning from .NET on a daemon thread.
                 controller._quit_finished.wait(3.0)
+            if controller.quota_label is not None:
+                # The label's window died with the UI thread; only its scan is left to stop.
+                controller._closing_scan = controller.quota_label.obstacles
+                controller._closing_scan.close()
         finally:
             _release_single_instance_lock()
         if controller._closing_scan is not None:
