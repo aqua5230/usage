@@ -94,12 +94,25 @@ async function main() {
       const short = await fit(page, 380, 950, `${panel.id}/contract`);
       // World Cup deliberately preserves its empty pitch's current height;
       // it need not contract like content-sized panels when cards disappear.
-      const hasFloor = await page.locator('[data-usage-height-floor]').count();
+      // Basketball always has two teams on its board; only a real game changes its height.
+      const hasFloor = panel.id === 'basketball'
+        || await page.locator('[data-usage-height-floor]').count();
       assert.ok(hasFloor ? short <= full : short < full - 50,
         `${panel.id}: unexpected height after content removal (${full} -> ${short})`);
       await page.evaluate(() => usageApplyState(usageDemoPayloads.ko));
       const restored = await fit(page, 380, 750, `${panel.id}/restore`);
       assert.ok(hasFloor ? restored >= short : restored > short + 50);
+      if (panel.id === 'basketball') {
+        const team = (abbr, score) => ({ slug: abbr, name: abbr, abbr, color: '#1f5fbf', score });
+        const game = {
+          league: 'NBA', state: 'live', status: 'q1', kickoff: 0, rev: 1,
+          home: team('AAA', 10), away: team('BBB', 8), periods: [{ home: 10, away: 8 }],
+        };
+        await page.evaluate((card) => usageApplyGame(card), game);
+        assert.ok(await fit(page, 380, 950, 'basketball/game') > restored + 50);
+        await page.evaluate(() => usageApplyGame(null));
+        assert.equal(await fit(page, 380, 950, 'basketball/no game'), restored);
+      }
       await checkScreenAndLanguageChanges(page, panel.id);
       console.log(`${panel.id}: feedback and content transitions passed`);
     }

@@ -7,9 +7,9 @@ const playwright = require("playwright");
 
 const directory = path.resolve(process.argv[2]);
 const engine = playwright[process.env.USAGE_BROWSER_ENGINE || "chromium"];
-// World Cup draws its own cards and has no notes; Felt opens a card over the panel first.
+// The match panels draw their own cards and have no notes; Felt opens a card over the panel first.
 const ids = JSON.parse(fs.readFileSync(path.join(directory, "panels.json"), "utf8"))
-  .map(({ id }) => id).filter((id) => id !== "world_cup");
+  .map(({ id }) => id).filter((id) => !["world_cup", "basketball"].includes(id));
 const names = ["codex", "agy", "projects"];
 
 async function check(browser, id, language, cards) {

@@ -34,14 +34,20 @@ def test_picker_catalog_order_localization_and_new_flags(storage: Path) -> None:
     assert [panel["id"] for panel in panels] == [spec.id for spec in PANEL_SPECS]
     assert all(panel.keys() == {"id", "name", "isNew"} for panel in panels)
     assert panels[0]["name"] == _t("ja", PANEL_SPECS[0].i18n_key)
-    assert [panel["id"] for panel in panels if panel["isNew"]] == ["christmas_eve", "shoji"]
-    assert state.menu_title("en") == "Switch Panel…  2 new"
+    assert [panel["id"] for panel in panels if panel["isNew"]] == [
+        "basketball",
+        "christmas_eve",
+        "shoji",
+    ]
+    assert state.menu_title("en") == "Switch Panel…  3 new"
+    assert state.mark_seen("basketball")
     assert state.mark_seen("christmas_eve")
     assert not state.mark_seen("christmas_eve")
     assert state.mark_seen("shoji")
     assert state.menu_title("en") == "Switch Panel…"
     assert prefs._load_preferences() == {
         SEEN_KEY: [
+            "basketball",
             "christmas_eve",
             "classic",
             "phoenix",

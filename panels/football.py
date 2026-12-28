@@ -12,56 +12,76 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from threading import Event, Thread
 
-from usage_common.football_scores import OFF, Cancelled, ScoreFeed, football_league
+from usage_common import basketball_scores
+from usage_common.football_scores import OFF, ScoreFeed, football_league
+from usage_common.sportscore import Cancelled
 
 type Dispatch = Callable[[Callable[[], None]], None]
 type Reply = Callable[[str], None]
 type IsCurrent = Callable[[], bool]
+type PollGuard = Callable[[float], bool]
+type Payload[Feed] = Callable[[Feed | None, str, str, Event | None, PollGuard], dict[str, object]]
 
 
 @dataclass
 class _Request:
     league: str
+    language: str
     cancel: Event = field(default_factory=Event)
     callbacks: list[tuple[IsCurrent, Reply]] = field(default_factory=list)
 
-    def current(self) -> bool:
+    def current(self, league: str) -> bool:
         return (
             not self.cancel.is_set()
-            and self.league == football_league()
+            and self.league == league
             and any(current() for current, _ in self.callbacks)
         )
 
 
-def _script(payload: dict[str, object]) -> str:
+def _script(callback: str, payload: dict[str, object]) -> str:
     encoded = json.dumps(payload, ensure_ascii=True, allow_nan=False)
     encoded = encoded.replace("<", r"\u003c").replace(">", r"\u003e").replace("&", r"\u0026")
-    return f"window.usageFootballScores?.({encoded})"
+    return f"window.{callback}?.({encoded})"
 
 
-class FootballRequests:
-    def __init__(self) -> None:
-        self.feed = ScoreFeed()
+class ScoreRequests[Feed]:
+    def __init__(
+        self,
+        feed: Feed,
+        league: Callable[[], str],
+        callback: str,
+        payload: Payload[Feed],
+    ) -> None:
+        self.feed = feed
+        self._league = league
+        self._callback = callback
+        self._payload = payload
         self._job: _Request | None = None
 
     def cancel(self) -> None:
         if (job := self._job) is not None:
             job.cancel.set()
 
-    def request(self, dispatch: Dispatch, current: IsCurrent, reply: Reply) -> None:
+    def request(
+        self, dispatch: Dispatch, current: IsCurrent, reply: Reply, *, language: str = "en"
+    ) -> None:
         if not current():
             return
-        league = football_league()
+        league = self._league()
         job = self._job
-        if league != OFF and job is not None and job.league == league and job.current():
+        if league != OFF and job is not None and job.language == language and job.current(league):
             job.callbacks.append((current, reply))
             return
         self.cancel()
         self._job = None
         if league == OFF:
-            reply(_script(self.feed.poll(OFF)))
+            reply(
+                _script(
+                    self._callback, self._payload(self.feed, OFF, language, None, lambda _: True)
+                )
+            )
             return
-        job = self._job = _Request(league, callbacks=[(current, reply)])
+        job = self._job = _Request(league, language, callbacks=[(current, reply)])
         Thread(target=self._poll, args=(dispatch, job), daemon=True).start()
 
     def _poll(self, dispatch: Dispatch, job: _Request) -> None:
@@ -69,7 +89,7 @@ class FootballRequests:
             ready = Event()
 
             def verify() -> None:
-                if not job.current():
+                if not job.current(self._league()):
                     job.cancel.set()
                 ready.set()
 
@@ -84,12 +104,14 @@ class FootballRequests:
 
         script = None
         try:
-            script = _script(self.feed.poll(job.league, cancel=job.cancel, current=current))
+            payload = self._payload(self.feed, job.league, job.language, job.cancel, current)
+            script = _script(self._callback, payload)
         except Cancelled:
             pass
         except Exception:
-            logging.getLogger(__name__).exception("Football poll failed")
-            script = _script({"league": job.league, "matches": [], "nextPollMs": 60_000})
+            logging.getLogger(__name__).exception("Score poll failed for %s", job.league)
+            payload = self._payload(None, job.league, job.language, None, current)
+            script = _script(self._callback, payload)
         finally:
             dispatch(lambda: self._finish(job, script))
 
@@ -99,5 +121,49 @@ class FootballRequests:
         self._job = None
         if script is not None:
             for current, reply in job.callbacks:
-                if not job.cancel.is_set() and job.league == football_league() and current():
+                if not job.cancel.is_set() and job.league == self._league() and current():
                     reply(script)
+
+
+def _football_payload(
+    feed: ScoreFeed | None, league: str, _language: str, cancel: Event | None, current: PollGuard
+) -> dict[str, object]:
+    if feed is None:
+        return {"league": league, "matches": [], "nextPollMs": 60_000}
+    if league == OFF:
+        return feed.poll(OFF)
+    return feed.poll(league, cancel=cancel, current=current)
+
+
+def _basketball_payload(
+    feed: basketball_scores.ScoreFeed | None,
+    league: str,
+    language: str,
+    cancel: Event | None,
+    current: PollGuard,
+) -> dict[str, object]:
+    if league == OFF:
+        return {"league": OFF, "card": None, "nextPollMs": None}
+    if feed is None:
+        return {"league": league, "card": None, "nextPollMs": 60_000}
+    card, next_poll_ms = feed.poll_with_schedule(
+        league, cancel=cancel, current=current, language=language
+    )
+    return {"league": league, "card": card, "nextPollMs": next_poll_ms}
+
+
+class FootballRequests(ScoreRequests[ScoreFeed]):
+    def __init__(self) -> None:
+        super().__init__(
+            ScoreFeed(), lambda: football_league(), "usageFootballScores", _football_payload
+        )
+
+
+class BasketballRequests(ScoreRequests[basketball_scores.ScoreFeed]):
+    def __init__(self) -> None:
+        super().__init__(
+            basketball_scores.ScoreFeed(),
+            basketball_scores.basketball_league,
+            "usageBasketballScores",
+            _basketball_payload,
+        )

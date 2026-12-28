@@ -462,17 +462,18 @@ async function main() {
       { width: 320, language: 'ja', alerts: true, install: true, scale: 1 },
       { width: 380, language: 'zh-TW', alerts: true, install: false, scale: 0.6 },
     ];
+    const scoreboards = ['world_cup', 'basketball'];
     let feltCard;
     for (const id of themes) {
       const baseline = [];
       await page.goto(`${url(id)}?host=windows`);
       assert.equal(await page.locator(buttonSelector).count(), 0, `${id}: Windows`);
-      if (id !== 'world_cup') {
+      if (!scoreboards.includes(id)) {
         for (const layout of layouts) baseline.push(await setLayout(page, layout));
       }
       await page.goto(url(id));
-      if (id === 'world_cup') {
-        // The scoreboard has no Today line and its footer has room for the existing controls.
+      if (scoreboards.includes(id)) {
+        // A scoreboard has no Today line and its footer has room for the existing controls.
         assert.equal(await page.locator(todaySelector).count(), 0);
         assert.equal(await page.locator(buttonSelector).count(), 0);
         continue;
@@ -500,7 +501,7 @@ async function main() {
     await checkMissedUnlocks(page, `${url('felt')}?host=windows`);
     await checkFeltCollectibles(page, url('felt'));
     assert.deepEqual(errors, []);
-    console.log(`${engine}: tested ${themes.length - 1} share cards and World Cup's existing footer.`);
+    console.log(`${engine}: tested ${themes.length - scoreboards.length} share cards and the scoreboards' existing footers.`);
   } finally {
     await browser.close();
   }

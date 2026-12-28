@@ -638,3 +638,101 @@ for (const bridge of [false, true]) {
     assert.equal(p.run("realMatch.hidden"), true);
   }
 }
+
+const test = require("node:test");
+
+test("W1 trims the latest excess goals without trimming red cards or unknown scores", () => {
+  const p = panel();
+  p.run(`const details = [event("home", 50), event("home", 25, "red"), event("home", 20)];
+    put(fixture("trim", 1, 1, 0, details));`);
+  const names = () => plain(p.run('scoreElement(".rm-home-list").contents.map(row => row.contents.map(n => n.textContent).join("").trim())'));
+  assert.deepEqual(names(), ["home20 20'", "home25 25'"]);
+  p.run('put(fixture("trim", 2, null, 0, details))');
+  assert.deepEqual(names(), ["home20 20'", "home25 25'", "home50 50'"]);
+});
+
+test("W2 orders goals and news by the base minute before stoppage time", () => {
+  const book = createScoreBook();
+  book.ingest([fixture("order", 1)], 0);
+  const events = [91, "90+2", 46, "45+4", "45+1"].map((minute) => event("home", minute));
+  const { news } = book.ingest([fixture("order", 2, 5, 0, events)], 1);
+  assert.deepEqual(plain(news.map((n) => [n.nth, n.event.minute])),
+    [[1, "45+1"], [2, "45+4"], [3, 46], [4, "90+2"], [5, 91]]);
+});
+
+test("W3 pairs new goals with new events when an earlier scorer is missing", () => {
+  const book = createScoreBook();
+  book.ingest([fixture("missing-first", 1, 1)], 0);
+  const details = [event("home", 41), event("home", 40)];
+  const { news } = book.ingest([fixture("missing-first", 2, 3, 0, details)], 1);
+  assert.deepEqual(plain(news.map((n) => [n.nth, n.event.minute])), [[2, 40], [3, 41]]);
+});
+
+test("W3 an ambiguous incomplete list cannot highlight a player", () => {
+  const p = panel();
+  p.run(`const known = event("home", 23);
+    put(fixture("ambiguous", 1, 2, 0, [known]));
+    put(fixture("ambiguous", 2, 4, 0, [known, event("home", 42)]));`);
+  p.advance(45001);
+  p.run('put(fixture("ambiguous", 2, 4, 0, [known, event("home", 42)]))');
+  p.frames(420);
+  assert.equal(p.run("real.celebrationNews.event"), null);
+  assert.equal(p.run('scoreElement(".rm-home-list").contents.some(row => row.classList.contains("rm-new") && row.contents.some(n => /^home/.test(n.textContent)))'), false);
+});
+
+test("W4 an empty lineup uses zero quota, neutral colours and a regular squad", () => {
+  const p = panel();
+  p.run(`usageApplyState({hideClaude:true, hideCodex:true,
+    claude:{session:{available:true, percent:93}}, codex:{session:{available:true, percent:93}}}); syncPlayers();`);
+  for (const team of ["claude", "codex"]) {
+    assert.deepEqual(plain(p.run(`[drive("${team}"), teamLook("${team}"),
+      players.filter(p => p.team === "${team}" && !p.leaving).length]`)), [0, {
+      main: "#9aa0ab", shade: "#6f7580", shorts: "#3a3f49", socks: "#9aa0ab",
+      call: "#dfe3ea", coat: "#7d828d", coatShade: "#565b66", scarf: "#c9ced8",
+    }, 5]);
+  }
+});
+
+test("W5 an overdue update establishes a baseline for every match", () => {
+  const p = panel();
+  p.run(`put(fixture("a", 1), fixture("b", 1), fixture("c", 1));
+    put(fixture("a", 2, 1, 0, [event("home", 10)]), fixture("b", 1), fixture("c", 1));`);
+  p.advance(180001);
+  p.run(`put(fixture("a", 3), fixture("b", 2, 1, 0, [event("home", 40), event("away", 41, "red")], "half"), fixture("c", 1));`);
+  assert.deepEqual(plain(p.run("[real.list[1].home.score, real.list[1].state, real.call, stage.act, real.queue.length]")),
+    [1, "half", null, null, 0]);
+  p.run('put(real.list[0], real.list[1], fixture("c", 2, 1, 0, [event("home", 52)]))');
+  assert.equal(p.run("stage.act.kind"), "goal");
+});
+
+test("W6 restarts after cancellation of the celebrating goal only", () => {
+  const p = panel();
+  p.run(`put(fixture("a", 1)); put(fixture("a", 2, 1, 1, [event("home", 20), event("away", 25)]));`);
+  for (let i = 0; i < 500 && !p.run("real.celebration"); i++) p.frames(1);
+  const celebration = () => plain(p.run("[players.filter(isCheering).length, match.restartIn > 0]"));
+  assert.deepEqual(celebration(), [7, true]);
+  p.run('put(fixture("a", 3, 1, 0, [event("home", 20)]))');
+  assert.deepEqual(celebration(), [7, true]);
+  p.run('put(fixture("a", 4))');
+  assert.deepEqual(celebration(), [0, false]);
+  assert.equal(p.run("ball.u"), 0);
+});
+
+test("W7 only draws a score call for the selected match", () => {
+  const p = panel();
+  p.run(`usageSetLanguage("en"); put(fixture("a", 1), fixture("b", 1));
+    scoreCall("goal", real.list[1], "home", now); now += 300; drawGoalCall(1);`);
+  assert.equal(p.lettering.includes("Goal! Arsenal"), false);
+  p.run('selectScore(1); drawGoalCall(1)');
+  assert.equal(p.lettering[p.lettering.length - 1], "Goal! Arsenal");
+});
+
+test("W9 renders missing corners as a dash and preserves zero", () => {
+  const p = panel();
+  p.run(`const game = fixture("a", 1);
+    game.stats = {ball:[52, 48], shots:[2, 4]};
+    game.home.count.corners = null;
+    game.away.count.corners = 0;
+    put(game);`);
+  assert.deepEqual(plain(p.run('["home", "away"].map(side => scoreElement(".rm-corners-" + side).textContent)')), ["–", "0"]);
+});

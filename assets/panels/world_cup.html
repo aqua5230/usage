@@ -1238,7 +1238,8 @@
     };
     // Who plays on Claude's side and on Codex's side.
     const lineup = { claude: "claude", codex: "codex" };
-    const teamLook = (team) => TOOLS[lineup[team] || team];
+    const neutralKit = { main: "#9aa0ab", shade: "#6f7580", shorts: "#3a3f49", socks: "#9aa0ab", call: "#dfe3ea", coat: "#7d828d", coatShade: "#565b66", scarf: "#c9ced8" };
+    const teamLook = (team) => TOOLS[lineup[team]] || neutralKit;
     const isMeasured = (row) => row?.available === true && typeof row.percent === "number";
 
     // Hiding Claude or Codex frees its place for the next tool that is shown and has a quota.
@@ -1264,7 +1265,7 @@
 
     // Some tools only have a weekly limit: say so under the 5-hour bar, and let the week move the team.
     function teamRows(state, team) {
-      const { session = {}, weekly = {} } = state[lineup[team] || team] || {};
+      const { session = {}, weekly = {} } = state[lineup[team]] || {};
       const weeklyOnly = lineup[team] !== team && !isMeasured(session) && isMeasured(weekly);
       return {
         session: weeklyOnly ? { resetText: t("weekly_limit_only") } : session,
@@ -1790,7 +1791,7 @@
 
     const players = [];
     // Who has the ball, who touched it last, and the pauses between decisions and restarts.
-    const match = { owner: null, receiver: null, kicker: null, scorer: null, lastTeam: "claude", shot: false, decideIn: 0, safeFor: 0, restartIn: 0, goalAge: 0, looseFor: 0 };
+    const match = { owner: null, receiver: null, kicker: null, scorer: null, goalId: null, lastTeam: "claude", shot: false, decideIn: 0, safeFor: 0, restartIn: 0, goalAge: 0, looseFor: 0 };
     let sessionPercentDiff = 0;
     let claudeSessionPercent = 0;
     let codexSessionPercent = 0;
@@ -2139,6 +2140,7 @@
         match.trueGoal = false;
         const goal = stage.act;
         stage.act = null;
+        match.goalId = goal?.id ?? null;
         if (goal) celebrateReal(stage.m, goal);
       }
       match.restartIn = random(170, 220);
@@ -2159,9 +2161,19 @@
     }
 
     function scoreEventMinute(event) {
-      if (!event || event.minute == null || event.minute === "") return Infinity;
-      const parts = /^(\d+)(?:\+(\d+))?/.exec(String(event.minute));
-      return parts ? Number(parts[1]) + Number(parts[2] || 0) : Infinity;
+      const parts = /^(\d+)(?:\+(\d+))?/.exec(String(event?.minute ?? ""));
+      return parts ? [Number(parts[1]), Number(parts[2] || 0)] : [Infinity, 0];
+    }
+
+    function compareScoreEvents(a, b) {
+      const [minuteA, extraA] = scoreEventMinute(a);
+      const [minuteB, extraB] = scoreEventMinute(b);
+      return (minuteA - minuteB) || (extraA - extraB);
+    }
+
+    function scoreGoals(m, side) {
+      return (m.events || []).filter((e) => e.side === side && ["goal", "own", "pen"].includes(e.kind))
+        .sort(compareScoreEvents);
     }
 
     function formatMinute(n, extra) {
@@ -2175,9 +2187,7 @@
       const sides = ["home", "away"];
       let serial = 0;
       const nextId = () => `score-${++serial}`;
-      const goals = (m, side) => (m.events || [])
-        .filter((e) => e.side === side && ["goal", "own", "pen"].includes(e.kind))
-        .sort((a, b) => scoreEventMinute(a) - scoreEventMinute(b));
+      const goalKey = (e) => JSON.stringify([e.kind, e.player, String(e.minute)]);
       const reds = (m) => (m.events || []).filter((e) => e.kind === "red");
       const redKey = (e) => JSON.stringify([e.side, e.player]);
 
@@ -2207,7 +2217,8 @@
               for (const side of sides) {
                 const score = m[side].score;
                 const balls = entry.balls[side];
-                const named = goals(m, side);
+                const named = scoreGoals(m, side);
+                const complete = score != null && named.length >= score;
                 if (score != null) {
                   for (const [nth, goal] of balls) {
                     if (nth <= score) continue;
@@ -2215,16 +2226,24 @@
                     balls.delete(nth);
                   }
                   // The first score we learn is where we start, not goals to celebrate now.
-                  for (let nth = (entry.score[side] ?? score) + 1; nth <= score; nth++) {
-                    balls.set(nth, { id: nextId(), since: now, confirmed: false });
+                  const priorScore = entry.score[side] ?? score;
+                  let fresh = [];
+                  if (!complete && score > priorScore) {
+                    const known = new Set(scoreGoals(old, side).map(goalKey));
+                    fresh = named.filter((e) => !known.has(goalKey(e)));
+                  }
+                  for (let nth = priorScore + 1; nth <= score; nth++) {
+                    const event = fresh.length === score - priorScore ? fresh[nth - priorScore - 1] : null;
+                    balls.set(nth, { id: nextId(), since: now, confirmed: false, event });
                   }
                   entry.score[side] = score;
                 }
                 for (const [nth, goal] of balls) {
                   if (goal.confirmed || score == null) continue;
-                  if (named.length >= nth || now - goal.since >= 45000 || m.state === "done") {
+                  const event = (complete ? named[nth - 1] : goal.event) || null;
+                  if (event || now - goal.since >= 45000 || m.state === "done") {
                     goal.confirmed = true;
-                    emit("goal", { side, nth, event: named[nth - 1] || null }, goal.id);
+                    emit("goal", { side, nth, event }, goal.id);
                   }
                 }
                 checking[side] = [...balls.values()].some((goal) => !goal.confirmed);
@@ -2248,7 +2267,7 @@
             entry.seen = now;
             snapshots.set(latest.id, entry.match);
           }
-          news.sort((a, b) => scoreEventMinute(a.event) - scoreEventMinute(b.event));
+          news.sort((a, b) => compareScoreEvents(a.event, b.event));
           return { matches: [...snapshots.values()], news };
         },
       };
@@ -2372,6 +2391,7 @@
     };
     const realMatch = document.querySelector(".real-match");
     let scoreBook = createScoreBook();
+    let scoresReceivedAt = null;
     let footballLeague = null;
     const real = {
       list: [], index: 0, foot: 0, timer: 0, timerVersion: 0, fading: false, rotateAt: 0,
@@ -2421,23 +2441,24 @@
 
     function sideLines(m, side, scorer) {
       const byPlayer = new Map();
-      let latest = "";
-      for (const e of m.events || []) {
-        if (e.side !== side) continue;
+      const goals = scoreGoals(m, side);
+      const shown = new Set(goals.slice(0, m[side].score ?? goals.length));
+      const events = (m.events || []).filter((e) => e.side === side && (e.kind === "red" || shown.has(e)))
+        .sort(compareScoreEvents);
+      for (const e of events) {
         const key = (e.kind === "red" ? "red:" : "") + e.player;
         const line = byPlayer.get(key) || { red: e.kind === "red", name: shortPlayer(e.player || ""), minutes: [] };
         const note = e.kind === "own" ? ` ${t("football_own_goal")}` : e.kind === "pen" ? ` ${t("football_penalty_goal")}` : "";
         if (e.minute != null) line.minutes.push(formatMinute(e.minute, m.extra) + note);
         byPlayer.set(key, line);
-        if (e.kind !== "red") latest = key;
       }
-      const lines = [...byPlayer].map(([key, line]) => ({ ...line, latest: key === (scorer || latest) }));
+      const lines = [...byPlayer].map(([key, line]) => ({ ...line, latest: key === scorer }));
       const checking = m.checking[side];
       const limit = checking ? 2 : 3;
       if (lines.length > limit) lines.splice(0, lines.length - limit + 1, { name: t("football_more", { n: lines.length - limit + 1 }) });
       if (checking) lines.push({ name: t("football_check"), checking: true });
-      else if (isLive(m) && lines.length < limit && m[side].score > (m.events || []).filter((e) => e.side === side && e.kind !== "red").length) {
-        lines.push({ name: t("football_goal"), latest: true });
+      else if (isLive(m) && lines.length < limit && m[side].score > shown.size) {
+        lines.push({ name: t("football_goal"), latest: !scorer });
       }
       const rank = m[side].rank;
       // Both sides or neither: a table place beside the other side's red card compares nothing.
@@ -2527,7 +2548,7 @@
       scoreElement(".rm-venue").hidden = Boolean(stats);
       scoreText(scoreElement(".rm-venue"), m.venue || "");
       if (stats) {
-        const corners = [m.home.count.corners, m.away.count.corners];
+        const corners = [m.home.count.corners ?? "–", m.away.count.corners ?? "–"];
         for (const [name, label, pair] of [
           ["ball", t("football_possession"), stats.ball.map((n) => `${n}%`)],
           ["shots", t("football_shots_on"), stats.shots],
@@ -2677,6 +2698,15 @@
     window.usageApplyScores = function usageApplyScores(matches) {
       const now = Date.now();
       pruneScoreNews(now);
+      const stale = scoresReceivedAt !== null && now - scoresReceivedAt > 180000;
+      scoresReceivedAt = now;
+      if (stale) {
+        scoreBook = createScoreBook();
+        real.queue = [];
+        real.call = real.celebration = real.celebrationNews = null;
+        flashes.length = 0;
+        if (stage.act || match.goalId) stopScoreScene();
+      }
       const old = scoreCurrent();
       const previous = real.list;
       const { matches: list, news } = scoreBook.ingest(matches, now);
@@ -2711,14 +2741,14 @@
             }
           }
           setStage(isLive(m) ? m : null);
-          if (old.state === "live" && m.state === "live") queueMoments(old, m, now);
+          if (!stale && old.state === "live" && m.state === "live") queueMoments(old, m, now);
         }
 
         const cancellations = [];
         for (const item of news) {
           if (item.kind !== "ruledOut") continue;
           real.queue = real.queue.filter((queued) => queued.id !== item.cancels);
-          if (stage.act?.id === item.cancels) stopScoreScene();
+          if (stage.act?.id === item.cancels || match.goalId === item.cancels) stopScoreScene();
           if (real.celebrationNews?.id === item.cancels) {
             flashes.length = 0;
             real.celebration = real.celebrationNews = real.call = null;
@@ -3202,7 +3232,7 @@
 
     // Called out over the stands, clear of the cards and their numbers.
     function drawGoalCall(stepScale) {
-      const isReal = Boolean(real.call);
+      const isReal = Boolean(real.call && real.call.matchId === scoreCurrent()?.id);
       if (!isReal && (!match.scorer || !realMatch.hidden)) return drawScoreCrowd();
       if (match.scorer) match.goalAge += stepScale;
       const grow = isReal ? Math.min(1, ((real.call.kind === "goal" ? 7000 : 2800) - (real.call.until - Date.now())) / 230) : Math.min(1, match.goalAge / 14);
@@ -4489,7 +4519,7 @@
       ball.v = 0.5;
       ball.vu = random(-0.0015, 0.0015);
       ball.vv = random(-0.002, 0.002);
-      Object.assign(match, { owner: null, receiver: null, scorer: null, shot: false, trueGoal: false, restartIn: 0, looseFor: 0 });
+      Object.assign(match, { owner: null, receiver: null, scorer: null, goalId: null, shot: false, trueGoal: false, restartIn: 0, looseFor: 0 });
       for (const p of players) p.timer = random(0, 40);
       placeBall();
     }

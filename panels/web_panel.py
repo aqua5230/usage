@@ -17,7 +17,7 @@ from AppKit import NSColor, NSFont, NSMakeRect, NSTextField, NSView
 from Foundation import NSURL, NSObject
 from Quartz import CGColorCreateGenericRGB
 
-from menubar.football import handle_action as handle_football_action
+from menubar.football import handle_action as handle_score_action
 from menubar.prefs import (
     _panel_flavor,
     _save_agy_quota_group,
@@ -182,7 +182,7 @@ class UsageScriptBridge(NSObject):
             except ValueError:
                 parsed = None
             if isinstance(parsed, dict) and "action" in parsed:
-                if handle_football_action(self.delegate, self.web_view, parsed):
+                if handle_score_action(self.delegate, self.web_view, parsed):
                     return
                 if parsed["action"] == "content_height":
                     self.delegate.panelContentHeight_forView_(parsed.get("height"), self.web_view)

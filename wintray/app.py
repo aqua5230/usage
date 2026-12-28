@@ -59,7 +59,7 @@ from menubar.prefs import (
 from panels.activity import PanelActivity
 from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
-from panels.football import FootballRequests
+from panels.football import BasketballRequests, FootballRequests
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
 from panels.payload import _load_panel_html, _state_payload, resolve_resource
 from panels.picker_state import PANEL_BY_ID, PickerState
@@ -78,6 +78,7 @@ from updates import gate as update_gate
 from updates.release_notes import alert_release_notes
 from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
+from usage_common.basketball_scores import basketball_league, save_basketball_league
 from usage_common.football_scores import (
     SPORTSCORE_URL,
     football_league,
@@ -1005,6 +1006,7 @@ class _WindowsTrayController:
         self.language = detect_lang()
         self.active_panel_id = _active_panel_id()
         self._football_requests = FootballRequests()
+        self._basketball_requests = BasketballRequests()
         self._football_panel_generation = object()
         self.picker_state = PickerState(self.active_panel_id)
         self.panel_picker = PanelPicker(self, _panel_url, _picker_background_color, _user32)
@@ -2368,7 +2370,8 @@ class _WindowsTrayController:
         if self.visible:
             self._save_window_position()
             self.visible = False
-            self._football_requests.cancel()
+            self._football_panel_generation = object()
+            self._cancel_score_requests()
             self._panel_activity.stop()
             self._positioned_this_show = False
             if self.panel_picker.is_open:
@@ -2424,7 +2427,7 @@ class _WindowsTrayController:
         url = _panel_url(self.panel_filename(panel_id))
         self._activity_ready = False
         self._football_panel_generation = object()
-        self._football_requests.cancel()
+        self._cancel_score_requests()
         self.active_panel_id = panel_id
         # Deliberately keep the previous panel's measured height instead of
         # resetting to None: on_loaded() clamps the window to fit before the
@@ -2553,6 +2556,8 @@ class _WindowsTrayController:
             self._dispatch_window_mutation(self.panel_picker.update)
         self._sync_quota_label()
         self.inject_state(force=True)
+        if self.active_panel_id == "basketball":
+            self._handle_score_action("basketball_scores", {})
         self.refresh()
         if self.icon is not None:
             self.icon.menu = _menu(self)
@@ -3022,7 +3027,14 @@ class _WindowsTrayController:
         with self._panel_action_lock:
             return self._handle_panel_message_now(message)
 
-    def _handle_football_action(self, action: str, payload: dict[str, Any]) -> None:
+    def _cancel_score_requests(self) -> None:
+        self._football_requests.cancel()
+        self._basketball_requests.cancel()
+
+    def _handle_score_action(self, action: str, payload: dict[str, Any]) -> None:
+        panel_id = self.active_panel_id
+        if panel_id not in ("world_cup", "basketball"):
+            return
         window = self.window
         generation = self._football_panel_generation
 
@@ -3031,7 +3043,7 @@ class _WindowsTrayController:
                 window is not None
                 and window is self.window
                 and self.visible
-                and self.active_panel_id == "world_cup"
+                and self.active_panel_id == panel_id
                 and generation is self._football_panel_generation
                 and not self.stopping.is_set()
             )
@@ -3044,7 +3056,19 @@ class _WindowsTrayController:
 
         if not current():
             return
-        if action == "football_scores" or (
+        if action == "open_sportscore":
+            webbrowser.open(SPORTSCORE_URL)
+            return
+        if panel_id == "basketball":
+            if action == "basketball_scores" or (
+                action == "set_basketball_league" and save_basketball_league(payload.get("league"))
+            ):
+                self._dispatch_window_mutation(
+                    lambda: self._basketball_requests.request(
+                        self._dispatch_window_mutation, current, reply, language=self.language
+                    )
+                )
+        elif action == "football_scores" or (
             action == "set_football_league" and save_football_league(payload.get("league"))
         ):
             self._dispatch_window_mutation(
@@ -3054,8 +3078,6 @@ class _WindowsTrayController:
             )
         elif action == "set_world_cup_folded":
             save_football_projects_folded(payload.get("folded"))
-        elif action == "open_sportscore":
-            webbrowser.open(SPORTSCORE_URL)
 
     def _handle_panel_message_now(self, message: object) -> list[dict[str, object]] | None:
         if self.stopping.is_set():
@@ -3083,8 +3105,10 @@ class _WindowsTrayController:
                 "set_world_cup_folded",
                 "open_sportscore",
                 "set_football_league",
+                "basketball_scores",
+                "set_basketball_league",
             ):
-                self._handle_football_action(action, payload)
+                self._handle_score_action(action, payload)
                 return None
             if action == "set_card_order":
                 # Shared with macOS: drops invalid orders and appends missing cards.
@@ -3267,7 +3291,7 @@ class _WindowsTrayController:
 
     def quit(self, _icon: Any = None, _item: Any = None) -> None:
         self.stopping.set()
-        self._football_requests.cancel()
+        self._cancel_score_requests()
         self._panel_activity.stop()
         if self.quota_label is not None:
             self.quota_label.close()
@@ -3321,6 +3345,7 @@ def _menu_check_value(
     checks = {
         "tray_provider": lambda: controller.tray_provider == argument,
         "football_league": lambda: football_league() == argument,
+        "basketball_league": lambda: basketball_league() == argument,
         "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
         "label_provider": lambda: argument in load_label_providers(controller.tray_provider),
@@ -3587,5 +3612,6 @@ def run_app(
         )
     finally:
         controller.stopping.set()
+        controller._cancel_score_requests()
         controller._panel_activity.stop()
         _release_single_instance_lock()

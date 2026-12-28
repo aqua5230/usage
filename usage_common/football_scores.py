@@ -1,35 +1,51 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright (C) 2026 lollapalooza <https://github.com/aqua5230>
 
-"""In-memory SportScore feed shared by the desktop panels."""
+"""In-memory SportScore football feed shared by the desktop panels."""
 
 from __future__ import annotations
 
-import gzip
-import io
-import json
 import logging
 import math
 import re
 import time
-import zlib
-from collections import deque
 from collections.abc import Callable
-from concurrent.futures import Future, wait
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from datetime import time as midnight
-from decimal import Decimal, InvalidOperation
-from email.utils import parsedate_to_datetime
-from http.client import HTTPException
-from threading import BoundedSemaphore, Event, Lock, Thread
-from typing import Any
-from urllib.error import HTTPError
-from urllib.parse import urlencode
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from threading import Event
+from typing import Self
+from urllib.request import build_opener
 
-from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
+from usage_common import sportscore
+from usage_common.sportscore import API_ROOT as API_ROOT
+from usage_common.sportscore import (
+    IDLE_POLL,
+    LIVE_POLL,
+    MIN_POLL,
+    _Batch,
+    _Cache,
+    _choice,
+    _Feed,
+    _folded,
+    _integer,
+    _kickoff,
+    _match,
+    _revision,
+    _rows,
+    _save_choice,
+    _save_folded,
+)
+from usage_common.sportscore import MAX_BYTES as MAX_BYTES
+from usage_common.sportscore import SPORTSCORE_URL as SPORTSCORE_URL
+from usage_common.sportscore import USER_AGENT as USER_AGENT
+from usage_common.sportscore import Cancelled as Cancelled
+from usage_common.sportscore import Row as Row
+from usage_common.sportscore import _NoRedirect as _NoRedirect
+from usage_common.sportscore import _number as _number
+from usage_common.sportscore import _retry_after as _retry_after
+from usage_common.sportscore import _timestamp as _timestamp
 
 LEAGUES = (
     "english-premier-league",
@@ -43,11 +59,6 @@ OFF = "off"
 DEFAULT_LEAGUE = LEAGUES[0]
 LEAGUE_KEY = "usage.footballLeague"
 FOLDED_KEY = "usage.worldCupProjectsFolded"
-SPORTSCORE_URL = "https://sportscore.com/"
-API_ROOT = SPORTSCORE_URL + "api/v1/"
-# SportScore asks programs to give their name; unnamed ones share a much smaller limit.
-USER_AGENT = "usage/0.9 (+https://getusage.app)"
-MAX_BYTES = 2 * 1024 * 1024
 LIVE = {"live", "half", "pens"}
 STATES = {
     "finished": "done",
@@ -69,90 +80,32 @@ SCORE_FIELDS = (
 )
 logger = logging.getLogger(__name__)
 
-type Row = dict[str, Any]
-
 
 def football_league() -> str:
-    value = _load_preferences().get(LEAGUE_KEY)
-    return value if isinstance(value, str) and value in (*LEAGUES, OFF) else DEFAULT_LEAGUE
+    return _choice(LEAGUE_KEY, LEAGUES, DEFAULT_LEAGUE)
 
 
 def save_football_league(value: object) -> bool:
-    if not isinstance(value, str) or value not in (*LEAGUES, OFF):
-        return False
-    with PREFERENCES_LOCK:
-        prefs = _load_preferences()
-        prefs[LEAGUE_KEY] = value
-        _save_preferences(prefs)
-    return True
+    return _save_choice(LEAGUE_KEY, value, LEAGUES)
 
 
 def football_projects_folded() -> bool:
-    return _load_preferences().get(FOLDED_KEY) is True
+    return _folded(FOLDED_KEY)
 
 
 def save_football_projects_folded(value: object) -> None:
-    if isinstance(value, bool):
-        with PREFERENCES_LOCK:
-            prefs = _load_preferences()
-            prefs[FOLDED_KEY] = value
-            _save_preferences(prefs)
-
-
-class _NoRedirect(HTTPRedirectHandler):
-    def redirect_request(
-        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
-    ) -> None:
-        return None
+    _save_folded(FOLDED_KEY, value)
 
 
 def _fetch(path: str, check: Callable[[], None] = lambda: None) -> object:
-    if re.fullmatch(r"(fixtures|standings|match|team)/\?[^\s#]+", path) is None:
-        raise ValueError("Invalid SportScore endpoint")
-    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip"}
-    request = Request(API_ROOT + path, headers=headers)
-    check()
-    with build_opener(_NoRedirect()).open(request, timeout=12) as response:
-        raw = bytearray()
-        while len(raw) <= MAX_BYTES:
-            check()
-            part = response.read1(min(65536, MAX_BYTES + 1 - len(raw)))
-            if not part:
-                break
-            raw.extend(part)
-        if len(raw) > MAX_BYTES:
-            raise ValueError("SportScore response exceeds size limit")
-        if response.headers.get("Content-Encoding", "").strip().lower() != "gzip":
-            return json.loads(raw)
-    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as stream:
-        body = stream.read(MAX_BYTES + 1)
-    if len(body) > MAX_BYTES:
-        raise ValueError("SportScore response exceeds decompressed size limit")
-    return json.loads(body)
-
-
-def _rows(value: object) -> list[Row]:
-    return [row for row in value if isinstance(row, dict)] if isinstance(value, list) else []
-
-
-def _number(value: object) -> float | None:
-    if isinstance(value, (int, float, str)) and not isinstance(value, bool):
-        try:
-            number = float(value)
-            return number if math.isfinite(number) else None
-        except (ValueError, OverflowError):
-            pass
-    return None
-
-
-def _integer(value: object, limit: int) -> int | None:
-    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-        return None
-    try:
-        number = Decimal(value) if isinstance(value, str) else value
-        return int(number) if 0 <= number <= limit and number == int(number) else None
-    except InvalidOperation:
-        return None
+    return sportscore._fetch(
+        path,
+        check,
+        opener=build_opener,
+        api_root=API_ROOT,
+        user_agent=USER_AGENT,
+        max_bytes=MAX_BYTES,
+    )
 
 
 def _minute(value: object) -> int | str | None:
@@ -161,42 +114,8 @@ def _minute(value: object) -> int | str | None:
     return _integer(value, 999)
 
 
-def _timestamp(value: object) -> float | None:
-    if isinstance(value, str):
-        try:
-            parsed = datetime.fromisoformat(value)
-            return (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp()
-        except (ValueError, OverflowError, OSError):
-            pass
-    return None
-
-
-def _revision(value: object) -> int | None:
-    number = _number(value)
-    if number is not None:
-        milliseconds = number * 1000 if abs(number) < 1e12 else number
-        return int(milliseconds) if 0 <= milliseconds < 253402300800000 else None
-    stamp = _timestamp(value)
-    return int(stamp * 1000) if stamp is not None else None
-
-
 def _scalar(value: object) -> str | int | None:
     return value if isinstance(value, str) else _integer(value, 999)
-
-
-def _match(value: object, league: str) -> Row | None:
-    if not isinstance(value, dict) or value.get("competition_slug", league) != league:
-        return None
-    fields = ("url", "time", "home", "away", "home_slug", "away_slug", "status")
-    if any(not isinstance(value.get(key), str) or not value[key] for key in fields):
-        return None
-    stamp = _timestamp(value["time"])
-    if value["url"].strip("/") and stamp is not None:
-        try:
-            return {**value, "time": datetime.fromtimestamp(stamp, UTC).isoformat()}
-        except (ValueError, OverflowError, OSError):
-            pass
-    return None
 
 
 def _convert(match: Row, ranks: dict[str, Row], rev: int) -> Row:
@@ -288,27 +207,12 @@ def _convert(match: Row, ranks: dict[str, Row], rev: int) -> Row:
     }
 
 
-def _kickoff(match: Row) -> float:
-    return _timestamp(match["time"]) or 0.0
-
-
 def _next_match(matches: list[Row], now: float) -> Row | None:
     return min(
         (m for m in matches if m["status"].lower() == "upcoming" and _kickoff(m) > now),
         key=_kickoff,
         default=None,
     )
-
-
-def _retry_after(value: str, now: float) -> float | None:
-    try:
-        if value.strip().lstrip("-").isdigit():
-            return min(86400, max(60, float(value)))
-        parsed = parsedate_to_datetime(value)
-        stamp = (parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)).timestamp()
-        return min(86400, max(60, stamp - now))
-    except (ValueError, OverflowError, OSError):
-        return None
 
 
 @dataclass(frozen=True)
@@ -325,161 +229,28 @@ class _Detail:
 
 
 @dataclass
-class _League:
-    days: dict[str, tuple[float, list[Row]]] = field(default_factory=dict)
+class _League(_Cache):
     ranks: dict[str, Row] = field(default_factory=dict)
     ranks_until: float = 0
     future: Row | None = None
     future_until: float = 0
     details: dict[str, _Detail] = field(default_factory=dict)
     matches: list[_Detail] = field(default_factory=list)
-    last_poll: float = -math.inf
-    resume_at: float = 0
+
+    def draft(self) -> Self:
+        return replace(super().draft(), details=self.details.copy())
 
 
-class Cancelled(Exception):
-    """The panel no longer owns this poll."""
+class ScoreFeed(_Feed[_League]):
+    _sport = "football"
 
-
-class _Batch:
-    def __init__(
-        self, feed: ScoreFeed, cancel: Event, current: Callable[[float], bool], wall: float
-    ) -> None:
-        self.feed, self.cancel, self.current = feed, cancel, current
-        self.wall, self.started = wall, feed._monotonic()
-        self.deadline = self.started + 30
-        self.error: str | None = None
-        self.limited = False
-        self.blocked = 0.0
-        self.sent = False
-        self.attempted = 0
-
-    def check(self) -> None:
-        if self.cancel.is_set():
-            raise Cancelled
-        if self.feed._monotonic() >= self.deadline:
-            raise TimeoutError
-
-    def guard(self) -> None:
-        self.check()
-        if not self.current(self.deadline - self.feed._monotonic()):
-            raise Cancelled
-        self.check()
-
-    def get(self, endpoint: str, **params: str) -> Row | None:
-        self.check()
-        feed = self.feed
-        if self.blocked or self.limited:
-            return None
-        self.guard()
-        if not feed._slots.acquire(blocking=False):
-            self.blocked = feed._monotonic() + 5
-            return None
-        result: Future[object] = Future()
-
-        def send() -> None:
-            data, failure = None, None
-            try:
-                self.check()
-                with feed._budget_lock:
-                    now = feed._monotonic()
-                    blocked = feed._available(now)
-                    self.blocked = blocked if blocked > now else 0
-                    if not self.blocked:
-                        feed._requests.append(now)
-                        self.sent = True
-                if not self.blocked:
-                    self.check()
-                    self.attempted += 1
-                    path = f"{endpoint}/?" + urlencode({"sport": "football", **params})
-                    data = feed._send(path, self.check)
-            except Exception as exc:
-                failure = exc
-                if isinstance(exc, HTTPError):
-                    header = exc.headers.get("Retry-After", "") if exc.headers else ""
-                    with feed._budget_lock:
-                        received = feed._monotonic()
-                        delay = _retry_after(header, self.wall + received - self.started)
-                        if delay is not None:
-                            feed._rate_until = max(feed._rate_until, received + delay)
-                    exc.close()
-            finally:
-                feed._slots.release()
-                if failure is not None:
-                    result.set_exception(failure)
-                else:
-                    result.set_result(data)
-
-        Thread(target=send, daemon=True).start()
-        while not result.done():
-            self.check()
-            wait((result,), timeout=max(0.0, min(0.05, self.deadline - feed._monotonic())))
-        self.check()
-        try:
-            data = result.result()
-        except HTTPError as exc:
-            self.error = f"HTTP {exc.code}"
-            self.limited = exc.code in (429, 503) or feed._rate_until > feed._monotonic()
-            return None
-        except (OSError, HTTPException, ValueError, EOFError, RecursionError, zlib.error) as exc:
-            self.error = type(exc).__name__
-            return None
-        if not self.blocked and not isinstance(data, dict):
-            self.error = "Expected SportScore object"
-        return data if isinstance(data, dict) else None
-
-
-class ScoreFeed:
     def __init__(
         self,
         fetch: Callable[[str], object] = _fetch,
         clock: Callable[[], float] = time.time,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
-        self._send = _fetch if fetch is _fetch else lambda path, _: fetch(path)
-        self._clock, self._monotonic = clock, monotonic
-        self._lock, self._budget_lock = Lock(), Lock()
-        # Keep a slot for a new selection if the old socket is still blocked.
-        self._slots = BoundedSemaphore(2)
-        self._leagues: dict[str, _League] = {}
-        self._requests: deque[float] = deque()
-        self._rate_until = self._retry_until = 0.0
-        self._rate_delay = self._retry_delay = 30
-        self._logged_error: str | None = None
-        self._revision = 0
-
-    def _quota_until(self, now: float) -> float:
-        while self._requests and self._requests[0] <= now - 86400:
-            self._requests.popleft()
-        minute = self._requests[-40] + 60 if len(self._requests) >= 40 else 0
-        daily = self._requests[0] + 86400 if len(self._requests) >= 6000 else 0
-        return max(minute, daily)
-
-    def _available(self, now: float) -> float:
-        return max(self._quota_until(now), self._rate_until)
-
-    def _fixtures(
-        self,
-        batch: _Batch,
-        state: _League,
-        league: str,
-        day: str,
-        ttl: int,
-    ) -> tuple[list[Row], bool]:
-        cached_at, cached = state.days.get(day, (-math.inf, []))
-        if batch.started - cached_at < ttl:
-            return cached, False
-        data = batch.get("fixtures", competition=league, date=day)
-        if batch.started - cached_at >= 86400:
-            cached = []
-        if data is None:
-            return cached, False
-        if not isinstance(data.get("matches"), list):
-            batch.error = "Invalid fixtures"
-            return cached, False
-        matches = [match for row in data["matches"] if (match := _match(row, league)) is not None]
-        state.days[day] = (self._monotonic(), matches)
-        return matches, True
+        super().__init__(fetch, _fetch, clock, monotonic, _League, logger)
 
     def _standings(self, batch: _Batch, state: _League, league: str) -> None:
         if batch.started < state.ranks_until:
@@ -539,8 +310,18 @@ class ScoreFeed:
                 finished = raw["status"].lower() == "finished"
         elif not cached and fresh:
             core = {key: fixture[key] for key in SCORE_FIELDS if key in fixture}
-            changed = any(raw.get(key) != value for key, value in core.items())
             fixture_version = _revision(fixture.get("updated"))
+            if fixture_version is None or version is not None and fixture_version <= version:
+                for key in (
+                    "home_score",
+                    "away_score",
+                    "home_shootout_score",
+                    "away_shootout_score",
+                ):
+                    before, after = _integer(raw.get(key), 99), _integer(core.get(key), 99)
+                    if before is not None and after is not None and after < before:
+                        del core[key]
+            changed = any(raw.get(key) != value for key, value in core.items())
             if changed:
                 raw, finished = {**raw, **core}, False
             if fixture_version is not None and (
@@ -563,6 +344,8 @@ class ScoreFeed:
         if old and source == old.source:
             source_until = old.source_until
         card = _convert(raw, state.ranks, old.card["rev"] if old else 0)
+        if old and old.card["extra"]:
+            card["extra"] = True
         if old is None or card != old.card:
             self._revision += 1
             card["rev"] = self._revision
@@ -622,9 +405,7 @@ class ScoreFeed:
             for row in rows:
                 if fresh or row["url"] not in seen:
                     seen[row["url"]] = row, fresh
-        state.days = {
-            day: cache for day, cache in state.days.items() if batch.started - cache[0] < 86400
-        }
+        state.prune_days(batch.started)
         state.details = {
             url: entry
             for url, entry in state.details.items()
@@ -680,10 +461,12 @@ class ScoreFeed:
         fast = fast or kickoff <= 600
         local_date = datetime.fromtimestamp(wall).date() + timedelta(days=1)
         midnight_in = datetime.combine(local_date, midnight()).timestamp() - wall
-        regular = min(state.last_poll + (60 if fast else 600), now + midnight_in, detail_due)
+        regular = min(
+            state.last_poll + (LIVE_POLL if fast else IDLE_POLL), now + midnight_in, detail_due
+        )
         if not fast:
             regular = min(regular, now + kickoff - 600)
-        earliest = max(blocked, state.last_poll + 55)
+        earliest = max(blocked, state.last_poll + MIN_POLL)
         target = max(earliest, regular) if blocked <= now else earliest
         if quota <= now:
             target = min(target, expiry)
@@ -704,52 +487,4 @@ class ScoreFeed:
         if league == OFF:
             return {"league": OFF, "matches": [], "nextPollMs": None}
         league = league if league in LEAGUES else DEFAULT_LEAGUE
-        batch = _Batch(self, cancel or Event(), current, self._clock() if now is None else now)
-        with self._lock:
-            if batch.cancel.is_set():
-                raise Cancelled
-            started = self._monotonic()
-            state = self._leagues.setdefault(league, _League())
-            with self._budget_lock:
-                blocked = max(self._available(started), self._retry_until, state.resume_at)
-            if started >= max(blocked, state.last_poll + 55):
-                # Publish only after the batch and its panel ownership have been verified.
-                draft = replace(state, days=state.days.copy(), details=state.details.copy())
-                try:
-                    self._collect(batch, draft, league)
-                    batch.guard()
-                except TimeoutError:
-                    if batch.cancel.is_set():
-                        raise Cancelled from None
-                    return self._reply(
-                        league, state, batch.wall, self._monotonic(), started + 55, 0
-                    )
-                else:
-                    state = self._leagues[league] = draft
-                finally:
-                    if batch.sent:
-                        state.last_poll = started
-                state.resume_at = batch.blocked
-                if batch.limited:
-                    self._rate_delay = min(1800, self._rate_delay * 2)
-                    with self._budget_lock:
-                        if self._rate_until <= started:
-                            self._rate_until = self._monotonic() + self._rate_delay
-                elif batch.error:
-                    self._retry_delay = min(600, self._retry_delay * 2)
-                    self._retry_until = self._monotonic() + self._retry_delay
-                elif not batch.blocked:
-                    self._rate_delay = self._retry_delay = 30
-                    self._retry_until = 0
-                if batch.error != self._logged_error:
-                    if batch.error:
-                        logger.warning("SportScore request failed: %s", batch.error)
-                    self._logged_error = batch.error
-            if batch.cancel.is_set():
-                raise Cancelled
-            ended = self._monotonic()
-            with self._budget_lock:
-                quota = self._quota_until(ended)
-                blocked = max(quota, self._rate_until, self._retry_until, state.resume_at)
-            wall = self._clock() if now is None else now
-            return self._reply(league, state, wall, ended, blocked, quota)
+        return self._poll(league, now, cancel=cancel, current=current)
