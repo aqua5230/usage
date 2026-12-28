@@ -20,6 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Hide Claude Code or Codex in Soccer Night and another tool takes its place:** Antigravity, Grok or Muse. If none is available, that side wears gray.
 
 ### Fixed
+- **The Antigravity status line no longer shows an old 5-hour number after the weekly limit runs out.** Antigravity turns the 5-hour limit off at that point, so the status line now shows 0%, the same as the panel.
 - **On Windows, quitting usage no longer crashes now and then.**
 - **On Windows, a panel no longer flashes a pale strip at the bottom when it grows taller.**
 

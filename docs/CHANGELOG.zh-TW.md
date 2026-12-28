@@ -19,6 +19,7 @@
 - **在「足球主場」藏掉 Claude Code 或 Codex，會由別的工具頂替**，像是 Antigravity、Grok 或 Muse。沒有人能頂替時，那一隊穿灰色球衣。
 
 ### 修正
+- **Antigravity 週額度用完後，狀態列不再顯示舊的 5 小時數字。** 這時 Antigravity 會停用 5 小時額度，狀態列現在會跟面板一樣顯示 0%。
 - **Windows：結束 usage 時不再偶爾當掉。**
 - **Windows：面板變高時，底部不再閃一下淺色。**
 
