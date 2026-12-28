@@ -795,7 +795,7 @@ def test_switch_panel_menu_contains_update_items(
     # Provider hide toggles are collapsed into one "Hide Sections" submenu, with
     # the checkmark reflecting the stored preference.
     assert "Hide Sections" in main_titles
-    assert "Football Scores" not in main_titles
+    assert "Soccer Scores" not in main_titles
     assert [item.title for item in language_submenu.items][:1] == ["Follow System"]
     assert "---" in [item.title for item in language_submenu.items]
     assert [item.title for item in language_submenu.items][-1] == "한국어"
@@ -899,7 +899,7 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
     menubar_menu.build_switch_menu(cast(Any, app), object())
     menu = _FakeMenu.instances[0]
     titles = [item.title for item in menu.items]
-    index = titles.index("Football Scores")
+    index = titles.index("Soccer Scores")
     assert titles[index - 1] == "Hide Sections"
     submenu = cast(_FakeMenu, menu.items[index].submenu)
     choices = [item for item in submenu.items if item.title != "---"]
