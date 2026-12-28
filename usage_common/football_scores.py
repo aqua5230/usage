@@ -264,6 +264,12 @@ class ScoreFeed(_Feed[_League]):
     ) -> None:
         super().__init__(fetch, _fetch, clock, monotonic, _League, logger)
 
+    def ranked_teams(self, league: str) -> list[str]:
+        """Team slugs in table order; empty until the first standings arrive."""
+        state = self._leagues.get(league)
+        ranks = state.ranks if state is not None else {}
+        return sorted(ranks, key=lambda slug: ranks[slug]["pos"])
+
     def _standings(self, batch: _Batch, state: _League, league: str) -> None:
         if batch.started < state.ranks_until:
             return

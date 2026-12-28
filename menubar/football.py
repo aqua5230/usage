@@ -111,8 +111,28 @@ def _request(
         requests.request(*args)
 
 
+def followable_teams(panel_id: str, language: str) -> list[tuple[str, str]]:
+    requests = _basketball_requests if panel_id == "basketball" else _requests
+    return requests.teams(language)
+
+
+def _toggle_favorite(app: Any, panel_id: str, sender: Any) -> None:
+    handle_action(
+        app,
+        _current_view(app, panel_id),
+        {
+            "action": "set_score_favorite",
+            "team": sender.representedObject(),
+            "on": sender.state() == 0,
+        },
+    )
+
+
 class FootballMenuTarget(NSObject):  # type: ignore[misc]
     app = objc.ivar()
+
+    def toggleFavoriteTeam_(self, sender: Any) -> None:
+        _toggle_favorite(self.app, "world_cup", sender)
 
     def selectFootballLeague_(self, sender: Any) -> None:
         view = _current_view(self.app)
@@ -122,6 +142,9 @@ class FootballMenuTarget(NSObject):  # type: ignore[misc]
 
 class BasketballMenuTarget(NSObject):  # type: ignore[misc]
     app = objc.ivar()
+
+    def toggleFavoriteTeam_(self, sender: Any) -> None:
+        _toggle_favorite(self.app, "basketball", sender)
 
     def selectBasketballLeague_(self, sender: Any) -> None:
         view = _current_view(self.app, "basketball")

@@ -79,12 +79,14 @@ from updates.release_notes import alert_release_notes
 from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
 from usage_common.basketball_scores import (
+    basketball_favorites,
     basketball_league,
     save_basketball_favorite,
     save_basketball_league,
 )
 from usage_common.football_scores import (
     SPORTSCORE_URL,
+    football_favorites,
     football_league,
     football_projects_folded,
     save_football_favorite,
@@ -393,6 +395,7 @@ JS_SHIM = (
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
         item.league ? { league: item.league } :
+        item.team ? { team: item.team } :
         item.mode ? { mode: item.mode } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
       if (item.keepOpen) {
@@ -2508,8 +2511,14 @@ class _WindowsTrayController:
 
     def _panel_menu_data(self) -> list[dict[str, object]]:
         """Return fresh, localized data for the HTML panel menu."""
+        panel_id = self.active_panel_id
+        teams: list[tuple[str, str]] = []
+        if panel_id == "basketball":
+            teams = self._basketball_requests.teams(self.language)
+        elif panel_id == "world_cup":
+            teams = self._football_requests.teams(self.language)
         entries = wintray_menu.entries_for_surface(
-            wintray_menu.windows_menu_model(self.active_panel_id), wintray_menu.PANEL
+            wintray_menu.windows_menu_model(panel_id, teams), wintray_menu.PANEL
         )
         return [_panel_menu_entry(self, entry) for entry in entries]
 
@@ -3065,10 +3074,12 @@ class _WindowsTrayController:
             webbrowser.open(SPORTSCORE_URL)
             return
         if action == "set_score_favorite":
-            save_favorite = (
-                save_basketball_favorite if panel_id == "basketball" else save_football_favorite
-            )
-            if save_favorite(payload.get("team"), payload.get("on")):
+            basketball = panel_id == "basketball"
+            save_favorite = save_basketball_favorite if basketball else save_football_favorite
+            favorites = basketball_favorites() if basketball else football_favorites()
+            team = payload.get("team")
+            # The settings menu only names the team, so it flips the current choice.
+            if save_favorite(team, payload.get("on", team not in favorites)):
                 requests = (
                     self._basketball_requests
                     if panel_id == "basketball"
@@ -3378,6 +3389,8 @@ def _menu_check_value(
         "tray_provider": lambda: controller.tray_provider == argument,
         "football_league": lambda: football_league() == argument,
         "basketball_league": lambda: basketball_league() == argument,
+        "football_favorite": lambda: argument in football_favorites(),
+        "basketball_favorite": lambda: argument in basketball_favorites(),
         "language": lambda: (saved_lang() or "auto") == argument,
         "tray_value_mode": lambda: controller.tray_value_mode == argument,
         "label_provider": lambda: argument in load_label_providers(controller.tray_provider),
@@ -3421,7 +3434,7 @@ def _panel_menu_entry(
         return data
     data = {
         "i18nKey": entry.i18n_key,
-        "label": _t(controller.language, entry.i18n_key),
+        "label": getattr(entry, "title", None) or _t(controller.language, entry.i18n_key),
     }
     if entry.i18n_key == "switch_panel":
         data["label"] = controller.picker_state.menu_title(controller.language)

@@ -11,8 +11,9 @@
   .wrap { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 100%; }
   .court { flex: 1 0 368px; margin-top: 0; }
   [hidden] { display: none !important; }
-  button { font: 700 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); background: linear-gradient(180deg, #fffaf0, #f5e2c0); border: 2px solid var(--ink); border-radius: 9px; padding: 5px 9px; box-shadow: 0 2px 0 var(--ink), inset 0 1px 0 #fff; cursor: pointer; white-space: nowrap; }
-  button:hover { background: #fff; } button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+  /* The Windows settings menu sits outside .wrap and brings its own look. */
+  :where(.wrap) button { font: 700 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); background: linear-gradient(180deg, #fffaf0, #f5e2c0); border: 2px solid var(--ink); border-radius: 9px; padding: 5px 9px; box-shadow: 0 2px 0 var(--ink), inset 0 1px 0 #fff; cursor: pointer; white-space: nowrap; }
+  :where(.wrap) button:hover { background: #fff; } :where(.wrap) button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
 
   /* 街機上方的燈箱：外框一圈燈泡，裡面兩塊背光板 */
   .board { margin: 8px 8px 0; padding: 11px 11px 12px; border-radius: 16px; background: linear-gradient(180deg, #331022, #1c0712); border: 2px solid #12050c; box-shadow: 0 12px 28px rgba(12, 2, 8, .78), inset 0 1px 0 rgba(255, 224, 165, .2), inset 0 -2px 6px rgba(0, 0, 0, .55); position: relative; }
@@ -61,8 +62,8 @@
   .who { min-width: 0; } [data-team="away"] .who { padding-left: 4px; } [data-team="home"] .who { padding-right: 4px; } .who > * { display: block; } .match [data-abbr] { font: italic 900 19px/1 var(--num); letter-spacing: .02em; } .match [data-name] { font-size: 11px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .who .abbr-line { display: flex; align-items: center; height: 19px; } [data-team="away"] .abbr-line { flex-direction: row-reverse; }
   .match [data-favorite] { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
-  .match [data-favorite] svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; opacity: .65; }
-  .match [data-favorite][aria-pressed="true"] svg { fill: #ffcf5c; stroke: #2a0f1c; stroke-width: 1.5; opacity: 1; }
+  .match [data-favorite] svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+  .match [data-favorite][aria-pressed="true"] svg { fill: #ffcf5c; stroke: #2a0f1c; stroke-width: 1.5; }
   .match [data-total] { font: italic 900 41px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding-right: 3px; opacity: .74; } .match [data-lead="true"] [data-total] { opacity: 1; } [data-team="away"] [data-total] { order: -1; padding: 0; }
   .qs { grid-row: 2; display: grid; grid-template-columns: repeat(var(--columns, 4), 1fr); height: 27px; align-items: center; background: #ffeac2; color: var(--ink); padding: 0 26px 0 8px; border-radius: 8px 0 0 8px; } [data-team="away"] .qs { padding: 0 8px 0 26px; border-radius: 0 8px 8px 0; }
   .match [data-q] { font: italic 800 16px/1 var(--num); text-align: center; font-variant-numeric: tabular-nums; } .match [data-q][data-live="true"] { background: var(--ink); color: #ffe3ac; border-radius: 4px; padding: 3px 0; margin: 0 2px; }

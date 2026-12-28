@@ -7,12 +7,16 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import cache
 from threading import Event, Thread
 
+from panels.payload import _load_panel_html
 from usage_common import basketball_scores
+from usage_common.basketball_teams import CBA_TEAMS, NBA_TEAMS
 from usage_common.football_scores import OFF, ScoreFeed, football_favorites, football_league
 from usage_common.sportscore import Cancelled
 
@@ -182,6 +186,21 @@ def _basketball_payload(
     )
 
 
+_CLUB_LANGUAGES = ("zh-TW", "zh-CN", "en", "ja", "ko")
+_CLUB_ROW = re.compile(
+    r'^ +"([a-z0-9-]+)": (\[(?:"(?:[^"\\]|\\.)*", ){4}"(?:[^"\\]|\\.)*")', re.MULTILINE
+)
+
+
+@cache
+def _club_names() -> dict[str, dict[str, str]]:
+    # The panel's kit table is the only list of localized club names.
+    return {
+        slug: dict(zip(_CLUB_LANGUAGES, json.loads(names + "]"), strict=True))
+        for slug, names in _CLUB_ROW.findall(_load_panel_html("world_cup.html"))
+    }
+
+
 class FootballRequests(ScoreRequests[ScoreFeed]):
     def __init__(self) -> None:
         super().__init__(
@@ -192,6 +211,13 @@ class FootballRequests(ScoreRequests[ScoreFeed]):
             football_favorites,
         )
 
+    def teams(self, language: str) -> list[tuple[str, str]]:
+        clubs = _club_names()
+        return [
+            (slug, clubs[slug][language] if slug in clubs else slug.replace("-", " ").title())
+            for slug in self.feed.ranked_teams(football_league())
+        ]
+
 
 class BasketballRequests(ScoreRequests[basketball_scores.ScoreFeed]):
     def __init__(self) -> None:
@@ -201,4 +227,14 @@ class BasketballRequests(ScoreRequests[basketball_scores.ScoreFeed]):
             "usageBasketballScores",
             _basketball_payload,
             basketball_scores.basketball_favorites,
+        )
+
+    def teams(self, language: str) -> list[tuple[str, str]]:
+        league = basketball_scores.basketball_league()
+        if league == OFF:
+            return []
+        teams = NBA_TEAMS if league == basketball_scores.DEFAULT_LEAGUE else CBA_TEAMS
+        return sorted(
+            ((slug, f"{team['abbr']}  {team['names'][language]}") for slug, team in teams.items()),
+            key=lambda row: row[1],
         )

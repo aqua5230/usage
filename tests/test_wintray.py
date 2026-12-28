@@ -10,7 +10,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import replace
 from datetime import timedelta
@@ -2200,6 +2200,23 @@ def test_panel_menu_script_refreshes_multiselect_without_closing() -> None:
     assert "usage-panel-menu-grid" not in html
     assert "expandedGroups" not in html
     assert "usage-panel-menu-submenu" not in html
+
+
+def test_panel_menu_script_sends_back_every_argument_in_the_model() -> None:
+    def arguments(entries: Iterable[wintray_menu.MenuEntry]) -> set[str]:
+        names: set[str] = set()
+        for entry in entries:
+            if isinstance(entry, wintray_menu.MenuGroup):
+                names |= arguments(entry.children)
+            elif isinstance(entry, wintray_menu.MenuCommand) and entry.argument_name:
+                names.add(entry.argument_name)
+        return names
+
+    model = wintray_menu.windows_menu_model("basketball", [("orlando-magic", "ORL  Magic")])
+    names = arguments(wintray_menu.entries_for_surface(model, wintray_menu.PANEL))
+    assert {"team", "league"} <= names
+    html = wintray.panel_html("classic.html")
+    assert [name for name in names if f": item.{name} }}" not in html] == []
 
 
 def test_panel_menu_script_toggles_check_immediately_for_keep_open_items() -> None:
@@ -6252,6 +6269,54 @@ def test_refresh_worker_keeps_agy_group_selected_during_build(
     assert not controller._refresh_queued
 
 
+@pytest.mark.parametrize("panel_id", ["basketball", "world_cup"])
+def test_team_menu_toggles_the_followed_team(
+    monkeypatch: pytest.MonkeyPatch, panel_id: str
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "zh-TW"
+    controller.active_panel_id = panel_id
+    controller.visible = True
+    controller.window = SimpleNamespace()
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
+    basketball = panel_id == "basketball"
+    requests: Any = controller._basketball_requests if basketball else controller._football_requests
+    refreshed: list[bool] = []
+    monkeypatch.setattr(requests, "refresh", lambda *_, **__: refreshed.append(True))
+
+    def group() -> dict[str, Any] | None:
+        key = "basketball_menu" if basketball else "football_menu"
+        menu = next(item for item in controller._panel_menu_data() if item.get("i18nKey") == key)
+        rows = cast(list[dict[str, Any]], menu["children"])
+        return next((row for row in rows if row.get("i18nKey") == "score_favorites_menu"), None)
+
+    if not basketball:
+        # The table has not arrived yet.
+        assert group() is None
+        monkeypatch.setattr(
+            requests.feed, "ranked_teams", lambda _: ["liverpool", "arsenal", "new-club"]
+        )
+    entry = group()
+    assert entry is not None and entry["label"] == "愛隊"
+    rows = entry["children"]
+    if basketball:
+        assert len(rows) == 30
+        team = next(row for row in rows if row["team"] == "los-angeles-lakers")
+        assert team["label"] == "LAL  湖人"
+    else:
+        assert [row["label"] for row in rows] == ["利物浦", "兵工廠", "New Club"]
+        team = rows[1]
+    assert not any(row.get("checked") for row in rows) and team["keepOpen"] is True
+    message = json.dumps({"action": team["action"], "team": team["team"]})
+    for expected in ([team["team"]], []):
+        controller.handle_panel_message(message)
+        entry = group()
+        assert entry is not None
+        assert [row["team"] for row in entry["children"] if row.get("checked")] == expected
+    assert refreshed == [True, True]
+
+
 def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -6284,7 +6349,8 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
         item for item in controller._panel_menu_data() if item.get("i18nKey") == "basketball_menu"
     )
     choices = cast(list[dict[str, Any]], entry["children"])
-    assert [row.get("league") for row in choices] == [*basketball_scores.LEAGUES, None, "off"]
+    assert [row.get("league") for row in choices[:-2]] == [*basketball_scores.LEAGUES, None, "off"]
+    assert (choices[-1]["i18nKey"], len(choices[-1]["children"])) == ("score_favorites_menu", 30)
     assert [row["league"] for row in choices if row.get("checked")] == [
         basketball_scores.DEFAULT_LEAGUE
     ]

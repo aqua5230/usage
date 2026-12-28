@@ -4429,7 +4429,21 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     menu = _FakeMenu.instances[0]
     entry = next(item for item in menu.items if item.title == "Basketball Scores")
     choices = [item for item in cast(_FakeMenu, entry.submenu).items if item.title != "---"]
-    assert [item.title for item in choices] == ["NBA", "CBA", "Hide Scores"]
+    assert [item.title for item in choices] == ["NBA", "CBA", "Hide Scores", "Followed Teams"]
+    teams = cast(_FakeMenu, choices.pop().submenu).items
+    assert len(teams) == 30 and not any(item.state for item in teams)
+    lakers = next(item for item in teams if item.title == "LAL  Lakers")
+    refreshed: list[bool] = []
+    monkeypatch.setattr(
+        football._basketball_requests, "refresh", lambda *_, **__: refreshed.append(True)
+    )
+    for state, expected in ((0, ["los-angeles-lakers"]), (1, [])):
+        sender = SimpleNamespace(
+            representedObject=lakers.representedObject, state=lambda state=state: state
+        )
+        cast(Any, lakers.target).toggleFavoriteTeam_(sender)
+        assert basketball_scores.basketball_favorites() == expected
+    assert refreshed == [True, True]
     assert [item.representedObject() for item in choices if item.state] == [
         basketball_scores.DEFAULT_LEAGUE
     ]

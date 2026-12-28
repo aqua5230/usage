@@ -260,7 +260,7 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
 
 
 def build_score_menu(app: _SwitchMenuApp, panel_id: str) -> tuple[Any, Any]:
-    from menubar.football import BasketballMenuTarget, FootballMenuTarget
+    from menubar.football import BasketballMenuTarget, FootballMenuTarget, followable_teams
 
     leagues: tuple[str, ...]
     if panel_id == "basketball":
@@ -268,12 +268,14 @@ def build_score_menu(app: _SwitchMenuApp, panel_id: str) -> tuple[Any, Any]:
         leagues = basketball_scores.LEAGUES
         target = BasketballMenuTarget.alloc().init()
         selected = basketball_scores.basketball_league()
+        favorites = basketball_scores.basketball_favorites()
         action = "selectBasketballLeague:"
     else:
         sport = "football"
         leagues = football_scores.LEAGUES
         target = FootballMenuTarget.alloc().init()
         selected = football_scores.football_league()
+        favorites = football_scores.football_favorites()
         action = "selectFootballLeague:"
     title = _t(app.language, f"{sport}_menu")
     parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, "", "")
@@ -292,6 +294,22 @@ def build_score_menu(app: _SwitchMenuApp, panel_id: str) -> tuple[Any, Any]:
                 state=league == selected,
             )
         )
+    if teams := followable_teams(panel_id, app.language):
+        team_menu = NSMenu.alloc().initWithTitle_("")
+        for slug, name in teams:
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                name, "toggleFavoriteTeam:", ""
+            )
+            item.setTarget_(target)
+            item.setRepresentedObject_(slug)
+            item.setState_(1 if slug in favorites else 0)
+            team_menu.addItem_(item)
+        team_parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+            _t(app.language, "score_favorites_menu"), "", ""
+        )
+        team_parent.setSubmenu_(team_menu)
+        submenu.addItem_(NSMenuItem.separatorItem())
+        submenu.addItem_(team_parent)
     parent.setSubmenu_(submenu)
     return parent, target
 

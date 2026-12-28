@@ -824,6 +824,24 @@ def test_finished_match_keeps_observed_extra_time(detail_available: bool) -> Non
     assert card["state"] == "done" and card["extra"] is True
 
 
+def test_every_club_in_the_panel_has_a_menu_name_in_each_language() -> None:
+    from panels.football import _club_names
+
+    html = (Path(__file__).parents[1] / "assets/panels/world_cup.html").read_text(encoding="utf-8")
+    table = html[html.index("const CLUBS = {") :]
+    table = table[: table.index("};")]
+    clubs = _club_names()
+    assert list(clubs) == [line.split('"')[1] for line in table.splitlines() if '": [' in line]
+    assert len(clubs) > 100
+    assert clubs["arsenal"] == {
+        "zh-TW": "兵工廠",
+        "zh-CN": "阿森纳",
+        "en": "Arsenal",
+        "ja": "アーセナル",
+        "ko": "아스널",
+    }
+
+
 def test_football_favorites_reorder_cached_matches_stably_by_tier() -> None:
     server = Server()
     rows = (
