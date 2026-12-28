@@ -4,17 +4,24 @@
 from __future__ import annotations
 
 import webbrowser
+from collections.abc import Callable
 from typing import Any
 
 import objc
-from AppKit import NSWindowWillCloseNotification
+from AppKit import NSMenuItem, NSWindowWillCloseNotification
 from Foundation import NSNotificationCenter, NSObject
 from PyObjCTools.AppHelper import callAfter
 
+from menubar.sticky_item import keep_menu_open
 from panels.football import BasketballRequests, FootballRequests
-from usage_common.basketball_scores import save_basketball_favorite, save_basketball_league
+from usage_common.basketball_scores import (
+    basketball_favorites,
+    save_basketball_favorite,
+    save_basketball_league,
+)
 from usage_common.football_scores import (
     SPORTSCORE_URL,
+    football_favorites,
     save_football_favorite,
     save_football_league,
     save_football_projects_folded,
@@ -83,6 +90,7 @@ def _request(
     *,
     game: str | None = None,
     refresh: bool = False,
+    done: Callable[[], None] | None = None,
 ) -> None:
     if getattr(app, "_football_observed_window", None) is not app.popover:
         center = NSNotificationCenter.defaultCenter()
@@ -95,13 +103,19 @@ def _request(
     generation = getattr(app, "_football_panel_generation", None)
     basketball = panel_id == "basketball"
     requests = _basketball_requests if basketball else _requests
+
+    def reply(script: str) -> None:
+        view.evaluateJavaScript_completionHandler_(script, None)
+        if done is not None:
+            done()
+
     args = (
         callAfter,
         lambda: (
             _current_view(app, panel_id) is view
             and generation is getattr(app, "_football_panel_generation", None)
         ),
-        lambda script: view.evaluateJavaScript_completionHandler_(script, None),
+        reply,
     )
     if refresh:
         requests.refresh(*args, language=app.language if basketball else "en")
@@ -116,37 +130,64 @@ def followable_teams(panel_id: str, language: str) -> list[tuple[str, str]]:
     return requests.teams(language)
 
 
-def _toggle_favorite(app: Any, panel_id: str, sender: Any) -> None:
-    handle_action(
-        app,
-        _current_view(app, panel_id),
-        {
-            "action": "set_score_favorite",
-            "team": sender.representedObject(),
-            "on": sender.state() == 0,
-        },
-    )
-
-
-class FootballMenuTarget(NSObject):  # type: ignore[misc]
+class _ScoreMenuTarget(NSObject):  # type: ignore[misc]
     app = objc.ivar()
+    team_items = objc.ivar()
+    panel_id = ""
+
+    def updateTeams(self) -> None:
+        separator, parent = self.team_items
+        teams = followable_teams(self.panel_id, self.app.language)
+        favorites = (
+            basketball_favorites() if self.panel_id == "basketball" else football_favorites()
+        )
+        separator.setHidden_(not teams)
+        parent.setHidden_(not teams)
+        menu = parent.submenu()
+        if [slug for slug, _ in teams] == [row.representedObject() for row in menu.itemArray()]:
+            return
+        menu.removeAllItems()
+        for slug, name in teams:
+            item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
+                name, "toggleFavoriteTeam:", ""
+            )
+            item.setTarget_(self)
+            item.setRepresentedObject_(slug)
+            item.setState_(1 if slug in favorites else 0)
+            keep_menu_open(item)
+            menu.addItem_(item)
 
     def toggleFavoriteTeam_(self, sender: Any) -> None:
-        _toggle_favorite(self.app, "world_cup", sender)
+        team, on = sender.representedObject(), sender.state() == 0
+        handle_action(
+            self.app,
+            _current_view(self.app, self.panel_id),
+            {"action": "set_score_favorite", "team": team, "on": on},
+        )
+        saved = basketball_favorites() if self.panel_id == "basketball" else football_favorites()
+        sender.setState_(1 if team in saved else 0)
+
+
+def _select_league(target: Any, sender: Any, save: Callable[[object], bool]) -> None:
+    view = _current_view(target.app, target.panel_id)
+    if view is None or not save(sender.representedObject()):
+        return
+    for item in sender.menu().itemArray():
+        if item.action() == sender.action():
+            item.setState_(1 if item is sender else 0)
+    target.updateTeams()
+    _request(target.app, view, target.panel_id, done=target.updateTeams)
+
+
+class FootballMenuTarget(_ScoreMenuTarget):
+    panel_id = "world_cup"
 
     def selectFootballLeague_(self, sender: Any) -> None:
-        view = _current_view(self.app)
-        if view is not None and save_football_league(sender.representedObject()):
-            _request(self.app, view)
+        _select_league(self, sender, save_football_league)
 
 
-class BasketballMenuTarget(NSObject):  # type: ignore[misc]
-    app = objc.ivar()
-
-    def toggleFavoriteTeam_(self, sender: Any) -> None:
-        _toggle_favorite(self.app, "basketball", sender)
+class BasketballMenuTarget(_ScoreMenuTarget):
+    panel_id = "basketball"
 
     def selectBasketballLeague_(self, sender: Any) -> None:
-        view = _current_view(self.app, "basketball")
-        if view is not None and save_basketball_league(sender.representedObject()):
-            _request(self.app, view, "basketball")
+        _select_league(self, sender, save_basketball_league)
