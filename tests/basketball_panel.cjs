@@ -4,7 +4,8 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-const read = (name) => fs.readFileSync(path.join(__dirname, "..", name), "utf8");
+// Windows checks the files out with CRLF line endings.
+const read = (name) => fs.readFileSync(path.join(__dirname, "..", name), "utf8").replace(/\r\n/g, "\n");
 const html = read("assets/panels/basketball.html");
 const idle = read("assets/panels/panel_idle.js");
 const i18n = read("i18n.json");
