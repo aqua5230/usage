@@ -59,6 +59,13 @@ def _use_estimated_panel_height(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def _ignore_the_real_screen(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Drawing a menu row creates the shared NSApplication, and panels then shrink to fit
+    # the screen running the tests.
+    monkeypatch.setattr(menubar_popover, "NSApp", lambda: None)
+
+
 class _FakeMenu:
     last: _FakeMenu | None = None
     instances: list[_FakeMenu] = []
