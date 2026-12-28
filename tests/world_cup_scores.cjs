@@ -144,6 +144,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   const matchCard = document.querySelector(".real-match");
   const favorite = (side) => matchCard.querySelector(`.rm-${side}`).querySelector("[data-favorite]");
   matchCard.hidden = true;
+  document.querySelector(".score-waiting").hidden = true;
   for (const side of ["home", "away"]) favorite(side).dataset.favorite = side;
   const animations = [];
   const ctx = vm.createContext({
@@ -526,6 +527,31 @@ const leagueClubs = {
 const scoresAction = { action: "football_scores" };
 const reply = (p, nextPollMs, matches = '[fixture("a", 1)]', league = "english-premier-league") =>
   p.run(`usageFootballScores({ league: "${league}", matches: ${matches}, nextPollMs: ${JSON.stringify(nextPollMs)} })`);
+
+{
+  const p = panel();
+  const waiting = () => p.run("scoreWaiting.hidden");
+  const emptyWaiting = 'usageFootballScores({ league: "english-premier-league", matches: [], waiting: true })';
+  assert.equal(waiting(), true);
+  p.run(emptyWaiting);
+  assert.equal(waiting(), false);
+  assert.equal(p.run("realMatch.hidden"), true);
+  assert.equal(p.invalidations.length, 1);
+  p.run(emptyWaiting);
+  assert.equal(p.invalidations.length, 1);
+  p.run('usageFootballScores({ league: "english-premier-league", matches: [fixture("a", 1)], waiting: true })');
+  assert.equal(waiting(), true);
+  assert.equal(p.run("realMatch.hidden"), false);
+  assert.equal(p.invalidations.length, 2);
+  p.run(emptyWaiting);
+  reply(p, 60000, "[]");
+  assert.equal(waiting(), true);
+  assert.equal(p.invalidations.length, 4);
+  p.run(emptyWaiting);
+  p.run('usageFootballScores({ league: "off", matches: [], waiting: true })');
+  assert.equal(waiting(), true);
+  assert.equal(p.invalidations.length, 6);
+}
 
 {
   const p = panel({ bridge: true });

@@ -306,6 +306,23 @@ def test_retry_after_and_cancel() -> None:
     assert len(server.calls) == 1
 
 
+@pytest.mark.parametrize(("blocked", "cached"), [(True, False), (True, True), (False, False)])
+def test_waiting_requires_quota_and_no_cards(blocked: bool, cached: bool) -> None:
+    server = Server()
+    if cached:
+        server.fixtures = sample("fixtures-nba")["matches"]
+        server.detail(sample("match-live"))
+        assert server.feed.poll_payload(NBA)["cards"]
+    if blocked:
+        server.feed._budget.requests.extendleft([-1] * 40)
+    reply = server.feed.poll_payload(NBA)
+    assert bool(reply["cards"]) is cached
+    if blocked and not cached:
+        assert reply["waiting"] is True
+    else:
+        assert "waiting" not in reply
+
+
 @pytest.mark.parametrize(("window", "limit"), [(60, 40), (86400, 6000)])
 def test_shared_default_budget(monkeypatch: pytest.MonkeyPatch, window: int, limit: int) -> None:
     budget = sportscore._Budget()

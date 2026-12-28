@@ -112,17 +112,21 @@ from wintray.label_providers import (
     provider_percent,
     toggle_label_provider,
 )
+from wintray.page_calls import PageCalls
 from wintray.panel_picker import PICKER_FILENAME, PanelPicker, configure_user32
 from wintray.prefs import (
     TrayProvider,
     TrayValueMode,
+    load_panel_background,
     load_tray_provider,
     load_tray_value_mode,
+    save_panel_background,
     save_tray_provider,
     save_tray_value_mode,
 )
 from wintray.quota_label import TaskbarQuotaLabel, label_enabled, request_tray_menu
 from wintray.taskbar_menu import install_tray_menu
+from wintray.taskbar_obstacles import TaskbarObstacles
 from wintray.watch import (
     WindowsFileEventChanges,
     WindowsUsageWatcher,
@@ -246,6 +250,8 @@ PANEL_WIDTH = 380
 # After a display scale change the taskbar resizes a moment later than the panel.
 WORK_AREA_RECHECK_SECONDS = 0.5
 WORK_AREA_RECHECKS = 10
+SCAN_STOP_SECONDS = 10.0
+PAGE_CALL_SECONDS = 2.0
 # Keep the Edge profile between launches so the panel's localStorage survives.
 _WEBVIEW_STORAGE_DIR = Path.home() / ".usage" / "webview"
 _TOAST_AUMID = "com.lollapalooza.usage"
@@ -1053,6 +1059,10 @@ class _WindowsTrayController:
         self._scale_settles_at = 0.0
         self.stopping = threading.Event()
         self._notify_lock = threading.Lock()
+        self._shutdown_lock = threading.Lock()
+        self._quit_finished = threading.Event()
+        self._page_calls: PageCalls | None = None
+        self._closing_scan: TaskbarObstacles | None = None
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
         self._refresh_queued = False
@@ -1185,6 +1195,7 @@ class _WindowsTrayController:
     def attach(self, icon: Any, window: Any) -> None:
         self.icon = icon
         self.window = window
+        self._page_calls = window.evaluate_js = PageCalls(window.evaluate_js)
         self._update_tray()
         threading.Thread(target=self._startup_maintenance, daemon=True).start()
         threading.Thread(target=self._poll_loop, daemon=True).start()
@@ -1211,6 +1222,7 @@ class _WindowsTrayController:
         self._sync_quota_label()
         if not self.visible:
             self._dispatch_window_mutation(self._sync_webview2_visibility)
+        self._sync_panel_background(loaded_panel_id)
         # pywebview's resize()/move() call SetWindowPos with SWP_SHOWWINDOW,
         # so placing the window while it is hidden would drag the bare panel
         # onto the screen. Placement happens in show_panel() instead; here it
@@ -1226,6 +1238,39 @@ class _WindowsTrayController:
         elif self._awaiting_panel_state:
             self.inject_state(force=True)
             self._invalidate_switched_panel_height(loaded_panel_id)
+
+    def _sync_panel_background(self, loaded_panel_id: str) -> None:
+        try:
+            background = self.window.evaluate_js(
+                r"""(() => {
+                    const body = getComputedStyle(document.body);
+                    const html = getComputedStyle(document.documentElement);
+                    const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/;
+                    const match = rgb.exec(body.backgroundColor) || rgb.exec(html.backgroundColor)
+                        || rgb.exec(body.backgroundImage.match(/rgb\([^)]*\)/g)?.at(-1) ?? "");
+                    return match ? "#" + match.slice(1).map(
+                        value => Number(value).toString(16).padStart(2, "0")
+                    ).join("") : null;
+                })()"""
+            )
+        except Exception:
+            logger.debug("Unable to read panel background", exc_info=True)
+            background = None
+
+        def apply() -> None:
+            if loaded_panel_id != self.active_panel_id:
+                return
+            try:
+                drawing = importlib.import_module("System.Drawing")
+                native = self.window.native
+                color = drawing.ColorTranslator.FromHtml(background or _system_background_color())
+                native.BackColor = color
+                native.browser.webview.DefaultBackgroundColor = color
+            except Exception:
+                logger.debug("Unable to set panel background", exc_info=True)
+
+        self._dispatch_window_mutation(apply)
+        save_panel_background(loaded_panel_id, background)
 
     def _invalidate_switched_panel_height(self, loaded_panel_id: str) -> None:
         # pywebview runs this handler on its own thread, so the next switch can
@@ -2296,9 +2341,12 @@ class _WindowsTrayController:
             self._dispatch_window_mutation(self._update_quota_label_on_ui_thread)
 
     def _update_quota_label_on_ui_thread(self) -> None:
+        if self.stopping.is_set():
+            return
         if not self.quota_label_enabled:
             if self.quota_label is not None:
                 self.quota_label.close()
+                self._closing_scan = self.quota_label.obstacles
                 self.quota_label = None
             return
         if self.quota_label is None:
@@ -3336,12 +3384,28 @@ class _WindowsTrayController:
             if not self.stopping.is_set():
                 self._message_box(f"{_t(self.language, 'analysis_failed')}\n\n{exc}")
 
+    def _begin_shutdown(self) -> bool:
+        with self._shutdown_lock:
+            if self.stopping.is_set():
+                return False
+            self.stopping.set()
+            return True
+
     def quit(self, _icon: Any = None, _item: Any = None) -> None:
-        self.stopping.set()
+        if not self._begin_shutdown():
+            return
+        try:
+            self._quit()
+        finally:
+            self._quit_finished.set()
+
+    def _quit(self) -> None:
         self._cancel_score_requests()
         self._panel_activity.stop()
-        if self.quota_label is not None:
-            self.quota_label.close()
+        label = self.quota_label
+        if label is not None:
+            label.close()
+            self._closing_scan = label.obstacles
             self.quota_label = None
         with self._file_event_lock:
             timer = self._file_event_refresh_timer
@@ -3362,6 +3426,8 @@ class _WindowsTrayController:
                 worker.join(3.0)
         if self.icon is not None:
             self.icon.stop()
+        if self._page_calls is not None:
+            self._page_calls.close(PAGE_CALL_SECONDS)
         if self.window is not None:
             self.window.destroy()
 
@@ -3639,7 +3705,10 @@ def run_app(
         easy_drag=False,
         on_top=True,
         hidden=True,
-        background_color=_system_background_color(),
+        # A hidden WebView2 can first show in the color it was created with, whatever
+        # it is given later, so start from the color this panel had last time.
+        background_color=load_panel_background(controller.active_panel_id)
+        or _system_background_color(),
     )
     if window is None:
         raise RuntimeError("pywebview did not create a window")
@@ -3660,7 +3729,23 @@ def run_app(
             storage_path=str(_WEBVIEW_STORAGE_DIR),
         )
     finally:
-        controller.stopping.set()
-        controller._cancel_score_requests()
-        controller._panel_activity.stop()
-        _release_single_instance_lock()
+        try:
+            if controller._begin_shutdown():
+                controller._cancel_score_requests()
+                controller._panel_activity.stop()
+                if controller._page_calls is not None:
+                    controller._page_calls.close(PAGE_CALL_SECONDS)
+            else:
+                # quit() can still be returning from .NET on a daemon thread.
+                controller._quit_finished.wait(3.0)
+            if controller.quota_label is not None:
+                # The label's window died with the UI thread; only its scan is left to stop.
+                controller._closing_scan = controller.quota_label.obstacles
+                controller._closing_scan.close()
+        finally:
+            _release_single_instance_lock()
+        if controller._closing_scan is not None:
+            # Python.NET shuts down with the interpreter; a scan still inside .NET would crash it.
+            # Nothing is on screen and usage can already be reopened, so a slow taskbar can take
+            # its time here.
+            controller._closing_scan.join(SCAN_STOP_SECONDS)

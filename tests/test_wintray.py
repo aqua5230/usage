@@ -1978,9 +1978,10 @@ def test_hidden_switch_injects_state_and_accepts_new_height(
     controller.on_loaded()
 
     assert mutations == []
-    assert len(scripts) == 2
-    assert "usageApplyState" in scripts[0]
-    assert "usageInvalidateContentHeight" in scripts[1]
+    assert len(scripts) == 3
+    assert "backgroundColor" in scripts[0]
+    assert "usageApplyState" in scripts[1]
+    assert "usageInvalidateContentHeight" in scripts[2]
     controller.handle_panel_message({"action": "content_height", "height": 950})
     assert controller._content_height == 950
     assert mutations == []
@@ -2736,7 +2737,7 @@ def test_card_order_persists_into_the_next_loaded_panel(
     preferences: dict[str, object] = {}
     injected: list[str] = []
     loaded: list[str] = []
-    window = SimpleNamespace(
+    window = _window(
         evaluate_js=injected.append,
         load_url=loaded.append,
     )
@@ -2774,10 +2775,16 @@ def test_card_order_persists_into_the_next_loaded_panel(
     )
 
 
+@pytest.mark.parametrize("quitting", [False, True])
 def test_run_app_wires_pystray_and_pywebview(
     monkeypatch: pytest.MonkeyPatch,
+    quitting: bool,
 ) -> None:
     events: list[object] = []
+    destroy_entered = threading.Event()
+    finish_destroy = threading.Event()
+    worker: threading.Thread | None = None
+    controller: wintray._WindowsTrayController
 
     class FakeMenuItem:
         def __init__(self, *args: object, **kwargs: object) -> None:
@@ -2801,6 +2808,47 @@ def test_run_app_wires_pystray_and_pywebview(
 
     window = SimpleNamespace(events=SimpleNamespace(loaded=Event()))
 
+    def destroy() -> None:
+        destroy_entered.set()
+        if finish_destroy.wait(5):
+            events.append("destroy_returned")
+
+    window.destroy = destroy
+
+    def attach(app: wintray._WindowsTrayController, _icon: object, view: object) -> None:
+        nonlocal controller
+        controller = app
+        app.window = view
+        app._page_calls = cast(
+            Any, SimpleNamespace(close=lambda timeout: events.append(("drain", timeout)))
+        )
+        app.quota_label = cast(
+            Any,
+            SimpleNamespace(
+                close=lambda: events.append("close_label"),
+                obstacles=SimpleNamespace(
+                    close=lambda: events.append("close_scan"),
+                    join=lambda timeout: events.append(("join", timeout)),
+                ),
+            ),
+        )
+
+    def start(**kwargs: Any) -> None:
+        nonlocal worker
+        events.append(("start", kwargs["gui"], kwargs["storage_path"], kwargs["private_mode"]))
+        if quitting:
+            wait_for_quit = controller._quit_finished.wait
+
+            def wait(timeout: float) -> bool:
+                events.append(("wait_for_quit", timeout))
+                finish_destroy.set()
+                return wait_for_quit(timeout)
+
+            monkeypatch.setattr(controller._quit_finished, "wait", wait)
+            worker = threading.Thread(target=controller.quit)
+            worker.start()
+            assert destroy_entered.wait(3)
+
     def create_window(*args: object, **kwargs: object) -> object:
         events.append(("window", args[0], kwargs["hidden"], kwargs["background_color"]))
         assert "html" not in kwargs
@@ -2813,18 +2861,17 @@ def test_run_app_wires_pystray_and_pywebview(
     fake_pystray = SimpleNamespace(Icon=FakeIcon, Menu=FakeMenu, MenuItem=FakeMenuItem)
     fake_webview = SimpleNamespace(
         create_window=create_window,
-        start=lambda **kwargs: events.append(
-            ("start", kwargs["gui"], kwargs["storage_path"], kwargs["private_mode"])
-        ),
+        start=start,
     )
     monkeypatch.setitem(sys.modules, "pystray", fake_pystray)
     monkeypatch.setitem(sys.modules, "webview", fake_webview)
     monkeypatch.setattr(wintray, "draw_tray_icon", lambda value, mode="left": object())
     monkeypatch.setattr(wintray, "_system_background_color", lambda: "#eef2f7")
     monkeypatch.setattr(wintray, "install_tray_menu", lambda icon: events.append("tray_menu"))
-    monkeypatch.setattr(wintray._WindowsTrayController, "attach", lambda self, icon, view: None)
+    monkeypatch.setattr(wintray._WindowsTrayController, "attach", attach)
     # A tray may genuinely be running on the machine executing the tests.
     monkeypatch.setattr(wintray, "_acquire_single_instance_lock", lambda: True)
+    monkeypatch.setattr(wintray, "_release_single_instance_lock", lambda: events.append("release"))
     monkeypatch.setattr(wintray, "_active_panel_id", lambda: "felt")
     monkeypatch.setattr(
         wintray,
@@ -2834,7 +2881,12 @@ def test_run_app_wires_pystray_and_pywebview(
         ),
     )
 
-    wintray.run_app(mock=True, interval=60)
+    try:
+        wintray.run_app(mock=True, interval=60)
+    finally:
+        if worker is not None:
+            finish_destroy.set()
+            worker.join(3)
 
     assert wintray._WEBVIEW_STORAGE_DIR.name == "webview"
     assert events == [
@@ -2845,6 +2897,10 @@ def test_run_app_wires_pystray_and_pywebview(
         "tray_menu",
         "run_detached",
         ("start", "edgechromium", str(wintray._WEBVIEW_STORAGE_DIR), False),
+        *(["close_label", ("drain", 2.0)] if quitting else [("drain", 2.0), "close_scan"]),
+        *([("wait_for_quit", 3.0), "destroy_returned"] if quitting else []),
+        "release",
+        ("join", 10.0),
     ]
 
 
@@ -2901,7 +2957,35 @@ def test_on_loaded_does_not_place_hidden_window() -> None:
 
     controller.on_loaded()
 
-    assert calls == []
+    assert calls == ["evaluate_js"]
+
+
+@pytest.mark.parametrize(
+    ("background", "switched", "expected"),
+    [("#240d19", False, "#240d19"), (None, False, "#eef2f7"), ("#240d19", True, None)],
+)
+def test_on_loaded_sets_background_for_the_current_panel(
+    monkeypatch: pytest.MonkeyPatch, background: str | None, switched: bool, expected: str | None
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.active_panel_id = "basketball"
+    control = SimpleNamespace(DefaultBackgroundColor=None)
+    native = _form(BackColor=None, browser=SimpleNamespace(webview=control))
+    native_colors = SimpleNamespace(ColorTranslator=SimpleNamespace(FromHtml=lambda value: value))
+    monkeypatch.setitem(sys.modules, "System.Drawing", native_colors)
+    monkeypatch.setattr(wintray, "_system_background_color", lambda: "#eef2f7")
+    monkeypatch.setattr(controller, "_sync_webview2_visibility", lambda: None)
+    mutations: list[Callable[[], None]] = []
+    monkeypatch.setattr(controller, "_dispatch_window_mutation", mutations.append)
+    controller.window = _window(native=native, evaluate_js=lambda _: background)
+
+    controller.on_loaded()
+    if switched:
+        controller.active_panel_id = "classic"
+    assert native.BackColor is None and control.DefaultBackgroundColor is None
+    for mutation in mutations:
+        mutation()
+    assert native.BackColor == control.DefaultBackgroundColor == expected
 
 
 def test_show_panel_places_window_before_showing(
@@ -3186,7 +3270,7 @@ def test_on_loaded_synchronizes_only_hidden_webview2(
 
     controller.on_loaded()
     assert webview2_native.controller.IsVisible is True
-    assert len(callbacks) == (0 if visible else 1)
+    assert len(callbacks) == 1
     for callback in callbacks:
         callback()
     assert webview2_native.controller.IsVisible is visible
@@ -3263,7 +3347,7 @@ def test_attach_schedules_startup_maintenance_after_tray_is_visible(
         lambda **kwargs: events.append(("update", kwargs)),
     )
 
-    controller.attach(SimpleNamespace(), SimpleNamespace())
+    controller.attach(SimpleNamespace(), _window())
 
     assert events == [
         "tray",
@@ -3979,7 +4063,7 @@ def test_inject_state_skips_duplicate_but_forces_after_panel_reopens(
     controller.show_panel()
     controller.show_panel()
 
-    assert len(injected) == 4
+    assert sum(script.startswith("window.usageApplyState(") for script in injected) == 4
     assert '"system_accent_color":"#0078d7"' in injected[0]
 
 

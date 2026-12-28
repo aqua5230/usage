@@ -116,6 +116,7 @@ function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = 
   function elementQuery(sel) { if (!nodes.has(sel)) nodes.set(sel, element()); return nodes.get(sel); }
   const gameBox = document.querySelector("[data-game]");
   gameBox.hidden = true;
+  document.querySelector(".score-waiting").hidden = true;
   const team = (side) => gameBox.querySelector(`[data-team="${side}"]`);
   for (const side of ["home", "away"]) team(side).querySelector("[data-favorite]").dataset.favorite = side;
   const math = Object.create(Math);
@@ -357,6 +358,34 @@ const second = card(80, 70, { id: "game-b|100" });
 const reply = (p, cards, selected, favorites) => p.global.usageBasketballScores({ league: "NBA", cards, selected, favorites });
 const favorite = (p, side) => p.team(side).querySelector("[data-favorite]");
 const pressed = (button) => button.getAttribute("aria-pressed");
+
+test("a queued score reply shows a placeholder until scores arrive or are turned off", () => {
+  const p = load();
+  const hint = p.document.querySelector(".score-waiting");
+  let invalidations = 0;
+  p.global.usageInvalidateContentHeight = () => invalidations++;
+  const scores = (cards, waiting, league = "NBA") =>
+    p.global.usageBasketballScores({ league, cards, selected: cards[0]?.id, waiting });
+  assert.equal(hint.hidden, true);
+  scores([], true);
+  assert.equal(hint.hidden, false);
+  assert.equal(p.gameBox.hidden, true);
+  assert.equal(invalidations, 1);
+  scores([], true);
+  assert.equal(invalidations, 1);
+  scores([first], true);
+  assert.equal(hint.hidden, true);
+  assert.equal(p.gameBox.hidden, false);
+  assert.equal(invalidations, 2);
+  scores([], true);
+  scores([]);
+  assert.equal(hint.hidden, true);
+  assert.equal(invalidations, 4);
+  scores([], true);
+  scores([], true, "off");
+  assert.equal(hint.hidden, true);
+  assert.equal(invalidations, 6);
+});
 
 test("B11 toggles each favorite immediately and reconciles with the bridge without changing games", () => {
   const p = load({ bridge: true });

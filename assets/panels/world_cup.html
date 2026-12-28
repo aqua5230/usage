@@ -470,6 +470,7 @@
 
     .real-match { position: relative; flex: none; overflow: hidden; border-radius: 11px; padding: 11px 14px 10px; border: 1px solid rgba(212, 175, 90, 0.26); background: var(--card-scoreboard-bg); box-shadow: var(--shadow); backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); font-size: 11px; line-height: 15px; color: rgba(243, 246, 251, 0.72); }
     .real-match[hidden], .rm-stats [hidden] { display: none; }
+    .real-match.score-waiting { text-align: center; }
     /* Matches take turns here and the panel must not resize with them, so the height is fixed
        and the figures share out whatever the scorers leave. */
     .rm-body { display: flex; flex-direction: column; height: 137px; cursor: default; transition: opacity 0.22s ease, transform 0.22s ease; }
@@ -932,6 +933,8 @@
         </div>
         <div class="rm-foot"><span><b></b> <span class="rm-round"></span> <span class="rm-page" hidden></span></span><a href="https://sportscore.com/" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></div>
       </section>
+
+      <section class="real-match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</section>
 
       <div style="flex:1;min-height:266px"></div>
 
@@ -1825,7 +1828,8 @@
 
     function measurePitchBounds() {
       const strip = document.querySelector(".real-match");
-      const standingsEl = strip.hidden ? document.querySelector(".standings") : strip;
+      const waiting = document.querySelector(".score-waiting");
+      const standingsEl = strip.hidden ? (waiting.hidden ? document.querySelector(".standings") : waiting) : strip;
       const footerEl = document.querySelector(".footer");
       if (!standingsEl || !footerEl || height < 100) return;
       // The native side shrinks the panel with CSS zoom, and engines disagree on whether
@@ -2402,6 +2406,7 @@
       "slovan-bratislava": ["斯洛萬", "斯洛万", "Slovan", "スロヴァン", "슬로반", "1a45c8 - - 1a45c8 1a45c8 1a45c8", "83c0ff - - 000060 80bfff 000060", "cecece - - d3d3d3 d3d3d3 d3d3d3"],
     };
     const realMatch = document.querySelector(".real-match");
+    const scoreWaiting = document.querySelector(".score-waiting");
     let scoreBook = createScoreBook();
     let scoresReceivedAt = null;
     let footballLeague = null;
@@ -2722,7 +2727,7 @@
       }
     }
 
-    window.usageApplyScores = function usageApplyScores(matches) {
+    window.usageApplyScores = function usageApplyScores(matches, waiting = false) {
       const now = Date.now();
       pruneScoreNews(now);
       const stale = scoresReceivedAt !== null && now - scoresReceivedAt > 180000;
@@ -2740,8 +2745,10 @@
       clearScoreTimer();
       real.list = list;
       const hidden = !list.length;
-      const changed = realMatch.hidden !== hidden;
+      const waitingHidden = !waiting || !hidden;
+      const changed = realMatch.hidden !== hidden || scoreWaiting.hidden !== waitingHidden;
       realMatch.hidden = hidden;
+      scoreWaiting.hidden = waitingHidden;
       if (hidden) {
         real.queue = [];
         real.call = real.celebration = real.celebrationNews = null;
@@ -2836,14 +2843,14 @@
       bridge.postMessage(JSON.stringify({ action: "football_scores" }));
     }
 
-    window.usageFootballScores = function usageFootballScores({ league, matches, favorites: nextFavorites, nextPollMs }) {
+    window.usageFootballScores = function usageFootballScores({ league, matches, favorites: nextFavorites, nextPollMs, waiting }) {
       if (league !== footballLeague) {
         window.usageApplyScores(null);
         scoreBook = createScoreBook();
         footballLeague = league;
       }
       if (nextFavorites) favorites = new Set(nextFavorites);
-      window.usageApplyScores(matches);
+      window.usageApplyScores(matches, league !== "off" && waiting);
       scheduleFootballPoll(Number.isFinite(nextPollMs)
         ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
     };

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 
 from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
@@ -40,3 +41,21 @@ def save_tray_value_mode(mode: object) -> bool:
         preferences["tray_value_mode"] = mode
         _save_preferences(preferences)
     return True
+
+
+def load_panel_background(panel_id: str) -> str | None:
+    """Return the page color this panel had when it last loaded."""
+    saved = _load_preferences().get("panel_background")
+    if not isinstance(saved, dict) or saved.get("panel") != panel_id:
+        return None
+    color = saved.get("color")
+    return color if isinstance(color, str) and re.fullmatch("#[0-9a-f]{6}", color) else None
+
+
+def save_panel_background(panel_id: str, color: object) -> None:
+    if not isinstance(color, str) or load_panel_background(panel_id) == color:
+        return
+    with PREFERENCES_LOCK:
+        preferences = _load_preferences()
+        preferences["panel_background"] = {"panel": panel_id, "color": color}
+        _save_preferences(preferences)
