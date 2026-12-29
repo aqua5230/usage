@@ -178,14 +178,19 @@ def test_html_panels_place_analyze_in_project_header() -> None:
     for spec in PANEL_SPECS:
         panel_path = panel_dir / spec.html_filename
         html = panel_path.read_text(encoding="utf-8")
-        project_index = html.index('data-action="toggle-project-range"')
         footer_index = html.index('<section class="footer"')
-        analyze_index = html.index('data-action="analyze"')
-
-        assert project_index < analyze_index < footer_index, panel_path.name
+        analyze_buttons = list(re.finditer(r'<button\b[^>]*data-action="analyze"', html))
+        if panel_path.name == "basketball.html":
+            assert "toggle-project-range" not in html
+            assert not analyze_buttons
+            assert footer_index < html.index('data-action="quit"')
+        else:
+            assert len(analyze_buttons) == 1, panel_path.name
+            analyze_index = analyze_buttons[0].start()
+            project_index = html.index('data-action="toggle-project-range"')
+            assert project_index < analyze_index < footer_index, panel_path.name
         # The status line switch lives in the settings menu, not on the panel.
         assert 'data-action="toggle-statusline"' not in html, panel_path.name
-        assert html.count('data-action="analyze"') == 1, panel_path.name
         assert "data-cli-panel" not in html
         storage_scope = html
         if panel_path.name == "felt.html":
@@ -250,7 +255,8 @@ def test_shared_core_cycles_through_yesterday_and_updates_footer() -> None:
 def test_every_panel_shows_the_attribution_line(spec: PanelSpec) -> None:
     html = (Path("assets/panels") / spec.html_filename).read_text(encoding="utf-8")
     lines = re.findall(r'<p class="attribution">(.*?)</p>', html)
-    assert [re.sub(r"<[^>]+>", "", line) for line in lines] == ["based on usage by lollapalooza"]
+    attribution = "based on usage by lollapalooza · ☕ Buy me a coffee"
+    assert [re.sub(r"<[^>]+>", "", line) for line in lines] == [attribution]
 
 
 @pytest.mark.parametrize("filename", CARD_PANEL_FILENAMES)
@@ -527,12 +533,14 @@ def test_build_view_injects_content_height_script_when_enabled(
     monkeypatch.setattr(web_panel, "WebPanelView", FakeWebView)
     monkeypatch.setattr(web_panel, "UsageScriptBridge", FakeBridge)
     monkeypatch.setattr(web_panel, "_panel_flavor", lambda: "mocha")
-    monkeypatch.setattr(web_panel, "football_projects_folded", lambda: True)
+    monkeypatch.setattr("panels.football.football_projects_folded", lambda: True)
+    monkeypatch.setattr("panels.football.football_league", lambda: "bundesliga")
     monkeypatch.setattr(
         web_panel,
         "_load_panel_html",
         lambda filename: (
-            '<html data-flavor="{{PANEL_FLAVOR}}" data-folded="{{WORLD_CUP_FOLDED}}"><body>'
+            '<html data-flavor="{{PANEL_FLAVOR}}" data-folded="{{WORLD_CUP_FOLDED}}" '
+            'data-league="{{FOOTBALL_LEAGUE}}"><body>'
             "<script>"
             "window.usageApplyState = function() {};"
             "</script></body></html>"
@@ -555,6 +563,7 @@ def test_build_view_injects_content_height_script_when_enabled(
     assert WINDOW_DRAG_SCRIPT in view.loaded_html
     assert "{{PANEL_FLAVOR}}" not in view.loaded_html
     assert 'data-flavor="mocha"' in view.loaded_html
+    assert 'data-league="bundesliga"' in view.loaded_html
     assert 'data-folded="1"' in view.loaded_html
 
 
@@ -1247,15 +1256,6 @@ def test_basketball_request_forwards_localized_card_and_poll_schedule(
         "favorites": [],
         "nextPollMs": 60_000 if failed else 1234,
     }
-
-    league = "off"
-    requests.request(pending.put, lambda: True, scripts.append, language="zh-TW")
-    assert (
-        scripts[-1]
-        == 'window.usageBasketballScores?.({"league": "off", "cards": [], "selected": null, '
-        '"favorites": [], "nextPollMs": null})'
-    )
-    assert len(calls) == 1
 
 
 @pytest.mark.parametrize("changed", ["game", "favorites"])

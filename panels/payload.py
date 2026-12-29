@@ -207,6 +207,11 @@ def _state_payload(
         "footer": {
             "rate": state.rate_text,
             "status": state.status_text,
+            "refreshing": state.refresh_phase == "refreshing" or state.refresh_status is not None,
+            "statusSynced": state.refresh_phase != "failed"
+            and state.status_text
+            == _t(state.language, "status_text", value=_t(state.language, "status_synced")),
+            "statusWarning": state.status_warning and state.refresh_status is None,
             "today": _today_payload(state),
             "yesterday": _period_payload(state.yesterday_total, state.language),
             "totalsReady": state.totals_ready,

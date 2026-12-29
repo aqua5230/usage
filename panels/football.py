@@ -17,7 +17,12 @@ from threading import Event, Thread
 from panels.payload import _load_panel_html
 from usage_common import basketball_scores
 from usage_common.basketball_teams import CBA_TEAMS, NBA_TEAMS
-from usage_common.football_scores import OFF, ScoreFeed, football_favorites, football_league
+from usage_common.football_scores import (
+    ScoreFeed,
+    football_favorites,
+    football_league,
+    football_projects_folded,
+)
 from usage_common.sportscore import Cancelled
 
 type Dispatch = Callable[[Callable[[], None]], None]
@@ -25,6 +30,16 @@ type Reply = Callable[[str], None]
 type IsCurrent = Callable[[], bool]
 type PollGuard = Callable[[float], bool]
 type Payload[Feed] = Callable[[Feed | None, _Request, PollGuard], dict[str, object]]
+
+
+def inject_score_preferences(html: str) -> str:
+    if "{{BASKETBALL_LEAGUE}}" in html:
+        html = html.replace("{{BASKETBALL_LEAGUE}}", basketball_scores.basketball_league())
+    if "{{FOOTBALL_LEAGUE}}" in html:
+        html = html.replace("{{FOOTBALL_LEAGUE}}", football_league())
+    if "{{WORLD_CUP_FOLDED}}" in html:
+        html = html.replace("{{WORLD_CUP_FOLDED}}", str(int(football_projects_folded())))
+    return html
 
 
 @dataclass
@@ -92,20 +107,15 @@ class ScoreRequests[Feed]:
         favorites = tuple(self._favorites())
         job = self._job
         if (
-            league != OFF
-            and job is not None
+            job is not None
             and (job.language, job.game, job.favorites) == (language, game, favorites)
             and job.current(league)
         ):
             job.callbacks.append((current, reply))
             return
         self.cancel()
-        self._game = game if league != OFF else None
+        self._game = game
         job = _Request(league, language, self._game, favorites, callbacks=[(current, reply)])
-        if league == OFF:
-            self._job = None
-            reply(_script(self._callback, self._payload(self.feed, job, lambda _: True)))
-            return
         self._job = job
         Thread(target=self._poll, args=(dispatch, job), daemon=True).start()
 
@@ -168,13 +178,13 @@ def _basketball_payload(
     job: _Request,
     current: PollGuard,
 ) -> dict[str, object]:
-    if feed is None or job.league == OFF:
+    if feed is None:
         return {
             "league": job.league,
             "cards": [],
             "selected": None,
             "favorites": list(job.favorites),
-            "nextPollMs": None if job.league == OFF else 60_000,
+            "nextPollMs": 60_000,
         }
     return feed.poll_payload(
         job.league,
@@ -231,8 +241,6 @@ class BasketballRequests(ScoreRequests[basketball_scores.ScoreFeed]):
 
     def teams(self, language: str) -> list[tuple[str, str]]:
         league = basketball_scores.basketball_league()
-        if league == OFF:
-            return []
         teams = NBA_TEAMS if league == basketball_scores.DEFAULT_LEAGUE else CBA_TEAMS
         return sorted(
             ((slug, f"{team['abbr']}  {team['names'][language]}") for slug, team in teams.items()),

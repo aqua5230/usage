@@ -112,6 +112,16 @@ focused = true;
 window.fire("focus");
 advance(1200000);
 out.focusKeepsAwake = !idle();
+focused = false;
+window.fire("blur");
+advance(300000);
+window.usageStayAwake(true);
+out.liveWakes = !idle();
+advance(1200000);
+out.liveKeepsAwake = !idle();
+window.usageStayAwake(false);
+advance(300000);
+out.restsAfterLive = idle();
 console.log(JSON.stringify(out));
 """
 
@@ -131,5 +141,5 @@ def test_panel_motion_pauses_until_attended(tmp_path: Path) -> None:
     script.write_text(HARNESS + _pause_block() + CHECKS, encoding="utf-8")
     result = subprocess.run([node, str(script)], check=True, capture_output=True, text=True)
     checks = json.loads(result.stdout)
-    assert len(checks) == 11
+    assert len(checks) == 14
     assert [name for name, passed in checks.items() if not passed] == []

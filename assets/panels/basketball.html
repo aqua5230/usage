@@ -13,7 +13,8 @@
   [hidden] { display: none !important; }
   /* The Windows settings menu sits outside .wrap and brings its own look. */
   :where(.wrap) button { font: 700 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); background: linear-gradient(180deg, #fffaf0, #f5e2c0); border: 2px solid var(--ink); border-radius: 9px; padding: 5px 9px; box-shadow: 0 2px 0 var(--ink), inset 0 1px 0 #fff; cursor: pointer; white-space: nowrap; }
-  :where(.wrap) button:hover { background: #fff; } :where(.wrap) button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+  :where(.wrap) button:hover { background: #fff; }
+  :where(.wrap) button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
 
   /* 街機上方的燈箱：外框一圈燈泡，裡面兩塊背光板 */
   .board { margin: 8px 8px 0; padding: 11px 11px 12px; border-radius: 16px; background: linear-gradient(180deg, #331022, #1c0712); border: 2px solid #12050c; box-shadow: 0 12px 28px rgba(12, 2, 8, .78), inset 0 1px 0 rgba(255, 224, 165, .2), inset 0 -2px 6px rgba(0, 0, 0, .55); position: relative; }
@@ -28,66 +29,124 @@
   .side[data-side="claude"] { background: radial-gradient(circle at 46% 52%, var(--light, #ffd49e) 0%, var(--middle, #ffa756) 48%, var(--dark, #e57722) 100%); border-radius: 8px 0 0 8px; clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%); margin-right: -6px; box-shadow: inset 0 1.5px 0 rgba(255, 248, 224, .6), inset 0 -6px 14px rgba(122, 42, 8, .32), inset -7px 0 10px rgba(42, 15, 28, .22); }
   .side[data-side="codex"] { background: radial-gradient(circle at 54% 52%, var(--light, #a2f5e8) 0%, var(--middle, #4ed6c2) 48%, var(--dark, #229e8d) 100%); border-radius: 0 8px 8px 0; clip-path: polygon(15px 0, 100% 0, 100% 100%, 0 100%); margin-left: -6px; text-align: right; box-shadow: inset 0 1.5px 0 rgba(242, 255, 252, .6), inset 0 -6px 14px rgba(10, 68, 62, .32), inset 7px 0 10px rgba(42, 15, 28, .22); }
   .side[data-level="warn"], .side[data-level="out"] { background: radial-gradient(circle at 50% 50%, #e02835 0%, var(--alarm) 62%, #8c0a14 100%); color: #fff; box-shadow: inset 0 2px 0 rgba(255, 215, 215, .36), inset 0 -6px 14px rgba(60, 0, 8, .45); }
-  .top { display: flex; align-items: center; gap: 6px; } .side[data-side="codex"] .top { flex-direction: row-reverse; }
+  .top { display: flex; align-items: center; gap: 6px; }
+  .side[data-side="codex"] .top { flex-direction: row-reverse; }
   h1 { margin: 0; font: 800 13.5px/1.1 -apple-system, "Noto Sans TC", sans-serif; letter-spacing: -.01em; white-space: nowrap; }
-  .fouls { display: inline-flex; gap: 3px; } .side[data-side="codex"] .fouls { flex-direction: row-reverse; }
-  .fouls i { width: 8.5px; height: 8.5px; border-radius: 50%; border: 2px solid var(--ink); background: rgba(42, 15, 28, .1); } .fouls i[data-on] { background: #fffbe8; box-shadow: 0 0 0 1px var(--ink), 0 0 6px 1px #fff6c9; }
-  .side:is([data-level="warn"], [data-level="out"]) .fouls i { border-color: #fff; background: rgba(255, 255, 255, .14); } .side:is([data-level="warn"], [data-level="out"]) .fouls i[data-on] { background: #fff; box-shadow: 0 0 6px 1px #fff; }
+  .fouls { display: inline-flex; gap: 3px; }
+  .side[data-side="codex"] .fouls { flex-direction: row-reverse; }
+  .fouls i { width: 8.5px; height: 8.5px; border-radius: 50%; border: 2px solid var(--ink); background: rgba(42, 15, 28, .1); }
+  .fouls i[data-on] { background: #fffbe8; box-shadow: 0 0 0 1px var(--ink), 0 0 6px 1px #fff6c9; }
+  .side:is([data-level="warn"], [data-level="out"]) .fouls i { border-color: #fff; background: rgba(255, 255, 255, .14); }
+  .side:is([data-level="warn"], [data-level="out"]) .fouls i[data-on] { background: #fff; box-shadow: 0 0 6px 1px #fff; }
   .big { display: block; font: italic 900 54px/.92 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; margin: 5px 0 4px; text-shadow: 0 1px 0 rgba(255, 255, 255, .24); }
   .side:is([data-level="warn"], [data-level="out"]) .big { text-shadow: 0 2px 4px rgba(42, 0, 6, .4); }
-  .track { height: 7px; border-radius: 4px; background: rgba(42, 15, 28, .26); box-shadow: inset 0 1px 2px rgba(42, 15, 28, .28); overflow: hidden; } .track div { height: 100%; background: var(--ink); border-radius: 4px; } .side[data-side="codex"] .track div { margin-left: auto; }
-  .side:is([data-level="warn"], [data-level="out"]) .track { background: rgba(255, 255, 255, .3); } .side:is([data-level="warn"], [data-level="out"]) .track div { background: #fff; }
+  .track { height: 7px; border-radius: 4px; background: rgba(42, 15, 28, .26); box-shadow: inset 0 1px 2px rgba(42, 15, 28, .28); overflow: hidden; }
+  .track div { width: 0; height: 100%; background: var(--ink); border-radius: 4px; }
+  .side:is([data-level="warn"], [data-level="out"]) .track { background: rgba(255, 255, 255, .3); }
+  .side:is([data-level="warn"], [data-level="out"]) .track div { background: #fff; }
   .reset { display: block; font: 700 11px/1.2 -apple-system, "Noto Sans TC", sans-serif; margin-top: 5px; white-space: nowrap; }
-  .plate { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); background: linear-gradient(180deg, #fff8e6, #ffe3ac); color: var(--ink); border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; padding: 4px 11px 4px; font: 800 12.5px/1.1 -apple-system, "Noto Sans TC", sans-serif; white-space: nowrap; box-shadow: inset 0 1px 0 #fff; } .plate small { font-size: 11px; font-weight: 700; margin-left: 3px; }
+  .plate { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); background: linear-gradient(180deg, #fff8e6, #ffe3ac); color: var(--ink); border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; padding: 4px 11px 4px; font: 800 12.5px/1.1 -apple-system, "Noto Sans TC", sans-serif; white-space: nowrap; box-shadow: inset 0 1px 0 #fff; }
+  .plate small { font-size: 11px; font-weight: 700; margin-left: 3px; }
   .week { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 9px; margin-top: 7px; padding: 6px 11px; border-radius: 9px; background: linear-gradient(180deg, #fff8e5, #ffe4ae); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 5px rgba(130, 66, 18, .18), 0 1px 0 rgba(255, 255, 255, .08); color: var(--ink); }
-  .week > div { display: flex; align-items: center; gap: 7px; min-width: 0; } .week > div:last-child { flex-direction: row-reverse; text-align: right; }
-  .week b { font: italic 900 24px/1 var(--num); font-variant-numeric: tabular-nums; } .week b:is([data-level="warn"], [data-level="out"]) { color: var(--alarm); }
-  .week .col { flex: 1; min-width: 0; } .week .track { height: 5px; } .week .col .reset { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: -.01em; } .week > div:last-child .track div { margin-left: auto; }
+  .week > div { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .week > div:last-child { flex-direction: row-reverse; text-align: right; }
+  .week b { font: italic 900 24px/1 var(--num); font-variant-numeric: tabular-nums; }
+  .week b:is([data-level="warn"], [data-level="out"]) { color: var(--alarm); }
+  .week .col { flex: 1; min-width: 0; }
+  .week .track { height: 5px; }
+  .week .col .reset { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: -.01em; white-space: normal; line-height: 1.12; }
   .week [data-label] { font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; padding: 0 1px; }
 
   /* 球場下面：跟上面同一套燈箱做法 */
-  .deck { position: relative; background: #240d19; border-top: 2px solid #12050c; padding: 9px 8px 9px; }
+  .deck { position: relative; background: #240d19; border-top: 2px solid #12050c; padding: 8px; }
   .match { margin-bottom: 8px; }
-  .match.score-waiting { padding: 6px 11px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
-  .match > .cap { display: flex; align-items: baseline; gap: 7px; padding: 0 5px 6px; font-size: 11.5px; color: #f3dfc0; } .match [data-league] { font-weight: 800; color: #ffcf5c; } .match a { margin-left: auto; color: #d9bfa6; font-size: 10px; text-decoration: none; }
-  .match [data-league], .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .match a, .match [data-next-game] { flex: none; white-space: nowrap; }
-  .match[data-multiple="true"], .match [data-next-game] { cursor: pointer; }
+  .match.score-waiting { padding: 8px 12px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
+  .match > .cap { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 11.5px; color: #e8d2bc; }
+  .scores-credit { display: block; width: max-content; margin: -6px 4px 0 auto; color: #9c7f88; font-size: 9.5px; text-decoration: none; }
+  .match [data-status] { margin-left: auto; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .match [data-status][data-live="true"] { color: #ffcf5c; }
+  .match [data-status][data-live="true"]::before { content: "● "; }
+  .match [data-next-game], .match [data-league] { flex: none; white-space: nowrap; }
+  .match[data-multiple="true"], .match [data-next-game], .match [data-league] { cursor: pointer; }
   .match button { border: 0; border-radius: 4px; padding: 0; box-shadow: none; background: none; color: inherit; transform: none; }
-  .match button:focus { outline: 2px solid currentColor; outline-offset: -2px; }
-  .match [data-next-game] { font: inherit; font-variant-numeric: tabular-nums; }
-  .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 6px; } .duel [data-team] { display: contents; }
-  .tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 56px; padding: 0 20px 0 11px; background: var(--team); color: var(--team-ink); border-radius: 9px 0 0 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); margin-right: -5px; grid-row: 1; }
-  [data-team="away"] .tb { grid-template-columns: auto minmax(0, 1fr); padding: 0 11px 0 20px; border-radius: 0 9px 9px 0; clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -5px; text-align: right; }
-  .tb { position: relative; } .tb::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .07) 25%, transparent 28%, transparent 62%, rgba(255, 255, 255, .07) 69%, transparent 76%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -5px 12px rgba(20, 5, 12, .2); }
-  .who { min-width: 0; } [data-team="away"] .who { padding-left: 4px; } [data-team="home"] .who { padding-right: 4px; } .who > * { display: block; } .match [data-abbr] { font: italic 900 19px/1 var(--num); letter-spacing: .02em; } .match [data-name] { font-size: 11px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .who .abbr-line { display: flex; align-items: center; height: 19px; } [data-team="away"] .abbr-line { flex-direction: row-reverse; }
+  .match button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
+  /* 半透明玻璃加邊緣反光，選中時帶金色。 */
+  .match :is([data-next-game], [data-league]), .footer > button { padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 2px 8px rgba(0, 0, 0, .22); color: #fff3dc; font: 700 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
+  .match :is([data-next-game], [data-league]):hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
+  .match [data-next-game][aria-expanded="true"] { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
+  .match :is([data-next-game], [data-league]):active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
+  .footer > button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
+  .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 4px; position: relative; }
+  .duel [data-team] { display: contents; }
+  .tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 52px; padding: 0 20px 0 12px; background: var(--team); color: var(--team-ink); border-radius: 12px 0 0 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .18); clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); margin-right: -5px; grid-row: 1; position: relative; }
+  [data-team="away"] .tb { grid-template-columns: auto minmax(0, 1fr); padding: 0 12px 0 20px; border-radius: 0 12px 12px 0; clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -5px; text-align: right; }
+  .who { min-width: 0; }
+  [data-team="away"] .who { padding-left: 4px; }
+  [data-team="home"] .who { padding-right: 4px; }
+  .who > * { display: block; }
+  .match [data-abbr] { font: italic 900 19px/1 var(--num); letter-spacing: .02em; }
+  .match [data-name] { font-size: 11px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who .abbr-line { display: flex; align-items: center; height: 19px; }
+  [data-team="away"] .abbr-line { flex-direction: row-reverse; }
   .match [data-favorite] { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
   .match [data-favorite] svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
   .match [data-favorite][aria-pressed="true"] svg { fill: #ffcf5c; stroke: #2a0f1c; stroke-width: 1.5; }
-  .match [data-total] { font: italic 900 41px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding-right: 3px; opacity: .74; } .match [data-lead="true"] [data-total] { opacity: 1; } [data-team="away"] [data-total] { order: -1; padding: 0; }
-  .qs { grid-row: 2; display: grid; grid-template-columns: repeat(var(--columns, 4), 1fr); height: 27px; align-items: center; background: #ffeac2; color: var(--ink); padding: 0 26px 0 8px; border-radius: 8px 0 0 8px; } [data-team="away"] .qs { padding: 0 8px 0 26px; border-radius: 0 8px 8px 0; }
-  .match [data-q] { font: italic 800 16px/1 var(--num); text-align: center; font-variant-numeric: tabular-nums; } .match [data-q][data-live="true"] { background: var(--ink); color: #ffe3ac; border-radius: 4px; padding: 3px 0; margin: 0 2px; }
+  .match [data-total] { font: italic 900 41px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding-right: 4px; opacity: .74; }
+  .match [data-lead="true"] [data-total] { opacity: 1; }
+  [data-team="away"] [data-total] { order: -1; padding: 0 0 0 4px; }
+  .qs { grid-row: 2; display: grid; grid-template-columns: repeat(var(--columns, 4), 1fr); height: 26px; align-items: center; background: #ffeac2; color: var(--ink); padding: 0 24px 0 8px; border-radius: 10px 0 0 10px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(42, 15, 28, .12); }
+  [data-team="away"] .qs { padding: 0 8px 0 24px; border-radius: 0 10px 10px 0; }
+  .match [data-q] { font: 700 16px/1 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+  .match [data-q][data-live="true"] { background: var(--ink); color: #ffe3ac; border-radius: 6px; padding: 2px 0; margin: 0 2px; }
+
   .match[data-state="next"] [data-team] .qs { grid-template-columns: minmax(0, 1fr); padding: 0 8px; }
   .match [data-record] { font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .duel { position: relative; } .mid { position: absolute; left: 50%; bottom: 0; height: 27px; transform: translateX(-50%); display: flex; align-items: center; font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); }
-  .projects { background: #ffeac2; color: var(--ink); border-radius: 9px; padding: 8px 11px 4px; }
-  .projects header, .footer { display: flex; align-items: center; gap: 7px; } .projects header [data-label] { margin-right: auto; font-size: 13px; font-weight: 800; }
-  [data-projects] { margin-top: 5px; } .proj { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; height: 23px; font-size: 13px; } .proj + .proj { border-top: 1px solid rgba(42, 15, 28, .16); }
-  .proj .rank { font: italic 900 15px/1 var(--num); color: #a3481a; } .proj .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .proj .tokens { font: italic 900 17px/1 var(--num); font-variant-numeric: tabular-nums; }
-  .footer { padding: 9px 4px 0; flex-wrap: wrap; } .footer > .service-alerts { width: 100%; } .footer > .meta { display: grid; gap: 2px; margin-right: auto; font-size: 11px; color: #f3dfc0; } .footer p { width: 100%; margin: 0; text-align: center; font-size: 10px; color: #c9ad97; }
-  .track div { width: 0; }
+  .mid { position: absolute; left: 50%; bottom: 0; height: 26px; transform: translateX(-50%); display: flex; align-items: center; font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); }
+  /* 其他場：跟電視轉播角落的比分牌一樣，點了就換場 */
+  .around { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-bottom: 8px; padding: 4px; border: 1px solid rgba(255, 255, 255, .13); border-radius: 14px; background: rgba(255, 255, 255, .045); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px rgba(0, 0, 0, .22); overflow: hidden; }
+  .around[data-all-games] { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 100%; margin: 0 0 8px; border-color: rgba(255, 255, 255, .2); background: rgba(30, 10, 20, .7); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 34px rgba(0, 0, 0, .45); }
+  .around button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: #fff3dc; text-align: left; }
+  .around button + button { background-image: linear-gradient(rgba(255, 255, 255, .09), rgba(255, 255, 255, .09)); background-size: 1px calc(100% - 20px); background-position: left center; background-repeat: no-repeat; }
+  .around[data-all-games] button { background-image: none; }
+  /* The list floats over the court, so the panel keeps its height: the duplicate tiles below fade instead of collapsing. */
+  .around[data-around] { transition: opacity .2s ease, visibility 0s linear 0s; }
+  .around[data-around][data-covered="true"] { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+  .around[data-all-games]:not([hidden]) { animation: games-in .2s ease-out; }
+  @keyframes games-in { from { opacity: 0; transform: translateY(6px); } }
+  .around button:active { transform: none; background: #3a1729; }
+  .around button:hover { background: rgba(255, 255, 255, .07); }
+  .around button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: -2px; }
+  .around [aria-current="true"], .around [aria-current="true"]:hover { background: rgba(255, 207, 92, .16); box-shadow: inset 0 0 0 1px rgba(255, 207, 92, .7), inset 0 1px 0 rgba(255, 240, 200, .35); }
+  .around small { grid-column: 1 / -1; font-size: 10.5px; font-weight: 600; line-height: 1.25; color: #c9ad97; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .around [data-state="live"] small { color: #ffcf5c; }
+  .around i { justify-self: start; min-width: 34px; padding: 2px 4px; border-radius: 5px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); background: var(--team); color: var(--team-ink); font: 700 13px/1.15 var(--num); letter-spacing: .03em; text-align: center; }
+  .around b { font: 700 18px/1 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; text-align: right; opacity: .56; }
+  .around b[data-lead="true"] { font-weight: 800; opacity: 1; }
+  .footer { position: relative; display: flex; align-items: center; gap: 8px 4px; padding: 8px 0 0; border-top: 1px solid #3c182a; flex-wrap: wrap; }
+  .footer > .service-alerts { width: 100%; }
+  .footer > button { flex: 1 1 0; min-width: 0; }
+  /* The setup prompt is long and asks for attention: it takes its own row above the three buttons. */
+  .footer > .service-alerts { order: -2; }
+  .footer > [data-action="install"] { order: -1; flex-basis: 100%; }
+  .footer > [data-action="refresh"] { white-space: normal; }
+  .footer > [data-share] { white-space: normal; overflow-wrap: anywhere; }
+  .footer > [data-share]:disabled { opacity: .6; cursor: wait; }
+  .share-menu { position: absolute; left: 0; z-index: 3; transform: translateY(-100%); display: grid; min-width: 136px; padding: 4px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: rgba(30, 10, 20, .94); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 34px rgba(0, 0, 0, .45); }
+  .share-menu button { padding: 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--cream); text-align: left; }
+  .share-menu button:hover, .share-menu button:focus-visible { background: rgba(255, 255, 255, .12); }
+  .footer > [data-state="warning"] { color: #ffcf5c; }
+  [data-refresh-icon]:not([hidden]) { display: inline-block; }
+  [data-state="refreshing"] [data-refresh-icon] { animation: refresh-spin 1s linear infinite; }
+  @keyframes refresh-spin { to { transform: rotate(1turn); } }
+  .footer p { width: 100%; margin: 0; text-align: center; font-size: 10px; line-height: 1.2; color: #c9ad97; }
   .side[data-empty="true"] > * { visibility: hidden; }
   .reset .note { display: block; font-weight: 800; }
   .side .reset { overflow: hidden; text-overflow: ellipsis; }
-  .week .col .reset { white-space: normal; line-height: 1.12; }
-  .proj .unit { font: 700 11px/1 -apple-system, "Noto Sans TC", sans-serif; }
-  .projects .empty { display: block; padding: 4px 0 8px; font-size: 13px; }
-  .projects header [data-i18n="projects_title"] { margin-right: auto; font-size: 13px; font-weight: 800; }
   .week [data-i18n] { font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; padding: 0 1px; }
   .service-alerts { margin-bottom: 8px; padding: 7px 11px; border-radius: 9px; background: #ffeac2; color: var(--alarm); font-size: 12px; font-weight: 700; line-height: 1.35; }
   .footer .attribution a { color: inherit; text-decoration: none; }
-  @media (prefers-reduced-motion: reduce) { .board::before { animation: none; } }
+  .footer .attribution a:hover { text-decoration: underline; }
+  @media (prefers-reduced-motion: reduce) { .board::before, [data-state="refreshing"] [data-refresh-icon], .around[data-all-games]:not([hidden]) { animation: none; } .around[data-around] { transition: none; } }
 </style>
 </head>
 <body>
@@ -114,21 +173,26 @@
     </section>
     <section class="court" data-court aria-hidden="true"></section>
     <section class="deck">
-      <div class="match" data-game hidden>
-        <div class="cap"><b data-league></b><span data-status></span><button type="button" data-next-game hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
-        <div class="duel">
+      <div class="match" data-game>
+        <div class="cap"><button type="button" data-league>NBA ⇄</button><button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden></button><span data-status hidden></span></div>
+        <div class="duel" hidden>
           <div data-team="home"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
           <div data-team="away"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
           <span class="mid" data-i18n="basketball_quarters"></span>
         </div>
       </div>
       <div class="match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</div>
-      <div class="projects"><header><b data-i18n="projects_title">Project Usage</b><button data-action="toggle-project-range">Today ⇄</button><button data-action="analyze" data-i18n="analyze_usage">Report</button></header><div data-projects></div></div>
+      <div class="around" data-around hidden></div>
+      <div class="around" id="all-games" data-all-games hidden></div>
+      <a class="scores-credit" href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a>
       <section class="footer">
         <div class="service-alerts" data-footer="service-alerts" hidden></div>
-        <div class="meta"><span data-footer="rate"></span><span data-footer="status"></span></div>
-        <button data-action="refresh" data-i18n="refresh_now">Refresh</button><button data-action="install" data-i18n="install_hook" hidden>Install Hook</button><button data-action="quit" data-i18n="quit">Quit</button>
-        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza</p>
+        <button type="button" data-share aria-expanded="false" aria-controls="basketball-share-menu" hidden>↗ Share</button>
+        <button data-action="refresh"><span data-refresh-icon aria-hidden="true">↻</span><span data-refresh-label> Refresh Now</span></button>
+        <button data-action="install" data-i18n="install_hook" hidden>Install Hook</button>
+        <button data-action="quit" data-i18n="quit">Quit</button>
+        <div class="share-menu" id="basketball-share-menu" data-share-menu hidden></div>
+        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor" style="white-space: nowrap">☕ Buy me a coffee</a></p>
       </section>
     </section>
   </main>
@@ -162,13 +226,28 @@
   const P_STAND = mk({}), P_READY = mk(READY), P_HOLD = mk(HOLD), P_GUARD = mk(GUARD);
   const AIR = { fr: [-0.12, 0.13, 0.14, 0.9], fl: [-0.2, -0.13, 0.2, 1] };
 
-  const clip = (...keys) => ({ t: keys.map((k) => k[0]), p: keys.map((k) => mk(k[1], k[2] || HOLD)) });
+  const EASE = {
+    quadOut: (t) => 1 - (1 - t) * (1 - t),
+    smooth: (t) => t * t * (3 - 2 * t),
+    linear: (t) => t,
+  };
+  const clip = (...keys) => ({
+    t: keys.map((k) => k[0]),
+    p: keys.map((k) => mk(k[1], k[2] || HOLD)),
+    e: keys.some((k) => k[3]) ? keys.map((k) => k[3] || null) : null,
+  });
   function sample(c, t, o) {                 // 平滑穿過每個關鍵姿勢
     const n = c.t.length;
     if (t <= c.t[0]) return o.set(c.p[0]); if (t >= c.t[n - 1]) return o.set(c.p[n - 1]);
     let i = 1; while (c.t[i] < t) i++;
-    const t0 = c.t[i - 1], t1 = c.t[i], d = t1 - t0, x = (t - t0) / d, x2 = x * x, x3 = x2 * x;
-    const a = c.p[i - 1], b = c.p[i], pa = i > 1 ? c.p[i - 2] : null, nb = i < n - 1 ? c.p[i + 1] : null;
+    const t0 = c.t[i - 1], t1 = c.t[i], d = t1 - t0, x = (t - t0) / d;
+    const a = c.p[i - 1], b = c.p[i], ease = c.e && c.e[i];
+    if (ease) {
+      const u = typeof ease === "function" ? ease(x) : EASE[ease](x);
+      for (let j = 0; j < N; j++) o[j] = a[j] + (b[j] - a[j]) * u;
+      return;
+    }
+    const x2 = x * x, x3 = x2 * x, pa = i > 1 ? c.p[i - 2] : null, nb = i < n - 1 ? c.p[i + 1] : null;
     for (let j = 0; j < N; j++) {
       const m0 = pa ? ((b[j] - pa[j]) / (t1 - c.t[i - 2])) * d : 0, m1 = nb ? ((nb[j] - a[j]) / (c.t[i + 1] - t0)) * d : 0;
       o[j] = (2 * x3 - 3 * x2 + 1) * a[j] + (x3 - 2 * x2 + x) * m0 + (3 * x2 - 2 * x3) * b[j] + (x3 - x2) * m1;
@@ -194,18 +273,21 @@
       [0.68, { p: [0, 0, 0.96], ln: [0.1, 0], R: [0.42, 0.24, 1.6], L: [0.36, -0.36, 1.2], fl: [-0.02, -0.16, 0.09, 0.3], fr: [0.06, 0.16, 0.12, 0.3] }],
       [0.8, { p: [0, 0, 0.72], ln: [0.36, 0], R: [0.36, 0.36, 1.05], L: [0.36, -0.36, 1.05] }],
       [0.98, {}, READY]) },
-    // 扣籃：起跳→後仰拉弓→空中停一下→砸下→掛框→落地。手在 .66 之後由籃框位置接管。
-    dunk: { dur: 1.75, rel: 0.66, c: clip(
-      [0, { p: [0, 0, 0.8], ln: [0.3, 0], R: [0.36, 0.14, 1.0], L: [0.36, -0.14, 1.0], fl: [-0.16, -0.08, 0.1, 0.5], fr: [0.2, 0.1, 0.4, 0.5] }],
-      [0.16, { p: [0, 0, 1], ln: [0.1, 0], R: [0.36, 0.14, 1.66], L: [0.36, -0.14, 1.66], fl: [-0.36, -0.1, 0.24, 1.1], fr: [0.34, 0.12, 0.66, 0.6], hd: [0.3, 0] }],
-      [0.36, { p: [0.06, 0, 1], ln: [-0.24, 0], tw: 0.45, R: [-0.34, 0.24, 2.06], L: [0.52, -0.26, 1.78], fl: [-0.42, -0.16, 0.42, 1.3], fr: [0.3, 0.16, 0.6, 0.7], b: [1, 1.9], hd: [0.25, 0] }],
-      [0.54, { p: [0.08, 0, 1], ln: [-0.3, 0], tw: 0.55, R: [-0.4, 0.24, 2.1], L: [0.56, -0.3, 1.86], fl: [-0.46, -0.2, 0.5, 1.4], fr: [0.36, 0.2, 0.62, 0.7], b: [1, 1.9], hd: [0.2, 0] }],
-      [0.66, { p: [-0.06, 0, 1], ln: [0.2, 0], tw: -0.2, R: [0.44, 0.06, 2.2], L: [0.4, -0.4, 1.3], fl: [0.02, -0.16, 0.24, 0.9], fr: [0.16, 0.16, 0.3, 0.7], b: [1, -0.9] }],
-      [0.84, { p: [0.1, 0, 1], ln: [-0.02, 0], R: [0.4, 0.06, 2.24], L: [0.42, -0.4, 1.36], fl: [0.42, -0.14, 0.26, 0.6], fr: [0.52, 0.14, 0.36, 0.6] }],
-      [1.02, { p: [-0.12, 0, 1], ln: [0.16, 0], R: [0.4, 0.06, 2.24], L: [0.3, -0.42, 1.2], fl: [-0.34, -0.14, 0.2, 1.1], fr: [-0.24, 0.14, 0.16, 1.1] }],
-      [1.16, { p: [0, 0, 1], ln: [0.1, 0], R: [0.38, 0.2, 2.1], L: [0.32, -0.42, 1.4], fl: [0, -0.16, 0.12, 0.8], fr: [0.06, 0.16, 0.12, 0.8] }],
-      [1.36, { p: [-0.08, 0, 0.66], ln: [0.5, 0], R: [0.3, 0.5, 0.95], L: [0.3, -0.5, 0.95], fr: [0.1, 0.26, 0.07, 0], fl: [-0.04, -0.26, 0.07, 0] }],
-      [1.75, { p: [0, 0, 0.94], ln: [0, 0], R: [0.14, 0.44, 1.2], L: [0.14, -0.44, 1.2], fr: [0.06, 0.22, 0.07, 0], fl: [-0.04, -0.22, 0.07, 0] }]) },
+    // 單手戰斧灌籃：踩定深蹲蓄力→爆發起跳拉滿弓→最高點停頓→戰斧砸框（停格+過衝）→彈回掛框→放手落地深蹲吸震過衝→起身。
+    dunk: { dur: 1.75, rel: 0.68, c: clip(
+      [0, { p: [0, 0, 0.80], ln: [0.24, 0], R: [0.34, 0.16, 1.00], L: [0.34, -0.16, 1.00], fr: [0.18, 0.14, 0.08, 0.1], fl: [-0.14, -0.14, 0.08, 0.2], hd: [0.28, 0] }],
+      [0.13, { p: [-0.07, 0, 0.50], ln: [0.58, 0], R: [0.34, 0.18, 0.72], L: [0.34, -0.16, 0.74], fr: [0.22, 0.16, 0.07, 0], fl: [-0.16, -0.16, 0.07, 0], hd: [0.46, 0] }, HOLD, "quadOut"],
+      [0.24, { p: [0.02, 0, 1.0], ln: [-0.06, 0], tw: 0.16, R: [0.02, 0.24, 1.66], L: [0.46, -0.26, 1.48], fr: [0.22, 0.14, 0.56, 0.90], fl: [-0.10, -0.14, 0.44, 1.15], b: [0.85, 1.75], hd: [0.18, 0] }, HOLD, "smooth"],
+      [0.42, { p: [0.12, 0, 1.0], ln: [-0.46, 0], tw: 0.28, R: [-0.74, 0.24, 1.96], L: [0.74, -0.34, 1.46], fr: [-0.28, 0.15, 0.88, 1.40], fl: [-0.34, -0.15, 0.90, 1.44], b: [1, 2.05], hd: [0.04, 0] }, HOLD, "quadOut"],
+      [0.56, { p: [0.13, 0, 1.0], ln: [-0.50, 0], tw: 0.30, R: [-0.78, 0.24, 1.98], L: [0.76, -0.35, 1.48], fr: [-0.30, 0.15, 0.90, 1.42], fl: [-0.36, -0.15, 0.92, 1.46], b: [1, 2.05], hd: [0.02, 0] }, HOLD, "smooth"],
+      [0.68, { p: [-0.04, 0, 1.0], ln: [0.28, 0], tw: -0.12, R: [0.46, 0.06, 2.18], L: [0.22, -0.46, 1.22], fr: [0.34, 0.14, 0.44, 0.9], fl: [-0.18, -0.14, 0.30, 1.0], w: [0.65, 0], b: [1, -0.7], hd: [0.22, 0] }, HOLD, "quadOut"],
+      [0.75, { p: [-0.07, 0, 1.0], ln: [0.38, 0], tw: -0.16, R: [0.68, 0.06, 1.90], L: [0.16, -0.48, 1.14], fr: [0.42, 0.14, 0.42, 0.8], fl: [0.10, -0.14, 0.30, 0.85], w: [0.85, 0], hd: [0.28, 0] }, HOLD, "quadOut"],
+      [0.88, { p: [0.05, 0, 1.0], ln: [-0.08, 0], tw: 0, R: [0.42, 0.06, 2.22], L: [0.34, -0.42, 1.32], fr: [0.46, 0.14, 0.42, 0.7], fl: [0.40, -0.14, 0.36, 0.7], hd: [0.15, 0] }, HOLD, "smooth"],
+      [1.06, { p: [-0.04, 0, 1.0], ln: [0.12, 0], tw: 0, R: [0.40, 0.06, 2.22], L: [0.28, -0.42, 1.26], fr: [-0.08, 0.14, 0.20, 0.9], fl: [-0.14, -0.14, 0.22, 0.9], hd: [0.10, 0] }, HOLD, "smooth"],
+      [1.28, { p: [0, 0, 0.92], ln: [0.18, 0], R: [0.32, 0.26, 1.56], L: [0.28, -0.40, 1.24], fr: [0.06, 0.18, 0.08, 0.2], fl: [-0.04, -0.18, 0.08, 0.2], hd: [0.08, 0] }, HOLD, "linear"],
+      [1.40, { p: [-0.08, 0, 0.48], ln: [0.54, 0], R: [0.30, 0.38, 0.76], L: [0.30, -0.38, 0.76], fr: [0.10, 0.22, 0.07, 0], fl: [-0.08, -0.22, 0.07, 0], hd: [0.14, 0] }, HOLD, "quadOut"],
+      [1.56, { p: [0.02, 0, 0.99], ln: [-0.05, 0], R: [0.22, 0.32, 1.26], L: [0.22, -0.32, 1.26], fr: [0.05, 0.19, 0.07, 0], fl: [-0.04, -0.19, 0.07, 0], hd: [0.02, 0] }, HOLD, "smooth"],
+      [1.75, { p: [0, 0, 0.94], ln: [0.04, 0], R: [0.20, 0.32, 1.18], L: [0.20, -0.32, 1.18], fr: [0.05, 0.18, 0.07, 0], fl: [-0.04, -0.18, 0.07, 0] }, HOLD, "smooth"]) },
     block: { dur: 0.95, y: hop(0.12, 0.72, 0.85), c: clip(
       [0, {}, READY],
       [0.12, { p: [-0.05, 0, 0.72], ln: [0.36, 0], R: [0.2, 0.32, 0.95], L: [0.1, -0.4, 0.85] }, READY],
@@ -313,6 +395,15 @@
       [0.14, { p: [-0.08, 0, 0.68], ln: [0.6, 0], R: [0.48, 0.16, 0.8], L: [0.48, -0.16, 0.8], fr: [0.18, 0.2, 0.07, 0], fl: [-0.18, -0.2, 0.09, 0.3] }],
       [0.42, {}]) },
   };
+  // 空中接力、強力灌籃：0.66 秒前用各自的動作，之後接回正式版的掛框與落地
+  const STYLED_DUNK = { rel: 0.66, c: clip(
+      [0.54, { p: [0.08, 0, 1], ln: [-0.3, 0], tw: 0.55, R: [-0.4, 0.24, 2.1], L: [0.56, -0.3, 1.86], fl: [-0.46, -0.2, 0.5, 1.4], fr: [0.36, 0.2, 0.62, 0.7], b: [1, 1.9], hd: [0.2, 0] }],
+      [0.66, { p: [-0.06, 0, 1], ln: [0.2, 0], tw: -0.2, R: [0.44, 0.06, 2.2], L: [0.4, -0.4, 1.3], fl: [0.02, -0.16, 0.24, 0.9], fr: [0.16, 0.16, 0.3, 0.7], b: [1, -0.9] }],
+      [0.84, { p: [0.1, 0, 1], ln: [-0.02, 0], R: [0.4, 0.06, 2.24], L: [0.42, -0.4, 1.36], fl: [0.42, -0.14, 0.26, 0.6], fr: [0.52, 0.14, 0.36, 0.6] }],
+      [1.02, { p: [-0.12, 0, 1], ln: [0.16, 0], R: [0.4, 0.06, 2.24], L: [0.3, -0.42, 1.2], fl: [-0.34, -0.14, 0.2, 1.1], fr: [-0.24, 0.14, 0.16, 1.1] }],
+      [1.16, { p: [0, 0, 1], ln: [0.1, 0], R: [0.38, 0.2, 2.1], L: [0.32, -0.42, 1.4], fl: [0, -0.16, 0.12, 0.8], fr: [0.06, 0.16, 0.12, 0.8] }],
+      [1.36, { p: [-0.08, 0, 0.66], ln: [0.5, 0], R: [0.3, 0.5, 0.95], L: [0.3, -0.5, 0.95], fr: [0.1, 0.26, 0.07, 0], fl: [-0.04, -0.26, 0.07, 0] }],
+      [1.75, { p: [0, 0, 0.94], ln: [0, 0], R: [0.14, 0.44, 1.2], L: [0.14, -0.44, 1.2], fr: [0.06, 0.22, 0.07, 0], fl: [-0.04, -0.22, 0.07, 0] }]) };
   const SCREEN_STANCE = mk({ p: [0, 0, .87], ln: [.08, 0], R: [.22, .07, .93], L: [.22, -.07, .93],
     fr: [.06, .28, .07, 0], fl: [-.04, -.28, .07, 0] });
   const TIRED = mk({ p: [-0.14, 0, 0.84], ln: [0.92, 0], R: [0.2, 0.2, 0.6], L: [0.2, -0.2, 0.6], fr: [0.06, 0.2, 0.07, 0], fl: [0.02, -0.2, 0.07, 0], hd: [0.3, 0] });
@@ -523,8 +614,9 @@ const Human = (gl, M, S) => {
     RP[0] = -o[1]; RP[1] = o[2] + (p.sit ? 0.02 : 0.045); RP[2] = o[0];
     const hip = lean(p.sit ? 0.15 : 0.45, -0.25), ch = lean(1.05, 1), hd = Qm(Qax(0, 1, 0, -o[23]), Qax(1, 0, 0, lf * 0.4 - (o[22] || 0) * 0.55));
     put(QP, 0, hip); put(QP, BI.spine, Qmix(hip, ch, 0.55)); put(QP, BI.chest, ch); put(QP, BI.neck, Qmix(ch, hd, 0.5)); put(QP, BI.head, hd); put(QP, BI.claL, ch); put(QP, BI.claR, ch);
+    const dunkTuck = p.act === "dunk" && !p.dunkStyle ? smooth(seg(p.at, 0.22, 0.36)) * (1 - smooth(seg(p.at, 0.56, 0.68))) : 0;
     for (const [s, j, sd] of [["R", 12, 1], ["L", 16, -1]]) {
-      const A = joint(QP, RP, BI["thigh" + s]), [q1, q2] = limb(LIMB["leg" + s], A, [-o[j + 1] * 1.05, o[j + 2] + 0.012, o[j]], [-0.14 * sd, 0.45, 1]);
+      const A = joint(QP, RP, BI["thigh" + s]), [q1, q2] = limb(LIMB["leg" + s], A, [-o[j + 1] * 1.05, o[j + 2] + 0.012, o[j]], [-0.14 * sd, lerp(0.45, -0.45, dunkTuck), 1]);
       put(QP, BI["thigh" + s], q1); put(QP, BI["shin" + s], q2); const pt = o[j + 3]; put(QP, BI["foot" + s], Qax(1, 0, 0, pt)); put(QP, BI["toe" + s], Qax(1, 0, 0, pt > 0 ? pt * 0.3 : pt));
     }
   }
@@ -536,6 +628,40 @@ const Human = (gl, M, S) => {
     const wr = o[R ? 20 : 21] || 0, d = V.uni([lerp(f[0], 0, wr), lerp(f[1], -0.7, wr), lerp(f[2], 0.75, wr)]); return [q1, q2, Qm(Qto(f, d), q2)];
   }
   const smoothTo = (a, b, dt, r) => a + (b - a) * (1 - Math.exp(-dt * r));
+  function idleArms(p, q, dt) {
+    const idle = !p.act && !p.hold && ball.h !== p && !p.catching &&
+      !(ball.mode === "free" && p.grab > 0.02) && !(p.swat > 0);
+    const state = p.idleArms ||= { blend: Number(idle), L: null, R: null };
+    const blend = state.blend = clamp(state.blend + (idle ? dt : -dt) / 0.16);
+    if (!blend) { state.L = state.R = null; return; }
+    const weight = smooth(blend) * (1 - smooth(seg(p.v, 0.45, 1.65)));
+    const hip = p.rt, chest = Qv(get(q, BI.chest), [0, 1, 0]);
+    const low = smooth(seg(chest[2], 0.17, 0.55));
+    for (const [s, side] of [["L", 1], ["R", -1]]) {
+      const upper = BI["uarm" + s], fore = BI["farm" + s], hand = BI["hand" + s];
+      const bones = [upper, fore, hand], original = bones.map((b) => get(q, b));
+      if (!idle) {
+        // Decay the last idle offset over the transition to the action pose.
+        if (state[s]) bones.forEach((b, i) => put(q, b, Qm(Qmix([0, 0, 0, 1], state[s][i], smooth(blend)), original[i])));
+        continue;
+      }
+      const wrist = joint(q, hip, hand), shoulder = joint(q, hip, upper);
+      const spread = lerp(side * (wrist[0] - hip[0]), lerp(0.25, 0.42, low), weight);
+      const height = lerp(wrist[1], hip[1] + lerp(-0.10, 0.15, low), weight);
+      const forward = lerp(wrist[2], hip[2] + 0.27 * low, weight);
+      const reach = [hip[0] + side * Math.max(0.21, spread), Math.max(0.70, height), forward];
+      const oldPole = V.uni(V.sub(joint(q, hip, fore), shoulder));
+      const pole = oldPole.map((v, i) => lerp(v, [side * 0.32, -0.45, -1][i], weight));
+      const limbShape = LIMB["arm" + s];
+      const [arm, elbow, fingers] = limb(limbShape, shoulder, reach, pole);
+      const palm = [side * 0.35, 0, 1], upright = V.uni(V.crs(palm, V.crs([0, 1, 0], palm)));
+      const handDir = V.uni(fingers.map((v, i) => lerp(v, upright[i], low * weight)));
+      const wristTurn = Qm(Qto(Qv(original[1], limbShape.f), fingers), original[2]);
+      const posed = [arm, elbow, Qmix(wristTurn, Qm(Qto(fingers, handDir), elbow), weight)];
+      state[s] = posed.map((v, i) => Qm(v, [-original[i][0], -original[i][1], -original[i][2], original[i][3]]));
+      bones.forEach((b, i) => put(q, b, posed[i]));
+    }
+  }
   function solve(p) {
     if (!p.q) { p.q = new Float32Array(84); p.rt = [0, 1, 0]; p.wc = 0; p.wa = { L: 1, R: 1 }; p.cp = (p.i || 0) * 0.37; p.mix = {}; }
     if (p.sT === T && p.pq) return;                         // 同一格只算一次
@@ -546,12 +672,24 @@ const Human = (gl, M, S) => {
       const want = busy || p.wc < 0.02 || (drib && (p.cross || (p.hand > 0) === (s === "R"))) || (p.swat > 0 && (p.hand > 0) === (s === "R")) ? 1 : 0; p.wa[s] = dt > 0.15 ? want : smoothTo(p.wa[s], want, dt, want ? 15 : 8);
       if (p.wa[s] > 0.01) { const a = armTo(p, q, p.rt, s); ["uarm", "farm", "hand"].forEach((n, i) => put(q, BI[n + s], p.wa[s] > 0.99 ? a[i] : Qmix(get(q, BI[n + s]), a[i], p.wa[s]))); }
     }
-    // 關節有極速：不管哪個動作接哪個動作，都不會瞬間跳過去
+    const spr = p.act === "dunk" && !p.dunkStyle && p.dunkSpr;
+    // 關節有極速：不管哪個動作接哪個動作，都不會瞬間跳過去（標準灌籃調回不抖的最小放寬值）
+    const cap = spr ? 26 : 0;
     if (p.pq && dt > 0 && dt < 0.15) for (let b = 0; b < 21; b++) {
-      const a = get(p.pq, b), c = get(q, b), d = Math.min(1, Math.abs(a[0] * c[0] + a[1] * c[1] + a[2] * c[2] + a[3] * c[3])), ang = 2 * Math.acos(d), m = dt * (b < 5 ? 13 : 21); if (ang > m) put(q, b, Qmix(a, c, m / ang));
+      const a = get(p.pq, b), c = get(q, b), d = Math.min(1, Math.abs(a[0] * c[0] + a[1] * c[1] + a[2] * c[2] + a[3] * c[3])), ang = 2 * Math.acos(d), m = dt * (cap ? (b < 5 ? 16 : cap) : (b < 5 ? 13 : 21)); if (ang > m) put(q, b, Qmix(a, c, m / ang));
     }
-    if (dt > 0 && dt < 0.15 && p.pr) p.rt[1] = p.pr + clamp(p.rt[1] - p.pr, -3.2 * dt, 3.2 * dt); p.pr = p.rt[1];
+    if (dt > 0 && dt < 0.15 && p.pr) p.rt[1] = p.pr + clamp(p.rt[1] - p.pr, -(spr ? 4.2 : 3.2) * dt, (spr ? 4.2 : 3.2) * dt); p.pr = p.rt[1];
     (p.pq ||= new Float32Array(84)).set(q);
+    if (all.includes(p)) idleArms(p, q, dt);
+    if (spr) {
+      const grabIn = smooth(seg(p.at, 0.66, 0.685)), whip = Math.sin(seg(p.at, 0.68, 0.83) * Math.PI);
+      const gw = grabIn * (1 - 0.85 * whip) * (1 - seg(p.at, 1.04, 1.12));
+      put(q, BI.head, Qm(Qax(1, 0, 0, spr.head.x), get(q, BI.head)));
+      put(q, BI.neck, Qm(Qax(1, 0, 0, spr.head.x * 0.4), get(q, BI.neck)));
+      const hang = 1 - gw * 0.7, rF = spr.armR.x * (p.hand > 0 ? hang : 1), lF = spr.armL.x * (p.hand > 0 ? 1 : hang);
+      if (Math.abs(rF) > 0.002) { put(q, BI.farmR, Qm(Qax(1, 0, 0, rF), get(q, BI.farmR))); put(q, BI.handR, Qm(Qax(1, 0, 0, rF), get(q, BI.handR))); }
+      if (Math.abs(lF) > 0.002) { put(q, BI.farmL, Qm(Qax(1, 0, 0, lF), get(q, BI.farmL))); put(q, BI.handL, Qm(Qax(1, 0, 0, lF), get(q, BI.handL))); }
+    }
     if (!p.sit) for (const s of ["L", "R"]) plant(p, q, s, dt);
   }
   // 著地的腳鎖在地板上，不滑步；離地後把差距慢慢還回去
@@ -579,6 +717,27 @@ const Human = (gl, M, S) => {
     if (p.prop && !p.act && p.q) {
       const h = joint(p.q, p.rt, BI["hand" + (p.propSide > 0 ? "R" : "L")]), sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), X = x + (h[0] * sy + h[2] * cy) * K, Y = y - h[1] * K + (h[2] * sy - h[0] * cy) * K * RZ;
       if (p.prop === "bottle") line([X, Y + 1, X, Y - 0.11 * K], 0.055 * K, "#9fd0e4"); else if (p.prop === "phone") line([X, Y + 1, X, Y - 0.06 * K], 0.06 * K, "#15171c"); else if (p.prop === "towel") line([X - 0.02 * K, Y - 0.03 * K, X + 0.02 * K, Y + 0.16 * K], 0.1 * K, "#ece7dc");
+    }
+    if (p.act === "dunk" && !p.dunkStyle && p.dunkSpr && p.q && (p.look?.headband || p.look?.style === "pony")) {
+      const spr = p.dunkSpr, sy = Math.sin(p.yaw), cy = Math.cos(p.yaw), hq = get(p.q, BI.head);
+      const fade = smooth(seg(p.at, 0, 0.06)) * (1 - smooth(seg(p.at, 1.55, 1.74)));
+      const headPos = joint(p.q, p.rt, BI.head);
+      const proj = (pt) => [x + (pt[0] * sy + pt[2] * cy) * K, y - pt[1] * K + (pt[2] * sy - pt[0] * cy) * K * RZ];
+      const segPt = (origin, ang, len, lat = 0) => V.add(origin, Qv(hq, [lat, Math.sin(ang) * len, -Math.cos(ang) * len]));
+      const a1 = spr.tail.x, a2 = a1 + spr.tail2.x, L = (p.look.headband ? 0.16 : 0.20) * (0.4 + 0.6 * fade);
+      const w0 = (p.look.headband ? 0.032 : 0.048) * K, col = p.look.headband ? p.kit.trim : p.look.hair;
+      const b0 = V.add(headPos, Qv(hq, [0, p.look.headband ? 0.088 : 0.055, -0.10]));
+      const b1 = segPt(b0, a1, L * 0.55), b2 = segPt(b1, a2, L * 0.50);
+      const p0 = proj(b0), p1 = proj(b1), p2 = proj(b2);
+      g.save(); g.globalAlpha *= fade; g.lineCap = "round"; g.lineJoin = "round";
+      g.strokeStyle = INK; g.lineWidth = w0 + 1.5; g.beginPath(); g.moveTo(p0[0], p0[1]); g.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]); g.stroke();
+      g.strokeStyle = col; g.lineWidth = w0; g.beginPath(); g.moveTo(p0[0], p0[1]); g.quadraticCurveTo(p1[0], p1[1], p2[0], p2[1]); g.stroke();
+      if (p.look.headband) {
+        const q1 = proj(segPt(b0, a1 * 0.72 - 0.16, L * 0.45, 0.025)), q2 = proj(segPt(segPt(b0, a1 * 0.72 - 0.16, L * 0.45, 0.025), a2 * 0.8 - 0.18, L * 0.42, 0.02));
+        g.strokeStyle = INK; g.lineWidth = w0 * 0.85 + 1.3; g.beginPath(); g.moveTo(p0[0], p0[1]); g.quadraticCurveTo(q1[0], q1[1], q2[0], q2[1]); g.stroke();
+        g.strokeStyle = col; g.lineWidth = w0 * 0.85; g.beginPath(); g.moveTo(p0[0], p0[1]); g.quadraticCurveTo(q1[0], q1[1], q2[0], q2[1]); g.stroke();
+      }
+      g.restore();
     }
   }
   function stand(p, x, y, K, withBall) {
@@ -717,7 +876,7 @@ const Human = (gl, M, S) => {
   const teams = [[], []], all = [], bench = [[], []];
   const game = { off: 0, phase: "set", t: 0, clock: 0, passes: 0, last: null, stir: 1, ib: null, pg: null };
   const ball = { mode: "held", x: 14, z: 7.5, y: 1, vx: 0, vy: 0, vz: 0, h: null, off: [0, 0, 0], re: false, trail: [], flightTrail: [], t: 0 };
-  const fx = { shake: 0, zoom: 1, zt: 1, zhold: 0, dunk: null, dunkAfter: 0, threeAfter: 0, zx: 14, zy: 2, crowd: 0, flash: 0, flashTeam: 0, wipe: null, pops: [], sparks: [] };
+  const fx = { shake: 0, shakeK: 1, zoom: 1, zt: 1, zhold: 0, dunk: null, dunkBump: 0, bumpZ: 0, dunkBumpX: 14, dunkAfter: 0, threeAfter: 0, zx: 14, zy: 2, crowd: 0, flash: 0, flashTeam: 0, wipe: null, pops: [], sparks: [] };
   const streak = [0, 0], hoops = [0, 1].map(() => ({ dip: 0, dv: 0, net: 0, sway: 0, sv: 0 }));
   let forced = null, queue = [], kits = [], T = 0;
   const tempo = (t) => lerp(0.86, 1.14, level[t]);
@@ -873,13 +1032,15 @@ const Human = (gl, M, S) => {
 
   /* 動作的開始與結束，姿勢用淡入接起來 */
   function start(p, name, fade = 0.09) {
-    p.snap.set(p.out); p.fade = 0; p.fadeT = fade; p.act = name; p.at = 0; p.fired = false;
+    p.snap.set(p.out); p.fade = 0; p.fadeT = name === "dunk" && !p.dunkStyle ? 0.035 : fade; p.act = name; p.at = 0; p.fired = false; p.hitstop = 0;
+    p.dunkSpr = name === "dunk" && !p.dunkStyle ? { head: { x: 0, v: 0 }, armR: { x: 0, v: 0 }, armL: { x: 0, v: 0 }, tail: { x: 0, v: 0 }, tail2: { x: 0, v: 0 }, py: 0, pvy: 0, pat: 0 } : null;
+    p.dunkSmear = name === "dunk" && !p.dunkStyle ? [] : null;
     if (name === "clap" || name === "point") p.catching = true;
     if (ball.h === p) ball.re = true;
   }
   function endAct(p) {
     if ((p.act === "clap" || p.act === "point" || SHOTS.includes(p.act)) && !(ball.mode === "pass" && ball.to === p)) p.catching = false;
-    p.snap.set(p.out); p.fade = 0; p.fadeT = 0.16; p.act = null; p.air = false; p.y = 0;
+    p.snap.set(p.out); p.fade = 0; p.fadeT = 0.16; p.act = null; p.air = false; p.y = 0; p.hitstop = 0; p.dunkSpr = null; p.dunkSmear = null;
     if (ball.h === p) ball.re = true;
   }
   const setHold = (p, h) => { if (p.hold !== h) { p.snap.set(p.out); p.fade = 0; p.fadeT = 0.1; p.hold = h; ball.re = true; if (h === "drib") { p.dp = 0.2; p.low = 0; p.cross = false; } } };
@@ -1187,16 +1348,17 @@ const Human = (gl, M, S) => {
 
   function scored(t, pts, p, kind) {
     const f = forced && forced.team === t, big = f || kind === "dunk" || pts === 3, h = hoops[t];
-    h.net = 1; h.sv += rnd(-1, 1) * 5; if (kind !== "dunk") h.dv += 26;
-    if (f && real.key) { streak[t]++; streak[1 - t] = 0; }
+    const shareDunk = f && forced.share;
+    const tomahawk = kind === "dunk" && !p?.dunkStyle; h.net = tomahawk ? 1.35 : 1; h.sv += tomahawk ? dirOf(t) * 26 : rnd(-1, 1) * 5; if (kind !== "dunk") h.dv += 26;
+    if (f && real.key && !shareDunk) { streak[t]++; streak[1 - t] = 0; }
     else if (!real.key) { streak[t] = streak[t] >= 5 ? 0 : streak[t] + 1; }
     fx.crowd = Math.max(fx.crowd, big ? 1.9 : 0.75); fx.flash = big ? 1.5 : 0.5; fx.flashTeam = t;
     if (pts === 3 && T >= fx.threeAfter && !fx.dunk) {
       fx.zhold = 0.62; fx.zx = hoop(t) - dirOf(t) * 0.9; fx.zy = 2.3; fx.zt = 1.15; fx.threeAfter = T + 7;
     }
-    if (kind === "dunk") fx.shake = 0.42;
+    if (kind === "dunk" && p?.dunkStyle) { fx.shake = 0.42; fx.shakeK = 1; }
     if (big) { for (let i = 0; i < 9; i++) fx.sparks.push({ x: rnd(W), y: rnd(8, 118), t: -rnd(0.9) }); }
-    if (f || !real.key) pop("+" + pts, hoop(t) - dirOf(t) * 0.9, MID, 4.3, t, true);
+    if ((f && !shareDunk) || !real.key) pop("+" + pts, hoop(t) - dirOf(t) * 0.9, MID, 4.3, t, true);
     sidelineScore = { at: T, team: t, pts };
     if (p) p.joy = pick(CELEBRATE);
     const c = teams[1 - t];
@@ -1461,10 +1623,10 @@ const Human = (gl, M, S) => {
     else if (kind === "stepback" || kind === "hook" || kind === "floater" || kind === "turnaround") shoot(p, kind);
     else shoot(p);
   }
-  function setScene(t, pts) {
+  function setScene(t, pts, finish) {
     for (const p of all) { p.act = null; p.at = 0; p.air = false; p.y = 0; p.hold = null; p.fade = 1; p.delay = null; p.joy = null; p.catching = false; p.crash = null; p.blocker = null; p.pend = null; p.swat = 0; p.vx = p.vz = p.v = 0; p.feet = null; }
     const choices = pts === 3 ? LIVE_THREE : LIVE_TWO;
-    const kind = still ? "dunk" : forced ? choices[liveIndex[pts]++ % choices.length] : "layup";
+    const kind = finish ?? (still ? "dunk" : forced ? choices[liveIndex[pts]++ % choices.length] : "layup");
     if (forced) forced.kind = kind;
     const o = teams[t], h = o[0];
     setOffense(t, h, false, true); game.phase = "set"; game.clock = 0;
@@ -1498,7 +1660,7 @@ const Human = (gl, M, S) => {
     }
     h.yaw = Math.atan2(MID - h.z, hoop(t) - h.x); take(h);
     if (kind === "turnaround" || kind === "hook") h.yaw += Math.PI * s;
-    fx.dunk = null; fx.zoom = fx.zt = 1; fx.zhold = fx.shake = 0;
+    fx.dunk = null; fx.zoom = fx.zt = 1; fx.zhold = fx.shake = fx.dunkBump = fx.bumpZ = 0; fx.shakeK = 1;
     if (["dunk", "layup", "reverse"].includes(kind)) {
       h.vx = dirOf(t) * 4.8; h.v = 4.8; drive(h, kind);
     }
@@ -1555,10 +1717,26 @@ const Human = (gl, M, S) => {
   const world = (p, f, s, u) => { const c = Math.cos(p.yaw), n = Math.sin(p.yaw); return [p.x + (f * c - s * n) * p.hs, p.z + (f * n + s * c) * p.hs, p.y + u * p.hs]; };
   const local = (p, x, z, y) => { const c = Math.cos(p.yaw), n = Math.sin(p.yaw), a = (x - p.x) / p.hs, b = (z - p.z) / p.hs; return [a * c + b * n, -a * n + b * c, (y - p.y) / p.hs]; };
   const ROOT = { shoot: 9, pass: 6, inbound: 9, block: 5, contest: 5, rebound: 4, cheer: 7, fist: 7, grab: 5 };
+  function stepSpring(s, target, k, damp, dt, min, max) {
+    s.v += ((target - s.x) * k - s.v * damp) * dt;
+    s.x = clamp(s.x + s.v * dt, min, max);
+    if (s.x === min || s.x === max) s.v *= 0.3;
+  }
   function dunkY(p) {
-    const t = p.at, top = 1.42, hang = RIM + 0.05 - 2.36 * p.hs;
-    if (t < 0.36) return top * Math.sin((t / 0.36) * Math.PI * 0.5); if (t < 0.54) return top - 0.05 * seg(t, 0.36, 0.54);
-    if (t < 0.66) return lerp(top - 0.05, hang, smooth(seg(t, 0.54, 0.66))); if (t < 1.12) return hang; const x = seg(t, 1.12, 1.34); return hang * (1 - x * x);
+    const t = p.at, hang = RIM + 0.05 - 2.36 * p.hs;
+    if (p.dunkStyle) {
+      const top = 1.42;
+      if (t < 0.36) return top * Math.sin((t / 0.36) * Math.PI * 0.5); if (t < 0.54) return top - 0.05 * seg(t, 0.36, 0.54);
+      if (t < 0.66) return lerp(top - 0.05, hang, smooth(seg(t, 0.54, 0.66))); if (t < 1.12) return hang; const x = seg(t, 1.12, 1.34); return hang * (1 - x * x);
+    }
+    const top = 1.50;
+    if (t < 0.13) return 0;
+    if (t < 0.50) return top * Math.sin(((t - 0.13) / 0.37) * Math.PI * 0.5);
+    if (t < 0.56) return top - 0.03 * seg(t, 0.50, 0.56);
+    if (t < 0.68) return lerp(top - 0.03, hang, smooth(seg(t, 0.56, 0.68)));
+    if (t < 0.83) return hang - 0.05 * Math.sin(seg(t, 0.68, 0.83) * Math.PI);
+    if (t < 1.06) return hang;
+    const x = seg(t, 1.06, 1.28); return hang * (1 - x * x);
   }
   function release(p) {
     if (SHOTS.includes(p.act)) {
@@ -1569,16 +1747,59 @@ const Human = (gl, M, S) => {
       recordFinish(p.dunkStyle || "dunk");
       const t = p.team;
       if (real.live && !forced) { launch(p, "layup"); return; }
-      p.hold = null; Object.assign(ball, { mode: "net", h: null, x: hoop(t), z: MID, y: RIM, vy: -7, t: 0 }); hoops[t].dv += 90; scored(t, 2, p, "dunk"); }
+      p.hold = null; Object.assign(ball, { mode: "net", h: null, x: hoop(t), z: MID, y: RIM, vy: p.dunkStyle ? -7 : -8.5, t: 0 }); hoops[t].dv += p.dunkStyle ? 90 : 145; scored(t, 2, p, "dunk"); }
   }
   function stepPlayer(p, dt) {
     if (p.delay && (p.delay[0] -= dt) <= 0) { if (!p.act && ball.h !== p) { p.hand = nearSide(p); start(p, p.delay[1]); } p.delay = null; }
-    if (p.act) { p.at += dt; const A = ACTS[p.act]; if (!p.fired && A.rel != null && p.at >= A.rel) { p.fired = true; pose(p, 0); if (ball.h === p) [ball.x, ball.z, ball.y] = world(p, ...p.lb); release(p); } if (p.at >= A.dur) { const was = p.act; endAct(p); if (typeof p.joy === "string" && !CELEBRATE.includes(was)) { start(p, p.joy); p.joy = null; } } }
+    if (p.act) {
+      if (p.hitstop > 0) {
+        p.hitstop = Math.max(0, p.hitstop - dt);
+      } else {
+        p.at += dt; const A = ACTS[p.act], rel = p.act === "dunk" && p.dunkStyle ? STYLED_DUNK.rel : A.rel;
+        if (!p.fired && rel != null && p.at >= rel) {
+          p.fired = true; pose(p, 0); if (ball.h === p) [ball.x, ball.z, ball.y] = world(p, ...p.lb); release(p);
+          if (p.act === "dunk" && !p.dunkStyle && ball.mode === "net") {
+            p.at = A.rel; p.hitstop = 0.10;
+            fx.shake = 0.12; fx.shakeK = 2.25;
+            fx.dunkBump = 0.14; fx.dunkBumpX = hoop(p.team) - dirOf(p.team) * 0.25;
+            const hx = hoop(p.team);
+            for (let i = 0; i < 9; i++) {
+              const spd = rnd(2.8, 5.2);
+              fx.sparks.push({
+                rim: true,
+                x: hx + p.ux * 0.08 + rnd(-0.14, 0.14),
+                z: MID + p.uz * 0.08 + rnd(-0.16, 0.16),
+                y: RIM - 0.10 + rnd(-0.04, 0.04),
+                vx: p.ux * spd + rnd(-0.9, 0.9),
+                vz: p.uz * spd + rnd(-1.6, 1.6),
+                vy: -rnd(3.4, 6.2),
+                t: 0,
+                dur: rnd(0.17, 0.24),
+              });
+            }
+            if (p.dunkSpr) {
+              p.dunkSpr.head.v += 5.5; p.dunkSpr.armR.v += 4.0; p.dunkSpr.armL.v -= 5.0;
+              p.dunkSpr.tail.v += 11.0; p.dunkSpr.tail2.v += 8.0;
+            }
+          }
+        }
+        if (p.at >= A.dur) { const was = p.act; endAct(p); if (typeof p.joy === "string" && !CELEBRATE.includes(was)) { start(p, p.joy); p.joy = null; } }
+      }
+    }
     else if (typeof p.joy === "string") { start(p, p.joy); p.joy = null; }
     // 移動
     if (p.air) {
       const t = p.at; let x, z;
-      if (p.act === "dunk") { const e = 1 - Math.pow(1 - clamp(t / 0.62), 1.5), b = smooth(seg(t, 1.12, 1.36)) * 0.35; x = lerp(p.p0[0], p.h0[0], e) - p.ux * b; z = lerp(p.p0[1], p.h0[1], e) - p.uz * b; }
+      if (p.act === "dunk") {
+        if (p.dunkStyle) {
+          const e = 1 - Math.pow(1 - clamp(t / 0.62), 1.5), b = smooth(seg(t, 1.12, 1.36)) * 0.35;
+          x = lerp(p.p0[0], p.h0[0], e) - p.ux * b; z = lerp(p.p0[1], p.h0[1], e) - p.uz * b;
+        } else {
+          const e = t < 0.13 ? smooth(seg(t, 0, 0.13)) * 0.14 : 0.14 + 0.86 * (1 - Math.pow(1 - seg(t, 0.13, 0.66), 1.6));
+          const b = smooth(seg(t, 1.06, 1.28)) * 0.34;
+          x = lerp(p.p0[0], p.h0[0], e) - p.ux * b; z = lerp(p.p0[1], p.h0[1], e) - p.uz * b;
+        }
+      }
       else { const e = p.act === "stepback" ? smooth(seg(t, .14, .44)) : clamp(t / 0.42), b = seg(t, 0.42, 0.8); x = lerp(lerp(p.p0[0], p.h0[0], e), p.h1[0], smooth(b) * 0.8); z = lerp(lerp(p.p0[1], p.h0[1], e), p.h1[1], smooth(b) * 0.8); }
       p.vx = (x - p.x) / dt * 0.4; p.vz = (z - p.z) / dt * 0.4; p.x = x; p.z = z; p.v = 0; turn(p, p.yawTo, dt, p.act === "reverse" ? 9 : 16);
     } else {
@@ -1601,9 +1822,38 @@ const Human = (gl, M, S) => {
       p.ph = frac(p.ph + (p.v * dt) / (strideLen(p.v, p.guard) * gait(p)[0]));
     }
     pose(p, dt);
+    if (p.act === "dunk" && !p.dunkStyle && p.dunkSpr && dt > 0) {
+      const spr = p.dunkSpr, vy = (p.y - spr.py) / dt;
+      if (p.at >= 1.28 && spr.pat < 1.28) {
+        spr.head.v += 7.5; spr.armR.v += 8.0; spr.armL.v += 8.0;
+        spr.tail.v -= 11.0; spr.tail2.v -= 9.0;
+      }
+      const ay = clamp((vy - spr.pvy) / dt, -36, 36);
+      spr.head.v += -ay * 0.18 * dt;
+      spr.armR.v += -ay * 0.20 * dt;
+      spr.armL.v += -ay * 0.20 * dt;
+      const tailTarget = clamp(-0.22 - 0.18 * clamp(hyp(p.vx, p.vz) / 6, 0, 1) - 0.14 * vy, -0.75, 0.75);
+      stepSpring(spr.head, 0, 140, 11.5, dt, -0.36, 0.42);
+      stepSpring(spr.armR, 0, 160, 12.5, dt, -0.40, 0.48);
+      stepSpring(spr.armL, 0, 160, 12.5, dt, -0.40, 0.48);
+      stepSpring(spr.tail, tailTarget, 120, 9.0, dt, -0.85, 1.05);
+      stepSpring(spr.tail2, spr.tail.x * 0.3, 100, 8.5, dt, -0.75, 0.85);
+      spr.py = p.y; spr.pvy = vy; spr.pat = p.at;
+    }
     let ha = 0; if (!p.act && !p.sit && ball.h !== p) { ha = Math.atan2(ball.z - p.z, ball.x - p.x) - p.yaw; ha -= Math.round(ha / TAU) * TAU; ha = Math.abs(ha) > 2.5 ? 0 : clamp(ha, -1.05, 1.05); }
     p.gaze = (p.gaze || 0) + (ha - (p.gaze || 0)) * (1 - Math.exp(-dt * 7)); p.out[23] = p.gaze;
     plantFeet(p);
+    if (p.act === "dunk" && !p.dunkStyle && p.dunkSmear) {
+      if (p.at >= 0.54 && p.at <= 0.69) {
+        if (p.hitstop <= 0) {
+          solve(p);
+          const sd = p.hand > 0 ? "R" : "L", sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
+          const toW = (b) => { const pt = joint(p.q, p.rt, BI[b + sd]); return [p.x + (pt[2] * cy + pt[0] * sy) * p.hs, p.z + (pt[2] * sy - pt[0] * cy) * p.hs, p.y + pt[1] * p.hs]; };
+          p.dunkSmear.push({ at: p.at, h: toW("hand"), f: toW("farm") });
+          while (p.dunkSmear.length > 1 && p.dunkSmear[0].at < p.at - 0.105) p.dunkSmear.shift();
+        }
+      } else if (p.dunkSmear.length) p.dunkSmear.length = 0;
+    }
   }
   const swing = (p, a, dt, r) => { let d = a - p.yaw; d -= Math.round(d / TAU) * TAU; p.yr = (p.yr || 0) + (clamp(d * 9, -r, r) - (p.yr || 0)) * (1 - Math.exp(-dt * 26)); p.yaw += p.yr * dt; };
   const turn = (p, a, dt, r) => { let d = a - p.yaw; d -= Math.round(d / TAU) * TAU; p.yaw += clamp(d, -r * dt, r * dt); };
@@ -1612,7 +1862,7 @@ const Human = (gl, M, S) => {
     (p.shown || (p.shown = new Float64Array(N))).set(o);          // 上一格畫出來的樣子
     const kind = p.act ? "act" : p.sit ? "sit" : p.hold ? p.hold + m : p.guard ? "guard" : p.tired && p.v < 0.6 ? "tired" : p.team === game.off || game.phase === "shot" ? "ready" : "stand";
     if (kind !== p.kind) { if (p.kind && kind !== "act" && kind !== "sit" && p.fade > 0) { p.snap.set(o); p.fade = 0; p.fadeT = 0.2; } p.kind = kind; }
-    if (p.act) { const A = ACTS[p.act]; sample(p.act === "dunk" && p.dunkStyle && p.at <= .66 ? ACTS[p.dunkStyle].c : A.c, p.at, o); if (p.act === "dunk" && p.two && p.at < 1.2) { o[7] = 0.15; o[9] = o[6]; o[10] = -0.15; o[11] = o[8]; o[5] = 0; o[24] = 0; } p.y = p.act === "dunk" ? dunkY(p) : A.y(p.at); if (m) mirror(o); p.mouth = CELEBRATE.includes(p.act) || (p.act === "dunk" && p.at > 0.3); }
+    if (p.act) { const A = ACTS[p.act]; sample(p.act === "dunk" && p.dunkStyle ? (p.at <= STYLED_DUNK.rel ? ACTS[p.dunkStyle].c : STYLED_DUNK.c) : A.c, p.at, o); if (p.act === "dunk" && p.two && p.at < 1.2) { o[7] = 0.15; o[9] = o[6]; o[10] = -0.15; o[11] = o[8]; o[5] = 0; o[24] = 0; } p.y = p.act === "dunk" ? dunkY(p) : A.y(p.at); if (m) mirror(o); p.mouth = CELEBRATE.includes(p.act) || (p.act === "dunk" && p.at > 0.3); }
     else if (p.sit) { o.set(p.towel ? TOWEL : SIT); if (p.towel) o[2] += 0.012 * Math.sin(T * 5); }
     else {
       if (m) { p.ms = -p.ms; p.ph += 0.5; }
@@ -1632,7 +1882,7 @@ const Human = (gl, M, S) => {
     if (p.fade < 1) { p.fade = Math.min(1, p.fade + dt / p.fadeT); const w = smooth(p.fade); for (let i = 0; i < N; i++) o[i] = lerp(p.snap[i], o[i], w); }
     // 手去搆球／籃框
     const R = p.hand > 0 ? 6 : 9;
-    if (p.act === "dunk") { const w = smooth(seg(p.at, 0.6, 0.68)) * (1 - seg(p.at, 1.12, 1.2)); if (w) { const h = hoops[p.team], q = local(p, hoop(p.team) - p.ux * 0.22, MID - p.uz * 0.22, RIM + 0.03 - h.dip * 0.03); for (let i = 0; i < 3; i++) o[R + i] = lerp(o[R + i], q[i], w); if (p.two) { const l = R === 6 ? 9 : 6; o[l] = o[R] + 0.02; o[l + 1] = o[R + 1] + (l === 6 ? 0.26 : -0.26) * w; o[l + 2] = o[R + 2]; } } }
+    if (p.act === "dunk") { const grabIn = smooth(seg(p.at, 0.66, 0.685)), whip = Math.sin(seg(p.at, 0.68, 0.83) * Math.PI), w = p.dunkStyle ? smooth(seg(p.at, 0.6, 0.68)) * (1 - seg(p.at, 1.12, 1.2)) : grabIn * (1 - 0.85 * whip) * (1 - seg(p.at, 1.04, 1.12)); if (w) { const h = hoops[p.team], q = local(p, hoop(p.team) - p.ux * 0.22, MID - p.uz * 0.22, RIM + 0.03 - h.dip * 0.03); for (let i = 0; i < 3; i++) o[R + i] = lerp(o[R + i], q[i], w); if (p.two) { const l = R === 6 ? 9 : 6; o[l] = o[R] + 0.02; o[l + 1] = o[R + 1] + (l === 6 ? 0.26 : -0.26) * w; o[l + 2] = o[R + 2]; } } }
     if (p.swat > 0) { p.swat -= dt; reach(p, R, 1); }
     if (ball.mode === "pass" && ball.to === p && !ball.lob) { const d = hyp(ball.x - p.x, ball.z - p.z), w = smooth(seg(d, 3.4, 0.9)); reach(p, 6, w, 0.12); reach(p, 9, w, -0.12); }
     const grab = game.plan && game.plan.p === p && ball.mode === "free" && hyp(ball.x - p.x, ball.z - p.z, ball.y - p.y - 1.6) < 1.5;
@@ -1770,10 +2020,13 @@ const Human = (gl, M, S) => {
     stepBall(dt);
     trackReferee(dt);
     for (const q of hoops) { q.dv += (-q.dip * 420 - q.dv * 9) * dt; q.dip += q.dv * dt; q.net = Math.max(0, q.net - dt * 1.7); q.sv += (-q.sway * 90 - q.sv * 4) * dt; q.sway += q.sv * dt; }
-    for (const p of all) if (p.act === "dunk" && p.at > 0.66 && p.at < 1.12) { const q = hoops[p.team]; q.dip += (3.2 - q.dip) * Math.min(1, dt * 12); q.dv *= 0.8; }
-    fx.shake = Math.max(0, fx.shake - dt); fx.crowd = Math.max(0, fx.crowd - dt); fx.flash = Math.max(0, fx.flash - dt);
+    for (const p of all) if (p.act === "dunk" && p.at > (p.dunkStyle ? 0.66 : 0.68) && p.at < (p.dunkStyle ? 1.12 : 1.06)) { const q = hoops[p.team]; q.dip += ((p.dunkStyle ? 3.2 : 4.2) - q.dip) * Math.min(1, dt * 14); q.dv *= 0.8; }
+    fx.shake = Math.max(0, fx.shake - dt); if (fx.shake <= 0) fx.shakeK = 1;
+    fx.dunkBump = Math.max(0, (fx.dunkBump || 0) - dt);
+    fx.crowd = Math.max(0, fx.crowd - dt); fx.flash = Math.max(0, fx.flash - dt);
     updateZoom(dt);
-    fx.pops = fx.pops.filter((q) => (q.t += dt) < 1.25); fx.sparks = fx.sparks.filter((q) => (q.t += dt) < 0.16);
+    for (const s of fx.sparks) if (s.rim && s.t >= 0) { s.x += s.vx * dt; s.z += s.vz * dt; s.y += s.vy * dt; s.vy -= 9.5 * dt; }
+    fx.pops = fx.pops.filter((q) => (q.t += dt) < 1.25); fx.sparks = fx.sparks.filter((q) => (q.t += dt) < (q.dur || 0.16));
     cam.want = camWant(); cam.v += ((cam.want - cam.x) * 14 - cam.v * 7) * dt; cam.x += cam.v * dt;
     if (fx.dunk) {
       // 快攻跟拍時也先把整個籃板帶入畫面，再繼續推近。
@@ -1785,6 +2038,7 @@ const Human = (gl, M, S) => {
     }
   }
   function updateZoom(dt) {
+    fx.zoom -= fx.bumpZ; fx.bumpZ = 0;
     const p = fx.dunk;
     if (p?.mode === "drive" || (p?.act === "dunk" && p.at < 1.65)) {
       const w = p.mode === "drive" ? 0.13 * smooth(seg(rimDist(p.team, p), 3.55, 2.9))
@@ -1797,6 +2051,11 @@ const Human = (gl, M, S) => {
       fx.zhold -= dt;
       if (fx.zhold <= 0) fx.zt = 1;
       fx.zoom += (fx.zt - fx.zoom) * Math.min(1, dt * (fx.zt > 1 ? 9 : 4));
+    }
+    if (fx.dunkBump > 0) {
+      const k = fx.dunkBump / 0.14;
+      if (fx.zoom <= 1.002) { fx.zx = fx.dunkBumpX ?? fx.zx; fx.zy = 2.5; }
+      fx.bumpZ = 0.08 * Math.sin(k * Math.PI * 0.5); fx.zoom += fx.bumpZ;
     }
   }
   const cam = { x: 21, v: 0, want: 21 };
@@ -1952,7 +2211,7 @@ const Human = (gl, M, S) => {
     // 球場頂部桁架陰影與上方燈具
     const topV = g.createLinearGradient(0, -4, 0, 30); topV.addColorStop(0, "rgba(28, 13, 18, .34)"); topV.addColorStop(1, "rgba(28, 13, 18, 0)");
     g.fillStyle = topV; g.fillRect(-40, -CT - 20, W + 80, CT + 66);
-    for (const s of fx.sparks) if (s.t > 0) { const a = 1 - s.t / 0.16; g.fillStyle = `rgba(255,250,230,${a})`; g.beginPath(); for (let i = 0; i < 8; i++) { const q = (i * TAU) / 8, w = i % 2 ? 1.6 : 7; g.lineTo(s.x + Math.cos(q) * w, s.y + Math.sin(q) * w); } g.fill(); }
+    for (const s of fx.sparks) if (!s.rim && s.t > 0) { const a = 1 - s.t / 0.16; g.fillStyle = `rgba(255,250,230,${a})`; g.beginPath(); for (let i = 0; i < 8; i++) { const q = (i * TAU) / 8, w = i % 2 ? 1.6 : 7; g.lineTo(s.x + Math.cos(q) * w, s.y + Math.sin(q) * w); } g.fill(); }
   }
 
   /* ── 廣告看板：只有幾何圖樣 ── */
@@ -2250,7 +2509,7 @@ const Human = (gl, M, S) => {
   function drawHoop(t, front) {
     const h = hoops[t], s = dirOf(t), hx = hoop(t), cx = px(hx, MID) + h.sway * 0.3, cy = py(MID, RIM) + h.dip, rx = 11.7, ry = 5.6; if (cx < -140 || cx > W + 140) return;
     const jig = h.dip * 0.5, stroke = (pts, w, c) => line(pts, w, c); g.lineCap = "round"; g.lineJoin = "round";
-    const netAt = (i) => { const a = (i / 8) * TAU, sw = h.sway * 1.2, lift = Math.sin(clamp(h.net) * Math.PI) * 6, bot = 21.7 - lift, w = 0.5 + 0.3 * h.net; return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, cx + Math.cos(a + 0.35) * rx * w + sw, cy + bot + Math.sin(a + 0.35) * ry * 0.6, a]; };
+    const netAt = (i) => { const a = (i / 8) * TAU, sw = h.sway * 1.4, hn = clamp(h.net, 0, 1), lift = Math.sin(hn * Math.PI) * 7.5 + Math.max(0, h.net - 1) * 5, bot = 21.7 - lift, w = 0.5 + 0.34 * clamp(h.net, 0, 1.35); return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, cx + Math.cos(a + 0.35) * rx * w + sw, cy + bot + Math.sin(a + 0.35) * ry * 0.6, a]; };
     const bPts = [[-1, 2.86], [-1, 4.04], [1, 4.04], [1, 2.86]].map(([q, u]) => [px(hx + s * (0.42 + q * 0.2), MID + q * 0.96) + jig * s * (u - 2.4) * 0.5, py(MID + q * 0.96, u)]);
     if (!front) {
       // 底座、立柱、支臂（在 1x 下讓整座籃架進鏡）
@@ -2317,6 +2576,13 @@ const Human = (gl, M, S) => {
       g.strokeStyle = "#8a3510"; g.lineWidth = 3.6; g.beginPath(); g.ellipse(cx, cy + 0.5, rx, ry, 0, 0, Math.PI); g.stroke();
       g.strokeStyle = "#ff8a34"; g.lineWidth = 2.8; g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI); g.stroke();
       g.strokeStyle = "#ffb875"; g.lineWidth = 1; g.beginPath(); g.ellipse(cx, cy - 0.6, rx * 0.92, ry * 0.86, 0, 0.15, Math.PI - 0.15); g.stroke();
+      const hit = all.find((p) => p.act === "dunk" && p.hitstop > 0 && p.team === t);
+      if (hit) {
+        const k = hit.hitstop / 0.10;
+        g.save(); g.strokeStyle = `rgba(255,245,205,${0.85 * k})`; g.lineWidth = 2.2;
+        g.beginPath(); g.ellipse(cx, cy, rx * (1.35 + (1 - k) * 0.8), ry * (1.45 + (1 - k) * 0.9), 0, 0, TAU); g.stroke();
+        g.restore();
+      }
     }
   }
 
@@ -2325,9 +2591,55 @@ const Human = (gl, M, S) => {
     if (!shade0) shade0 = off(64, 64, (o) => { const q = o.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, "rgba(52, 20, 8, .62)"); q.addColorStop(0.35, "rgba(52, 20, 8, .40)"); q.addColorStop(0.75, "rgba(52, 20, 8, .10)"); q.addColorStop(1, "rgba(52, 20, 8, 0)"); o.fillStyle = q; o.fillRect(0, 0, 64, 64); });
     const s = scaleAt(z), k = clamp(1 - y * 0.18, 0.5, 1), w = r * s * (1.75 + y * 0.35), h = w * 0.42; g.save(); g.globalAlpha *= k; g.drawImage(shade0, px(x, z) - w, py(z) + 1 - h, w * 2, h * 2); g.restore();
   }
+  function drawRimSparks() {
+    const zScale = Math.sqrt(Math.max(1, fx.zoom));
+    for (const s of fx.sparks) if (s.rim && s.t >= 0) {
+      const k = 1 - s.t / s.dur, tail = 0.032 * (0.45 + 0.55 * k);
+      const cx = px(s.x, s.z), cy = py(s.z, s.y);
+      const x0 = px(s.x + s.vx * tail * 0.5, s.z + s.vz * tail * 0.5), y0 = py(s.z + s.vz * tail * 0.5, s.y + s.vy * tail * 0.5);
+      const x1 = px(s.x - s.vx * tail * 0.7, s.z - s.vz * tail * 0.7), y1 = py(s.z - s.vz * tail * 0.7, s.y - s.vy * tail * 0.7);
+      const sc = scaleAt(s.z) / zScale;
+      g.save(); g.lineCap = "round";
+      g.strokeStyle = `rgba(255, 168, 46, ${0.9 * k})`; g.lineWidth = 1.9 * sc * k;
+      g.beginPath(); g.moveTo(x1, y1); g.lineTo(x0, y0); g.stroke();
+      g.strokeStyle = `rgba(255, 253, 232, ${k})`; g.lineWidth = 0.95 * sc * k;
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(x0, y0); g.stroke();
+      g.fillStyle = `rgba(255, 254, 240, ${k})`; g.beginPath(); g.arc(x0, y0, 1.1 * sc * k, 0, TAU); g.fill();
+      g.restore();
+    }
+  }
+  function drawSmear(p) {
+    const tr = p.dunkSmear;
+    if (!tr || tr.length < 3 || p.at > 0.69) return;
+    const hitFade = p.hitstop > 0 ? clamp(p.hitstop / 0.10) : p.fired ? 0 : 1;
+    if (hitFade <= 0.02) return;
+    const s = scaleAt(p.z), n = tr.length, zScale = Math.sqrt(Math.max(1, fx.zoom));
+    const arcs = [
+      { k: 1.08, w: 1.55 / zScale, rgb: "255,250,228", a: 0.74 },
+      { k: 0.72, w: 1.15 / zScale, rgb: "255,204,104", a: 0.52 },
+      { k: 0.36, w: 0.85 / zScale, rgb: hexRgb(p.kit.fx), a: 0.36 },
+    ];
+    g.save(); g.lineCap = "round";
+    for (const arc of arcs) {
+      const pts = tr.map((pt) => {
+        const x = lerp(pt.f[0], pt.h[0], arc.k), z = lerp(pt.f[1], pt.h[1], arc.k), y = lerp(pt.f[2], pt.h[2], arc.k);
+        return [px(x, z), py(z, y)];
+      });
+      for (let i = 1; i < n; i++) {
+        const t = i / (n - 1), p0 = pts[i - 1], p1 = pts[i];
+        const mx = i < n - 1 ? (p1[0] + pts[i + 1][0]) * 0.5 : p1[0], my = i < n - 1 ? (p1[1] + pts[i + 1][1]) * 0.5 : p1[1];
+        const sx0 = i > 1 ? (pts[i - 2][0] + p0[0]) * 0.5 : p0[0], sy0 = i > 1 ? (pts[i - 2][1] + p0[1]) * 0.5 : p0[1];
+        g.strokeStyle = `rgba(${arc.rgb},${arc.a * hitFade * t * t})`;
+        g.lineWidth = arc.w * s * (0.2 + 0.8 * t);
+        g.beginPath(); g.moveTo(sx0, sy0); g.quadraticCurveTo(p0[0], p0[1], mx, my); g.stroke();
+      }
+    }
+    g.restore();
+  }
   function sprite(p, left, right) {
     const s = scaleAt(p.z), x = px(p.x, p.z), y = py(p.z, p.y), reach = PPM * s * p.hs * 1.23;
     if (x + reach < left || x - reach > right) return;
+    if (p.act === "dunk" && !p.dunkStyle && p.dunkSmear) drawSmear(p);
     if (ball.h === p) ballR = PPM * p.hs * s * BR; if (ball.h === p && ball.fire) flames();
     drawPlayer(p, x, y, PPM * s, ball.h === p);
     if (p.tired && p.act !== "dunk") for (let i = 0; i < 3; i++) {
@@ -2399,8 +2711,8 @@ const Human = (gl, M, S) => {
 
   function render() {
     g.setTransform(DPR, 0, 0, DPR, 0, 0); g.save(); g.translate(0, CT);
-    if (fx.shake > 0) g.translate(Math.sin(T * 71) * fx.shake * 9, Math.cos(T * 83) * fx.shake * 11);
-    let left = -9 * fx.shake, right = W + 9 * fx.shake, top = 0;
+    if (fx.shake > 0) { const sk = fx.shake * (fx.shakeK || 1); g.translate(Math.sin(T * 71) * sk * 9, Math.cos(T * 83) * sk * 11); }
+    let left = -9 * fx.shake * (fx.shakeK || 1), right = W + 9 * fx.shake * (fx.shakeK || 1), top = 0;
     if (fx.zoom > 1.002) {
       const X = clamp(px(fx.zx, MID), 60, W - 60), Y = py(MID, fx.zy);
       g.translate(X, Y); g.scale(fx.zoom, fx.zoom); g.translate(-X, -Y);
@@ -2437,7 +2749,7 @@ const Human = (gl, M, S) => {
     if (ball.mode !== "held" || ball.h.hold === "drib") shadow(ball.x, ball.z, ball.y, 5.5);
     const L = [...all, ...bench.flat().filter((b) => b.towel && !b.sit)].map((p) => [p.act === "dunk" && p.at > 0.12 && p.at < 1.3 ? 20 : p.z, () => sprite(p, left, right)]);
     L.push([MID - 0.55, () => drawHoop(0, false)], [MID - 0.55, () => drawHoop(1, false)], [MID + 0.05, () => drawHoop(0, true)], [MID + 0.05, () => drawHoop(1, true)]); if (ball.mode !== "held") L.push([ball.mode === "net" ? MID : ball.z, looseBall]);
-    L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1](); marker(ball.h); drawPops(); g.restore();
+    L.sort((a, b) => a[0] - b[0]); for (const q of L) q[1](); drawRimSparks(); marker(ball.h); drawPops(); g.restore();
     g.save(); g.translate(0, CT); drawWipe(); g.restore();
   }
 
@@ -2456,6 +2768,7 @@ const Human = (gl, M, S) => {
   document.addEventListener("game:update", (e) => {
     const gm = e.detail, key = gameKey(gm);
     real.live = gm?.state === "live";
+    window.usageStayAwake?.(real.live);
     if (key === real.key) return;
     const hadGame = Boolean(real.key);
     real.key = key;
@@ -2502,6 +2815,56 @@ const Human = (gl, M, S) => {
     }, { once: true });
   }
   watchResolution();
+
+  const SHARE_ZOOM = 2.4;
+  let shareFrame = null;
+  function stageShareDunk() {
+    if (!shareFrame || shareFrame.player || forced || fx.wipe || queue.length) return;
+    const team = ball.h?.team ?? game.off;
+    forced = { team, pts: 2, share: true };
+    setScene(team, 2, "dunk");
+    shareFrame.player = fx.dunk = ball.h;
+  }
+  function atShareImpact() {
+    const p = shareFrame?.player;
+    return p?.act === "dunk" && p.at >= ACTS.dunk.rel;
+  }
+  window.usageCaptureBasketballCourt = (paint) => new Promise((resolve, reject) => {
+    const finish = () => {
+      const p = shareFrame?.player;
+      clearTimeout(timer);
+      shareFrame = null;
+      // Frame the dunker tightly so bystanders' chance poses stay out of the picture;
+      // the live camera is restored right after this one render.
+      const live = { zoom: fx.zoom, zx: fx.zx, zy: fx.zy, shake: fx.shake };
+      if (p?.act === "dunk") {
+        fx.zoom = SHARE_ZOOM;
+        fx.zx = lerp(hoop(p.team), p.x, 0.5) - dirOf(p.team) * 0.3;
+        fx.zy = 2.25;
+        fx.shake = 0;
+      }
+      try {
+        // render() composites the WebGL layers before their buffers are cleared.
+        render();
+        const height = Math.min(CH * DPR, canvas.height - CT * DPR);
+        if (FL.gl && G3.gl && height > 0 && canvas.width > 0) paint(canvas, CT * DPR, height);
+        resolve();
+      } catch (error) {
+        reject(error);
+      } finally {
+        Object.assign(fx, live);
+      }
+    };
+    if (G3.dead || FL.dead) { resolve(); return; }
+    const timer = setTimeout(finish, 4000);
+    shareFrame = { finish };
+    if (still) {
+      stageShareDunk();
+      for (let i = 0; shareFrame.player && i < 120 && !atShareImpact(); i++) step(1 / 60);
+      if (atShareImpact()) finish();
+    }
+  });
+
   let frameId, activeFrame;
   function startFrames() {
     let last = 0;
@@ -2509,13 +2872,15 @@ const Human = (gl, M, S) => {
       if (activeFrame !== frame) return;
       if (now - last >= 30) {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        if (queue.length || forced?.catchup) {
+        stageShareDunk();
+        if ((queue.length || forced?.catchup) && !forced?.share) {
           for (let i = 0; i < 4; i++) step(dt);
         } else {
           const p = fx.dunk;
-          step(dt * (p?.act === "dunk" && p.at >= 0.26 && p.at < ACTS.dunk.rel ? 0.45 : 1));
+          step(dt * (p?.act === "dunk" && p.at >= 0.26 && p.at < (p.dunkStyle ? STYLED_DUNK.rel : ACTS.dunk.rel) ? 0.45 : 1));
         }
-        render();
+        if (atShareImpact()) shareFrame.finish();
+        else render();
       }
       frameId = requestAnimationFrame(frame);
     };
@@ -2541,7 +2906,6 @@ const Human = (gl, M, S) => {
       try { return raw.startsWith("{{") ? {} : JSON.parse(raw); } catch (_error) { return {}; }
     })();
     let language = "zh-TW";
-    let projectRange = "1d";
     let latestState = null;
     let card = null;
 
@@ -2554,12 +2918,13 @@ const Human = (gl, M, S) => {
       const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.usage;
       return handler && typeof handler.postMessage === "function" ? handler : null;
     };
-    const rangeName = (range) => t(`project_range_${range}`);
 
     function applyStaticText() {
       document.documentElement.lang = language === "zh-TW" ? "zh-Hant" : language;
       document.querySelectorAll("[data-i18n]").forEach((node) => setText(node, t(node.dataset.i18n)));
-      setText(byData("action", "toggle-project-range"), `${rangeName(projectRange)} ⇄`);
+      shareButton.hidden = !canShare();
+      if (shareButton.hidden && !shareMenu.hidden) toggleShareMenu(false);
+      renderShareLabel();
     }
 
     // Two teams fit on a court. Each tool brings its own colours: light, middle and dark for the board, one for the kit.
@@ -2643,35 +3008,48 @@ const Human = (gl, M, S) => {
       return measured && used ? used.trim() : "";
     }
 
-    function renderProjects(state) {
-      const items = (projectRange === "7d" ? state.projects7d
-        : projectRange === "30d" ? state.projects30d
-        : projectRange === "all" ? state.projectsAll
-        : state.projects) || [];
-      const list = document.querySelector("[data-projects]");
-      const cell = (className, text) => {
-        const node = document.createElement("span");
-        node.className = className;
-        node.textContent = text;
-        return node;
-      };
-      if (!items.length) {
-        list.replaceChildren(cell("empty", t("projects_empty")));
-        return;
+    const refreshButton = byData("action", "refresh");
+    const refreshIcon = refreshButton.querySelector("[data-refresh-icon]");
+    const refreshLabel = refreshButton.querySelector("[data-refresh-label]");
+    let wasRefreshing = false;
+    let syncedTimer = null;
+
+    function renderRefresh(footer) {
+      const refreshing = footer.refreshing === true;
+      const warning = footer.statusWarning === true;
+      if (refreshing || warning || !footer.statusSynced) {
+        clearTimeout(syncedTimer);
+        syncedTimer = null;
+      } else if (wasRefreshing) {
+        syncedTimer = setTimeout(() => {
+          syncedTimer = null;
+          renderRefresh(latestState.footer);
+        }, 2000);
       }
-      list.replaceChildren(...items.slice(0, 3).map((project, index) => {
-        const row = document.createElement("div");
-        row.className = "proj";
-        const tokens = cell("tokens", project.tokensCount || project.tokensText || project.costText || "");
-        if (project.tokensCount) tokens.append(cell("unit", ` ${project.tokensUnit || ""}`));
-        row.append(cell("rank", `${index + 1}`), cell("name", project.name || ""), tokens);
-        return row;
-      }));
+      wasRefreshing = refreshing;
+
+      let state = "idle";
+      let text = " " + t("refresh_now").replace(/^↻\s*/, "");
+      if (refreshing) {
+        state = "refreshing";
+        text = " " + t("status_refreshing").replace(/^↻\s*/, "");
+      } else if (warning) {
+        state = "warning";
+        text = "⚠ " + footer.status;
+      } else if (syncedTimer !== null) {
+        state = "synced";
+        text = t("status_synced");
+      }
+      refreshButton.dataset.state = state;
+      refreshIcon.hidden = state === "warning" || state === "synced";
+      setText(refreshLabel, text);
+      const action = t("refresh_now");
+      refreshButton.title = state === "idle" ? text.trim() : `${text.trim()} · ${action}`;
+      refreshButton.setAttribute("aria-label", refreshButton.title);
     }
 
     function renderFooter(footer) {
-      setText(byData("footer", "rate"), footer.rate || t("rate_text", { value: "--" }));
-      setText(byData("footer", "status"), footer.status || t("status_text", { value: "--" }));
+      renderRefresh(footer);
       const alerts = (footer.serviceAlerts || []).slice(0, 2);
       const box = byData("footer", "service-alerts");
       box.replaceChildren(...alerts.map((alert) => {
@@ -2710,7 +3088,6 @@ const Human = (gl, M, S) => {
         });
       }
       setText(document.querySelector("[data-used]"), used);
-      renderProjects(state);
       renderFooter(state.footer || {});
       document.dispatchEvent(new CustomEvent("usage:update", { detail: push }));
       renderGame();
@@ -2727,18 +3104,19 @@ const Human = (gl, M, S) => {
       }
       const button = event.target.closest("[data-action]");
       if (!button) return;
-      if (button.dataset.action === "toggle-project-range") {
-        projectRange = { "1d": "7d", "7d": "30d", "30d": "all", all: "1d" }[projectRange];
-        setText(button, `${rangeName(projectRange)} ⇄`);
-        if (latestState) renderProjects(latestState);
-        return;
-      }
-      bridge()?.postMessage(button.dataset.action);
+      const action = button.dataset.action;
+      if (action === "open_sponsor") event.preventDefault();
+      bridge()?.postMessage(action === "open_sponsor" ? JSON.stringify({ action }) : action);
     });
 
     // ── The real game ───────────────────────────────────────────────────────
     const gameBox = document.querySelector("[data-game]");
     const scoreWaiting = document.querySelector(".score-waiting");
+    const duel = gameBox.querySelector(".duel");
+    const leagueButton = gameBox.querySelector("[data-league]");
+    const basketballLeagues = ["national-basketball-association", "chinese-basketball-association"];
+    const initialBasketballLeague = "{{BASKETBALL_LEAGUE}}";
+    let basketballLeague = basketballLeagues.includes(initialBasketballLeague) ? initialBasketballLeague : null;
     let cards = [];
     let manualGame = null;
     let favorites = new Set();
@@ -2776,24 +3154,296 @@ const Human = (gl, M, S) => {
       return 0.299 * (value >> 16) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255) > 158;
     };
 
+    // ── Share the court ─────────────────────────────────────────────────────
+    const shareButton = document.querySelector("[data-share]");
+    const shareMenu = document.querySelector("[data-share-menu]");
+    const shareOptions = ["threads", "x", "copy", "save", "more"];
+    const canShare = () => window.usageHost !== "windows" && !window.pywebview && Boolean(bridge());
+    let shareFeedback, shareFeedbackTimer, pendingShare, nextShareRequest = 0;
+
+    function renderShareLabel() {
+      const label = shareFeedback ? t(shareFeedback) : "↗ " + t("panel_card_share");
+      const checked = shareFeedback === "panel_card_shared_copy" || shareFeedback === "panel_card_shared_save";
+      setText(shareButton, checked ? "✓" : label);
+      shareButton.title = label;
+      shareButton.setAttribute("aria-label", label);
+      for (const option of shareMenu.children) setText(option, t("panel_card_share_" + option.dataset.shareTarget));
+    }
+
+    function toggleShareMenu(open) {
+      shareMenu.hidden = !open;
+      shareButton.setAttribute("aria-expanded", String(open));
+      if (open) {
+        shareMenu.style.top = (shareButton.offsetTop - 8) + "px";
+        shareMenu.children[0].focus();
+      }
+    }
+
+    window.usageShareCardResult = (result) => {
+      if (pendingShare && result?.requestId === pendingShare.requestId) pendingShare.finish(result.success === true);
+    };
+    function requestShare(message) {
+      return new Promise((resolve, reject) => {
+        const requestId = ++nextShareRequest;
+        const finish = (success) => {
+          clearTimeout(timer);
+          pendingShare = null;
+          resolve(success);
+        };
+        const timer = setTimeout(() => finish(false), 10000);
+        pendingShare = { requestId, finish };
+        try {
+          bridge().postMessage(JSON.stringify({ ...message, requestId }));
+        } catch (error) {
+          clearTimeout(timer);
+          pendingShare = null;
+          reject(error);
+        }
+      });
+    }
+
+    async function basketballSharePng() {
+      const picture = document.createElement("canvas");
+      const width = picture.width = 1080, courtHeight = 1090;
+      picture.height = 1350;
+      const ctx = picture.getContext("2d");
+      const cream = "#fff3dc", gold = "#ffcf5c", ink = "#240d19";
+      ctx.fillStyle = ink;
+      ctx.fillRect(0, 0, width, courtHeight);
+      await window.usageCaptureBasketballCourt((source, top, height) => {
+        const scale = Math.max(width / source.width, courtHeight / height);
+        const w = width / scale, h = courtHeight / scale;
+        ctx.drawImage(source, (source.width - w) / 2, top + (height - h) / 2, w, h, 0, 0, width, courtHeight);
+      });
+      const game = card;
+      const leagueKey = (basketballLeague ?? basketballLeagues[0]).replace(/-/g, "_");
+      const league = game?.league ?? t("basketball_league_" + leagueKey);
+      const caption = t("basketball_share_caption", { league });
+      const session = t("session_label"), platforms = t("basketball_share_free");
+      const period = game ? `${league} ${gameStatus(game)}` : "";
+      const quotas = [];
+      for (const [team, color] of [["claude", "#ff9a45"], ["codex", "#43cdb9"]]) {
+        if (lineup[team] !== team || !isMeasured(latestState?.[team]?.session)) continue;
+        const percent = byData("pct", team + "-session").textContent;
+        if (percent.endsWith("%")) quotas.push({ name: t(team + "_name"), percent, color });
+      }
+      const sans = '-apple-system, "Noto Sans TC", sans-serif';
+      const number = '"Avenir Next Condensed", "HelveticaNeue-CondensedBlack", Impact, ' + sans;
+      const box = (x, y, w, h, r, color) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      const text = (value, x, y, color = cream, maxWidth = width) => {
+        ctx.fillStyle = color;
+        ctx.fillText(value, x, y, maxWidth);
+      };
+      const pill = (value, edge, y, h, padding, r, color, textColor, align = 0) => {
+        const w = Math.ceil(ctx.measureText(value).width) + padding * 2;
+        const x = edge - align * w;
+        box(x, y - h / 2, w, h, r, color);
+        text(value, x + padding, y, textColor);
+        return w;
+      };
+      const bar = (y, h) => {
+        box(28, y, 1024, h, 12, "#4a2034");
+        box(30, y + 2, 1020, h - 4, 10, "#1a0812");
+      };
+      ctx.textBaseline = "middle";
+      bar(26, 76);
+      ctx.font = "italic 900 32px " + sans;
+      text("USAGE", 54, 64, gold);
+      ctx.font = "700 17px " + sans;
+      let right = 1026 - pill(session, 1026, 64, 32, 10, 6, "#2c1220", "#cbb6a2", 1) - 26;
+      for (const { name, percent, color } of quotas.slice().reverse()) {
+        ctx.font = "italic 900 34px " + number;
+        right -= ctx.measureText(percent).width;
+        text(percent, right, 64, color);
+        ctx.font = "700 23px " + sans;
+        right -= 10 + ctx.measureText(name).width;
+        text(name, right, 64);
+        box(right - 18, 50, 8, 28, 3, color);
+        right -= 44;
+      }
+
+      if (game) {
+        bar(984, 82);
+        ctx.font = "800 19px " + sans;
+        const half = pill(period, 540, 1025, 40, 16, 8, cream, ink, 0.5) / 2;
+        for (const [team, away] of [[game.home, false], [game.away, true]]) {
+          ctx.font = "italic 900 26px " + sans;
+          const chip = pill(team.abbr, away ? 1028 : 52, 1025, 36, 12, 7, team.color, isPale(team.color) ? "#2a0f1c" : "#fff", Number(away));
+          const score = team.score == null || game.state === "next" ? "–" : String(team.score);
+          ctx.font = "italic 900 46px " + number;
+          const scoreWidth = ctx.measureText(score).width;
+          const scoreX = away ? 558 + half : 522 - half - scoreWidth;
+          text(score, scoreX, 1025, "#fff");
+          ctx.font = "700 22px " + sans;
+          const nameWidth = away ? 1014 - chip - scoreX - scoreWidth - 14 : scoreX - 80 - chip;
+          if (nameWidth > 0) {
+            const nameX = away ? 1014 - chip - Math.min(ctx.measureText(team.name).width, nameWidth) : 66 + chip;
+            text(team.name, nameX, 1025, cream, nameWidth);
+          }
+        }
+      }
+
+      ctx.fillStyle = "#170810";
+      ctx.fillRect(0, courtHeight, width, picture.height - courtHeight);
+      ctx.fillStyle = "#351525";
+      ctx.fillRect(0, courtHeight, width, 2);
+      const usage = quotas.length ? "｜" + quotas.map(({ name, percent }) => `${name} ${percent}`).join("・") : "";
+      ctx.font = "800 36px " + sans;
+      const captionWidth = ctx.measureText(caption).width, usageWidth = ctx.measureText(usage).width;
+      const fit = Math.min(1, 992 / (captionWidth + usageWidth));
+      text(caption, 44, 1174, cream, captionWidth * fit);
+      if (usage) text(usage, 44 + captionWidth * fit, 1174, gold, usageWidth * fit);
+      ctx.fillStyle = "rgba(255, 243, 220, .14)";
+      ctx.fillRect(44, 1218, 992, 1);
+      ctx.font = "italic 900 42px " + sans;
+      text("getusage.app", 44, 1266, gold);
+      ctx.font = "800 21px " + sans;
+      pill(platforms, 1036, 1266, 45, 20, 8, cream, ink, 1);
+      const url = picture.toDataURL("image/png"), prefix = "data:image/png;base64,";
+      if (!url.startsWith(prefix)) throw new Error("PNG encoding failed");
+      return url.slice(prefix.length);
+    }
+
+    async function shareBasketball(target) {
+      if (shareButton.disabled || !canShare()) return;
+      toggleShareMenu(false);
+      shareButton.disabled = true;
+      clearTimeout(shareFeedbackTimer);
+      shareFeedback = null;
+      renderShareLabel();
+      const errorKey = target === "save" ? "panel_card_save_error" : "panel_card_share_error";
+      try {
+        const { left: x, top: y, width: w, height: h } = shareButton.getBoundingClientRect();
+        const text = t("basketball_share_post");
+        const png = await basketballSharePng();
+        const success = canShare() && await requestShare({ action: "share_pal_card", target, name: "basketball", png, text, anchor: { x, y, w, h } });
+        shareFeedback = success ? (target === "more" ? null : "panel_card_shared_" + target) : errorKey;
+      } catch (error) {
+        console.error("Could not share the basketball card", error);
+        shareFeedback = errorKey;
+      } finally {
+        shareButton.disabled = false;
+        renderShareLabel();
+        if (shareFeedback) shareFeedbackTimer = setTimeout(() => {
+          shareFeedback = null;
+          renderShareLabel();
+        }, 2400);
+      }
+    }
+
+    for (const target of shareOptions) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.dataset.shareTarget = target;
+      option.addEventListener("click", () => shareBasketball(target));
+      shareMenu.append(option);
+    }
+    shareButton.addEventListener("click", () => {
+      if (!shareButton.disabled && canShare()) toggleShareMenu(shareMenu.hidden);
+    });
+    document.addEventListener("click", (event) => {
+      if (!shareMenu.hidden && !event.target.closest("[data-share], [data-share-menu]")) toggleShareMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || shareMenu.hidden) return;
+      toggleShareMenu(false);
+      shareButton.focus();
+    });
+
+    // The other games of the day, like the score bug in the corner of a broadcast. Pressing one puts it on the court.
+    const around = document.querySelector("[data-around]");
+    const allGames = document.querySelector("[data-all-games]");
+    let previousGame = null;
+
+    function gameTile(game) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.game = game.id;
+      button.dataset.state = game.state;
+      if (game.id === card.id) button.setAttribute("aria-current", "true");
+      const status = document.createElement("small");
+      status.textContent = gameStatus(game);
+      button.append(status);
+      for (const [key, other] of [["home", "away"], ["away", "home"]]) {
+        const team = game[key];
+        const name = document.createElement("i");
+        name.textContent = team.abbr;
+        name.style.setProperty("--team", team.color);
+        name.style.setProperty("--team-ink", isPale(team.color) ? "#2a0f1c" : "#ffffff");
+        const score = document.createElement("b");
+        score.textContent = team.score == null || game.state === "next" ? "–" : `${team.score}`;
+        score.dataset.lead = team.score != null && team.score >= (game[other].score ?? Infinity);
+        button.append(name, score);
+      }
+      return button;
+    }
+
+    function fillTiles(box, games) {
+      const focused = box.contains(document.activeElement) ? document.activeElement.dataset.game : null;
+      box.replaceChildren(...games.map(gameTile));
+      if (focused) [...box.children].find((node) => node.dataset.game === focused)?.focus();
+    }
+
+    function renderAround() {
+      // The game just left stays in the first tile, so one press goes back to it.
+      const others = card ? cards.filter((game) => game.id !== card.id) : [];
+      others.sort((a, b) => (b.id === previousGame) - (a.id === previousGame));
+      const changed = around.hidden !== (others.length === 0);
+      around.hidden = others.length === 0;
+      if (around.hidden) allGames.hidden = true;
+      around.dataset.covered = String(!allGames.hidden);
+      fillTiles(around, others.slice(0, 3));
+      fillTiles(allGames, allGames.hidden ? [] : cards);
+      gameBox.querySelector("[data-next-game]").setAttribute("aria-expanded", String(!allGames.hidden));
+      return changed;
+    }
+
+    function toggleGames(open) {
+      allGames.hidden = !open;
+      renderGame();
+    }
+
+    function showGame(next) {
+      allGames.hidden = true;
+      if (next.id === card.id) { renderGame(); return; }
+      previousGame = card.id;
+      manualGame = next.id;
+      window.usageApplyGame(next, { cached: true });
+      requestScores();
+    }
+
     function renderGame(waiting = !scoreWaiting.hidden) {
       const box = gameBox;
       const waitingHidden = !waiting || Boolean(card);
-      const changed = box.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
-      box.hidden = !card;
+      const changed = renderAround() || duel.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
+      duel.hidden = !card;
+      const status = box.querySelector("[data-status]");
+      status.hidden = !card;
+      const nextGame = box.querySelector("[data-next-game]");
+      const index = cards.findIndex((game) => game.id === card?.id);
+      const multiple = cards.length > 1 && index >= 0;
+      box.dataset.multiple = String(multiple);
+      nextGame.hidden = !multiple;
+      const league = basketballLeague ?? basketballLeagues[card?.league === "CBA" ? 1 : 0];
+      setText(leagueButton, `${t(`basketball_league_${league.replace(/-/g, "_")}`)} ⇄`);
       scoreWaiting.hidden = waitingHidden;
       if (card) {
         box.dataset.state = card.state;
-        setText(box.querySelector("[data-league]"), card.league);
-        setText(box.querySelector("[data-status]"), gameStatus(card));
-        const nextGame = box.querySelector("[data-next-game]");
-        const index = cards.findIndex((game) => game.id === card.id);
-        const multiple = cards.length > 1 && index >= 0;
-        box.dataset.multiple = String(multiple);
-        nextGame.hidden = !multiple;
-        nextGame.title = t("score_next_game");
+        setText(status, gameStatus(card));
+        status.dataset.live = String(card.state === "live");
+        nextGame.title = t("basketball_all_games");
         nextGame.setAttribute("aria-label", nextGame.title);
-        setText(nextGame, multiple ? `${index + 1}/${cards.length} ⇄` : "");
+        setText(nextGame, multiple ? `${index + 1}/${cards.length} ${allGames.hidden ? "▼" : "▲"}` : "");
         const pregame = card.state === "next";
         box.querySelector(".mid").hidden = pregame;
         const columns = Math.max(4, Math.min(6, card.periods.length));
@@ -2808,7 +3458,7 @@ const Human = (gl, M, S) => {
           setText(row.querySelector("[data-name]"), team.name);
           paintFavorite(row.querySelector("[data-favorite]"), team.slug);
           setText(row.querySelector("[data-total]"), team.score == null || pregame ? "–" : `${team.score}`);
-          row.dataset.lead = team.score != null && team.score > (card[other].score ?? Infinity);
+          row.dataset.lead = team.score != null && team.score >= (card[other].score ?? Infinity);
           const quarters = row.querySelector(".qs");
           if (pregame) {
             const record = document.createElement("span");
@@ -2883,17 +3533,36 @@ const Human = (gl, M, S) => {
       bridge().postMessage(JSON.stringify({ action: "basketball_scores", game: manualGame ?? undefined }));
     }
 
+    // The league chip flips on click; until the new league answers, a reply still in flight for the old one is dropped.
+    let pendingLeague = null;
     window.usageBasketballScores = function usageBasketballScores({ league, cards: nextCards, selected, favorites: nextFavorites, nextPollMs, waiting }) {
+      if (pendingLeague && basketballLeagues.includes(league) && league !== pendingLeague) return;
+      pendingLeague = null;
+      if (basketballLeagues.includes(league)) basketballLeague = league;
       cards = nextCards;
       if (nextFavorites) favorites = new Set(nextFavorites);
       const manual = cards.find((game) => game.id === manualGame);
       if (!manual) manualGame = null;
-      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null, { waiting: league !== "off" && waiting });
+      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null, { waiting });
       schedulePoll(Number.isFinite(nextPollMs) ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
     };
 
     gameBox.addEventListener("click", (event) => {
-      if (!card || event.target.closest("a")) return;
+      if (event.target.closest("[data-league]")) {
+        const league = basketballLeagues[basketballLeague === basketballLeagues[1] ? 0 : 1];
+        const handler = bridge();
+        if (handler) {
+          manualGame = null;
+          pendingLeague = basketballLeague = league;
+          cards = [];
+          allGames.hidden = true;
+          window.usageApplyGame(null, { waiting: true });
+          schedulePoll(Date.now() + 45000);
+          handler.postMessage(JSON.stringify({ action: "set_score_league", league }));
+        }
+        return;
+      }
+      if (!card) return;
       const button = event.target.closest("[data-favorite]");
       if (button) {
         const slug = card[button.dataset.favorite].slug;
@@ -2906,10 +3575,22 @@ const Human = (gl, M, S) => {
       }
       const index = cards.findIndex((game) => game.id === card.id);
       if (cards.length < 2 || index < 0) return;
-      const next = cards[(index + 1) % cards.length];
-      manualGame = next.id;
-      window.usageApplyGame(next, { cached: true });
-      requestScores();
+      toggleGames(allGames.hidden);
+    });
+    for (const box of [around, allGames]) {
+      box.addEventListener("click", (event) => {
+        const id = event.target.closest("[data-game]")?.dataset.game;
+        const next = cards.find((game) => game.id === id);
+        if (next) showGame(next);
+      });
+    }
+    document.addEventListener("click", (event) => {
+      if (!allGames.hidden && !event.target.closest("[data-game], [data-all-games]")) toggleGames(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || allGames.hidden) return;
+      toggleGames(false);
+      gameBox.querySelector("[data-next-game]").focus();
     });
 
     document.addEventListener("visibilitychange", () => {
@@ -2929,6 +3610,8 @@ const Human = (gl, M, S) => {
     });
 
     applyStaticText();
+    renderRefresh({});
+    renderGame();
     requestScores();
   </script>
 </body>

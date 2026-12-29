@@ -19,7 +19,7 @@ const favoriteStrings = {
 for (const [language, [add, remove]] of Object.entries(favoriteStrings)) {
   Object.assign(i18n[language], { score_favorite_add: add, score_favorite_remove: remove });
 }
-assert.match(html, /<section class="real-match" hidden>/);
+assert.match(html, /<div class="rm-body" hidden>/);
 assert.match(html, /<a href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
 assert.doesNotMatch(html, /\bfetch\s*\(|\blocalStorage\b|<script[^>]*\bsrc=|<link[^>]*\bhref=/);
 assert.match(html, /\.rm-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
@@ -121,7 +121,8 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     const attributes = new Map();
     return {
       listeners: new Map(), hidden: false, style: { setProperty() {} }, textContent: "", dataset: {}, contents: [],
-      querySelectorAll(key) { return [node(), node()]; },
+      querySelectorAll(key) { return key === "[data-league]" ? this.contents : [node(), node()]; },
+      focus() { document.activeElement = this; },
       querySelector(key) { if (!children.has(key)) children.set(key, node()); return children.get(key); },
       classList: {
         add(...names) { names.forEach((n) => classes.add(n)); },
@@ -143,7 +144,8 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   };
   const matchCard = document.querySelector(".real-match");
   const favorite = (side) => matchCard.querySelector(`.rm-${side}`).querySelector("[data-favorite]");
-  matchCard.hidden = true;
+  matchCard.querySelector(".rm-body").hidden = true;
+  matchCard.querySelector(".rm-leagues").hidden = true;
   document.querySelector(".score-waiting").hidden = true;
   for (const side of ["home", "away"]) favorite(side).dataset.favorite = side;
   const animations = [];
@@ -301,7 +303,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   const cleared = [...p.timers.values()][0].cb;
   p.run("usageApplyScores(null)");
   cleared();
-  assert.equal(p.run("realMatch.hidden"), true);
+  assert.equal(p.run("matchBody.hidden"), true);
 }
 {
   // REPORT 8: waking discards both a partially played goal and a waiting goal.
@@ -519,7 +521,7 @@ const leagueClubs = {
     assert.equal(p.run('clubName(fixture("a", 1).home)'), name);
     for (const league of Object.keys(leagueClubs)) {
       p.run(`usageFootballScores({ league: "${league}", matches: [fixture("a", 1)] })`);
-      assert.equal(p.run('scoreElement(".rm-foot b").textContent'), i18n[language]["football_league_" + league.replace(/-/g, "_")]);
+      assert.equal(p.run('leagueButton.textContent'), i18n[language]["football_league_" + league.replace(/-/g, "_")] + " ▾");
     }
   }
 }
@@ -535,28 +537,24 @@ const reply = (p, nextPollMs, matches = '[fixture("a", 1)]', league = "english-p
   assert.equal(waiting(), true);
   p.run(emptyWaiting);
   assert.equal(waiting(), false);
-  assert.equal(p.run("realMatch.hidden"), true);
+  assert.equal(p.run("matchBody.hidden"), true);
   assert.equal(p.invalidations.length, 1);
   p.run(emptyWaiting);
   assert.equal(p.invalidations.length, 1);
   p.run('usageFootballScores({ league: "english-premier-league", matches: [fixture("a", 1)], waiting: true })');
   assert.equal(waiting(), true);
-  assert.equal(p.run("realMatch.hidden"), false);
+  assert.equal(p.run("matchBody.hidden"), false);
   assert.equal(p.invalidations.length, 2);
   p.run(emptyWaiting);
   reply(p, 60000, "[]");
   assert.equal(waiting(), true);
   assert.equal(p.invalidations.length, 4);
-  p.run(emptyWaiting);
-  p.run('usageFootballScores({ league: "off", matches: [], waiting: true })');
-  assert.equal(waiting(), true);
-  assert.equal(p.invalidations.length, 6);
 }
 
 {
   const p = panel({ bridge: true });
   assert.deepEqual(p.messages, [scoresAction]);
-  assert.equal(p.run("realMatch.hidden && stage.m === null"), true);
+  assert.equal(p.run("matchBody.hidden && stage.m === null"), true);
   p.run("drawScoreCrowd()");
   assert.deepEqual(p.lettering, ["Claude Code", "Codex"]);
   assert.equal(p.timers.size, 1);
@@ -570,7 +568,7 @@ const reply = (p, nextPollMs, matches = '[fixture("a", 1)]', league = "english-p
   assert.equal(p.timers.size, 1);
 
   reply(p, 0);
-  assert.equal(p.run("!realMatch.hidden"), true);
+  assert.equal(p.run("!matchBody.hidden"), true);
   assert.equal(p.run('scoreElement(".rm-state").classList.contains("rm-live")'), true);
   assert.equal(p.timers.size, 1);
   p.advance(4999);
@@ -649,13 +647,13 @@ const reply = (p, nextPollMs, matches = '[fixture("a", 1)]', league = "english-p
   reply(p, 60000, '[fixture("shared-id", 1)]');
   reply(p, 60000, '[fixture("shared-id", 2)]');
   reply(p, 60000, '[{ ...fixture("shared-id", 3, 1, 0, [event("home", 10)]), kickoff: "2000-01-01" }]', "spanish-la-liga");
-  assert.deepEqual(plain(p.run("applied.map((matches) => matches && matches[0].rev)")), [null, 1, 2, null, 3]);
+  assert.deepEqual(plain(p.run("applied.map((matches) => matches && matches[0].rev)")), [1, 2, null, 3]);
   assert.deepEqual(plain(p.run("snapshot()")), ["shared-id", null, null, null]);
   assert.equal(p.run("real.queue.length"), 0);
   assert.equal(p.run("stage.m.state"), "live");
-  assert.equal(p.run('scoreElement(".rm-foot b").textContent'), "西甲");
-  reply(p, undefined, "null", "off");
-  assert.equal(p.run("realMatch.hidden && stage.m === null"), true);
+  assert.equal(p.run('leagueButton.textContent'), "西甲 ▾");
+  reply(p, undefined, "null", "spanish-la-liga");
+  assert.equal(p.run("matchBody.hidden && stage.m === null"), true);
 }
 
 for (const [folded, initiallyFolded] of [[undefined, false], ["0", false], ["1", true]]) {
@@ -683,7 +681,7 @@ for (const bridge of [false, true]) {
     p.advance(3600000);
     assert.deepEqual(p.messages, []);
     assert.equal(p.timers.size, 0);
-    assert.equal(p.run("realMatch.hidden"), true);
+    assert.equal(p.run("matchBody.hidden"), true);
   }
 }
 
@@ -754,7 +752,7 @@ test("W13 keeps a live favorite on screen, discards other goals and allows manua
   p.run('feed([followed(), other(2, 1, [event("home", 10)])], ["arsenal"])');
   assert.deepEqual(plain(p.run("snapshot()")), ["followed", null, null, null]);
   assert.deepEqual(plain(p.run("real.queue")), []);
-  p.click({ a: {} });
+  p.click({ "a, .rm-league, .rm-leagues": {} });
   assert.equal(p.run("scoreCurrent().id"), "followed");
   p.click();
   assert.equal(p.run("scoreCurrent().id"), "other");
@@ -874,4 +872,37 @@ test("W9 renders missing corners as a dash and preserves zero", () => {
     game.away.count.corners = 0;
     put(game);`);
   assert.deepEqual(plain(p.run('["home", "away"].map(side => scoreElement(".rm-corners-" + side).textContent)')), ["–", "0"]);
+});
+
+test("the soccer league list opens, picks a league and closes with Escape or outside click", () => {
+  const p = panel({ bridge: true });
+  const button = p.run("leagueButton");
+  const list = p.run("leagueList");
+  const click = (node) => node.listeners.get("click")();
+  assert.equal(list.hidden, true);
+  click(button);
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(list.contents.length, 6);
+  assert.equal(p.document.activeElement, list.contents[0]);
+  assert.equal(list.contents[0].getAttribute("aria-pressed"), "true");
+  p.listeners.get("keydown")({ key: "Escape" });
+  assert.equal(list.hidden, true);
+  assert.equal(p.document.activeElement, button);
+
+  click(button);
+  p.listeners.get("click")({ target: { closest: () => null } });
+  assert.equal(list.hidden, true);
+
+  click(button);
+  click(list.contents[3]);
+  assert.equal(list.hidden, true);
+  assert.equal(p.document.activeElement, button);
+  assert.deepEqual(p.messages.at(-1), { action: "set_score_league", league: "bundesliga" });
+  // The name flips at once; a reply still in flight for the old league is dropped.
+  const bundesliga = i18n["zh-TW"].football_league_bundesliga + " ▾";
+  assert.equal(button.textContent, bundesliga);
+  reply(p, 60000, "[]", "english-premier-league");
+  assert.equal(button.textContent, bundesliga);
+  reply(p, 60000, "[]", "bundesliga");
+  assert.equal(button.textContent, bundesliga);
 });

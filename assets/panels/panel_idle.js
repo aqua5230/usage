@@ -19,6 +19,7 @@
       let idleTimer = 0;
       let idle = false;
       let hovered = false;
+      let live = false;
 
       const style = document.createElement("style");
       style.textContent =
@@ -73,13 +74,22 @@
       function restartIdleTimer() {
         clearTimeout(idleTimer);
         idleTimer =
-          hovered || document.hasFocus() ? 0 : setTimeout(() => setIdle(true), IDLE_AFTER_MS);
+          hovered || live || document.hasFocus() ? 0 : setTimeout(() => setIdle(true), IDLE_AFTER_MS);
       }
 
       function attend() {
         setIdle(false);
         restartIdleTimer();
       }
+
+      // Something the user came to watch, such as a game in progress, keeps the motion
+      // running for as long as it lasts; the usual rest starts again once it ends.
+      window.usageStayAwake = (on) => {
+        if (live === Boolean(on)) return;
+        live = Boolean(on);
+        if (live) attend();
+        else restartIdleTimer();
+      };
 
       function pointerIn() {
         if (hovered && !idle) return;

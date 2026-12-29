@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from typing import Literal
 
 from menubar.prefs import QUOTA_THRESHOLD_PRESETS
-from usage_common import basketball_scores, football_scores
 from usage_common.usage_lang import LANGUAGE_CHOICES
 
 type MenuSurface = Literal["panel", "tray"]
@@ -34,8 +33,6 @@ type CheckKey = Literal[
     "claude_beginner",
     "quota_aware",
     "statusline",
-    "football_league",
-    "basketball_league",
     "football_favorite",
     "basketball_favorite",
 ]
@@ -182,42 +179,23 @@ def windows_menu_model(
         for code in ("auto", *LANGUAGE_CHOICES)
     )
     score_menu: tuple[MenuEntry, ...] = ()
-    if panel_id in ("world_cup", "basketball"):
+    if panel_id in ("world_cup", "basketball") and teams:
         basketball = panel_id == "basketball"
         sport = "basketball" if basketball else "football"
-        scores = basketball_scores if basketball else football_scores
-        check: CheckKey = "basketball_league" if basketball else "football_league"
-        choices: list[MenuEntry] = []
-        for league in (*scores.LEAGUES, scores.OFF):
-            if league == scores.OFF:
-                choices.append(MenuSeparator(_PANEL_ONLY))
-            choices.append(
-                MenuCommand(
-                    f"{sport}_league_{league.replace('-', '_')}",
-                    f"set_{sport}_league",
-                    checked_by=check,
-                    argument_name="league",
-                    argument_value=league,
-                    radio=True,
-                    keep_menu_open=True,
-                )
+        favorite: CheckKey = "basketball_favorite" if basketball else "football_favorite"
+        rows = tuple(
+            MenuCommand(
+                "",
+                "set_score_favorite",
+                checked_by=favorite,
+                argument_name="team",
+                argument_value=slug,
+                keep_menu_open=True,
+                title=name,
             )
-        if teams:
-            favorite: CheckKey = "basketball_favorite" if basketball else "football_favorite"
-            rows = tuple(
-                MenuCommand(
-                    "",
-                    "set_score_favorite",
-                    checked_by=favorite,
-                    argument_name="team",
-                    argument_value=slug,
-                    keep_menu_open=True,
-                    title=name,
-                )
-                for slug, name in teams
-            )
-            choices += (MenuSeparator(_PANEL_ONLY), MenuGroup("score_favorites_menu", rows))
-        score_menu = (MenuGroup(f"{sport}_menu", tuple(choices)),)
+            for slug, name in teams
+        )
+        score_menu = (MenuGroup(f"{sport}_favorites_menu", rows),)
     return (
         MenuCommand("panel_blog", "open_blog"),
         MenuSeparator(_PANEL_ONLY),

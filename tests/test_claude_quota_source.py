@@ -278,6 +278,43 @@ def test_cache_message_reflects_age_and_hook_installation(
     assert state._status_message_value(outcome, "data_stale_hint", "en") == expected_text
 
 
+@pytest.mark.parametrize("hide_claude", [False, True])
+def test_claude_fallback_warns_only_while_claude_is_shown(sources: Path, hide_claude: bool) -> None:
+    _write_cache(sources, age=60)
+    outcome = _poll()
+    assert outcome.state is claude_usage.PollState.SUCCESS
+    assert outcome.snapshot is not None and outcome.snapshot.data_source == "claude-json"
+    missing = state._missing_row("Session", state.CODEX_COLOR)
+    panel = state.build_popover_state(
+        outcome=outcome,
+        codex_rows=(missing, missing),
+        agy_rows=(missing, missing),
+        agy_group_name="",
+        grok_row=missing,
+        projects=[],
+        projects_yesterday=[],
+        projects_7d=[],
+        projects_30d=[],
+        projects_all=[],
+        language="en",
+        group=0,
+        burn_rate_trackers={
+            name: BurnRateTracker() for name in ("claude_session", "claude_weekly")
+        },
+        today_total=state.PeriodTotal(),
+        yesterday_total=state.PeriodTotal(),
+        show_install_button=False,
+        hide_claude=hide_claude,
+        hide_codex=False,
+        hide_agy=True,
+        hide_grok=True,
+        codex_stale=None,
+        agy_stale=None,
+        grok_stale=None,
+    )
+    assert panel.status_warning is not hide_claude
+
+
 def test_lunch_break_does_not_mark_hook_stale(sources: Path) -> None:
     _write_hook(sources, age=40 * 60)
     outcome = _poll()

@@ -26,9 +26,7 @@ from menubar.prefs import (
     _window_keeper_enabled,
     toggle_quota_threshold,
 )
-from menubar.sticky_item import keep_menu_open
 from panels.picker_state import PickerState
-from usage_common import basketball_scores, football_scores
 from usage_common.i18n import _t
 
 
@@ -263,46 +261,15 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
 def build_score_menu(app: _SwitchMenuApp, panel_id: str) -> tuple[Any, Any]:
     from menubar.football import BasketballMenuTarget, FootballMenuTarget
 
-    leagues: tuple[str, ...]
-    if panel_id == "basketball":
-        sport = "basketball"
-        leagues = basketball_scores.LEAGUES
-        target = BasketballMenuTarget.alloc().init()
-        selected = basketball_scores.basketball_league()
-        action = "selectBasketballLeague:"
-    else:
-        sport = "football"
-        leagues = football_scores.LEAGUES
-        target = FootballMenuTarget.alloc().init()
-        selected = football_scores.football_league()
-        action = "selectFootballLeague:"
-    title = _t(app.language, f"{sport}_menu")
+    basketball = panel_id == "basketball"
+    sport = "basketball" if basketball else "football"
+    target = (BasketballMenuTarget if basketball else FootballMenuTarget).alloc().init()
+    title = _t(app.language, f"{sport}_favorites_menu")
     parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(title, "", "")
-    submenu = NSMenu.alloc().initWithTitle_(title)
+    parent.setSubmenu_(NSMenu.alloc().initWithTitle_(title))
     target.app = app
-    for league in (*leagues, football_scores.OFF):
-        if league == football_scores.OFF:
-            submenu.addItem_(NSMenuItem.separatorItem())
-        item = build_menu_item(
-            app.language,
-            f"{sport}_league_{league.replace('-', '_')}",
-            action,
-            target=target,
-            represented=league,
-            state=league == selected,
-        )
-        keep_menu_open(item)
-        submenu.addItem_(item)
-    team_separator = NSMenuItem.separatorItem()
-    submenu.addItem_(team_separator)
-    team_parent = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-        _t(app.language, "score_favorites_menu"), "", ""
-    )
-    team_parent.setSubmenu_(NSMenu.alloc().initWithTitle_(""))
-    submenu.addItem_(team_parent)
-    target.team_items = (team_separator, team_parent)
+    target.team_parent = parent
     target.updateTeams()
-    parent.setSubmenu_(submenu)
     return parent, target
 
 

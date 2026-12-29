@@ -152,9 +152,9 @@ def test_void_and_preferences(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     assert json.loads((tmp_path / "prefs.json").read_text()) == {
         "usage.basketballLeague": CBA,
     }
-    calls = server.calls.copy()
-    assert server.feed.poll_with_schedule(scores.OFF)[0]["state"] == "off"
-    assert server.calls == calls
+    assert not scores.save_basketball_league("off")
+    (tmp_path / "prefs.json").write_text('{"usage.basketballLeague":"off"}')
+    assert scores.basketball_league() == NBA
 
 
 @pytest.mark.parametrize(
@@ -321,6 +321,15 @@ def test_waiting_requires_quota_and_no_cards(blocked: bool, cached: bool) -> Non
         assert reply["waiting"] is True
     else:
         assert "waiting" not in reply
+
+
+def test_waiting_after_an_error_while_switching_leagues() -> None:
+    # An error on one league pauses every request; the other league must not look gameless.
+    server = Server()
+    server.feed._retry_until = server.feed._monotonic() + 60
+    reply = server.feed.poll_payload(CBA)
+    assert reply["cards"] == []
+    assert reply["waiting"] is True
 
 
 @pytest.mark.parametrize(("window", "limit"), [(60, 40), (86400, 6000)])

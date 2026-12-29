@@ -703,6 +703,7 @@ class AppDelegate(NSObject):
             daemon=True,
         )
         thread.start()
+        manual_refresh.publish_mac_start(self)
 
     def refreshFromFileEvent_(self, changes: FileEventChanges) -> None:
         self._history_source_tracker.record_changes(

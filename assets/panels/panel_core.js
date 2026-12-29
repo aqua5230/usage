@@ -1507,6 +1507,11 @@
     document.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
+      if (button.dataset.action === "open_sponsor") {
+        event.preventDefault();
+        window.webkit?.messageHandlers?.usage?.postMessage(JSON.stringify({ action: "open_sponsor" }));
+        return;
+      }
       if (button.dataset.action === "toggle-project-range") {
         projectRange = projectRange === "1d" ? "yesterday" : projectRange === "yesterday" ? "7d" : projectRange === "7d" ? "30d" : projectRange === "30d" ? "all" : "1d";
         button.textContent = projectRangeLabel(projectRange);

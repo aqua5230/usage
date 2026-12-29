@@ -1,9 +1,11 @@
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 
 from menubar import manual_refresh
 from menubar.state import _empty_state
+from panels.payload import _state_payload
 from usage_common.i18n import _t
 
 
@@ -76,3 +78,27 @@ def test_mac_manual_refresh_runs_after_queued_automatic_refresh_fails() -> None:
     manual_refresh.fail_mac(app)
     assert started == [True]
     assert not app._refresh_queued
+
+
+def test_mac_basketball_publishes_background_refresh_and_clears_it_on_failure() -> None:
+    state = _empty_state()
+    state.status_text = "Status: ✓ Synced"
+    pushed: list[dict[str, object]] = []
+    app = SimpleNamespace(
+        active_panel=SimpleNamespace(id="basketball"),
+        latest_state=state,
+        _refresh_in_flight=True,
+        _panel_window_is_visible=lambda: True,
+        popover_controller=SimpleNamespace(
+            setState_=lambda current: pushed.append(
+                cast(dict[str, object], _state_payload(current)["footer"])
+            )
+        ),
+    )
+
+    manual_refresh.publish_mac_start(app)
+    manual_refresh.fail_mac(app)
+
+    assert [footer["refreshing"] for footer in pushed] == [True, False]
+    assert pushed[-1]["statusSynced"] is False
+    assert state.status_text == "Status: ✓ Synced"

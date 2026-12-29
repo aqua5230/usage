@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import webbrowser
 from typing import TYPE_CHECKING, Any
 
 import objc
@@ -26,6 +27,7 @@ from menubar.prefs import (
     _valid_quota_card_order,
 )
 from panels.dynamic_height import inject_content_height_script
+from panels.football import inject_score_preferences
 from panels.payload import (
     _data_uri,
     _load_panel_html,
@@ -35,8 +37,8 @@ from panels.payload import (
 )
 from panels.share_card import share_pal_card
 from panels.window_drag import inject_window_drag_script
-from usage_common.football_scores import football_projects_folded
 from usage_common.i18n import _load_i18n_bundle
+from usage_common.site_links import SPONSOR_URL
 
 __all__ = [
     "_data_uri",
@@ -182,6 +184,9 @@ class UsageScriptBridge(NSObject):
             except ValueError:
                 parsed = None
             if isinstance(parsed, dict) and "action" in parsed:
+                if parsed["action"] == "open_sponsor":
+                    webbrowser.open(SPONSOR_URL)
+                    return
                 if handle_score_action(self.delegate, self.web_view, parsed):
                     return
                 if parsed["action"] == "content_height":
@@ -475,8 +480,7 @@ class HTMLPanel:
                 raise RuntimeError("pyobjc-framework-WebKit is unavailable")
             html = _load_panel_html(self.html_filename)
             html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
-            if "{{WORLD_CUP_FOLDED}}" in html:
-                html = html.replace("{{WORLD_CUP_FOLDED}}", str(int(football_projects_folded())))
+            html = inject_score_preferences(html)
             if self.dynamic_height:
                 html = inject_content_height_script(html)
             if self.window_drag:

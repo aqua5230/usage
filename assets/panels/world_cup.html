@@ -469,7 +469,7 @@
     .standings.folded [data-action="toggle-project-range"], .standings.folded [data-project-list] { display: none; }
 
     .real-match { position: relative; flex: none; overflow: hidden; border-radius: 11px; padding: 11px 14px 10px; border: 1px solid rgba(212, 175, 90, 0.26); background: var(--card-scoreboard-bg); box-shadow: var(--shadow); backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); font-size: 11px; line-height: 15px; color: rgba(243, 246, 251, 0.72); }
-    .real-match[hidden], .rm-stats [hidden] { display: none; }
+    .real-match[hidden], .real-match [hidden] { display: none; }
     .real-match.score-waiting { text-align: center; }
     /* Matches take turns here and the panel must not resize with them, so the height is fixed
        and the figures share out whatever the scorers leave. */
@@ -512,11 +512,16 @@
     .rm-bar i { border-radius: 1px; box-shadow: none; background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), transparent 55%, rgba(0, 0, 0, 0.14)); }
     .rm-bar i + i { flex: 1; }
     .rm-venue { text-align: center; }
-    .rm-foot { display: flex; justify-content: space-between; gap: 10px; height: 15px; margin-top: 7px; font-size: 10.5px; color: rgba(243, 246, 251, 0.62); }
+    .rm-foot { display: flex; align-items: center; gap: 6px; min-height: 15px; margin-top: 7px; font-size: 10.5px; color: rgba(243, 246, 251, 0.62); }
     .rm-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rm-page { margin-left: 5px; font-variant-numeric: tabular-nums; }
-    .rm-foot b { font-weight: 700; color: var(--gold); }
-    .rm-foot a { flex: none; white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(243, 246, 251, 0.3); }
+    .rm-body[hidden] + .rm-foot { margin-top: 0; }
+    .rm-leagues { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+    .rm-league, .rm-leagues button { cursor: pointer; border: 1px solid rgba(212, 175, 90, .35); border-radius: 999px; padding: 2px 8px; color: var(--gold); background: rgba(212, 175, 90, .08); font: inherit; }
+    .rm-league { flex: none; font-weight: 700; }
+    .rm-league:hover, .rm-leagues button:hover, .rm-leagues button[aria-pressed="true"] { background: rgba(212, 175, 90, .22); }
+    .rm-league:focus-visible, .rm-leagues button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+    .rm-foot a { margin-left: auto; flex: none; white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(243, 246, 251, 0.3); }
     .real-match.rm-goal { border-color: #ffe08a; animation: rm-goal 0.5s ease-in-out 6 alternate; }
     .rm-team.rm-scored { color: #ffe08a; }
     @keyframes rm-goal { to { background: rgba(120, 88, 14, 0.9); } }
@@ -911,8 +916,8 @@
         <div data-project-list></div>
       </section>
 
-      <section class="real-match" hidden>
-        <div class="rm-body">
+      <section class="real-match">
+        <div class="rm-body" hidden>
           <div class="rm-row">
             <div class="rm-team rm-home"><button class="rm-favorite" type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button><span></span><i class="rm-shirt"></i></div>
             <div class="rm-score"></div>
@@ -931,7 +936,8 @@
             <div class="rm-venue"></div>
           </div>
         </div>
-        <div class="rm-foot"><span><b></b> <span class="rm-round"></span> <span class="rm-page" hidden></span></span><a href="https://sportscore.com/" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></div>
+        <div class="rm-foot"><button class="rm-league" type="button" aria-controls="football-leagues" aria-expanded="false"></button><span class="rm-caption" hidden><span class="rm-round"></span> <span class="rm-page" hidden></span></span><a href="https://sportscore.com/" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></div>
+        <div class="rm-leagues" id="football-leagues" hidden></div>
       </section>
 
       <section class="real-match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</section>
@@ -949,7 +955,7 @@
           <button class="action" data-action="install" data-i18n="install_hook">Install Hook</button>
           <button class="action" data-action="quit" data-i18n="quit">Quit</button>
         </div>
-        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza</p>
+        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor" style="white-space: nowrap">☕ Buy me a coffee</a></p>
       </section>
     </main>
   </div>
@@ -1327,6 +1333,11 @@
     document.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
+      if (button.dataset.action === "open_sponsor") {
+        event.preventDefault();
+        window.webkit?.messageHandlers?.usage?.postMessage(JSON.stringify({ action: "open_sponsor" }));
+        return;
+      }
       if (button.dataset.action === "toggle-project-range") {
         projectRange = projectRange === "1d" ? "7d" : projectRange === "7d" ? "30d" : projectRange === "30d" ? "all" : "1d";
         button.textContent = projectRangeLabel(projectRange);
@@ -1829,7 +1840,7 @@
     function measurePitchBounds() {
       const strip = document.querySelector(".real-match");
       const waiting = document.querySelector(".score-waiting");
-      const standingsEl = strip.hidden ? (waiting.hidden ? document.querySelector(".standings") : waiting) : strip;
+      const standingsEl = waiting.hidden ? strip : waiting;
       const footerEl = document.querySelector(".footer");
       if (!standingsEl || !footerEl || height < 100) return;
       // The native side shrinks the panel with CSS zoom, and engines disagree on whether
@@ -2409,7 +2420,12 @@
     const scoreWaiting = document.querySelector(".score-waiting");
     let scoreBook = createScoreBook();
     let scoresReceivedAt = null;
-    let footballLeague = null;
+    const footballLeagues = [
+      "english-premier-league", "spanish-la-liga", "italian-serie-a",
+      "bundesliga", "french-ligue-1", "uefa-champions-league",
+    ];
+    const initialFootballLeague = "{{FOOTBALL_LEAGUE}}";
+    let footballLeague = footballLeagues.includes(initialFootballLeague) ? initialFootballLeague : footballLeagues[0];
     let favorites = new Set();
     const real = {
       list: [], index: 0, foot: 0, timer: 0, timerVersion: 0, fading: false, rotateAt: 0,
@@ -2422,6 +2438,10 @@
       return isLive(m) && (favorites.has(m.home.slug) || favorites.has(m.away.slug));
     };
     const scoreElement = (selector) => realMatch.querySelector(selector);
+    const matchBody = scoreElement(".rm-body");
+    const leagueButton = scoreElement(".rm-league");
+    const leagueList = scoreElement(".rm-leagues");
+    const leagueName = (league) => t(`football_league_${league.replace(/-/g, "_")}`);
     const scoreText = (el, value) => { if (el.textContent !== value) el.textContent = value; };
     const scoreTime = (m) => new Date(m.kickoff).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const scoreNumbers = (m) => m.home.score == null || m.away.score == null ? "–" : `${m.home.score} – ${m.away.score}`;
@@ -2594,7 +2614,6 @@
         homeBar.style.backgroundColor = kits.claude.mark;
         awayBar.style.backgroundColor = kits.codex.mark;
       }
-      scoreText(scoreElement(".rm-foot b"), footballLeague ? t(`football_league_${footballLeague.replace(/-/g, "_")}`) : "");
       paintRealFoot();
     }
 
@@ -2611,8 +2630,6 @@
       if (state.title !== label) state.title = label;
       scoreText(scoreElement(".rm-round"), other ? `${clubName(other.home)} · ${summary} · ${clubName(other.away)}`
         : m.round ? t("football_round", { n: m.round }) : "");
-      // Another match's score needs the whole line in the longer languages.
-      scoreElement(".rm-foot b").hidden = Boolean(other);
       const page = scoreElement(".rm-page");
       const hidden = real.list.length < 2 || Boolean(other);
       if (page.hidden !== hidden) page.hidden = hidden;
@@ -2746,8 +2763,9 @@
       real.list = list;
       const hidden = !list.length;
       const waitingHidden = !waiting || !hidden;
-      const changed = realMatch.hidden !== hidden || scoreWaiting.hidden !== waitingHidden;
-      realMatch.hidden = hidden;
+      const changed = matchBody.hidden !== hidden || scoreWaiting.hidden !== waitingHidden;
+      matchBody.hidden = hidden;
+      scoreElement(".rm-caption").hidden = hidden;
       scoreWaiting.hidden = waitingHidden;
       if (hidden) {
         real.queue = [];
@@ -2843,18 +2861,71 @@
       bridge.postMessage(JSON.stringify({ action: "football_scores" }));
     }
 
+    // The league name flips on pick; until the new league answers, a reply still in flight for the old one is dropped.
+    let pendingFootballLeague = null;
     window.usageFootballScores = function usageFootballScores({ league, matches, favorites: nextFavorites, nextPollMs, waiting }) {
-      if (league !== footballLeague) {
+      if (pendingFootballLeague && footballLeagues.includes(league) && league !== pendingFootballLeague) return;
+      pendingFootballLeague = null;
+      if (footballLeagues.includes(league) && league !== footballLeague) {
         window.usageApplyScores(null);
         scoreBook = createScoreBook();
         footballLeague = league;
+        paintLeague();
       }
       if (nextFavorites) favorites = new Set(nextFavorites);
-      window.usageApplyScores(matches, league !== "off" && waiting);
+      window.usageApplyScores(matches, waiting);
       scheduleFootballPoll(Number.isFinite(nextPollMs)
         ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
     };
     window.usageFootballRefresh = requestFootballScores;
+
+    function paintLeague() {
+      scoreText(leagueButton, `${leagueName(footballLeague)} ${leagueList.hidden ? "▾" : "▴"}`);
+      for (const button of leagueList.querySelectorAll("[data-league]")) {
+        scoreText(button, leagueName(button.dataset.league));
+        button.setAttribute("aria-pressed", String(button.dataset.league === footballLeague));
+      }
+    }
+
+    function toggleLeagueList(open) {
+      leagueList.hidden = !open;
+      leagueButton.setAttribute("aria-expanded", String(open));
+      paintLeague();
+      window.usageInvalidateContentHeight?.();
+    }
+
+    const leagueOptions = footballLeagues.map((league) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.dataset.league = league;
+      option.addEventListener("click", () => {
+        toggleLeagueList(false);
+        leagueButton.focus();
+        if (league !== footballLeague && footballBridge()) {
+          pendingFootballLeague = footballLeague = league;
+          scoreBook = createScoreBook();
+          window.usageApplyScores(null, true);
+          paintLeague();
+          scheduleFootballPoll(Date.now() + 45000);
+          sendFootballAction({ action: "set_score_league", league });
+        }
+      });
+      return option;
+    });
+    leagueList.replaceChildren(...leagueOptions);
+    paintLeague();
+    leagueButton.addEventListener("click", () => {
+      toggleLeagueList(leagueList.hidden);
+      if (!leagueList.hidden) leagueOptions[footballLeagues.indexOf(footballLeague)].focus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || leagueList.hidden) return;
+      toggleLeagueList(false);
+      leagueButton.focus();
+    });
+    document.addEventListener("click", (event) => {
+      if (!leagueList.hidden && !event.target.closest(".rm-league, .rm-leagues")) toggleLeagueList(false);
+    });
 
     scoreElement(".rm-foot a").addEventListener("click", (event) => {
       if (!footballBridge()) return;
@@ -2863,7 +2934,7 @@
     });
 
     realMatch.addEventListener("click", (event) => {
-      if (event.target.closest("a")) return;
+      if (event.target.closest("a, .rm-league, .rm-leagues")) return;
       const button = event.target.closest("[data-favorite]");
       if (button) {
         const slug = scoreCurrent()[button.dataset.favorite].slug;
@@ -3267,6 +3338,7 @@
       foldChip.textContent = t(folded ? "football_unfold" : "football_fold");
     }
     function paintScoreLanguage() {
+      paintLeague();
       paintRealMatch();
       paintFold(foldChip.getAttribute("aria-expanded") === "false");
     }
@@ -3300,7 +3372,7 @@
     // Called out over the stands, clear of the cards and their numbers.
     function drawGoalCall(stepScale) {
       const isReal = Boolean(real.call && real.call.matchId === scoreCurrent()?.id);
-      if (!isReal && (!match.scorer || !realMatch.hidden)) return drawScoreCrowd();
+      if (!isReal && (!match.scorer || !matchBody.hidden)) return drawScoreCrowd();
       if (match.scorer) match.goalAge += stepScale;
       const grow = isReal ? Math.min(1, ((real.call.kind === "goal" ? 7000 : 2800) - (real.call.until - Date.now())) / 230) : Math.min(1, match.goalAge / 14);
       const size = 1 + Math.sin(grow * Math.PI) * (isReal && real.call.kind !== "goal" ? 0 : 0.35);
@@ -4623,7 +4695,7 @@
           const crossing = (side * 0.485 - fromU) / (ball.u - fromU);
           const throughNet = fromV + (ball.v - fromV) * crossing;
           if ((match.trueGoal && throughNet > 0.41 && throughNet < 0.59)
-            || (realMatch.hidden && match.shot && ball.v > 0.41 && ball.v < 0.59)) {
+            || (matchBody.hidden && match.shot && ball.v > 0.41 && ball.v < 0.59)) {
             // In the net: celebrate, then kick off again.
             ball.u = side * 0.515;
             celebrateGoal();

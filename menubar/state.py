@@ -188,6 +188,7 @@ class PopoverState:
     service_alerts: tuple[str, ...] = ()
     # Card ids ("claude", "codex") behind service_alerts, for panels that react per card.
     service_alert_cards: tuple[str, ...] = ()
+    status_warning: bool = False
     show_install_button: bool = False
     status_long: bool = False
     hide_claude: bool = False
@@ -210,6 +211,7 @@ class PopoverState:
     history_error: HistoryLoadErrorState | None = None
     refresh_status: tuple[str, bool] | None = None
     refresh_queued: bool = False
+    refresh_phase: str = "idle"
     service_known_cards: tuple[str, ...] = ()
     service_operational_cards: tuple[str, ...] = ()
     totals_ready: bool = True
@@ -1014,6 +1016,7 @@ def build_popover_state(
             value=status_value,
         )
         status_long = bool(outcome.message) or snapshot.is_stale or snapshot.data_source != "hook"
+        status_warning = not hide_claude and status_long
     else:
         claude_session = _missing_row(_t(language, "session_label"), CLAUDE_COLOR, language)
         claude_weekly = _missing_row(_t(language, "weekly_label"), CLAUDE_COLOR, language)
@@ -1023,6 +1026,9 @@ def build_popover_state(
             status_value = _status_message_value(outcome, "status_no_data", language)
         status_text = _t(language, "status_text", value=status_value)
         status_long = not hide_claude and bool(outcome.message)
+        status_warning = not hide_claude and (
+            outcome.state != PollState.LOADING or show_install_button
+        )
 
     service_alert_keys = {
         "degraded_performance": "service_degraded",
@@ -1107,6 +1113,7 @@ def build_popover_state(
         service_operational_cards=service_operational_cards,
         show_install_button=show_install_button,
         status_long=status_long,
+        status_warning=status_warning,
         hide_claude=hide_claude,
         hide_codex=hide_codex,
         hide_agy=hide_agy,
@@ -1366,6 +1373,7 @@ def _error_state(message: str, mock: bool, language: str = "en") -> PopoverState
     state.today_total, state.today_by_service = _today_usage(mock)
     state.yesterday_total = _yesterday_total(mock)
     state.show_install_button = False
+    state.status_warning = True
     return state
 
 

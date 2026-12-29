@@ -47,11 +47,11 @@ type Row = dict[str, Any]
 
 def _choice(key: str, leagues: tuple[str, ...], default: str) -> str:
     value = _load_preferences().get(key)
-    return value if isinstance(value, str) and value in (*leagues, "off") else default
+    return value if isinstance(value, str) and value in leagues else default
 
 
 def _save_choice(key: str, value: object, leagues: tuple[str, ...]) -> bool:
-    if not isinstance(value, str) or value not in (*leagues, "off"):
+    if not isinstance(value, str) or value not in leagues:
         return False
     _save_pref(key, value)
     return True
@@ -533,6 +533,8 @@ class _Feed[CacheT: _Cache](ABC):
                 blocked = max(quota, self._budget.rate_until, self._retry_until, state.resume_at)
             wall = self._clock() if now is None else now
             reply = self._reply(league, state, wall, ended, blocked, quota, favorites, game)
-            if quota > ended and not (reply.get("matches") or reply.get("cards")):
+            # Any wait (quota, rate limit, retry after an error) with nothing to show is a queue,
+            # not a day without games.
+            if blocked > ended and not (reply.get("matches") or reply.get("cards")):
                 reply["waiting"] = True
             return reply
