@@ -248,18 +248,19 @@ test("B3 baselines a stale update and resumes on the next score", () => {
   assert.equal(p.events.length, 1);
 });
 
-test("B3 an idle panel updates scores without queuing baskets", () => {
+test("B3 a live game keeps the panel moving, and it rests once the game ends", () => {
   const p = load();
+  const idle = () => p.document.documentElement.classList.contains("usage-idle");
   p.game(card(66, 60));
   p.advance(300000);
   p.game(card(66, 60));
-  assert.equal(p.document.documentElement.classList.contains("usage-idle"), true);
+  assert.equal(idle(), false);
   p.game(card(68, 60));
   assert.equal(p.score("home"), "68");
-  assert.equal(p.events.length, 0);
-  p.document.dispatchEvent({ type: "mousemove" });
-  p.game(card(70, 60));
   assert.equal(p.events.length, 1);
+  p.game(card(68, 60, { state: "final", status: "final" }));
+  p.advance(300000);
+  assert.equal(idle(), true);
 });
 
 test("B3 drops queued baskets after 90 seconds of wall time", () => {
