@@ -283,16 +283,7 @@ function drawSkin(skin, text, glyphs) {
     tools.style.color = skin.foot;
     card.append(tools);
   }
-  const url = line('url', skin.url, skin.footAccent, 'getusage.app');
-  if (text.note) {
-    const color = skin.noteInk || skin.foot;
-    if (skin.note) line('note', skin.note, color, text.note.replace(/[,，、]\s*/, '\n'));
-    else {
-      const note = make('small', '', text.note);
-      note.style.color = color;
-      url.firstElementChild.prepend(note);
-    }
-  }
+  line('url', skin.url, skin.footAccent, 'getusage.app');
   return card;
 }
 
@@ -326,7 +317,6 @@ REPORT_PICTURE_CSS = r""".share-picture.skin{position:relative;display:block;wid
 .skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 .skin-line,.skin-hero{display:flex;justify-content:center;align-items:center;white-space:nowrap}
 .skin-line>span{flex:none;white-space:pre}
-.skin-note{line-height:1.15}.skin-url small{margin-right:36px;font-size:28px;font-weight:600}
 .skin.is-left :is(.skin-lead,.skin-streak,.skin-hero){justify-content:flex-start}
 .skin-hero{align-items:flex-end}
 /* A capital digit is .716 of the font size in Helvetica and Arial. */

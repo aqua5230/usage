@@ -909,7 +909,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .picture-legend>div{white-space:nowrap}
 .picture-legend b{display:block;margin-top:4px;font-size:64px;line-height:1.1}
 .picture-legend i{display:inline-block;width:26px;height:26px;margin-right:12px;border-radius:5px}
-.picture-foot small{color:#b7b5ac;font-size:28px;font-weight:500;letter-spacing:0}
 .picture-foot{display:flex;align-items:baseline;justify-content:space-between;color:#92bfdb;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
 
 @media (max-width:940px){
@@ -970,7 +969,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 .skin-line,.skin-hero{display:flex;justify-content:center;align-items:center;white-space:nowrap}
 .skin-line>span{flex:none;white-space:pre}
-.skin-note{line-height:1.15}.skin-url small{margin-right:36px;font-size:28px;font-weight:600}
 .skin.is-left :is(.skin-lead,.skin-streak,.skin-hero){justify-content:flex-start}
 .skin-hero{align-items:flex-end}
 /* A capital digit is .716 of the font size in Helvetica and Arial. */
@@ -1074,7 +1072,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年我燒掉的 tokens","hero":["0",""],"activity":["這一年有 "," 天在用"],"streak":0,"activeDays":0,"peak":"","note":"2026/05–2026/05，佔比以 token 計","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"tools":[],"bounds":{"from":"2026-05-18","to":"2026-05-24"}}};
+const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年我燒掉的 tokens","hero":["0",""],"activity":["這一年有 "," 天在用"],"streak":0,"activeDays":0,"peak":"","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],"tools":[],"bounds":{"from":"2026-05-18","to":"2026-05-24"}}};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -3688,16 +3686,7 @@ function drawSkin(skin, text, glyphs) {
     tools.style.color = skin.foot;
     card.append(tools);
   }
-  const url = line('url', skin.url, skin.footAccent, 'getusage.app');
-  if (text.note) {
-    const color = skin.noteInk || skin.foot;
-    if (skin.note) line('note', skin.note, color, text.note.replace(/[,，、]\s*/, '\n'));
-    else {
-      const note = make('small', '', text.note);
-      note.style.color = color;
-      url.firstElementChild.prepend(note);
-    }
-  }
+  line('url', skin.url, skin.footAccent, 'getusage.app');
   return card;
 }
 
@@ -3836,7 +3825,7 @@ function fitSkin(card) {
         el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
       card.append(el('div', '', bar, legend));
     }
-    card.append(el('footer', 'picture-foot', 'getusage.app', el('small', '', text.note)));
+    card.append(el('footer', 'picture-foot', 'getusage.app'));
     return card;
   }
 
