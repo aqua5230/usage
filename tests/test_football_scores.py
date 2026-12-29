@@ -564,6 +564,14 @@ def test_waiting_requires_quota_and_no_matches(blocked: bool, cached: bool) -> N
         assert "waiting" not in reply
 
 
+def test_waiting_after_an_error_pause() -> None:
+    server = Server()
+    server.feed._retry_until = server.feed._monotonic() + 60
+    reply = server.feed.poll(LEAGUE)
+    assert reply["matches"] == []
+    assert reply["waiting"] is True
+
+
 def test_live_freshness_uses_success_and_source_age() -> None:
     server = Server()
     live = sample("match-live")

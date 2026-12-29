@@ -323,6 +323,15 @@ def test_waiting_requires_quota_and_no_cards(blocked: bool, cached: bool) -> Non
         assert "waiting" not in reply
 
 
+def test_waiting_after_an_error_while_switching_leagues() -> None:
+    # An error on one league pauses every request; the other league must not look gameless.
+    server = Server()
+    server.feed._retry_until = server.feed._monotonic() + 60
+    reply = server.feed.poll_payload(CBA)
+    assert reply["cards"] == []
+    assert reply["waiting"] is True
+
+
 @pytest.mark.parametrize(("window", "limit"), [(60, 40), (86400, 6000)])
 def test_shared_default_budget(monkeypatch: pytest.MonkeyPatch, window: int, limit: int) -> None:
     budget = sportscore._Budget()

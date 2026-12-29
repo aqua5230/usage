@@ -533,6 +533,8 @@ class _Feed[CacheT: _Cache](ABC):
                 blocked = max(quota, self._budget.rate_until, self._retry_until, state.resume_at)
             wall = self._clock() if now is None else now
             reply = self._reply(league, state, wall, ended, blocked, quota, favorites, game)
-            if quota > ended and not (reply.get("matches") or reply.get("cards")):
+            # Any wait (quota, rate limit, retry after an error) with nothing to show is a queue,
+            # not a day without games.
+            if blocked > ended and not (reply.get("matches") or reply.get("cards")):
                 reply["waiting"] = True
             return reply
