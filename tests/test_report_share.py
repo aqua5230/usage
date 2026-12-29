@@ -82,7 +82,7 @@ def _annual_data(tokens: dict[str, int], streak: int, *, peak: bool = True) -> d
             "zh-TW",
             ["501", "億"],
             ["8,300", "萬"],
-            "252 天沒斷過，深夜用最兇",
+            "連續 252 天有用，最常在 23 點",
             "這一年有 50 天在用",
             "其他",
         ),
@@ -90,7 +90,7 @@ def _annual_data(tokens: dict[str, int], streak: int, *, peak: bool = True) -> d
             "en",
             ["50.1", "B"],
             ["83", "M"],
-            "252 days in a row, busiest late at night",
+            "252 days in a row, busiest at 23:00",
             "50 days with AI",
             "Other",
         ),
@@ -98,7 +98,7 @@ def _annual_data(tokens: dict[str, int], streak: int, *, peak: bool = True) -> d
             "zh-CN",
             ["501", "亿"],
             ["8,300", "万"],
-            "252 天没断过，深夜用得最猛",
+            "连续 252 天在用，最常在 23 点",
             "这一年有 50 天在用",
             "其他",
         ),
@@ -106,7 +106,7 @@ def _annual_data(tokens: dict[str, int], streak: int, *, peak: bool = True) -> d
             "ja",
             ["501", "億"],
             ["8,300", "万"],
-            "252日連続、深夜がいちばん多い",
+            "252日連続、23時がいちばん多い",
             "この1年で50日使用",
             "その他",
         ),
@@ -114,7 +114,7 @@ def _annual_data(tokens: dict[str, int], streak: int, *, peak: bool = True) -> d
             "ko",
             ["501", "억"],
             ["8,300", "만"],
-            "252일 연속, 심야에 가장 많이 사용",
+            "252일 연속, 23시에 가장 많이 사용",
             "1년 중 50일 사용",
             "기타",
         ),
@@ -210,9 +210,8 @@ assert.deepEqual(legend(many), [
   [expected.other, '22%', '#6f6e69'],
 ]);
 const footer = many.querySelector('footer');
-assert.equal(footer.textContent.replace(content(many, 'small'), ''), 'getusage.app');
-assert.match(content(many, 'small'), /^2025\/05–2026\/05/);
-assert.equal(content(draw(configs.noData), 'small'), '');
+assert.equal(footer.textContent, 'getusage.app');
+assert.equal(footer.querySelector('small'), null);
 assert.doesNotMatch(many.textContent, /Secret|unknown/);
 
 window.usageReportFilter.applyBounds({from: '2026-05-19', to: '2026-05-19'});

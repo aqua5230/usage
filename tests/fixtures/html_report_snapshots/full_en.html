@@ -895,7 +895,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .picture-line{overflow-wrap:anywhere;text-wrap:balance}
 .picture-line>span{white-space:nowrap}
 .picture-activity{font-size:76px;font-weight:600;letter-spacing:-.01em}
-.picture-activity b{color:#a2dece}
+.picture-activity b{color:inherit}
 .picture-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,minmax(0,1fr));grid-auto-columns:1fr;gap:4px;height:185px;margin-top:34px}
 .picture-grid i,.picture-bar i{border-radius:4px}
 .picture-level-0{background:rgba(255,255,255,.06)}
@@ -908,8 +908,7 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .picture-legend{display:flex;justify-content:space-between;margin-top:26px;font-size:42px}
 .picture-legend>div{white-space:nowrap}
 .picture-legend b{display:block;margin-top:4px;font-size:64px;line-height:1.1}
-.picture-legend i{display:inline-block;width:26px;height:26px;margin-right:12px;border-radius:5px}
-.picture-foot small{color:#b7b5ac;font-size:28px;font-weight:500;letter-spacing:0}
+.picture-legend i{display:inline-block;width:6px;height:1em;margin-right:14px;border-radius:2px;vertical-align:-.12em}
 .picture-foot{display:flex;align-items:baseline;justify-content:space-between;color:#92bfdb;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
 
 @media (max-width:940px){
@@ -970,13 +969,14 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 .skin-line,.skin-hero{display:flex;justify-content:center;align-items:center;white-space:nowrap}
 .skin-line>span{flex:none;white-space:pre}
-.skin-note{line-height:1.15}.skin-url small{margin-right:36px;font-size:28px;font-weight:600}
-.skin.is-left :is(.skin-lead,.skin-streak,.skin-hero){justify-content:flex-start}
+.skin.is-left :is(.skin-lead,.skin-hero){justify-content:flex-start}
+.skin-streak{justify-content:flex-end;align-items:flex-end;font-weight:500}.skin-streak b{font-weight:700}
 .skin-hero{align-items:flex-end}
 /* A capital digit is .716 of the font size in Helvetica and Arial. */
 .skin-number{display:flex;flex:none;align-items:baseline;height:var(--digit);line-height:var(--digit);white-space:nowrap}
 .skin-number b{font-size:calc(var(--digit)/.716);letter-spacing:-.03em}
 .skin-number span{margin-left:calc(var(--digit)*.1);font-size:calc(var(--digit)*.74)}
+.skin-number.is-plain span{font-weight:500}
 .skin-number.is-felt{align-items:flex-end;gap:calc(var(--digit)*.01);filter:drop-shadow(0 10px 8px #0007)}
 .skin-number.is-felt img{display:block;width:auto;height:var(--digit)}
 .skin-number.is-felt span{display:grid;place-items:center;height:calc(var(--digit)*.78);min-width:calc(var(--digit)*.78);margin:0 0 calc(var(--digit)*.03) calc(var(--digit)*.07);padding:0 calc(var(--digit)*.1);border-radius:calc(var(--digit)*.17);background-size:160px;color:#b9501f;font-size:calc(var(--digit)*.52);line-height:1;outline:calc(var(--digit)*.018) dashed #cd6830;outline-offset:calc(var(--digit)*-.055)}
@@ -987,8 +987,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .skin-bar{display:flex;gap:4px}.skin-bar i{flex-basis:0;border-radius:3px}
 .skin-tools{display:grid;grid-template-columns:1fr 1fr;align-content:space-between;gap:0 64px;font-weight:600}
 .skin-tools>div{display:flex;align-items:center;min-width:0;line-height:1.05;white-space:nowrap}
-.skin-tools i{flex:none;width:26px;height:26px;margin-right:14px;border-radius:7px}
-.skin-tools b{margin-left:auto;padding-left:14px;font-weight:700}
+.skin-tools i{flex:none;width:6px;height:1em;margin-right:16px;border-radius:2px}
+.skin-tools b{margin-left:auto;padding-left:14px;font-weight:500}
 .skin-tools:is(.is-rows,.is-bars){grid-template-columns:minmax(0,1fr)}
 .skin-tools.is-bars>div{flex-wrap:wrap;row-gap:8px}
 .skin-tools s{flex:none;width:100%;height:26px;padding:3px;border:2px solid currentColor;border-radius:4px;text-decoration:none}
@@ -1114,7 +1114,7 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse":"Collapse","copied":"Copied to clipboard ✓","expand":"Expand","pathCopied":"Path copied ✓","projectShare":"Share of project","projectOthers":"Other projects","unattributedProjects":"No project recorded","unattributedTools":"Old records (totals only)","maskProject":"Project {n}","sharePicture":{"share_file_saved":"File saved to your downloads","share_file_failed":"The file could not be saved. Try again","share_saved":"Image saved to your downloads","share_save_failed":"The image could not be made. Try again.","share_copied":"Copied to clipboard ✓","share_copy_failed":"This browser can't copy images. Use “Save as image” instead.","lead":"Tokens I burned this past year","hero":["2.3","M"],"activity":[""," days with AI"],"streak":4,"activeDays":15,"peak":", busiest in the afternoon","note":"2026/04–2026/05, shares by tokens","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,2,2,0,3,3,3,0,3,0,0,3,3,4,4,3,0,0,2,0,0,3,3,3,3],"tools":[{"name":"Claude Code","color":"#ec8b49","share":0.6250001065789934,"percent":"63%"},{"name":"Codex","color":"#879a39","share":0.37499989342100665,"percent":"37%"}],"bounds":{"from":"2026-04-26","to":"2026-05-23"}},"title_tools_top":"{tool} leads with {pct}% of tokens","title_tools_single":"All usage came from {tool}","sub_tools":"Token share by tool · {total} tokens in total","title_projects_top3":"The top 3 projects account for {pct}% of tokens","sub_projects":"Token share by project","title_trend_peak_day":"{date} was the busiest day","title_trend_peak_week":"The week of {date} was the busiest","title_trend_context":"Compared with the previous 14 days","sub_trend":"Weekly token usage","sub_trend_context":"Faded bars are the previous 14 days","sub_trend_context_avg":"Faded bars are the previous 14 days; the dashed line is their average","sub_trend_daily":"Daily token usage","title_composition_top":"{kind} makes up {pct}% of tokens","title_composition_reread":"{pct}% of tokens came from AI rereading earlier content","sub_composition":"Token share by type","title_sessions_top":"The largest conversation used {tokens} tokens","source_note":"Source: local {tools} usage logs · {dates}","source_pricing":"API-equivalent cost is based on public API prices","tools_section":"Your tools","project_section":"Project hot zones","trend_section":"Usage trend","composition_section":"Token composition","session_section":"Top 5 conversations by token usage","quota":{"quota_week_section":"Where this week's quota went","quota_range_section":"This week's quota, and where it went {when}","quota_used_section":"This week's quota","quota_conv_section":"Your work {when}","quota_when_week":"this week","quota_when_today":"today","quota_when_dates":"on {dates}","quota_week_note":"Quotas reset weekly, so only this week shows","quota_past_note":"These dates are before this week's reset, so no quota use is on record","quota_before_today":"Before today","quota_other_days":"Other days","quota_before_reset":"{quota} reset on {time}. Earlier use is not on record.","quota_projects_note":"Project shares are estimates.","quota_conv_note":"Work handed to other tools counts toward the conversation that sent it","quota_conv_week_note":"This week only; work handed to other tools counts toward the conversation that sent it","quota_conv_untitled":"Untitled conversation","quota_conv_more":"Show {count} more","quota_resets":"Resets {time}","quota_col_today":"Today","quota_col_range":"These dates","quota_col_week":"This week","quota_col_work":"Work","quota_col_project":"Project","quota_col_date":"Date","quota_col_sent":"Delegated","quota_col_also":"Also used","quota_col_main":"Main quota","quota_col_spent":"Used","quota_sent":"{count}","quota_join":", ","chart_other":"Other","mask_work":"Task {n}","unattributed_projects":"No project recorded"},"sourceSeparator":", ","chartOther":"Other","cost":"API equivalent","costUnpriced":"{pct}% of usage has no price","missingUsageTitle":"Usage not included","missingUsageBody":"Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.","emptyProjects":"No project usage in this period","kpiEveryDay":"Used every day","kpiIdleDays":"Days without use: {days}","kpiAverage":"{value} a day on average","kpiAverageSince":"{value} a day since {date}","kpiActiveValue":"{active} / {total} days","kpiUsual":"usual day: about {value}","kpiSameAsPrev":"about the same as the previous period","kpiTokens":"Burned Tokens","kpiCost":"API estimate, not billed","kpiActive":"Active Days","narrative":"Your biggest project was {project}, at {pct}% of usage.","narrativeNone":"No usage in this period.","narrativeDayOver":"{day} is {ratio}× a usual day. Biggest project: {project}.","narrativeDayNear":"{day} is about a usual day. Biggest project: {project}.","narrativeDayUnder":"{day} is {pct}% of a usual day. Biggest project: {project}.","narrativeDayPlain":"{day}, your biggest project is {project}.","dayToday":"Today so far","dayDate":"{date}","kpiSameAsUsualWeek":"about the same as the previous 4-week average","vsUsualWeek":"vs previous 4-week average","projectSection":"Project hot zones","projectsMore":"Show {count} more projects ({pct}% in total)","share":"Token share","tokens":"Tokens","unknown":"unknown","vsPrevious":"vs previous period","compositionCacheRead":"Cache read","compositionCacheWrite":"Cache write","compositionHitRate":"Cache hit rate","compositionInput":"Input","compositionMissing":"Another {tokens} tokens have no input/output breakdown.","trendPartialWeek":"only {days} days","trendIncompleteWeek":"Incomplete week","compositionOutput":"Output","conversation":"Conversation","dailyChartTitle":"Daily usage","dailyChartModeTokens":"Tokens","dailyChartModeCost":"API equivalent","dailyChartTotal":"Total","emptyDaily":"No daily usage in this period","emptySessions":"No sessions to list in this period","pricingAllPriced":"All usage has a public price.","pricingHint":"API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.","pricingModelSeparator":", ","pricingPriced":"Convertible to API equivalent","pricingUnpriced":"No pricing data","rank":"Rank","sessionDispatched":"dispatched","trendCompareDown":"Usage in the week of {week} was down {pct}% from the previous week.","trendCompareFirst":"Fewer than two complete weeks to compare.","trendCompareFlat":"Usage in the week of {week} was about the same as the previous week.","trendCompareNew":"The week of {week} had usage after a week with none.","trendCompareUp":"Usage in the week of {week} was {ratio} times the previous week's.","trendMarkerNew":"new","trendWeekInProgress":"in progress"};
+const shareConfig = {"collapse":"Collapse","copied":"Copied to clipboard ✓","expand":"Expand","pathCopied":"Path copied ✓","projectShare":"Share of project","projectOthers":"Other projects","unattributedProjects":"No project recorded","unattributedTools":"Old records (totals only)","maskProject":"Project {n}","sharePicture":{"share_file_saved":"File saved to your downloads","share_file_failed":"The file could not be saved. Try again","share_saved":"Image saved to your downloads","share_save_failed":"The image could not be made. Try again.","share_copied":"Copied to clipboard ✓","share_copy_failed":"This browser can't copy images. Use “Save as image” instead.","lead":"Tokens I used this past year","hero":["2.3","M"],"activity":[""," days with AI"],"streak":4,"activeDays":15,"peak":", busiest at 14:00","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,2,2,0,3,3,3,0,3,0,0,3,3,4,4,3,0,0,2,0,0,3,3,3,3],"tools":[{"name":"Claude Code","color":"#ec8b49","share":0.6250001065789934,"percent":"63%"},{"name":"Codex","color":"#879a39","share":0.37499989342100665,"percent":"37%"}],"bounds":{"from":"2026-04-26","to":"2026-05-23"}},"title_tools_top":"{tool} leads with {pct}% of tokens","title_tools_single":"All usage came from {tool}","sub_tools":"Token share by tool · {total} tokens in total","title_projects_top3":"The top 3 projects account for {pct}% of tokens","sub_projects":"Token share by project","title_trend_peak_day":"{date} was the busiest day","title_trend_peak_week":"The week of {date} was the busiest","title_trend_context":"Compared with the previous 14 days","sub_trend":"Weekly token usage","sub_trend_context":"Faded bars are the previous 14 days","sub_trend_context_avg":"Faded bars are the previous 14 days; the dashed line is their average","sub_trend_daily":"Daily token usage","title_composition_top":"{kind} makes up {pct}% of tokens","title_composition_reread":"{pct}% of tokens came from AI rereading earlier content","sub_composition":"Token share by type","title_sessions_top":"The largest conversation used {tokens} tokens","source_note":"Source: local {tools} usage logs · {dates}","source_pricing":"API-equivalent cost is based on public API prices","tools_section":"Your tools","project_section":"Project hot zones","trend_section":"Usage trend","composition_section":"Token composition","session_section":"Top 5 conversations by token usage","quota":{"quota_week_section":"Where this week's quota went","quota_range_section":"This week's quota, and where it went {when}","quota_used_section":"This week's quota","quota_conv_section":"Your work {when}","quota_when_week":"this week","quota_when_today":"today","quota_when_dates":"on {dates}","quota_week_note":"Quotas reset weekly, so only this week shows","quota_past_note":"These dates are before this week's reset, so no quota use is on record","quota_before_today":"Before today","quota_other_days":"Other days","quota_before_reset":"{quota} reset on {time}. Earlier use is not on record.","quota_projects_note":"Project shares are estimates.","quota_conv_note":"Work handed to other tools counts toward the conversation that sent it","quota_conv_week_note":"This week only; work handed to other tools counts toward the conversation that sent it","quota_conv_untitled":"Untitled conversation","quota_conv_more":"Show {count} more","quota_resets":"Resets {time}","quota_col_today":"Today","quota_col_range":"These dates","quota_col_week":"This week","quota_col_work":"Work","quota_col_project":"Project","quota_col_date":"Date","quota_col_sent":"Delegated","quota_col_also":"Also used","quota_col_main":"Main quota","quota_col_spent":"Used","quota_sent":"{count}","quota_join":", ","chart_other":"Other","mask_work":"Task {n}","unattributed_projects":"No project recorded"},"sourceSeparator":", ","chartOther":"Other","cost":"API equivalent","costUnpriced":"{pct}% of usage has no price","missingUsageTitle":"Usage not included","missingUsageBody":"Claude Code has activity records for {days} days, but the conversation files are gone (Claude Code keeps them for 30 days by default), so Claude Code usage on these days is missing from the totals above: {ranges}.","emptyProjects":"No project usage in this period","kpiEveryDay":"Used every day","kpiIdleDays":"Days without use: {days}","kpiAverage":"{value} a day on average","kpiAverageSince":"{value} a day since {date}","kpiActiveValue":"{active} / {total} days","kpiUsual":"usual day: about {value}","kpiSameAsPrev":"about the same as the previous period","kpiTokens":"Burned Tokens","kpiCost":"API estimate, not billed","kpiActive":"Active Days","narrative":"Your biggest project was {project}, at {pct}% of usage.","narrativeNone":"No usage in this period.","narrativeDayOver":"{day} is {ratio}× a usual day. Biggest project: {project}.","narrativeDayNear":"{day} is about a usual day. Biggest project: {project}.","narrativeDayUnder":"{day} is {pct}% of a usual day. Biggest project: {project}.","narrativeDayPlain":"{day}, your biggest project is {project}.","dayToday":"Today so far","dayDate":"{date}","kpiSameAsUsualWeek":"about the same as the previous 4-week average","vsUsualWeek":"vs previous 4-week average","projectSection":"Project hot zones","projectsMore":"Show {count} more projects ({pct}% in total)","share":"Token share","tokens":"Tokens","unknown":"unknown","vsPrevious":"vs previous period","compositionCacheRead":"Cache read","compositionCacheWrite":"Cache write","compositionHitRate":"Cache hit rate","compositionInput":"Input","compositionMissing":"Another {tokens} tokens have no input/output breakdown.","trendPartialWeek":"only {days} days","trendIncompleteWeek":"Incomplete week","compositionOutput":"Output","conversation":"Conversation","dailyChartTitle":"Daily usage","dailyChartModeTokens":"Tokens","dailyChartModeCost":"API equivalent","dailyChartTotal":"Total","emptyDaily":"No daily usage in this period","emptySessions":"No sessions to list in this period","pricingAllPriced":"All usage has a public price.","pricingHint":"API equivalent is the API-equivalent value from public price lists, not your subscription bill. Usage without pricing data is left out of API equivalent: models with no public price, and older records that kept only totals. Missing pricing data does not mean free; the API equivalent cannot be calculated.","pricingModelSeparator":", ","pricingPriced":"Convertible to API equivalent","pricingUnpriced":"No pricing data","rank":"Rank","sessionDispatched":"dispatched","trendCompareDown":"Usage in the week of {week} was down {pct}% from the previous week.","trendCompareFirst":"Fewer than two complete weeks to compare.","trendCompareFlat":"Usage in the week of {week} was about the same as the previous week.","trendCompareNew":"The week of {week} had usage after a week with none.","trendCompareUp":"Usage in the week of {week} was {ratio} times the previous week's.","trendMarkerNew":"new","trendWeekInProgress":"in progress"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -3599,7 +3599,7 @@ function drawSkin(skin, text, glyphs) {
 
   const strong = (value, color) => {
     const item = make('b', '', value);
-    item.style.color = color;
+    if (color) item.style.color = color;
     return item;
   };
 
@@ -3630,7 +3630,7 @@ function drawSkin(skin, text, glyphs) {
     }
     if (unit) {
       const suffix = make('span', '', unit);
-      suffix.style.color = accent;
+      suffix.style.color = skin.digits === 'pixel' ? skin.heroInk || accent : skin.heroInk || skin.ink;
       inner.append(suffix);
     }
   }
@@ -3667,7 +3667,14 @@ function drawSkin(skin, text, glyphs) {
 
   const [before, after] = text.activity;
   const days = String(text.streak >= 7 ? text.streak : text.activeDays);
-  line('streak', skin.streak, skin.streakInk, before, strong(days, skin.streakAccent || skin.accent), after, text.peak);
+  // A small caption sitting on the grid it describes, not a second headline. Where the art
+  // around the grid would swallow it, the skin keeps it in the place drawn for it.
+  const caption = Math.round(skin.streak[3] * 0.62);
+  const tall = Math.round(caption * 1.3);
+  const above = skin.caption === 'streak'
+    ? [skin.streak[0], skin.streak[1] + skin.streak[3] - tall, skin.streak[2], tall]
+    : [skin.grid[0], skin.grid[1] - tall - 8, skin.grid[2], tall];
+  line('streak', above, skin.streakInk, before, strong(days, ''), after, text.peak).style.fontSize = `${caption}px`;
 
   // One cell per day, seven rows, as many weeks as the data has.
   const [gx, gy, gw, gh] = skin.grid;
@@ -3728,16 +3735,7 @@ function drawSkin(skin, text, glyphs) {
     tools.style.color = skin.foot;
     card.append(tools);
   }
-  const url = line('url', skin.url, skin.footAccent, 'getusage.app');
-  if (text.note) {
-    const color = skin.noteInk || skin.foot;
-    if (skin.note) line('note', skin.note, color, text.note.replace(/[,，、]\s*/, '\n'));
-    else {
-      const note = make('small', '', text.note);
-      note.style.color = color;
-      url.firstElementChild.prepend(note);
-    }
-  }
+  line('url', skin.url, skin.footAccent, 'getusage.app');
   return card;
 }
 
@@ -3876,7 +3874,7 @@ function fitSkin(card) {
         el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
       card.append(el('div', '', bar, legend));
     }
-    card.append(el('footer', 'picture-foot', 'getusage.app', el('small', '', text.note)));
+    card.append(el('footer', 'picture-foot', 'getusage.app'));
     return card;
   }
 

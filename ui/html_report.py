@@ -1493,7 +1493,9 @@ def _share_config_json(
     data = data if data is not None else {}
     histogram = (data.get("persona") or {}).get("hour_histogram", [])
     peak = max(range(len(histogram[:24])), key=histogram.__getitem__, default=None)
-    peak_time = _t(lang, _time_of_day(peak)) if peak is not None and histogram[peak] > 0 else ""
+    peak_time = (
+        _t(lang, "image_hour", hour=peak) if peak is not None and histogram[peak] > 0 else ""
+    )
     share_config: dict[str, Any] = {
         "collapse": _t(lang, "collapse"),
         "copied": _t(lang, "share_copied"),
