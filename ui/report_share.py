@@ -110,14 +110,6 @@ def _picture_tools(
     ]
 
 
-def _picture_note(lang: str, contribution: Mapping[str, Any]) -> str:
-    """Say which months the picture covers, for readers who only ever see the picture."""
-    if not contribution.get("start") or not contribution.get("end"):
-        return ""
-    start, end = (date.fromisoformat(contribution[key]) for key in ("start", "end"))
-    return _t(lang, "report_image_note", start=f"{start:%Y/%m}", end=f"{end:%Y/%m}")
-
-
 def picture_config(lang: str, data: Mapping[str, Any], peak_time: str) -> dict[str, Any]:
     contribution = data.get("contribution") or {}
     wrapped = data.get("wrapped") or {}
@@ -138,7 +130,6 @@ def picture_config(lang: str, data: Mapping[str, Any], peak_time: str) -> dict[s
         "streak": streak,
         "activeDays": active_days,
         "peak": peak,
-        "note": _picture_note(lang, contribution),
         "grid": _picture_grid(contribution, streak),
         "tools": _picture_tools(lang, wrapped.get("agent_tokens", {}), total_tokens),
         "bounds": (
@@ -296,7 +287,7 @@ REPORT_SHARE_JS = r"""(() => {
         el('div', '', swatch(tool.color), tool.name, el('b', '', tool.percent))));
       card.append(el('div', '', bar, legend));
     }
-    card.append(el('footer', 'picture-foot', 'getusage.app', el('small', '', text.note)));
+    card.append(el('footer', 'picture-foot', 'getusage.app'));
     return card;
   }
 
