@@ -118,7 +118,7 @@ function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = 
   const nodes = new Map();
   function elementQuery(sel) { if (!nodes.has(sel)) nodes.set(sel, element()); return nodes.get(sel); }
   const gameBox = document.querySelector("[data-game]");
-  gameBox.hidden = true;
+  gameBox.querySelector(".duel").hidden = true;
   for (const sel of [".score-waiting", "[data-around]", "[data-all-games]"]) document.querySelector(sel).hidden = true;
   const team = (side) => gameBox.querySelector(`[data-team="${side}"]`);
   for (const side of ["home", "away"]) team(side).querySelector("[data-favorite]").dataset.favorite = side;
@@ -368,7 +368,7 @@ const reply = (p, cards, selected, favorites) => p.global.usageBasketballScores(
 const favorite = (p, side) => p.team(side).querySelector("[data-favorite]");
 const pressed = (button) => button.getAttribute("aria-pressed");
 
-test("a queued score reply shows a placeholder until scores arrive or are turned off", () => {
+test("a queued score reply shows a placeholder until scores arrive or the feed stops waiting", () => {
   const p = load();
   const hint = p.document.querySelector(".score-waiting");
   let invalidations = 0;
@@ -378,22 +378,18 @@ test("a queued score reply shows a placeholder until scores arrive or are turned
   assert.equal(hint.hidden, true);
   scores([], true);
   assert.equal(hint.hidden, false);
-  assert.equal(p.gameBox.hidden, true);
+  assert.equal(p.gameBox.querySelector(".duel").hidden, true);
   assert.equal(invalidations, 1);
   scores([], true);
   assert.equal(invalidations, 1);
   scores([first], true);
   assert.equal(hint.hidden, true);
-  assert.equal(p.gameBox.hidden, false);
+  assert.equal(p.gameBox.querySelector(".duel").hidden, false);
   assert.equal(invalidations, 2);
   scores([], true);
   scores([]);
   assert.equal(hint.hidden, true);
   assert.equal(invalidations, 4);
-  scores([], true);
-  scores([], true, "off");
-  assert.equal(hint.hidden, true);
-  assert.equal(invalidations, 6);
 });
 
 test("B11 toggles each favorite immediately and reconciles with the bridge without changing games", () => {
@@ -470,7 +466,7 @@ test("B13 follows selection, cycles cached games with a native button, and retai
   reply(p, [first, second], first.id, []);
   assert.equal(p.score("home"), "60");
   reply(p, [], null, []);
-  assert.equal(p.gameBox.hidden, true);
+  assert.equal(p.gameBox.querySelector(".duel").hidden, true);
 });
 
 test("the game picker lists every game and keeps the one just left in the first tile", () => {
@@ -561,4 +557,31 @@ test("B17 a cached card shown on return preserves the 180-second score baseline"
   assert.deepEqual(p.events, []);
   reply(p, [{ ...next, home: { ...next.home, score: 68 } }, second], first.id);
   assert.deepEqual(p.events.map(({ key, points }) => [key, points]), [["home", 2]]);
+});
+
+test("the league capsule switches in both directions even without a game", () => {
+  const p = load({ bridge: true });
+  const control = p.gameBox.querySelector("[data-league]");
+  const leagues = ["national-basketball-association", "chinese-basketball-association"];
+  for (const [index, name] of ["NBA", "CBA"].entries()) {
+    p.global.usageBasketballScores({ league: leagues[index], cards: [] });
+    assert.equal(control.textContent, name + " ⇄");
+    p.click({ "[data-league]": control });
+    assert.deepEqual(p.messages.at(-1), { action: "set_score_league", league: leagues[1 - index] });
+  }
+});
+
+test("the footer displays only warning status and uses a fixed sponsor action", () => {
+  const p = load({ bridge: true });
+  const status = p.node("footer", "status");
+  for (const statusWarning of [false, true, false]) {
+    p.state({ footer: { status: "Status", statusWarning, showInstall: statusWarning } });
+    assert.equal(status.hidden, !statusWarning);
+    assert.equal(p.node("action", "install").hidden, !statusWarning);
+  }
+  p.document.dispatchEvent({
+    type: "click",
+    target: { closest: (selector) => selector === "[data-action]" ? { dataset: { action: "open_sponsor" } } : null },
+  });
+  assert.deepEqual(p.messages.at(-1), { action: "open_sponsor" });
 });

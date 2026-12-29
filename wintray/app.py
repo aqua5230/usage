@@ -59,7 +59,7 @@ from menubar.prefs import (
 from panels.activity import PanelActivity
 from panels.catalog import PANEL_SPECS
 from panels.dynamic_height import clamp_content_height, inject_content_height_script
-from panels.football import BasketballRequests, FootballRequests
+from panels.football import BasketballRequests, FootballRequests, inject_score_preferences
 from panels.panel_scale import MIN_PANEL_SCALE, fit_panel_size, fit_scale
 from panels.payload import _load_panel_html, _state_payload, resolve_resource
 from panels.picker_state import PANEL_BY_ID, PickerState
@@ -80,15 +80,12 @@ from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
 from usage_common.basketball_scores import (
     basketball_favorites,
-    basketball_league,
     save_basketball_favorite,
     save_basketball_league,
 )
 from usage_common.football_scores import (
     SPORTSCORE_URL,
     football_favorites,
-    football_league,
-    football_projects_folded,
     save_football_favorite,
     save_football_league,
     save_football_projects_folded,
@@ -96,7 +93,7 @@ from usage_common.football_scores import (
 from usage_common.i18n import _t
 from usage_common.prefs import PREFERENCES_LOCK, _load_preferences, _save_preferences
 from usage_common.pricing import calculate_cost
-from usage_common.site_links import blog_url
+from usage_common.site_links import SPONSOR_URL, blog_url
 from usage_common.usage_lang import (
     LANGUAGE_CHOICES,
     detect_lang,
@@ -400,7 +397,6 @@ JS_SHIM = (
       var extra = item.preferenceKey ? { preference_key: item.preferenceKey } :
         item.provider ? { provider: item.provider } :
         item.language ? { language: item.language } :
-        item.league ? { league: item.league } :
         item.team ? { team: item.team } :
         item.mode ? { mode: item.mode } :
         item.percent !== undefined ? { percent: item.percent } : undefined;
@@ -915,8 +911,7 @@ def panel_html(filename: str) -> str:
     if filename == PICKER_FILENAME:
         return html.replace("<head>", f"<head>\n<script>\n{WINDOWS_BRIDGE}\n</script>", 1)
     html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
-    if "{{WORLD_CUP_FOLDED}}" in html:
-        html = html.replace("{{WORLD_CUP_FOLDED}}", str(int(football_projects_folded())))
+    html = inject_score_preferences(html)
     html = inject_content_height_script(html)
     marker = "<head>"
     return _without_power_glyph(html.replace(marker, f"{marker}\n{JS_SHIM}", 1))
@@ -3125,6 +3120,10 @@ class _WindowsTrayController:
         if action == "open_sportscore":
             webbrowser.open(SPORTSCORE_URL)
             return
+        if action == "open_sponsor":
+            if panel_id == "basketball":
+                webbrowser.open(SPONSOR_URL)
+            return
         if action == "set_score_favorite":
             basketball = panel_id == "basketball"
             save_favorite = save_basketball_favorite if basketball else save_football_favorite
@@ -3151,7 +3150,7 @@ class _WindowsTrayController:
             if action == "basketball_scores" and "game" in payload and not isinstance(game, str):
                 return
             if action == "basketball_scores" or (
-                action == "set_basketball_league" and save_basketball_league(payload.get("league"))
+                action == "set_score_league" and save_basketball_league(payload.get("league"))
             ):
                 self._dispatch_window_mutation(
                     lambda: self._basketball_requests.request(
@@ -3163,7 +3162,7 @@ class _WindowsTrayController:
                     )
                 )
         elif action == "football_scores" or (
-            action == "set_football_league" and save_football_league(payload.get("league"))
+            action == "set_score_league" and save_football_league(payload.get("league"))
         ):
             self._dispatch_window_mutation(
                 lambda: self._football_requests.request(
@@ -3198,9 +3197,9 @@ class _WindowsTrayController:
                 "football_scores",
                 "set_world_cup_folded",
                 "open_sportscore",
-                "set_football_league",
+                "open_sponsor",
                 "basketball_scores",
-                "set_basketball_league",
+                "set_score_league",
                 "set_score_favorite",
             ):
                 self._handle_score_action(action, payload)
@@ -3457,8 +3456,6 @@ def _menu_check_value(
 ) -> bool:
     checks = {
         "tray_provider": lambda: controller.tray_provider == argument,
-        "football_league": lambda: football_league() == argument,
-        "basketball_league": lambda: basketball_league() == argument,
         "football_favorite": lambda: argument in football_favorites(),
         "basketball_favorite": lambda: argument in basketball_favorites(),
         "language": lambda: (saved_lang() or "auto") == argument,

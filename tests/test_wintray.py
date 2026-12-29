@@ -2234,7 +2234,8 @@ def test_panel_menu_script_sends_back_every_argument_in_the_model() -> None:
 
     model = wintray_menu.windows_menu_model("basketball", [("orlando-magic", "ORL  Magic")])
     names = arguments(wintray_menu.entries_for_surface(model, wintray_menu.PANEL))
-    assert {"team", "league"} <= names
+    assert "team" in names
+    assert "league" not in names
     html = wintray.panel_html("classic.html")
     assert [name for name in names if f": item.{name} }}" not in html] == []
 
@@ -2265,7 +2266,9 @@ def test_football_menu_and_actions_follow_current_windows_document(
     controller.language = "en"
     controller.active_panel_id = "classic"
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
-    assert not any(item.get("i18nKey") == "football_menu" for item in controller._panel_menu_data())
+    assert not any(
+        item.get("i18nKey") == "football_favorites_menu" for item in controller._panel_menu_data()
+    )
     controller.active_panel_id = "world_cup"
     controller.visible = True
     scripts: list[str] = []
@@ -2275,26 +2278,21 @@ def test_football_menu_and_actions_follow_current_windows_document(
     )
     monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
 
+    monkeypatch.setattr(controller._football_requests, "teams", lambda _: [("arsenal", "Arsenal")])
     items = controller._panel_menu_data()
-    index = next(i for i, item in enumerate(items) if item.get("i18nKey") == "football_menu")
+    index = next(
+        i for i, item in enumerate(items) if item.get("i18nKey") == "football_favorites_menu"
+    )
     assert items[index - 1]["i18nKey"] == "hide_sections_menu"
     choices = cast(list[dict[str, Any]], items[index]["children"])
-    assert [row.get("league") for row in choices] == [*football_scores.LEAGUES, None, "off"]
-    assert [row["league"] for row in choices if row.get("checked")] == [
-        football_scores.DEFAULT_LEAGUE
-    ]
+    assert [(row["action"], row["team"]) for row in choices] == [("set_score_favorite", "arsenal")]
     tray_entries = wintray_menu.entries_for_surface(
         wintray_menu.windows_menu_model("world_cup"), wintray_menu.TRAY
     )
-    assert not any(getattr(entry, "i18n_key", None) == "football_menu" for entry in tray_entries)
-
-    controller.handle_panel_message('{"action":"set_football_league","league":"off"}')
-    assert football_scores.football_league() == "off"
-    assert (
-        scripts.pop()
-        == 'window.usageFootballScores?.({"league": "off", "matches": [], "favorites": [], '
-        '"nextPollMs": null})'
+    assert not any(
+        getattr(entry, "i18n_key", None) == "football_favorites_menu" for entry in tray_entries
     )
+
     controller.handle_panel_message('{"action":"set_world_cup_folded","folded":"true"}')
     assert football_scores.football_projects_folded() is False
     controller.handle_panel_message('{"action":"set_world_cup_folded","folded":true}')
@@ -2319,9 +2317,14 @@ def test_football_menu_and_actions_follow_current_windows_document(
             replies.append(reply)
 
     monkeypatch.setattr(controller._football_requests, "request", request)
-    controller.handle_panel_message(
-        '{"action":"set_football_league","league":"english-premier-league"}'
-    )
+    for league in ("off", "unknown", ["bundesliga"]):
+        controller.handle_panel_message(
+            json.dumps({"action": "set_score_league", "league": league})
+        )
+    assert football_scores.football_league() == football_scores.DEFAULT_LEAGUE
+    assert not guards
+    controller.handle_panel_message('{"action":"set_score_league","league":"bundesliga"}')
+    assert football_scores.football_league() == "bundesliga"
     assert guards[0]()
     assert len(replies) == 1
     replies[0]("score response")
@@ -6389,10 +6392,10 @@ def test_team_menu_toggles_the_followed_team(
     monkeypatch.setattr(requests, "refresh", lambda *_, **__: refreshed.append(True))
 
     def group() -> dict[str, Any] | None:
-        key = "basketball_menu" if basketball else "football_menu"
-        menu = next(item for item in controller._panel_menu_data() if item.get("i18nKey") == key)
-        rows = cast(list[dict[str, Any]], menu["children"])
-        return next((row for row in rows if row.get("i18nKey") == "score_favorites_menu"), None)
+        key = "basketball_favorites_menu" if basketball else "football_favorites_menu"
+        return next(
+            (item for item in controller._panel_menu_data() if item.get("i18nKey") == key), None
+        )
 
     if not basketball:
         # The table has not arrived yet.
@@ -6401,7 +6404,7 @@ def test_team_menu_toggles_the_followed_team(
             requests.feed, "ranked_teams", lambda _: ["liverpool", "arsenal", "new-club"]
         )
     entry = group()
-    assert entry is not None and entry["label"] == "愛隊"
+    assert entry is not None and entry["label"] == ("籃球愛隊" if basketball else "足球愛隊")
     rows = entry["children"]
     if basketball:
         assert len(rows) == 30
@@ -6443,36 +6446,31 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     monkeypatch.setattr(controller, "_sync_webview2_visibility", lambda: None)
     monkeypatch.setattr(wintray, "_panel_url", lambda filename: f"file:///usage-{filename}")
     assert not any(
-        item.get("i18nKey") == "basketball_menu" for item in controller._panel_menu_data()
+        item.get("i18nKey") == "basketball_favorites_menu" for item in controller._panel_menu_data()
     )
 
     controller.switch_panel("basketball")
     assert urls[-1] == "file:///usage-basketball.html"
     entry = next(
-        item for item in controller._panel_menu_data() if item.get("i18nKey") == "basketball_menu"
+        item
+        for item in controller._panel_menu_data()
+        if item.get("i18nKey") == "basketball_favorites_menu"
     )
     choices = cast(list[dict[str, Any]], entry["children"])
-    assert [row.get("league") for row in choices[:-2]] == [*basketball_scores.LEAGUES, None, "off"]
-    assert (choices[-1]["i18nKey"], len(choices[-1]["children"])) == ("score_favorites_menu", 30)
-    assert [row["league"] for row in choices if row.get("checked")] == [
-        basketball_scores.DEFAULT_LEAGUE
-    ]
+    assert len(choices) == 30
+    assert all(row["action"] == "set_score_favorite" and "team" in row for row in choices)
     tray = wintray_menu.entries_for_surface(
         wintray_menu.windows_menu_model("basketball"), wintray_menu.TRAY
     )
-    assert not any(getattr(entry, "i18n_key", None) == "basketball_menu" for entry in tray)
-
-    controller.handle_panel_message('{"action":"set_basketball_league","league":"off"}')
-    assert basketball_scores.basketball_league() == "off"
-    assert (
-        scripts.pop()
-        == 'window.usageBasketballScores?.({"league": "off", "cards": [], "selected": null, '
-        '"favorites": [], "nextPollMs": null})'
+    assert not any(
+        getattr(entry, "i18n_key", None) == "basketball_favorites_menu" for entry in tray
     )
+
     opened: list[str] = []
     monkeypatch.setattr("wintray.app.webbrowser.open", opened.append)
     controller.handle_panel_message('{"action":"open_sportscore"}')
-    assert opened == ["https://sportscore.com/"]
+    controller.handle_panel_message('{"action":"open_sponsor","url":"https://example.invalid"}')
+    assert opened == ["https://sportscore.com/", "https://ko-fi.com/lollapalooza"]
 
     replies: list[Callable[[str], None]] = []
     cancelled: list[bool] = []
@@ -6491,10 +6489,15 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
 
     monkeypatch.setattr(controller._basketball_requests, "request", request)
     monkeypatch.setattr(controller._basketball_requests, "cancel", lambda: cancelled.append(True))
+    controller.handle_panel_message('{"action":"set_score_league","league":"unknown"}')
+    assert not replies
     controller.handle_panel_message(
-        '{"action":"set_basketball_league","league":"chinese-basketball-association"}'
+        '{"action":"set_score_league","league":"chinese-basketball-association"}'
     )
     assert basketball_scores.basketball_league() == basketball_scores.LEAGUES[1]
+    assert 'initialBasketballLeague = "chinese-basketball-association"' in wintray.panel_html(
+        "basketball.html"
+    )
     replies[0]("current scores")
     controller.show_panel()
     assert cancelled == [True]
@@ -6504,7 +6507,7 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     controller.switch_panel("classic")
     assert cancelled == [True, True]
     replies[1]("before switch")
-    controller.handle_panel_message('{"action":"set_basketball_league","league":"off"}')
+    controller.handle_panel_message('{"action":"set_score_league","league":"off"}')
     assert basketball_scores.basketball_league() == basketball_scores.LEAGUES[1]
     assert scripts == ["current scores"]
 
@@ -6523,8 +6526,20 @@ def test_windows_score_actions_validate_game_and_reply_after_saving_favorite(
         native=SimpleNamespace(browser=SimpleNamespace(webview=webview))
     )
     monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: callback())
-    assert basketball_scores.save_basketball_league("off")
-    assert football_scores.save_football_league("off")
+
+    def refresh(dispatch: Any, current: Any, reply: Any, *, language: str) -> None:
+        assert current()
+        basketball = controller.active_panel_id == "basketball"
+        favorites = (
+            basketball_scores.basketball_favorites
+            if basketball
+            else football_scores.football_favorites
+        )
+        callback = "usageBasketballScores" if basketball else "usageFootballScores"
+        reply(f"window.{callback}?.(" + json.dumps({"favorites": favorites()}) + ")")
+
+    monkeypatch.setattr(controller._basketball_requests, "refresh", refresh)
+    monkeypatch.setattr(controller._football_requests, "refresh", refresh)
     for panel, callback in (
         ("basketball", "usageBasketballScores"),
         ("world_cup", "usageFootballScores"),

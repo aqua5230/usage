@@ -64,18 +64,17 @@
   .match { margin-bottom: 8px; }
   .match.score-waiting { padding: 8px 12px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
   .match > .cap { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 11.5px; color: #e8d2bc; }
-  .match [data-league] { font-weight: 800; color: #ffcf5c; }
   .match a { margin-left: auto; color: #c9ad97; font-size: 10px; text-decoration: none; }
-  .match [data-league], .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .match a, .match [data-next-game] { flex: none; white-space: nowrap; }
-  .match[data-multiple="true"], .match [data-next-game] { cursor: pointer; }
+  .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .match a, .match [data-next-game], .match [data-league] { flex: none; white-space: nowrap; }
+  .match[data-multiple="true"], .match [data-next-game], .match [data-league] { cursor: pointer; }
   .match button { border: 0; border-radius: 4px; padding: 0; box-shadow: none; background: none; color: inherit; transform: none; }
   .match button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
   /* 半透明玻璃加邊緣反光，選中時帶金色。 */
-  .match [data-next-game], .footer > button { padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 2px 8px rgba(0, 0, 0, .22); color: #fff3dc; font: 700 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
-  .match [data-next-game]:hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
-  .match [data-next-game][aria-expanded="true"] { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
-  .match [data-next-game]:active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
+  .match :is([data-next-game], [data-league]), .footer > button { padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 2px 8px rgba(0, 0, 0, .22); color: #fff3dc; font: 700 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
+  .match :is([data-next-game], [data-league]):hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
+  .match [data-next-game][aria-expanded="true"], .match [data-league], .match [data-league]:hover { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
+  .match :is([data-next-game], [data-league]):active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
   .footer > button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
   .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 4px; position: relative; }
   .duel [data-team] { display: contents; }
@@ -120,7 +119,13 @@
   .around b[data-lead="true"] { font-weight: 800; opacity: 1; }
   .footer { display: flex; align-items: center; gap: 8px 4px; padding: 8px 0 0; border-top: 1px solid #3c182a; flex-wrap: wrap; }
   .footer > .service-alerts { width: 100%; }
-  .footer > .meta { display: grid; gap: 4px; margin-right: auto; padding-right: 4px; font-size: 11px; line-height: 1.2; color: #f3dfc0; }
+  .footer > [data-action="analyze"] { margin-left: auto; }
+  .footer > [data-i18n-label] { min-width: 32px; padding-inline: 7px; }
+  .footer > [data-action="quit"] { position: relative; min-height: 25px; }
+  .footer > [data-action="quit"]::before, .footer > [data-action="quit"]::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); }
+  .footer > [data-action="quit"]::before { top: 7px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid currentColor; border-top-color: transparent; border-radius: 50%; }
+  .footer > [data-action="quit"]::after { top: 6px; width: 1.5px; height: 5px; background: currentColor; }
+  .footer > [data-footer="status"] { width: 100%; font-size: 11px; line-height: 1.2; color: #f3dfc0; }
   .footer p { width: 100%; margin: 0; text-align: center; font-size: 10px; line-height: 1.2; color: #c9ad97; }
   .side[data-empty="true"] > * { visibility: hidden; }
   .reset .note { display: block; font-weight: 800; }
@@ -155,9 +160,9 @@
     </section>
     <section class="court" data-court aria-hidden="true"></section>
     <section class="deck">
-      <div class="match" data-game hidden>
-        <div class="cap"><b data-league></b><span data-status></span><button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
-        <div class="duel">
+      <div class="match" data-game>
+        <div class="cap"><button type="button" data-league>NBA ⇄</button><span data-status hidden></span><button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
+        <div class="duel" hidden>
           <div data-team="home"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
           <div data-team="away"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
           <span class="mid" data-i18n="basketball_quarters"></span>
@@ -168,8 +173,9 @@
       <div class="around" id="all-games" data-all-games hidden></div>
       <section class="footer">
         <div class="service-alerts" data-footer="service-alerts" hidden></div>
-        <div class="meta"><span data-footer="rate"></span><span data-footer="status"></span></div>
-        <button data-action="analyze" data-i18n="analyze_usage">Report</button><button data-action="refresh" data-i18n="refresh_now">Refresh</button><button data-action="install" data-i18n="install_hook" hidden>Install Hook</button><button data-action="quit" data-i18n="quit">Quit</button>
+        <span data-footer="status" hidden></span>
+        <button data-action="open_sponsor" data-i18n="basketball_sponsor">☕ Sponsor</button>
+        <button data-action="analyze" data-i18n="analyze_usage">Report</button><button data-action="refresh" data-i18n-label="refresh_now">↻</button><button data-action="install" data-i18n="install_hook" hidden>Install Hook</button><button data-action="quit" data-i18n-label="quit"></button>
         <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza</p>
       </section>
     </section>
@@ -2812,6 +2818,10 @@ const Human = (gl, M, S) => {
     function applyStaticText() {
       document.documentElement.lang = language === "zh-TW" ? "zh-Hant" : language;
       document.querySelectorAll("[data-i18n]").forEach((node) => setText(node, t(node.dataset.i18n)));
+      document.querySelectorAll("[data-i18n-label]").forEach((node) => {
+        node.title = t(node.dataset.i18nLabel);
+        node.setAttribute("aria-label", node.title);
+      });
     }
 
     // Two teams fit on a court. Each tool brings its own colours: light, middle and dark for the board, one for the kit.
@@ -2896,8 +2906,9 @@ const Human = (gl, M, S) => {
     }
 
     function renderFooter(footer) {
-      setText(byData("footer", "rate"), footer.rate || t("rate_text", { value: "--" }));
-      setText(byData("footer", "status"), footer.status || t("status_text", { value: "--" }));
+      const status = byData("footer", "status");
+      status.hidden = footer.statusWarning !== true;
+      setText(status, footer.status || "");
       const alerts = (footer.serviceAlerts || []).slice(0, 2);
       const box = byData("footer", "service-alerts");
       box.replaceChildren(...alerts.map((alert) => {
@@ -2952,12 +2963,18 @@ const Human = (gl, M, S) => {
       }
       const button = event.target.closest("[data-action]");
       if (!button) return;
-      bridge()?.postMessage(button.dataset.action);
+      const action = button.dataset.action;
+      bridge()?.postMessage(action === "open_sponsor" ? JSON.stringify({ action }) : action);
     });
 
     // ── The real game ───────────────────────────────────────────────────────
     const gameBox = document.querySelector("[data-game]");
     const scoreWaiting = document.querySelector(".score-waiting");
+    const duel = gameBox.querySelector(".duel");
+    const leagueButton = gameBox.querySelector("[data-league]");
+    const basketballLeagues = ["national-basketball-association", "chinese-basketball-association"];
+    const initialBasketballLeague = "{{BASKETBALL_LEAGUE}}";
+    let basketballLeague = basketballLeagues.includes(initialBasketballLeague) ? initialBasketballLeague : null;
     let cards = [];
     let manualGame = null;
     let favorites = new Set();
@@ -3059,18 +3076,21 @@ const Human = (gl, M, S) => {
     function renderGame(waiting = !scoreWaiting.hidden) {
       const box = gameBox;
       const waitingHidden = !waiting || Boolean(card);
-      const changed = renderAround() || box.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
-      box.hidden = !card;
+      const changed = renderAround() || duel.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
+      duel.hidden = !card;
+      const status = box.querySelector("[data-status]");
+      status.hidden = !card;
+      const nextGame = box.querySelector("[data-next-game]");
+      const index = cards.findIndex((game) => game.id === card?.id);
+      const multiple = cards.length > 1 && index >= 0;
+      box.dataset.multiple = String(multiple);
+      nextGame.hidden = !multiple;
+      const league = basketballLeague ?? basketballLeagues[card?.league === "CBA" ? 1 : 0];
+      setText(leagueButton, `${t(`basketball_league_${league.replace(/-/g, "_")}`)} ⇄`);
       scoreWaiting.hidden = waitingHidden;
       if (card) {
         box.dataset.state = card.state;
-        setText(box.querySelector("[data-league]"), card.league);
-        setText(box.querySelector("[data-status]"), gameStatus(card));
-        const nextGame = box.querySelector("[data-next-game]");
-        const index = cards.findIndex((game) => game.id === card.id);
-        const multiple = cards.length > 1 && index >= 0;
-        box.dataset.multiple = String(multiple);
-        nextGame.hidden = !multiple;
+        setText(status, gameStatus(card));
         nextGame.title = t("basketball_all_games");
         nextGame.setAttribute("aria-label", nextGame.title);
         setText(nextGame, multiple ? `${index + 1}/${cards.length} ${allGames.hidden ? "▼" : "▲"}` : "");
@@ -3164,15 +3184,27 @@ const Human = (gl, M, S) => {
     }
 
     window.usageBasketballScores = function usageBasketballScores({ league, cards: nextCards, selected, favorites: nextFavorites, nextPollMs, waiting }) {
+      if (basketballLeagues.includes(league)) basketballLeague = league;
       cards = nextCards;
       if (nextFavorites) favorites = new Set(nextFavorites);
       const manual = cards.find((game) => game.id === manualGame);
       if (!manual) manualGame = null;
-      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null, { waiting: league !== "off" && waiting });
+      window.usageApplyGame(manual ?? cards.find((game) => game.id === selected) ?? null, { waiting });
       schedulePoll(Number.isFinite(nextPollMs) ? Date.now() + Math.max(5000, Math.min(3600000, nextPollMs)) : null);
     };
 
     gameBox.addEventListener("click", (event) => {
+      if (event.target.closest("[data-league]")) {
+        const league = basketballLeagues[basketballLeague === basketballLeagues[1] ? 0 : 1];
+        const handler = bridge();
+        if (handler) {
+          manualGame = null;
+          toggleGames(false);
+          schedulePoll(Date.now() + 45000);
+          handler.postMessage(JSON.stringify({ action: "set_score_league", league }));
+        }
+        return;
+      }
       if (!card || event.target.closest("a")) return;
       const button = event.target.closest("[data-favorite]");
       if (button) {
@@ -3221,6 +3253,7 @@ const Human = (gl, M, S) => {
     });
 
     applyStaticText();
+    renderGame();
     requestScores();
   </script>
 </body>

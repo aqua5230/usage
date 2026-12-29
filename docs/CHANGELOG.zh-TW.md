@@ -9,11 +9,11 @@
 ## [0.37.0] - 2026-12-28
 
 ### 新增
-- **新面板「籃球主場」，Claude Code 跟 Codex 打籃球，還能看 NBA 和 CBA 的比分。** 有比賽時，場上會換成真的那兩隊，有人得分就演一次進球。預設看 NBA，在設定的「籃球比分」可以改看 CBA 或關掉。點比分卡會換下一場。5 小時額度每用掉 20% 亮一顆犯規燈，用完就有一個人下場。報告的分享圖也有這一款。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-basketball.webp" alt="籃球主場面板，右邊是 NBA 比賽進行中" width="560">
-- **籃球和足球面板都能設愛隊，他們的比賽會排在最前面。** 籃球點隊名旁的星星，足球點球衣，也可以在設定的比分選單裡勾。
+- **新面板「籃球主場」，Claude Code 跟 Codex 打籃球，還能看 NBA 和 CBA 的比分。** 有比賽時，場上會換成真的那兩隊，有人得分就演一次進球。預設看 NBA，點比分卡上的聯盟按鈕可在 NBA 和 CBA 之間切換。點比分卡會換下一場。5 小時額度每用掉 20% 亮一顆犯規燈，用完就有一個人下場。報告的分享圖也有這一款。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-basketball.webp" alt="籃球主場面板，右邊是 NBA 比賽進行中" width="560">
+- **籃球和足球面板都能設愛隊，他們的比賽會排在最前面。** 籃球點隊名旁的星星，足球點球衣，也可以在設定的「籃球愛隊」或「足球愛隊」裡勾。
 
 ### 變更
-- **「世界盃 2026」改名叫「足球主場」，可以看五大聯賽和歐冠的比分。** 比賽進行時，場上會換成那兩隊，進球也會演出來。預設看英超，在設定的「足球比分」可以換聯盟或關掉。如果你藏了 Claude Code 或 Codex，空出來的那一隊會換成 Antigravity、Grok 或 Muse。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-soccer.webp" alt="足球主場面板的白天和晚上，中間是英超比分" width="560">
+- **「世界盃 2026」改名叫「足球主場」，可以看五大聯賽和歐冠的比分。** 比賽進行時，場上會換成那兩隊，進球也會演出來。預設看英超，點比分卡上的聯盟按鈕即可選聯盟。如果你藏了 Claude Code 或 Codex，空出來的那一隊會換成 Antigravity、Grok 或 Muse。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-soccer.webp" alt="足球主場面板的白天和晚上，中間是英超比分" width="560">
 - **AI 工作時，「螢火森林」的螢火蟲會飛到它的卡片旁邊，藤蔓也會開花。** 額度用到 80% 藤蔓變黃，90% 變紅，還會掉幾片葉子。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.0/docs/changelog/v0.37.0-firefly.webp" alt="螢火森林面板，左邊是 Claude Code 工作中，右邊是額度快用完" width="560">
 
 比分由 SportScore 提供，面板開著時大約每分鐘更新一次，關掉面板就不會抓。

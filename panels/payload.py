@@ -207,6 +207,7 @@ def _state_payload(
         "footer": {
             "rate": state.rate_text,
             "status": state.status_text,
+            "statusWarning": state.status_warning and state.refresh_status is None,
             "today": _today_payload(state),
             "yesterday": _period_payload(state.yesterday_total, state.language),
             "totalsReady": state.totals_ready,

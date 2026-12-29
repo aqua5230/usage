@@ -88,22 +88,15 @@ def test_off_and_preferences(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
     from usage_common import prefs
 
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "prefs.json")
-    server = Server()
-    assert server.feed.poll(scores.OFF) == {
-        "league": "off",
-        "matches": [],
-        "favorites": [],
-        "nextPollMs": None,
-    }
-    assert server.calls == {}
     assert scores.football_league() == LEAGUE
     assert scores.football_projects_folded() is False
     assert not scores.save_football_league(["off"])
     scores.save_football_projects_folded("true")
     assert not prefs.PREFERENCES_FILE.exists()
-    assert scores.save_football_league(scores.OFF)
+    assert not scores.save_football_league("off")
+    prefs.PREFERENCES_FILE.write_text('{"usage.footballLeague":"off"}')
     scores.save_football_projects_folded(True)
-    assert scores.football_league() == scores.OFF
+    assert scores.football_league() == LEAGUE
     assert scores.football_projects_folded() is True
     prefs.PREFERENCES_FILE.write_text(
         '{"usage.footballLeague":{},"usage.worldCupProjectsFolded":1}'
@@ -716,7 +709,7 @@ def test_deadline_discards_batch_and_stops_requests() -> None:
 
 
 @pytest.mark.parametrize("switch", [True, False])
-def test_panel_cancels_old_batch_and_off_replies_without_transport(
+def test_panel_cancels_old_batch_on_league_switch_or_hide(
     monkeypatch: pytest.MonkeyPatch,
     switch: bool,
 ) -> None:
@@ -759,13 +752,8 @@ def test_panel_cancels_old_batch_and_off_replies_without_transport(
         else:
             visible = False
             requests.cancel()
-            visible = True
-            league = scores.OFF
-            requests.request(ui.put, lambda: visible, scripts.append)
-            assert len(sent) == 1
-        league = scores.OFF
-        requests.request(ui.put, lambda: visible, scripts.append)
-        assert '"league": "off"' in scripts[-1] and not exited.is_set()
+            assert not scripts and len(sent) == 1
+        assert not exited.is_set()
         if not ui.empty():
             ui.get(timeout=5)()
         assert all(f'"league": "{LEAGUE}"' not in script for script in scripts)

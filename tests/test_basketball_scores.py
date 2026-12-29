@@ -152,9 +152,9 @@ def test_void_and_preferences(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     assert json.loads((tmp_path / "prefs.json").read_text()) == {
         "usage.basketballLeague": CBA,
     }
-    calls = server.calls.copy()
-    assert server.feed.poll_with_schedule(scores.OFF)[0]["state"] == "off"
-    assert server.calls == calls
+    assert not scores.save_basketball_league("off")
+    (tmp_path / "prefs.json").write_text('{"usage.basketballLeague":"off"}')
+    assert scores.basketball_league() == NBA
 
 
 @pytest.mark.parametrize(

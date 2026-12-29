@@ -58,7 +58,6 @@ LEAGUES = (
     "french-ligue-1",
     "uefa-champions-league",
 )
-OFF = "off"
 DEFAULT_LEAGUE = LEAGUES[0]
 LEAGUE_KEY = "usage.footballLeague"
 FAVORITES_KEY = "usage.footballFavorites"
@@ -526,7 +525,5 @@ class ScoreFeed(_Feed[_League]):
     ) -> Row:
         if favorites is None:
             favorites = tuple(football_favorites())
-        if league == OFF:
-            return {"league": OFF, "matches": [], "favorites": list(favorites), "nextPollMs": None}
         league = league if league in LEAGUES else DEFAULT_LEAGUE
         return self._poll(league, now, cancel=cancel, current=current, favorites=favorites)

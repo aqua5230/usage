@@ -26,6 +26,7 @@ from menubar.prefs import (
     _valid_quota_card_order,
 )
 from panels.dynamic_height import inject_content_height_script
+from panels.football import inject_score_preferences
 from panels.payload import (
     _data_uri,
     _load_panel_html,
@@ -35,7 +36,6 @@ from panels.payload import (
 )
 from panels.share_card import share_pal_card
 from panels.window_drag import inject_window_drag_script
-from usage_common.football_scores import football_projects_folded
 from usage_common.i18n import _load_i18n_bundle
 
 __all__ = [
@@ -475,8 +475,7 @@ class HTMLPanel:
                 raise RuntimeError("pyobjc-framework-WebKit is unavailable")
             html = _load_panel_html(self.html_filename)
             html = html.replace("{{PANEL_FLAVOR}}", _panel_flavor())
-            if "{{WORLD_CUP_FOLDED}}" in html:
-                html = html.replace("{{WORLD_CUP_FOLDED}}", str(int(football_projects_folded())))
+            html = inject_score_preferences(html)
             if self.dynamic_height:
                 html = inject_content_height_script(html)
             if self.window_drag:

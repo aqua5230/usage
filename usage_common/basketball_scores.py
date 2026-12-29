@@ -665,14 +665,6 @@ class ScoreFeed(_Feed[_League]):
     ) -> Row:
         if favorites is None:
             favorites = tuple(basketball_favorites())
-        if league == OFF:
-            return {
-                "league": OFF,
-                "cards": [],
-                "selected": None,
-                "favorites": list(favorites),
-                "nextPollMs": None,
-            }
         league = league if league in LEAGUES else DEFAULT_LEAGUE
         result = self._poll(
             league, now, cancel=cancel, current=current, favorites=favorites, game=game

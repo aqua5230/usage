@@ -47,11 +47,11 @@ type Row = dict[str, Any]
 
 def _choice(key: str, leagues: tuple[str, ...], default: str) -> str:
     value = _load_preferences().get(key)
-    return value if isinstance(value, str) and value in (*leagues, "off") else default
+    return value if isinstance(value, str) and value in leagues else default
 
 
 def _save_choice(key: str, value: object, leagues: tuple[str, ...]) -> bool:
-    if not isinstance(value, str) or value not in (*leagues, "off"):
+    if not isinstance(value, str) or value not in leagues:
         return False
     _save_pref(key, value)
     return True
