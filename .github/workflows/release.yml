@@ -464,4 +464,31 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
-      - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/
+      # Re-running a release rebuilds the files, and the new hashes make PyPI
+      # refuse them. Skip only when every file is already there; a partial
+      # upload or an unexpected answer from PyPI must still fail the job.
+      - name: Check whether PyPI already has this version
+        id: pypi
+        run: |
+          sdist="$(basename dist/*.tar.gz .tar.gz)"
+          version="${sdist#usage_cli-}"
+          code="$(curl -sS --retry 3 --max-time 30 -o "$RUNNER_TEMP/pypi.json" -w '%{http_code}' "https://pypi.org/pypi/usage-cli/${version}/json")"
+          published=false
+          if [[ "$code" == "200" ]]; then
+            published=true
+            for file in dist/*; do
+              if ! jq -e --arg name "$(basename "$file")" 'any(.urls[]; .filename == $name)' "$RUNNER_TEMP/pypi.json" > /dev/null; then
+                published=false
+              fi
+            done
+          elif [[ "$code" != "404" ]]; then
+            echo "::error::PyPI answered HTTP ${code} for usage-cli ${version}"
+            exit 1
+          fi
+          if [[ "$published" == "true" ]]; then
+            echo "::notice::usage-cli ${version} is already on PyPI; skipping the upload"
+          fi
+          echo "published=${published}" >> "$GITHUB_OUTPUT"
+
+      - if: steps.pypi.outputs.published != 'true'
+        run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/
