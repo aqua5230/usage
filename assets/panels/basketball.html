@@ -13,7 +13,8 @@
   [hidden] { display: none !important; }
   /* The Windows settings menu sits outside .wrap and brings its own look. */
   :where(.wrap) button { font: 700 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); background: linear-gradient(180deg, #fffaf0, #f5e2c0); border: 2px solid var(--ink); border-radius: 9px; padding: 5px 9px; box-shadow: 0 2px 0 var(--ink), inset 0 1px 0 #fff; cursor: pointer; white-space: nowrap; }
-  :where(.wrap) button:hover { background: #fff; } :where(.wrap) button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+  :where(.wrap) button:hover { background: #fff; }
+  :where(.wrap) button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
 
   /* 街機上方的燈箱：外框一圈燈泡，裡面兩塊背光板 */
   .board { margin: 8px 8px 0; padding: 11px 11px 12px; border-radius: 16px; background: linear-gradient(180deg, #331022, #1c0712); border: 2px solid #12050c; box-shadow: 0 12px 28px rgba(12, 2, 8, .78), inset 0 1px 0 rgba(255, 224, 165, .2), inset 0 -2px 6px rgba(0, 0, 0, .55); position: relative; }
@@ -28,62 +29,102 @@
   .side[data-side="claude"] { background: radial-gradient(circle at 46% 52%, var(--light, #ffd49e) 0%, var(--middle, #ffa756) 48%, var(--dark, #e57722) 100%); border-radius: 8px 0 0 8px; clip-path: polygon(0 0, 100% 0, calc(100% - 15px) 100%, 0 100%); margin-right: -6px; box-shadow: inset 0 1.5px 0 rgba(255, 248, 224, .6), inset 0 -6px 14px rgba(122, 42, 8, .32), inset -7px 0 10px rgba(42, 15, 28, .22); }
   .side[data-side="codex"] { background: radial-gradient(circle at 54% 52%, var(--light, #a2f5e8) 0%, var(--middle, #4ed6c2) 48%, var(--dark, #229e8d) 100%); border-radius: 0 8px 8px 0; clip-path: polygon(15px 0, 100% 0, 100% 100%, 0 100%); margin-left: -6px; text-align: right; box-shadow: inset 0 1.5px 0 rgba(242, 255, 252, .6), inset 0 -6px 14px rgba(10, 68, 62, .32), inset 7px 0 10px rgba(42, 15, 28, .22); }
   .side[data-level="warn"], .side[data-level="out"] { background: radial-gradient(circle at 50% 50%, #e02835 0%, var(--alarm) 62%, #8c0a14 100%); color: #fff; box-shadow: inset 0 2px 0 rgba(255, 215, 215, .36), inset 0 -6px 14px rgba(60, 0, 8, .45); }
-  .top { display: flex; align-items: center; gap: 6px; } .side[data-side="codex"] .top { flex-direction: row-reverse; }
+  .top { display: flex; align-items: center; gap: 6px; }
+  .side[data-side="codex"] .top { flex-direction: row-reverse; }
   h1 { margin: 0; font: 800 13.5px/1.1 -apple-system, "Noto Sans TC", sans-serif; letter-spacing: -.01em; white-space: nowrap; }
-  .fouls { display: inline-flex; gap: 3px; } .side[data-side="codex"] .fouls { flex-direction: row-reverse; }
-  .fouls i { width: 8.5px; height: 8.5px; border-radius: 50%; border: 2px solid var(--ink); background: rgba(42, 15, 28, .1); } .fouls i[data-on] { background: #fffbe8; box-shadow: 0 0 0 1px var(--ink), 0 0 6px 1px #fff6c9; }
-  .side:is([data-level="warn"], [data-level="out"]) .fouls i { border-color: #fff; background: rgba(255, 255, 255, .14); } .side:is([data-level="warn"], [data-level="out"]) .fouls i[data-on] { background: #fff; box-shadow: 0 0 6px 1px #fff; }
+  .fouls { display: inline-flex; gap: 3px; }
+  .side[data-side="codex"] .fouls { flex-direction: row-reverse; }
+  .fouls i { width: 8.5px; height: 8.5px; border-radius: 50%; border: 2px solid var(--ink); background: rgba(42, 15, 28, .1); }
+  .fouls i[data-on] { background: #fffbe8; box-shadow: 0 0 0 1px var(--ink), 0 0 6px 1px #fff6c9; }
+  .side:is([data-level="warn"], [data-level="out"]) .fouls i { border-color: #fff; background: rgba(255, 255, 255, .14); }
+  .side:is([data-level="warn"], [data-level="out"]) .fouls i[data-on] { background: #fff; box-shadow: 0 0 6px 1px #fff; }
   .big { display: block; font: italic 900 54px/.92 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; margin: 5px 0 4px; text-shadow: 0 1px 0 rgba(255, 255, 255, .24); }
   .side:is([data-level="warn"], [data-level="out"]) .big { text-shadow: 0 2px 4px rgba(42, 0, 6, .4); }
-  .track { height: 7px; border-radius: 4px; background: rgba(42, 15, 28, .26); box-shadow: inset 0 1px 2px rgba(42, 15, 28, .28); overflow: hidden; } .track div { height: 100%; background: var(--ink); border-radius: 4px; } .side[data-side="codex"] .track div { margin-left: auto; }
-  .side:is([data-level="warn"], [data-level="out"]) .track { background: rgba(255, 255, 255, .3); } .side:is([data-level="warn"], [data-level="out"]) .track div { background: #fff; }
+  .track { height: 7px; border-radius: 4px; background: rgba(42, 15, 28, .26); box-shadow: inset 0 1px 2px rgba(42, 15, 28, .28); overflow: hidden; }
+  .track div { width: 0; height: 100%; background: var(--ink); border-radius: 4px; }
+  .side[data-side="codex"] .track div { margin-left: auto; }
+  .side:is([data-level="warn"], [data-level="out"]) .track { background: rgba(255, 255, 255, .3); }
+  .side:is([data-level="warn"], [data-level="out"]) .track div { background: #fff; }
   .reset { display: block; font: 700 11px/1.2 -apple-system, "Noto Sans TC", sans-serif; margin-top: 5px; white-space: nowrap; }
-  .plate { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); background: linear-gradient(180deg, #fff8e6, #ffe3ac); color: var(--ink); border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; padding: 4px 11px 4px; font: 800 12.5px/1.1 -apple-system, "Noto Sans TC", sans-serif; white-space: nowrap; box-shadow: inset 0 1px 0 #fff; } .plate small { font-size: 11px; font-weight: 700; margin-left: 3px; }
+  .plate { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); background: linear-gradient(180deg, #fff8e6, #ffe3ac); color: var(--ink); border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0; padding: 4px 11px 4px; font: 800 12.5px/1.1 -apple-system, "Noto Sans TC", sans-serif; white-space: nowrap; box-shadow: inset 0 1px 0 #fff; }
+  .plate small { font-size: 11px; font-weight: 700; margin-left: 3px; }
   .week { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 9px; margin-top: 7px; padding: 6px 11px; border-radius: 9px; background: linear-gradient(180deg, #fff8e5, #ffe4ae); box-shadow: inset 0 1px 0 #fff, inset 0 -2px 5px rgba(130, 66, 18, .18), 0 1px 0 rgba(255, 255, 255, .08); color: var(--ink); }
-  .week > div { display: flex; align-items: center; gap: 7px; min-width: 0; } .week > div:last-child { flex-direction: row-reverse; text-align: right; }
-  .week b { font: italic 900 24px/1 var(--num); font-variant-numeric: tabular-nums; } .week b:is([data-level="warn"], [data-level="out"]) { color: var(--alarm); }
-  .week .col { flex: 1; min-width: 0; } .week .track { height: 5px; } .week .col .reset { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: -.01em; } .week > div:last-child .track div { margin-left: auto; }
+  .week > div { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .week > div:last-child { flex-direction: row-reverse; text-align: right; }
+  .week b { font: italic 900 24px/1 var(--num); font-variant-numeric: tabular-nums; }
+  .week b:is([data-level="warn"], [data-level="out"]) { color: var(--alarm); }
+  .week .col { flex: 1; min-width: 0; }
+  .week .track { height: 5px; }
+  .week .col .reset { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: -.01em; white-space: normal; line-height: 1.12; }
+  .week > div:last-child .track div { margin-left: auto; }
   .week [data-label] { font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; padding: 0 1px; }
 
   /* 球場下面：跟上面同一套燈箱做法 */
-  .deck { position: relative; background: #240d19; border-top: 2px solid #12050c; padding: 9px 8px 9px; }
+  .deck { position: relative; background: #240d19; border-top: 2px solid #12050c; padding: 8px; }
   .match { margin-bottom: 8px; }
-  .match.score-waiting { padding: 6px 11px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
-  .match > .cap { display: flex; align-items: baseline; gap: 7px; padding: 0 5px 6px; font-size: 11.5px; color: #f3dfc0; } .match [data-league] { font-weight: 800; color: #ffcf5c; } .match a { margin-left: auto; color: #d9bfa6; font-size: 10px; text-decoration: none; }
+  .match.score-waiting { padding: 8px 12px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
+  .match > .cap { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 11.5px; color: #e8d2bc; }
+  .match [data-league] { font-weight: 800; color: #ffcf5c; }
+  .match a { margin-left: auto; color: #c9ad97; font-size: 10px; text-decoration: none; }
   .match [data-league], .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .match a, .match [data-next-game] { flex: none; white-space: nowrap; }
   .match[data-multiple="true"], .match [data-next-game] { cursor: pointer; }
   .match button { border: 0; border-radius: 4px; padding: 0; box-shadow: none; background: none; color: inherit; transform: none; }
-  .match button:focus { outline: 2px solid currentColor; outline-offset: -2px; }
-  .match [data-next-game] { font: inherit; font-variant-numeric: tabular-nums; }
-  .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 6px; } .duel [data-team] { display: contents; }
-  .tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 56px; padding: 0 20px 0 11px; background: var(--team); color: var(--team-ink); border-radius: 9px 0 0 9px; clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); margin-right: -5px; grid-row: 1; }
-  [data-team="away"] .tb { grid-template-columns: auto minmax(0, 1fr); padding: 0 11px 0 20px; border-radius: 0 9px 9px 0; clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -5px; text-align: right; }
-  .tb { position: relative; } .tb::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .07) 25%, transparent 28%, transparent 62%, rgba(255, 255, 255, .07) 69%, transparent 76%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .28), inset 0 -5px 12px rgba(20, 5, 12, .2); }
-  .who { min-width: 0; } [data-team="away"] .who { padding-left: 4px; } [data-team="home"] .who { padding-right: 4px; } .who > * { display: block; } .match [data-abbr] { font: italic 900 19px/1 var(--num); letter-spacing: .02em; } .match [data-name] { font-size: 11px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .who .abbr-line { display: flex; align-items: center; height: 19px; } [data-team="away"] .abbr-line { flex-direction: row-reverse; }
+  .match button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
+  /* 半透明玻璃加邊緣反光，選中時帶金色。 */
+  .match [data-next-game], .footer > button { padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 2px 8px rgba(0, 0, 0, .22); color: #fff3dc; font: 700 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
+  .match [data-next-game]:hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
+  .match [data-next-game][aria-expanded="true"] { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
+  .match [data-next-game]:active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
+  .footer > button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
+  .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 4px; position: relative; }
+  .duel [data-team] { display: contents; }
+  .tb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; height: 52px; padding: 0 20px 0 12px; background: var(--team); color: var(--team-ink); border-radius: 12px 0 0 12px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 -1px 0 rgba(0, 0, 0, .18); clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 100%, 0 100%); margin-right: -5px; grid-row: 1; position: relative; }
+  [data-team="away"] .tb { grid-template-columns: auto minmax(0, 1fr); padding: 0 12px 0 20px; border-radius: 0 12px 12px 0; clip-path: polygon(13px 0, 100% 0, 100% 100%, 0 100%); margin: 0 0 0 -5px; text-align: right; }
+  .who { min-width: 0; }
+  [data-team="away"] .who { padding-left: 4px; }
+  [data-team="home"] .who { padding-right: 4px; }
+  .who > * { display: block; }
+  .match [data-abbr] { font: italic 900 19px/1 var(--num); letter-spacing: .02em; }
+  .match [data-name] { font-size: 11px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who .abbr-line { display: flex; align-items: center; height: 19px; }
+  [data-team="away"] .abbr-line { flex-direction: row-reverse; }
   .match [data-favorite] { display: grid; place-items: center; flex: none; width: 24px; height: 24px; }
   .match [data-favorite] svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
   .match [data-favorite][aria-pressed="true"] svg { fill: #ffcf5c; stroke: #2a0f1c; stroke-width: 1.5; }
-  .match [data-total] { font: italic 900 41px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding-right: 3px; opacity: .74; } .match [data-lead="true"] [data-total] { opacity: 1; } [data-team="away"] [data-total] { order: -1; padding: 0; }
-  .qs { grid-row: 2; display: grid; grid-template-columns: repeat(var(--columns, 4), 1fr); height: 27px; align-items: center; background: #ffeac2; color: var(--ink); padding: 0 26px 0 8px; border-radius: 8px 0 0 8px; } [data-team="away"] .qs { padding: 0 8px 0 26px; border-radius: 0 8px 8px 0; }
-  .match [data-q] { font: italic 800 16px/1 var(--num); text-align: center; font-variant-numeric: tabular-nums; } .match [data-q][data-live="true"] { background: var(--ink); color: #ffe3ac; border-radius: 4px; padding: 3px 0; margin: 0 2px; }
+  .match [data-total] { font: italic 900 41px/1 var(--num); font-variant-numeric: tabular-nums; letter-spacing: -.01em; padding-right: 4px; opacity: .74; }
+  .match [data-lead="true"] [data-total] { opacity: 1; }
+  [data-team="away"] [data-total] { order: -1; padding: 0 0 0 4px; }
+  .qs { grid-row: 2; display: grid; grid-template-columns: repeat(var(--columns, 4), 1fr); height: 26px; align-items: center; background: #ffeac2; color: var(--ink); padding: 0 24px 0 8px; border-radius: 10px 0 0 10px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), inset 0 -1px 0 rgba(42, 15, 28, .12); }
+  [data-team="away"] .qs { padding: 0 8px 0 24px; border-radius: 0 10px 10px 0; }
+  .match [data-q] { font: 700 16px/1 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; text-align: center; font-variant-numeric: tabular-nums; }
+  .match [data-q][data-live="true"] { background: var(--ink); color: #ffe3ac; border-radius: 6px; padding: 2px 0; margin: 0 2px; }
+
   .match[data-state="next"] [data-team] .qs { grid-template-columns: minmax(0, 1fr); padding: 0 8px; }
   .match [data-record] { font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .duel { position: relative; } .mid { position: absolute; left: 50%; bottom: 0; height: 27px; transform: translateX(-50%); display: flex; align-items: center; font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); }
-  .projects { background: #ffeac2; color: var(--ink); border-radius: 9px; padding: 8px 11px 4px; }
-  .projects header, .footer { display: flex; align-items: center; gap: 7px; } .projects header [data-label] { margin-right: auto; font-size: 13px; font-weight: 800; }
-  [data-projects] { margin-top: 5px; } .proj { display: grid; grid-template-columns: 17px 1fr auto; align-items: center; height: 23px; font-size: 13px; } .proj + .proj { border-top: 1px solid rgba(42, 15, 28, .16); }
-  .proj .rank { font: italic 900 15px/1 var(--num); color: #a3481a; } .proj .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .proj .tokens { font: italic 900 17px/1 var(--num); font-variant-numeric: tabular-nums; }
-  .footer { padding: 9px 4px 0; flex-wrap: wrap; } .footer > .service-alerts { width: 100%; } .footer > .meta { display: grid; gap: 2px; margin-right: auto; font-size: 11px; color: #f3dfc0; } .footer p { width: 100%; margin: 0; text-align: center; font-size: 10px; color: #c9ad97; }
-  .track div { width: 0; }
+  .mid { position: absolute; left: 50%; bottom: 0; height: 26px; transform: translateX(-50%); display: flex; align-items: center; font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; color: var(--ink); }
+  /* 其他場：跟電視轉播角落的比分牌一樣，點了就換場 */
+  .around { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-bottom: 8px; padding: 4px; border: 1px solid rgba(255, 255, 255, .13); border-radius: 14px; background: rgba(255, 255, 255, .045); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 6px 18px rgba(0, 0, 0, .22); overflow: hidden; }
+  .around[data-all-games] { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 100%; margin: 0 0 8px; border-color: rgba(255, 255, 255, .2); background: rgba(30, 10, 20, .7); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 34px rgba(0, 0, 0, .45); }
+  .around button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: #fff3dc; text-align: left; }
+  .around button + button { background-image: linear-gradient(rgba(255, 255, 255, .09), rgba(255, 255, 255, .09)); background-size: 1px calc(100% - 20px); background-position: left center; background-repeat: no-repeat; }
+  .around[data-all-games] button { background-image: none; }
+  .around button:active { transform: none; background: #3a1729; }
+  .around button:hover { background: rgba(255, 255, 255, .07); }
+  .around button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: -2px; }
+  .around [aria-current="true"], .around [aria-current="true"]:hover { background: rgba(255, 207, 92, .16); box-shadow: inset 0 0 0 1px rgba(255, 207, 92, .7), inset 0 1px 0 rgba(255, 240, 200, .35); }
+  .around small { grid-column: 1 / -1; font-size: 10.5px; font-weight: 600; line-height: 1.25; color: #c9ad97; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .around [data-state="live"] small { color: #ffcf5c; }
+  .around i { justify-self: start; min-width: 34px; padding: 2px 4px; border-radius: 5px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); background: var(--team); color: var(--team-ink); font: 700 13px/1.15 var(--num); letter-spacing: .03em; text-align: center; }
+  .around b { font: 700 18px/1 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; text-align: right; opacity: .56; }
+  .around b[data-lead="true"] { font-weight: 800; opacity: 1; }
+  .footer { display: flex; align-items: center; gap: 8px 4px; padding: 8px 0 0; border-top: 1px solid #3c182a; flex-wrap: wrap; }
+  .footer > .service-alerts { width: 100%; }
+  .footer > .meta { display: grid; gap: 4px; margin-right: auto; padding-right: 4px; font-size: 11px; line-height: 1.2; color: #f3dfc0; }
+  .footer p { width: 100%; margin: 0; text-align: center; font-size: 10px; line-height: 1.2; color: #c9ad97; }
   .side[data-empty="true"] > * { visibility: hidden; }
   .reset .note { display: block; font-weight: 800; }
   .side .reset { overflow: hidden; text-overflow: ellipsis; }
-  .week .col .reset { white-space: normal; line-height: 1.12; }
-  .proj .unit { font: 700 11px/1 -apple-system, "Noto Sans TC", sans-serif; }
-  .projects .empty { display: block; padding: 4px 0 8px; font-size: 13px; }
-  .projects header [data-i18n="projects_title"] { margin-right: auto; font-size: 13px; font-weight: 800; }
   .week [data-i18n] { font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; padding: 0 1px; }
   .service-alerts { margin-bottom: 8px; padding: 7px 11px; border-radius: 9px; background: #ffeac2; color: var(--alarm); font-size: 12px; font-weight: 700; line-height: 1.35; }
   .footer .attribution a { color: inherit; text-decoration: none; }
@@ -115,7 +156,7 @@
     <section class="court" data-court aria-hidden="true"></section>
     <section class="deck">
       <div class="match" data-game hidden>
-        <div class="cap"><b data-league></b><span data-status></span><button type="button" data-next-game hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
+        <div class="cap"><b data-league></b><span data-status></span><button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
         <div class="duel">
           <div data-team="home"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
           <div data-team="away"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
@@ -123,11 +164,12 @@
         </div>
       </div>
       <div class="match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</div>
-      <div class="projects"><header><b data-i18n="projects_title">Project Usage</b><button data-action="toggle-project-range">Today ⇄</button><button data-action="analyze" data-i18n="analyze_usage">Report</button></header><div data-projects></div></div>
+      <div class="around" data-around hidden></div>
+      <div class="around" id="all-games" data-all-games hidden></div>
       <section class="footer">
         <div class="service-alerts" data-footer="service-alerts" hidden></div>
         <div class="meta"><span data-footer="rate"></span><span data-footer="status"></span></div>
-        <button data-action="refresh" data-i18n="refresh_now">Refresh</button><button data-action="install" data-i18n="install_hook" hidden>Install Hook</button><button data-action="quit" data-i18n="quit">Quit</button>
+        <button data-action="analyze" data-i18n="analyze_usage">Report</button><button data-action="refresh" data-i18n="refresh_now">Refresh</button><button data-action="install" data-i18n="install_hook" hidden>Install Hook</button><button data-action="quit" data-i18n="quit">Quit</button>
         <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza</p>
       </section>
     </section>
@@ -2541,7 +2583,6 @@ const Human = (gl, M, S) => {
       try { return raw.startsWith("{{") ? {} : JSON.parse(raw); } catch (_error) { return {}; }
     })();
     let language = "zh-TW";
-    let projectRange = "1d";
     let latestState = null;
     let card = null;
 
@@ -2554,12 +2595,10 @@ const Human = (gl, M, S) => {
       const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.usage;
       return handler && typeof handler.postMessage === "function" ? handler : null;
     };
-    const rangeName = (range) => t(`project_range_${range}`);
 
     function applyStaticText() {
       document.documentElement.lang = language === "zh-TW" ? "zh-Hant" : language;
       document.querySelectorAll("[data-i18n]").forEach((node) => setText(node, t(node.dataset.i18n)));
-      setText(byData("action", "toggle-project-range"), `${rangeName(projectRange)} ⇄`);
     }
 
     // Two teams fit on a court. Each tool brings its own colours: light, middle and dark for the board, one for the kit.
@@ -2643,32 +2682,6 @@ const Human = (gl, M, S) => {
       return measured && used ? used.trim() : "";
     }
 
-    function renderProjects(state) {
-      const items = (projectRange === "7d" ? state.projects7d
-        : projectRange === "30d" ? state.projects30d
-        : projectRange === "all" ? state.projectsAll
-        : state.projects) || [];
-      const list = document.querySelector("[data-projects]");
-      const cell = (className, text) => {
-        const node = document.createElement("span");
-        node.className = className;
-        node.textContent = text;
-        return node;
-      };
-      if (!items.length) {
-        list.replaceChildren(cell("empty", t("projects_empty")));
-        return;
-      }
-      list.replaceChildren(...items.slice(0, 3).map((project, index) => {
-        const row = document.createElement("div");
-        row.className = "proj";
-        const tokens = cell("tokens", project.tokensCount || project.tokensText || project.costText || "");
-        if (project.tokensCount) tokens.append(cell("unit", ` ${project.tokensUnit || ""}`));
-        row.append(cell("rank", `${index + 1}`), cell("name", project.name || ""), tokens);
-        return row;
-      }));
-    }
-
     function renderFooter(footer) {
       setText(byData("footer", "rate"), footer.rate || t("rate_text", { value: "--" }));
       setText(byData("footer", "status"), footer.status || t("status_text", { value: "--" }));
@@ -2710,7 +2723,6 @@ const Human = (gl, M, S) => {
         });
       }
       setText(document.querySelector("[data-used]"), used);
-      renderProjects(state);
       renderFooter(state.footer || {});
       document.dispatchEvent(new CustomEvent("usage:update", { detail: push }));
       renderGame();
@@ -2727,12 +2739,6 @@ const Human = (gl, M, S) => {
       }
       const button = event.target.closest("[data-action]");
       if (!button) return;
-      if (button.dataset.action === "toggle-project-range") {
-        projectRange = { "1d": "7d", "7d": "30d", "30d": "all", all: "1d" }[projectRange];
-        setText(button, `${rangeName(projectRange)} ⇄`);
-        if (latestState) renderProjects(latestState);
-        return;
-      }
       bridge()?.postMessage(button.dataset.action);
     });
 
@@ -2776,10 +2782,71 @@ const Human = (gl, M, S) => {
       return 0.299 * (value >> 16) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255) > 158;
     };
 
+    // The other games of the day, like the score bug in the corner of a broadcast. Pressing one puts it on the court.
+    const around = document.querySelector("[data-around]");
+    const allGames = document.querySelector("[data-all-games]");
+    let previousGame = null;
+
+    function gameTile(game) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.game = game.id;
+      button.dataset.state = game.state;
+      if (game.id === card.id) button.setAttribute("aria-current", "true");
+      const status = document.createElement("small");
+      status.textContent = gameStatus(game);
+      button.append(status);
+      for (const [key, other] of [["home", "away"], ["away", "home"]]) {
+        const team = game[key];
+        const name = document.createElement("i");
+        name.textContent = team.abbr;
+        name.style.setProperty("--team", team.color);
+        name.style.setProperty("--team-ink", isPale(team.color) ? "#2a0f1c" : "#ffffff");
+        const score = document.createElement("b");
+        score.textContent = team.score == null || game.state === "next" ? "–" : `${team.score}`;
+        score.dataset.lead = team.score != null && team.score >= (game[other].score ?? Infinity);
+        button.append(name, score);
+      }
+      return button;
+    }
+
+    function fillTiles(box, games) {
+      const focused = box.contains(document.activeElement) ? document.activeElement.dataset.game : null;
+      box.replaceChildren(...games.map(gameTile));
+      if (focused) [...box.children].find((node) => node.dataset.game === focused)?.focus();
+    }
+
+    function renderAround() {
+      // The game just left stays in the first tile, so one press goes back to it.
+      const others = card ? cards.filter((game) => game.id !== card.id) : [];
+      others.sort((a, b) => (b.id === previousGame) - (a.id === previousGame));
+      const changed = around.hidden !== (others.length === 0);
+      around.hidden = others.length === 0;
+      if (around.hidden) allGames.hidden = true;
+      fillTiles(around, others.slice(0, 3));
+      fillTiles(allGames, allGames.hidden ? [] : cards);
+      gameBox.querySelector("[data-next-game]").setAttribute("aria-expanded", String(!allGames.hidden));
+      return changed;
+    }
+
+    function toggleGames(open) {
+      allGames.hidden = !open;
+      renderGame();
+    }
+
+    function showGame(next) {
+      allGames.hidden = true;
+      if (next.id === card.id) { renderGame(); return; }
+      previousGame = card.id;
+      manualGame = next.id;
+      window.usageApplyGame(next, { cached: true });
+      requestScores();
+    }
+
     function renderGame(waiting = !scoreWaiting.hidden) {
       const box = gameBox;
       const waitingHidden = !waiting || Boolean(card);
-      const changed = box.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
+      const changed = renderAround() || box.hidden !== !card || scoreWaiting.hidden !== waitingHidden;
       box.hidden = !card;
       scoreWaiting.hidden = waitingHidden;
       if (card) {
@@ -2791,9 +2858,9 @@ const Human = (gl, M, S) => {
         const multiple = cards.length > 1 && index >= 0;
         box.dataset.multiple = String(multiple);
         nextGame.hidden = !multiple;
-        nextGame.title = t("score_next_game");
+        nextGame.title = t("basketball_all_games");
         nextGame.setAttribute("aria-label", nextGame.title);
-        setText(nextGame, multiple ? `${index + 1}/${cards.length} ⇄` : "");
+        setText(nextGame, multiple ? `${index + 1}/${cards.length} ${allGames.hidden ? "▼" : "▲"}` : "");
         const pregame = card.state === "next";
         box.querySelector(".mid").hidden = pregame;
         const columns = Math.max(4, Math.min(6, card.periods.length));
@@ -2808,7 +2875,7 @@ const Human = (gl, M, S) => {
           setText(row.querySelector("[data-name]"), team.name);
           paintFavorite(row.querySelector("[data-favorite]"), team.slug);
           setText(row.querySelector("[data-total]"), team.score == null || pregame ? "–" : `${team.score}`);
-          row.dataset.lead = team.score != null && team.score > (card[other].score ?? Infinity);
+          row.dataset.lead = team.score != null && team.score >= (card[other].score ?? Infinity);
           const quarters = row.querySelector(".qs");
           if (pregame) {
             const record = document.createElement("span");
@@ -2906,10 +2973,22 @@ const Human = (gl, M, S) => {
       }
       const index = cards.findIndex((game) => game.id === card.id);
       if (cards.length < 2 || index < 0) return;
-      const next = cards[(index + 1) % cards.length];
-      manualGame = next.id;
-      window.usageApplyGame(next, { cached: true });
-      requestScores();
+      toggleGames(allGames.hidden);
+    });
+    for (const box of [around, allGames]) {
+      box.addEventListener("click", (event) => {
+        const id = event.target.closest("[data-game]")?.dataset.game;
+        const next = cards.find((game) => game.id === id);
+        if (next) showGame(next);
+      });
+    }
+    document.addEventListener("click", (event) => {
+      if (!allGames.hidden && !event.target.closest("[data-game], [data-all-games]")) toggleGames(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || allGames.hidden) return;
+      toggleGames(false);
+      gameBox.querySelector("[data-next-game]").focus();
     });
 
     document.addEventListener("visibilitychange", () => {

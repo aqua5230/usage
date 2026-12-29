@@ -337,7 +337,8 @@ def test_html_panels_expose_analyze_action() -> None:
         assert 'data-action="analyze"' in html, path.name
         assert 'data-i18n="analyze_usage"' in html, path.name
         assert "analyze_all" not in html, path.name
-        assert "projectsAll" in html, path.name
+        # Basketball Night shows the other games where every other panel lists projects.
+        assert ("projectsAll" in html) is (path.name != "basketball.html"), path.name
         assert 'data-action="toggle-statusline"' not in html, path.name
 
 

@@ -10,15 +10,15 @@ const html = read("assets/panels/basketball.html");
 const idle = read("assets/panels/panel_idle.js");
 const i18n = JSON.parse(read("i18n.json"));
 const scoreStrings = {
-  "zh-TW": ["設為愛隊", "取消愛隊", "換下一場", "{w} 勝 {l} 敗"],
-  "zh-CN": ["关注球队", "取消关注", "换下一场", "{w} 胜 {l} 负"],
-  en: ["Follow this team", "Unfollow this team", "Next game", "{w}–{l}"],
-  ja: ["お気に入りに追加", "お気に入りから外す", "次の試合", "{w}勝{l}敗"],
-  ko: ["응원 팀으로 설정", "응원 팀 해제", "다음 경기", "{w}승 {l}패"],
+  "zh-TW": ["設為愛隊", "取消愛隊", "全部比賽", "{w} 勝 {l} 敗"],
+  "zh-CN": ["关注球队", "取消关注", "全部比赛", "{w} 胜 {l} 负"],
+  en: ["Follow this team", "Unfollow this team", "All games", "{w}–{l}"],
+  ja: ["お気に入りに追加", "お気に入りから外す", "すべての試合", "{w}勝{l}敗"],
+  ko: ["응원 팀으로 설정", "응원 팀 해제", "전체 경기", "{w}승 {l}패"],
 };
 for (const [language, [add, remove, next, record]] of Object.entries(scoreStrings)) {
   Object.assign(i18n[language], {
-    score_favorite_add: add, score_favorite_remove: remove, score_next_game: next, basketball_record: record,
+    score_favorite_add: add, score_favorite_remove: remove, basketball_all_games: next, basketball_record: record,
   });
 }
 const i18nBundle = JSON.stringify(i18n);
@@ -70,7 +70,10 @@ function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = 
       querySelector(sel) { if (!children.has(sel)) children.set(sel, element()); return children.get(sel); },
       querySelectorAll(sel) { return sel === "i" ? Array.from({length: 5}, (_, i) => this.querySelector("i" + i)) : []; },
       replaceChildren(...nodes) { this.nodes = nodes; mutations.push({ type: "childList" }); },
-      append: noop,
+      append(...nodes) { this.nodes = [...this.nodes || [], ...nodes]; },
+      get children() { return this.nodes || []; },
+      contains: () => false,
+      focus: noop,
       appendChild: noop,
 
       setAttribute(key, value) { this[key] = value; },
@@ -116,7 +119,7 @@ function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = 
   function elementQuery(sel) { if (!nodes.has(sel)) nodes.set(sel, element()); return nodes.get(sel); }
   const gameBox = document.querySelector("[data-game]");
   gameBox.hidden = true;
-  document.querySelector(".score-waiting").hidden = true;
+  for (const sel of [".score-waiting", "[data-around]", "[data-all-games]"]) document.querySelector(sel).hidden = true;
   const team = (side) => gameBox.querySelector(`[data-team="${side}"]`);
   for (const side of ["home", "away"]) team(side).querySelector("[data-favorite]").dataset.favorite = side;
   const math = Object.create(Math);
@@ -179,6 +182,11 @@ function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = 
     click(targets = {}) {
       gameBox.dispatchEvent({ type: "click", target: { closest: (selector) => targets[selector] } });
     },
+    pick(id, from = "[data-all-games]") {
+      const tile = { dataset: { game: id } };
+      document.querySelector(from).dispatchEvent({ type: "click", target: { closest: () => tile } });
+    },
+    tiles(from) { return document.querySelector(from).children.map((node) => node.dataset.game); },
     visible(on) {
       document.hidden = !on;
       document.dispatchEvent({ type: "visibilitychange" });
@@ -426,25 +434,31 @@ test("B12 the demo keeps favorites in the page across score updates", () => {
 test("B13 follows selection, cycles cached games with a native button, and retains a manual selection by ID", () => {
   const p = load({ bridge: true });
   const next = p.gameBox.querySelector("[data-next-game]");
-  assert.match(html, /<button type="button" data-next-game hidden>/);
+  assert.match(html, /<button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden>/);
   reply(p, [first, second], second.id, []);
   assert.equal(p.score("home"), "80");
-  assert.equal(next.textContent, "2/2 ⇄");
+  assert.equal(next.textContent, "2/2 ▼");
   assert.equal(next.hidden, false);
   reply(p, [first, second], first.id, []);
-  assert.equal(next.textContent, "1/2 ⇄");
+  assert.equal(next.textContent, "1/2 ▼");
   p.click({ a: p.gameBox.querySelector("a") });
   assert.equal(p.messages.length, 1);
   assert.equal(p.score("home"), "60");
   p.click();
+  assert.equal(p.score("home"), "60");
+  assert.equal(next.textContent, "1/2 ▲");
+  assert.deepEqual(p.tiles("[data-all-games]"), [first.id, second.id]);
+  assert.equal(p.messages.length, 1);
+  p.pick(second.id);
   assert.equal(p.score("home"), "80");
   assert.deepEqual(p.messages.slice(-1), [{ action: "basketball_scores", game: second.id }]);
   reply(p, [second, first], first.id, []);
   assert.equal(p.score("home"), "80");
-  assert.equal(next.textContent, "1/2 ⇄");
+  assert.equal(next.textContent, "1/2 ▼");
   p.click({ "[data-next-game]": next });
+  p.pick(first.id);
   assert.equal(p.score("home"), "60");
-  p.click({ "[data-next-game]": next });
+  p.pick(second.id, "[data-around]");
   assert.equal(p.score("home"), "80");
   assert.deepEqual(p.messages.slice(-2), [first, second].map(({ id }) => ({ action: "basketball_scores", game: id })));
   reply(p, [first], first.id, []);
@@ -458,6 +472,31 @@ test("B13 follows selection, cycles cached games with a native button, and retai
   assert.equal(p.gameBox.hidden, true);
 });
 
+test("the game picker lists every game and keeps the one just left in the first tile", () => {
+  const p = load();
+  const games = Array.from({ length: 12 }, (_, i) => ({ ...first, id: `game-${i}` }));
+  const all = p.document.querySelector("[data-all-games]");
+  const key = (name) => p.document.dispatchEvent({ type: "keydown", key: name });
+  reply(p, games, "game-0", []);
+  assert.deepEqual(p.tiles("[data-around]"), ["game-1", "game-2", "game-3"]);
+  assert.equal(all.hidden, true);
+  p.click();
+  assert.equal(all.hidden, false);
+  assert.equal(p.tiles("[data-all-games]").length, 12);
+  p.pick("game-9");
+  assert.equal(all.hidden, true);
+  assert.deepEqual(p.tiles("[data-around]"), ["game-0", "game-1", "game-2"]);
+  p.pick("game-0", "[data-around]");
+  assert.deepEqual(p.tiles("[data-around]"), ["game-9", "game-1", "game-2"]);
+  p.click();
+  key("Escape");
+  assert.equal(all.hidden, true);
+  p.click();
+  reply(p, [games[0]], "game-0", []);
+  assert.equal(all.hidden, true);
+  assert.equal(p.document.querySelector("[data-around]").hidden, true);
+});
+
 test("B14 switching game IDs clears pending baskets and baselines unrelated scores", () => {
   const p = load();
   reply(p, [first, second], first.id);
@@ -465,7 +504,7 @@ test("B14 switching game IDs clears pending baskets and baselines unrelated scor
   for (let i = 0; !p.view().forced && i < 400; i++) p.tick();
   assert.ok(p.view().forced && p.view().queue.length >= 2);
   const count = p.events.length;
-  p.click();
+  p.pick(second.id);
   assert.equal(p.score("home"), "80");
   assert.equal(p.view().forced, null);
   assert.equal(p.view().queue.length, 0);
@@ -475,7 +514,7 @@ test("B14 switching game IDs clears pending baskets and baselines unrelated scor
 test("B15 a long absence returns to the first card and clears the manual request", () => {
   const p = load({ bridge: true });
   reply(p, [first, second], first.id, []);
-  p.click();
+  p.pick(second.id);
   p.visible(false);
   p.advance(60000);
   p.visible(true);
@@ -510,7 +549,7 @@ test("B16 localizes pregame records, preserves unknowns and restores live quarte
 test("B17 a cached card shown on return preserves the 180-second score baseline", () => {
   const p = load();
   reply(p, [first, second], first.id);
-  p.click();
+  p.pick(second.id);
   p.visible(false);
   p.advance(180001);
   p.visible(true);

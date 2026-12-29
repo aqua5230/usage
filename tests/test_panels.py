@@ -178,11 +178,16 @@ def test_html_panels_place_analyze_in_project_header() -> None:
     for spec in PANEL_SPECS:
         panel_path = panel_dir / spec.html_filename
         html = panel_path.read_text(encoding="utf-8")
-        project_index = html.index('data-action="toggle-project-range"')
         footer_index = html.index('<section class="footer"')
         analyze_index = html.index('data-action="analyze"')
 
-        assert project_index < analyze_index < footer_index, panel_path.name
+        if panel_path.name == "basketball.html":
+            # No project list during a game, so the report button moves to the footer.
+            assert "toggle-project-range" not in html
+            assert footer_index < analyze_index
+        else:
+            project_index = html.index('data-action="toggle-project-range"')
+            assert project_index < analyze_index < footer_index, panel_path.name
         # The status line switch lives in the settings menu, not on the panel.
         assert 'data-action="toggle-statusline"' not in html, panel_path.name
         assert html.count('data-action="analyze"') == 1, panel_path.name
