@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **The today share card is a felt meadow scene.** Today's numbers sit on a signboard and your panel's plush pal stands below it, with the per-service list in larger type underneath.
+
 ## [0.37.1] - 2026-12-29
 
 ### Added
