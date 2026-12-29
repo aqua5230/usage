@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-29
+
 ### Added
 - **Basketball Night lists every game of the day.** Click the game counter above the score card, such as 1/12, to open the list and pick a game. Three other games sit below the score card.
 - **Share a dunk from Basketball Night on macOS.** Click Share and pick Threads, X, Copy Image, Save Image or More. The picture freezes on a dunk at the rim, with the score and your Claude Code and Codex quota.
@@ -16,6 +18,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Basketball Night and Soccer Night always show scores, and you switch leagues on the panel.** Click the league button above the score card. The settings menu now only lists the teams to follow, and the option to hide scores is gone.
 - **Basketball Night's bottom row is Share, Refresh Now and Quit.** Refresh Now spins while it updates and turns amber when something is wrong. The other games take the place of Project Usage, so open the report from another panel.
 - **Basketball Night players dunk harder and stand more naturally.** A tomahawk dunk pauses at the rim, players waiting for the ball keep their hands at their sides, and defenders hold their hands up. While a game is live, the court keeps moving instead of resting after five minutes.
+- **Share pictures read more plainly.** The busiest hour is a clock hour, such as 23:00. In most styles the streak is a small caption on the activity grid. The picture ends with getusage.app alone, without the date and token line.
 
 ### Fixed
 These went wrong in older versions and are fixed once you update.
