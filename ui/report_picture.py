@@ -154,7 +154,7 @@ function drawSkin(skin, text, glyphs) {
 
   const strong = (value, color) => {
     const item = make('b', '', value);
-    item.style.color = color;
+    if (color) item.style.color = color;
     return item;
   };
 
@@ -185,7 +185,7 @@ function drawSkin(skin, text, glyphs) {
     }
     if (unit) {
       const suffix = make('span', '', unit);
-      suffix.style.color = accent;
+      suffix.style.color = skin.digits === 'pixel' ? skin.heroInk || accent : skin.heroInk || skin.ink;
       inner.append(suffix);
     }
   }
@@ -222,7 +222,14 @@ function drawSkin(skin, text, glyphs) {
 
   const [before, after] = text.activity;
   const days = String(text.streak >= 7 ? text.streak : text.activeDays);
-  line('streak', skin.streak, skin.streakInk, before, strong(days, skin.streakAccent || skin.accent), after, text.peak);
+  // A small caption sitting on the grid it describes, not a second headline. Where the art
+  // around the grid would swallow it, the skin keeps it in the place drawn for it.
+  const caption = Math.round(skin.streak[3] * 0.62);
+  const tall = Math.round(caption * 1.3);
+  const above = skin.caption === 'streak'
+    ? [skin.streak[0], skin.streak[1] + skin.streak[3] - tall, skin.streak[2], tall]
+    : [skin.grid[0], skin.grid[1] - tall - 8, skin.grid[2], tall];
+  line('streak', above, skin.streakInk, before, strong(days, ''), after, text.peak).style.fontSize = `${caption}px`;
 
   // One cell per day, seven rows, as many weeks as the data has.
   const [gx, gy, gw, gh] = skin.grid;
@@ -317,12 +324,14 @@ REPORT_PICTURE_CSS = r""".share-picture.skin{position:relative;display:block;wid
 .skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
 .skin-line,.skin-hero{display:flex;justify-content:center;align-items:center;white-space:nowrap}
 .skin-line>span{flex:none;white-space:pre}
-.skin.is-left :is(.skin-lead,.skin-streak,.skin-hero){justify-content:flex-start}
+.skin.is-left :is(.skin-lead,.skin-hero){justify-content:flex-start}
+.skin-streak{justify-content:flex-end;align-items:flex-end;font-weight:500}.skin-streak b{font-weight:700}
 .skin-hero{align-items:flex-end}
 /* A capital digit is .716 of the font size in Helvetica and Arial. */
 .skin-number{display:flex;flex:none;align-items:baseline;height:var(--digit);line-height:var(--digit);white-space:nowrap}
 .skin-number b{font-size:calc(var(--digit)/.716);letter-spacing:-.03em}
 .skin-number span{margin-left:calc(var(--digit)*.1);font-size:calc(var(--digit)*.74)}
+.skin-number.is-plain span{font-weight:500}
 .skin-number.is-felt{align-items:flex-end;gap:calc(var(--digit)*.01);filter:drop-shadow(0 10px 8px #0007)}
 .skin-number.is-felt img{display:block;width:auto;height:var(--digit)}
 .skin-number.is-felt span{display:grid;place-items:center;height:calc(var(--digit)*.78);min-width:calc(var(--digit)*.78);margin:0 0 calc(var(--digit)*.03) calc(var(--digit)*.07);padding:0 calc(var(--digit)*.1);border-radius:calc(var(--digit)*.17);background-size:160px;color:#b9501f;font-size:calc(var(--digit)*.52);line-height:1;outline:calc(var(--digit)*.018) dashed #cd6830;outline-offset:calc(var(--digit)*-.055)}
@@ -333,8 +342,8 @@ REPORT_PICTURE_CSS = r""".share-picture.skin{position:relative;display:block;wid
 .skin-bar{display:flex;gap:4px}.skin-bar i{flex-basis:0;border-radius:3px}
 .skin-tools{display:grid;grid-template-columns:1fr 1fr;align-content:space-between;gap:0 64px;font-weight:600}
 .skin-tools>div{display:flex;align-items:center;min-width:0;line-height:1.05;white-space:nowrap}
-.skin-tools i{flex:none;width:26px;height:26px;margin-right:14px;border-radius:7px}
-.skin-tools b{margin-left:auto;padding-left:14px;font-weight:700}
+.skin-tools i{flex:none;width:6px;height:1em;margin-right:16px;border-radius:2px}
+.skin-tools b{margin-left:auto;padding-left:14px;font-weight:500}
 .skin-tools:is(.is-rows,.is-bars){grid-template-columns:minmax(0,1fr)}
 .skin-tools.is-bars>div{flex-wrap:wrap;row-gap:8px}
 .skin-tools s{flex:none;width:100%;height:26px;padding:3px;border:2px solid currentColor;border-radius:4px;text-decoration:none}
