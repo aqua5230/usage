@@ -21,6 +21,19 @@ if TYPE_CHECKING:
 
 IDLE_SCRIPT_FILENAME = "panels/panel_idle.js"
 CORE_SCRIPT_FILENAME = "panels/panel_core.js"
+TODAY_SHARE_PALS = (
+    "bear",
+    "elephant",
+    "penguin",
+    "piglet",
+    "puppy",
+    "raccoon",
+    "redpanda",
+    "cockatoo",
+    "crab",
+    "pufferfish",
+    "snail",
+)
 
 
 def resolve_resource(name: str) -> str:
@@ -51,12 +64,19 @@ def _new_state_payload(view: Any, payload: dict[str, object]) -> str | None:
 @cache
 def _load_panel_html(filename: str) -> str:
     html = Path(resolve_resource(f"panels/{filename}")).read_text(encoding="utf-8")
+    core = _load_core_script()
+    if filename == "felt.html":
+        # Felt's onstage pal picker still reads the original card art.
+        pal_images = {
+            pal: _encode_asset(f"panels/felt/pals/{pal}_card.webp") for pal in TODAY_SHARE_PALS
+        }
+        core = core.replace("/* Felt card art */ {}", json.dumps(pal_images))
     return (
         _embed_assets(html)
         .replace("{{CLAUDE_ICON}}", _data_uri("claude.webp"))
         .replace("{{CODEX_ICON}}", _data_uri("codex.webp"))
         .replace("{{IDLE_SCRIPT}}", _load_idle_script())
-        .replace("{{CORE_SCRIPT}}", _load_core_script())
+        .replace("{{CORE_SCRIPT}}", core)
         .replace("{{I18N_BUNDLE}}", json.dumps(_load_i18n_bundle(), ensure_ascii=False))
     )
 

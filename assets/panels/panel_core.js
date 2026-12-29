@@ -318,6 +318,9 @@
       window.usageShareCardResult = (result) => {
         shareReplies.dispatchEvent(new CustomEvent(String(result.requestId), { detail: result.success }));
       };
+      window.usageTodayShareAssetsResult = (result) => {
+        shareReplies.dispatchEvent(new CustomEvent(String(result.requestId), { detail: result.assets }));
+      };
       function requestShare(message) {
         return new Promise((resolve, reject) => {
           const requestId = ++nextShareRequest, event = String(requestId);
@@ -327,7 +330,7 @@
           };
           const reply = ({ detail }) => {
             cleanup();
-            resolve(detail === true);
+            resolve(detail);
           };
           const timer = setTimeout(() => {
             cleanup();
@@ -344,20 +347,11 @@
       }
 
       const SHARE_LINK = "github.com/aqua5230/usage";
-      const todayPalImages = {
-        bear: "{{ASSET:panels/felt/pals/bear_card.webp}}",
-        elephant: "{{ASSET:panels/felt/pals/elephant_card.webp}}",
-        penguin: "{{ASSET:panels/felt/pals/penguin_card.webp}}",
-        piglet: "{{ASSET:panels/felt/pals/piglet_card.webp}}",
-        puppy: "{{ASSET:panels/felt/pals/puppy_card.webp}}",
-        raccoon: "{{ASSET:panels/felt/pals/raccoon_card.webp}}",
-        redpanda: "{{ASSET:panels/felt/pals/redpanda_card.webp}}",
-        cockatoo: "{{ASSET:panels/felt/pals/cockatoo_card.webp}}",
-        crab: "{{ASSET:panels/felt/pals/crab_card.webp}}",
-        pufferfish: "{{ASSET:panels/felt/pals/pufferfish_card.webp}}",
-        snail: "{{ASSET:panels/felt/pals/snail_card.webp}}",
-      };
-      const todayPalPool = Object.values(todayPalImages);
+      const todayPalImages = /* Felt card art */ {};
+      const todayPalPool = ["bear", "elephant", "penguin", "piglet", "puppy", "raccoon",
+        "redpanda", "cockatoo", "crab", "pufferfish", "snail"];
+      const huninnLanguages = ["zh-TW", "en", "ja"]; // Checked against the subset cmap.
+      const board = { left: .12, top: .105, right: .89, bottom: .37 };
       // Use Felt's service colors in every copy of its card.
       const serviceColors = { claude: "#e8734a", codex: "#2fa7b8", agy: "#5b7fe0", grok: "#6c6470", muse: "#2f7de0" };
 
@@ -512,7 +506,7 @@
               const success = await requestShare({ action: "share_pal_card", target, name, png: image, text,
                 anchor: { x: a.left, y: a.top, w: a.width, h: a.height } });
               if (closing) return;
-              if (!success) throw new Error("The native share action failed");
+              if (success !== true) throw new Error("The native share action failed");
               if (target === "more") return;
               go.classList.add("done");
               status.textContent = t(`panel_card_shared_${target}`);
@@ -559,11 +553,11 @@
       }
 
       function todayData(state) {
-        const today = state?.footer?.today;
-        const services = (today?.byService || []).filter(({ card, tokens }) =>
+        const today = state.footer.today, language = root.lang || "en";
+        const services = (today.byService || []).filter(({ card, tokens }) =>
           QUOTA_CARD_IDS.includes(card) && Number.isFinite(tokens) && tokens > 0);
         const total = services.reduce((sum, row) => sum + row.tokens, 0);
-        const percent = new Intl.NumberFormat(root.lang || undefined, { style: "percent", maximumFractionDigits: 1 });
+        const percent = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 1 });
         const rows = services.map(({ card, tokens, tokensText }) => ({
           name: t(`${card}_name`),
           tokensText,
@@ -571,140 +565,219 @@
           percentText: percent.format(tokens / total),
           color: serviceColors[card],
         }));
+        const day = new Date(today.day + "T00:00:00");
+        const english = language === "en";
+        const date = day.toLocaleDateString(language, { month: english ? "short" : "numeric", day: "numeric" });
+        const weekday = day.toLocaleDateString(language, { weekday: "short" });
+        const dateLabel = english ? `${date} (${weekday})` : `${date}（${weekday}）`;
         return {
+          language,
+          title: t("panel_today_title"),
           tokens: today.shareTokensCount,
-          date: new Date(today.day + "T00:00:00").toLocaleDateString(root.lang || undefined, { month: "numeric", day: "numeric", weekday: "short" }),
+          date: `${dateLabel}${english ? " " : ""}· ${t("panel_today_tokens")}`,
           rows,
         };
       }
 
-      function buildTodayBreakdown(rows) {
-        const group = node("div", "usage-today-breakdown");
-        group.setAttribute("role", "group");
-        group.setAttribute("aria-label", t("panel_today_breakdown"));
-        const bar = node("div", "usage-today-bar");
-        bar.setAttribute("aria-hidden", "true");
-        group.append(bar);
-        for (const row of rows) {
-          const segment = node("i");
-          segment.style.width = `${row.ratio * 100}%`;
-          segment.style.backgroundColor = row.color;
-          bar.append(segment);
-          const line = node("div", "usage-today-row"), dot = node("i");
-          dot.style.backgroundColor = row.color;
-          line.append(dot, node("span", "", row.name), node("span", "", row.tokensText), node("span", "", row.percentText));
-          group.append(line);
-        }
-        return group;
-      }
-
-      function drawTodayBreakdown(g, box, font, rows, { x, y, width, color, weight, size }) {
-        if (!rows.length) return;
-        g.save();
-        box(x, y, width, 6, 3);
-        g.clip();
-        let left = x;
-        for (const row of rows) {
-          const length = row.ratio * width;
-          g.fillStyle = row.color;
-          g.fillRect(left, y, length, 6);
-          left += length;
-        }
-        g.restore();
-        g.font = font(weight, size);
-        rows.forEach((row, index) => {
-          const center = y + 14 + index * 13;
-          box(x, center - 2.5, 5, 5, 2.5);
-          g.fillStyle = row.color;
-          g.fill();
-          g.fillStyle = color;
-          g.textAlign = "left";
-          g.fillText(row.name, x + 9, center, width - 87);
-          g.textAlign = "right";
-          g.fillText(row.tokensText, x + width - 35, center, 38);
-          g.fillText(row.percentText, x + width, center, 31);
-        });
-      }
-
-      function buildDayCard(d) {
+      function buildDayCard(d, png) {
         const card = node("div", "pal-card day");
-        const face = node("div", "pal-day");
-        const top = node("div", "top");
-        top.append(node("span", "", t("panel_today_title")), node("span", "tag", d.date));
-        const hero = node("div", "hero");
-        if (d.palImage) {
-          const img = node("img");
-          img.src = d.palImage;
-          img.alt = "";
-          hero.append(img);
-        }
-        const num = node("div", "num");
-        num.append(node("span", "", t("panel_today_tokens")), node("b", "", d.tokens));
-        face.append(top, hero, num);
-        if (d.rows.length) face.append(buildTodayBreakdown(d.rows));
-        face.append(node("div", "link", `usage · ${SHARE_LINK}`));
-        card.append(face);
+        const img = node("img");
+        img.src = `data:image/png;base64,${png}`;
+        img.alt = [d.title, d.date, d.tokens,
+          ...d.rows.map((row) => `${row.name} ${row.tokensText} ${row.percentText}`), SHARE_LINK].join("\n");
+        card.append(img);
         return card;
       }
-      // Layout numbers mirror the .pal-day CSS (168×236; content box from x 13 to 155).
-      async function dayPng(d) {
-        const img = d.palImage ? await loadImg(d.palImage) : null;
-        return feltSheetPng(168, 236, (g, box, font) => {
-          g.font = font(800, 9);
-          g.fillStyle = "#8a5a10";
-          g.fillText(t("panel_today_title"), 13, 18.5);
-          drawTag(g, box, d.date, 155);
-          g.save();
-          box(13, 31, 142, 70, 8);
-          g.clip();
-          const glow = g.createRadialGradient(84, 54.8, 0, 84, 54.8, 127);
-          glow.addColorStop(0, "#fff");
-          glow.addColorStop(1, "#f2c9a0");
-          g.fillStyle = glow;
-          g.fillRect(13, 31, 142, 70);
+
+      function drawDayBoard(g, d, W, H, shift, textFont) {
+        // Canvas roundRect needs Safari 16; macOS 12 can still run Safari 15.
+        const box = (x, y, w, h, radius) => {
+          const r = Math.min(radius, w / 2, h / 2);
           g.beginPath();
-          g.ellipse(84, 93, 22, 3, 0, 0, Math.PI * 2);
-          g.fillStyle = "rgba(60,38,20,.2)";
-          g.fill();
-          if (img) {
-            const iw = (img.naturalWidth / img.naturalHeight) * 58;
-            g.drawImage(img, 84 - iw / 2, 36, iw, 58);
-          }
-          g.restore();
-          box(13.5, 31.5, 141, 69, 8);
-          g.strokeStyle = "rgba(80,50,10,.12)";
-          g.lineWidth = 1;
-          g.stroke();
-          g.textAlign = "center";
-          g.fillStyle = "rgba(138,90,16,.8)";
-          g.font = font(800, 8);
-          g.fillText(t("panel_today_tokens"), 84, 113);
-          g.fillStyle = "#4a2a04";
-          let size = 20;
-          g.font = font(900, size);
-          while (g.measureText(d.tokens).width > 142 && size > 12) g.font = font(900, --size);
-          g.fillText(d.tokens, 84, 129);
-          drawTodayBreakdown(g, box, font, d.rows, {
-            x: 13, y: 142, width: 142, color: "#4a2a04", weight: 800, size: 8,
-          });
-          g.textAlign = "center";
-          g.fillStyle = "rgba(74,42,4,.7)";
-          g.font = font(700, 7.4);
-          g.fillText(`usage · ${SHARE_LINK}`, 84, 220);
-        });
+          g.moveTo(x + r, y);
+          g.arcTo(x + w, y, x + w, y + h, r);
+          g.arcTo(x + w, y + h, x, y + h, r);
+          g.arcTo(x, y + h, x, y, r);
+          g.arcTo(x, y, x + w, y, r);
+          g.closePath();
+        };
+        const center = W * (board.left + board.right) / 2;
+        const middle = H * (board.top + board.bottom) / 2 - shift;
+        const width = W * (board.right - board.left) - 40;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.font = "600 122px UsageShareFredoka";
+        g.letterSpacing = "1px";
+        const numberSize = Math.min(122, Math.floor(122 * width / g.measureText(d.tokens).width));
+        const numberHeight = numberSize * 1.05;
+        const y = middle - (52 + 14 + 26 + numberHeight) / 2;
+        g.font = `34px ${textFont}`;
+        g.letterSpacing = "4.08px";
+        const tagWidth = Math.min(width, g.measureText(d.title).width + 56);
+        const x = center - tagWidth / 2;
+
+        g.save();
+        g.shadowColor = "rgba(90,40,10,.25)";
+        g.shadowBlur = 10;
+        g.shadowOffsetY = 6;
+        box(x, y + 3, tagWidth, 52, 14);
+        g.fillStyle = "#b8482c";
+        g.fill();
+        g.restore();
+        box(x, y, tagWidth, 52, 14);
+        g.fillStyle = "#e0603f";
+        g.fill();
+        box(x + 7, y + 7, tagWidth - 14, 38, 7);
+        g.setLineDash([6, 4]);
+        g.strokeStyle = "rgba(255,246,230,.9)";
+        g.lineWidth = 2.5;
+        g.stroke();
+        g.setLineDash([]);
+        g.fillStyle = "#fff8ec";
+        g.fillText(d.title, center, y + 29, tagWidth - 56);
+
+        g.font = `26px ${textFont}`;
+        g.letterSpacing = "1.56px";
+        g.fillStyle = "rgba(90,52,16,.7)";
+        g.fillText(d.date, center, y + 82, width);
+        g.font = `600 ${numberSize}px UsageShareFredoka`;
+        g.letterSpacing = "1px";
+        g.fillStyle = "#5a3410";
+        // Canvas's middle baseline sits above the center of Fredoka's CSS line box.
+        g.fillText(d.tokens, center, y + 92 + numberHeight / 2 + numberSize * .066, width);
+        g.letterSpacing = "0px";
       }
-      function feltTodayPreview(d, still) {
-        const card = buildDayCard(d);
+
+      function drawDayServices(g, rows, W, H, textFont) {
+        const compact = rows.length > 2;
+        const width = compact ? 740 : 760;
+        const [top, side, bottom] = compact ? [22, 36, 14] : [26, 40, 18];
+        const size = compact ? 29 : 36, lineHeight = size * (compact ? 1.22 : 1.45);
+        const barHeight = rows.length ? 26 : 0;
+        const creditHeight = 30;
+        const height = 10 + top + barHeight + lineHeight * rows.length + 6 + creditHeight + bottom;
+        const x = (W - width) / 2, y = H * .974 - height;
+        const left = x + 5 + side, right = x + width - 5 - side;
+        // Canvas roundRect needs Safari 16; macOS 12 can still run Safari 15.
+        const box = (x, y, w, h, radius) => {
+          const r = Math.min(radius, w / 2, h / 2);
+          g.beginPath();
+          g.moveTo(x + r, y);
+          g.arcTo(x + w, y, x + w, y + h, r);
+          g.arcTo(x + w, y + h, x, y + h, r);
+          g.arcTo(x, y + h, x, y, r);
+          g.arcTo(x, y, x + w, y, r);
+          g.closePath();
+        };
+
+        g.save();
+        box(x, y, width, height, 24);
+        g.shadowColor = "rgba(50,28,8,.3)";
+        g.shadowBlur = 24;
+        g.shadowOffsetY = 10;
+        g.fillStyle = "#d9a93a";
+        g.fill();
+        g.restore();
+        box(x + 5, y + 5, width - 10, height - 10, 19);
+        g.fillStyle = "#fff4d6";
+        g.fill();
+        box(x + 8, y + 8, width - 16, height - 16, 16);
+        // CSS 160deg points down and right, with endpoints projected from the corners.
+        const dx = Math.sin(Math.PI / 9), dy = Math.cos(Math.PI / 9);
+        const span = (width * dx + height * dy) / 2;
+        const cy = y + height / 2;
+        const gradient = g.createLinearGradient(W / 2 - span * dx, cy - span * dy,
+          W / 2 + span * dx, cy + span * dy);
+        gradient.addColorStop(0, "#fffaf0");
+        gradient.addColorStop(1, "#f1dfbd");
+        g.fillStyle = gradient;
+        g.fill();
+
+        const topContent = y + 5 + top;
+        if (rows.length) {
+          g.save();
+          box(left, topContent, right - left, 16, 8);
+          g.clip();
+          let start = left, share = 0;
+          rows.forEach((row, index) => {
+            share += row.ratio;
+            const end = index === rows.length - 1 ? right : Math.round(left + share * (right - left));
+            g.fillStyle = row.color;
+            g.fillRect(start, topContent, end - start, 16);
+            start = end;
+          });
+          g.restore();
+        }
+
+        const numericFont = `600 ${size}px UsageShareFredoka`;
+        g.font = numericFont;
+        const tokensWidth = Math.max(0, ...rows.map((row) => g.measureText(row.tokensText).width));
+        const tokensRight = right - 118 - 14, nameLeft = left + 18 + 14;
+        const nameWidth = tokensRight - tokensWidth - 14 - nameLeft;
+        rows.forEach((row, index) => {
+          const center = topContent + barHeight + (index + .5) * lineHeight;
+          box(left, center - 8, 16, 16, 8);
+          g.fillStyle = row.color;
+          g.fill();
+
+          g.fillStyle = "#4a2a04";
+          g.textAlign = "left";
+          g.font = `${size}px ${textFont}`;
+          const nameSize = Math.min(size, Math.floor(size * nameWidth / g.measureText(row.name).width));
+          g.font = `${Math.max(1, nameSize)}px ${textFont}`;
+          g.fillText(row.name, nameLeft, center + size * .1, nameWidth);
+          g.textAlign = "right";
+          g.font = numericFont;
+          g.fillText(row.tokensText, tokensRight, center + size * .05);
+          g.fillText(row.percentText, right, center + size * .05, 118);
+        });
+        g.textAlign = "center";
+        g.font = "500 25px UsageShareFredoka";
+        g.fillStyle = "rgba(74,42,4,.72)";
+        g.fillText(SHARE_LINK, W / 2, topContent + barHeight + rows.length * lineHeight + 7 + creditHeight / 2);
+      }
+
+      async function dayPng(d, pal) {
+        const assets = await requestShare({ action: "today_share_assets", pal });
+        if (!assets) throw new Error("The today share assets could not be loaded");
+        const huninn = new FontFace("UsageShareHuninn", `url(${assets.huninn})`);
+        const fredoka = new FontFace("UsageShareFredoka", `url(${assets.fredoka})`, { weight: "300 700" });
+        const [img] = await Promise.all([loadImg(assets.scene), huninn.load(), fredoka.load()]);
+        document.fonts.add(huninn);
+        document.fonts.add(fredoka);
+        try {
+          const W = 1080, H = 1350, shift = d.rows.length <= 2 ? 60 : 112;
+          const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
+          const g = canvas.getContext("2d", { alpha: false });
+          const strip = shift + 20;
+          g.save();
+          g.translate(0, H);
+          g.scale(1, -1);
+          g.drawImage(img, 0, H - strip, W, strip, 0, 0, W, strip);
+          g.restore();
+          g.drawImage(img, 0, -shift, W, H);
+          const font = huninnLanguages.includes(d.language) ? "UsageShareHuninn, system-ui"
+            : d.language === "ko" ? '"Apple SD Gothic Neo", system-ui' : '"PingFang SC", system-ui';
+          drawDayBoard(g, d, W, H, shift, font);
+          drawDayServices(g, d.rows, W, H, font);
+          return canvas.toDataURL("image/png").split(",")[1];
+        } finally {
+          document.fonts.delete(huninn);
+          document.fonts.delete(fredoka);
+        }
+      }
+
+      async function feltTodayPreview(d, pal, still) {
+        const image = await dayPng(d, pal);
+        const card = buildDayCard(d, image);
+        await card.firstElementChild.decode();
         const enter = async () => {
-          // Very large totals shrink to fit the card instead of running past its edge.
-          const b = card.querySelector(".num b");
-          for (let px = 20; b.scrollWidth > b.clientWidth && px > 12; ) b.style.fontSize = `${--px}px`;
           if (!still) {
             await card.animate([{ transform: "translateY(40px) scale(.6)", opacity: 0 }, { transform: "none", opacity: 1 }],
               { duration: 380, easing: "cubic-bezier(.2,1.3,.4,1)" }).finished;
           }
         };
-        return { card, enter, png: () => dayPng(d), still };
+        return { card, enter, png: () => image, still };
       }
 
       return { canShare, node, icon, hold, feltSheetPng, drawTag, loadImg, SHARE_LINK,
@@ -730,25 +803,16 @@
       .pal-card{position:fixed;left:50%;bottom:150px;width:136px;height:190px;margin-left:-68px;perspective:800px;pointer-events:none;z-index:48}
       .pal-card .top{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:9px;font-weight:800;letter-spacing:.08em !important;color:#8a5a10}
       .pal-card .tag{padding:1px 6px;border-radius:99px;background:#d9a93a;color:#fffaf0;letter-spacing:.04em !important}
-      .pal-card.day{width:168px;height:236px;margin-left:-84px;perspective:none}
+      .pal-card.day{width:168px;height:210px;margin-left:-84px;perspective:none}
+      .pal-card.day>img{display:block;width:100%;height:100%;border-radius:8px}
       /* The panel's global font rules also match the share overlay. */
-      :is(.pal-day,.pal-share,.pal-share-menu) *{font-family:inherit !important;letter-spacing:inherit !important}
-      .pal-day,.pal-share,.pal-share-menu{letter-spacing:normal !important;color-scheme:light;
+      :is(.pal-share,.pal-share-menu) *{font-family:inherit !important;letter-spacing:inherit !important}
+      .pal-share,.pal-share-menu{letter-spacing:normal !important;color-scheme:light;
         text-rendering:auto;-webkit-font-smoothing:antialiased}
-      .pal-day,.pal-share{font-family:ui-rounded,-apple-system,"PingFang TC",sans-serif !important}
-      .pal-day{position:absolute;inset:0;box-sizing:border-box;display:flex;flex-direction:column;padding:9px 10px 8px;border-radius:12px;border:3px solid #d9a93a;
-        background:linear-gradient(160deg,#fffaf0,#f1dfbd);box-shadow:inset 0 0 0 2px #fff4d6,0 10px 26px rgba(50,28,8,.45);
-        font-size:16px;line-height:normal;color:#4a2a04}
-      .pal-day .hero{position:relative;display:grid;place-items:end center;height:70px;margin-top:6px;border-radius:8px;overflow:hidden;
-        background:radial-gradient(circle at 50% 34%,#fff 0,#f2c9a0 150%);box-shadow:inset 0 0 0 1px rgba(80,50,10,.12)}
-      .pal-day .hero::after{content:"";position:absolute;bottom:5px;left:50%;width:44px;height:6px;margin-left:-22px;border-radius:50%;background:rgba(60,38,20,.2)}
-      .pal-day .hero img{position:relative;z-index:1;height:58px;margin-bottom:7px}
-      .pal-day .num{margin-top:7px;text-align:center}
-      .pal-day .num span{display:block;font-size:8px;font-weight:800;letter-spacing:.12em !important;color:#8a5a10;opacity:.8}
-      .pal-day .num b{display:block;font-size:20px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.4px !important;white-space:nowrap}
-      .pal-day .usage-today-breakdown{margin-top:4px}
-      .pal-day .usage-today-row{font-size:8px;font-weight:800}
-      .pal-day .link{margin-top:auto;text-align:center;font-size:7.4px;font-weight:700;opacity:.7;white-space:nowrap}
+      .pal-share{font-family:ui-rounded,-apple-system,"PingFang TC",sans-serif !important}
+      .usage-today-share-error{position:fixed;z-index:54;bottom:16px;left:50%;translate:-50% 0;
+        width:max-content;max-width:calc(100% - 32px);padding:8px 12px;border-radius:8px;
+        background:#fbf3e4;color:#4a2a04;font:700 13px/1.3 system-ui;text-align:center}
       .pal-dim{position:fixed;inset:0;z-index:47;background:rgba(40,26,14,.42);opacity:0;transition:opacity .3s}
       .pal-dim.on{opacity:1}
       .pal-dim.over-dex{z-index:51}
@@ -770,17 +834,6 @@
       .pal-share-menu button:hover{background:#0a63d8;color:#fff}
       .pal-share-menu i{display:grid;place-items:center;width:20px;height:20px;border-radius:5px;font-style:normal;font-size:11px;font-weight:700;color:#fff}
       .pal-share-menu hr{height:1px;margin:4px 6px;border:0;background:rgba(0,0,0,.12)}
-      .usage-today-breakdown { display: grid; align-content: start; gap: 3px; }
-      .usage-today-row {
-        display: grid; grid-template-columns: 5px minmax(0,1fr) 38px 31px; gap: 4px; align-items: center;
-        height: 10px; line-height: 1;
-        font-variant-numeric: tabular-nums;
-      }
-      .usage-today-row span:first-of-type { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .usage-today-row span ~ span { text-align: right; white-space: nowrap; }
-      .usage-today-row i { width: 5px; height: 5px; border-radius: 50%; }
-      .usage-today-bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; }
-      .usage-today-bar i { flex-shrink: 0; }
       @media (prefers-reduced-motion: reduce) {
         .pal-dim, .pal-share { transition: none; }
       }
@@ -853,21 +906,31 @@
         if (!selectTodayPalImage) updateShareButtonColors(button, today, footer);
         position();
       };
-      let open = false;
+      let open = false, errorNotice;
       button.addEventListener("click", async () => {
         if (open || !cardSharing.canShare() || !shareReady()) return;
         open = true;
+        errorNotice?.remove();
         let card;
         try {
           const data = cardSharing.todayData(latestState);
           const pool = cardSharing.todayPalPool;
-          const palImage = selectTodayPalImage ? selectTodayPalImage() : pool[Math.floor(Math.random() * pool.length)];
+          const selected = selectTodayPalImage?.();
+          const pal = pool.find((name) => selected && cardSharing.todayPalImages[name] === selected)
+            || pool[Math.floor(Math.random() * pool.length)];
           const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-          const preview = cardSharing.feltTodayPreview({ ...data, palImage }, still);
+          const preview = await cardSharing.feltTodayPreview(data, pal, still);
           card = preview.card;
           document.body.append(card);
           await preview.enter();
           await cardSharing.hold(card, { ...preview, name: "today", text: t("panel_today_share_text", data) });
+        } catch (error) {
+          console.error("Could not share the usage card", error);
+          const notice = cardSharing.node("div", "usage-today-share-error", t("panel_card_share_error"));
+          notice.setAttribute("role", "alert");
+          document.body.append(notice);
+          errorNotice = notice;
+          setTimeout(() => notice.remove(), 4000);
         } finally {
           card?.remove();
           open = false;
