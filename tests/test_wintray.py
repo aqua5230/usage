@@ -2386,6 +2386,9 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
         "separator",
         "check_update",
         "report_issue",
+        "analyze_usage",
+        "separator",
+        "quit",
     ]
     assert menu[2] == {
         "i18nKey": "switch_panel",
@@ -2582,14 +2585,42 @@ def test_panel_and_tray_menus_render_the_shared_model(
         "language_menu",
         "quota_notifications_menu",
         "report_issue",
+        "analyze_usage",
         "reset_panel_position",
         "separator",
         "quit",
     ]
+    assert [item.get("action") for item in panel_payload[-3:]] == ["analyze", None, "quit"]
     assert tray_menu.items[0].kwargs == {"default": True, "visible": False}
     assert tray_menu.items[1].action == controller.open_panel_picker
     tray_menu.items[-1].action(None, None)
     assert quit_calls == ["quit"]
+    controller.handle_panel_message(panel_payload[-1])
+    assert quit_calls == ["quit", "quit"]
+
+
+def test_windows_report_uses_the_same_action_from_panel_and_tray(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    calls: list[str] = []
+    monkeypatch.setattr(controller, "_analyze_usage", calls.append)
+    monkeypatch.setattr(
+        threading,
+        "Thread",
+        lambda *, target, args, daemon: SimpleNamespace(start=lambda: target(*args)),
+    )
+    controller.analyze(None, None)
+    controller.window = SimpleNamespace(evaluate_js=lambda _script: "7d")
+    controller.handle_panel_message({"action": "analyze"})
+    controller.handle_panel_message("analyze")
+
+    def closed(_script: str) -> str:
+        raise RuntimeError("window closed")
+
+    controller.window = SimpleNamespace(evaluate_js=closed)
+    controller.analyze(None, None)
+    assert calls == ["30d", "7d", "7d", "30d"]
 
 
 @pytest.mark.parametrize("_panel_id,_key,filename", wintray.WINDOWS_PANELS)
@@ -2599,7 +2630,7 @@ def test_panel_body_keeps_refresh_and_quit_escape_controls(
     html = wintray.panel_html(filename)
 
     assert 'data-action="refresh"' in html
-    assert 'data-action="quit"' in html
+    assert ('data-action="quit"' in html) is (_panel_id != "basketball")
 
 
 def test_windows_picker_uses_the_shared_page_and_its_own_bridge() -> None:
@@ -4910,6 +4941,7 @@ def test_menu_actions_pass_real_pystray_signature_validation() -> None:
         toggle_terse_mode=lambda: None,
         check_update=lambda: None,
         report_issue=lambda: None,
+        analyze=lambda: None,
         quit=lambda: None,
     )
 
@@ -5035,14 +5067,17 @@ def test_reset_tray_uses_display_value(monkeypatch: pytest.MonkeyPatch) -> None:
     assert row.percent == 100.0
 
 
+@pytest.mark.parametrize("panel", ["classic", "basketball"])
 @pytest.mark.parametrize("manual", [False, True])
 def test_refresh_chip_only_shows_during_manual_refresh(
-    monkeypatch: pytest.MonkeyPatch, manual: bool
+    monkeypatch: pytest.MonkeyPatch, manual: bool, panel: str
 ) -> None:
     controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.latest_state.language = controller.language = "en"
+    controller.active_panel_id = panel
     controller.visible = True
     started, release = threading.Event(), threading.Event()
-    pushed: list[str] = []
+    pushed: list[dict[str, object]] = []
     state = _state()
     state.status_text = "Status: ✓ Synced"
 
@@ -5056,7 +5091,11 @@ def test_refresh_chip_only_shows_during_manual_refresh(
     monkeypatch.setattr(controller, "_process_quota_notifications", lambda _state: None)
     monkeypatch.setattr(controller, "_update_tray", lambda: None)
     monkeypatch.setattr(
-        controller, "inject_state", lambda: pushed.append(controller.latest_state.status_text)
+        controller,
+        "inject_state",
+        lambda: pushed.append(
+            cast(dict[str, object], _state_payload(controller.latest_state)["footer"])
+        ),
     )
     if manual:
         controller.handle_panel_message({"action": "refresh"})
@@ -5068,7 +5107,8 @@ def test_refresh_chip_only_shows_during_manual_refresh(
             controller.language, "status_text", value=_t(controller.language, "status_refreshing")
         )
         assert (controller.latest_state.status_text == refreshing) is manual
-        assert pushed == ([refreshing] if manual else [])
+        assert bool(pushed) is (manual or panel == "basketball")
+        assert all(footer["refreshing"] and not footer["statusSynced"] for footer in pushed)
     finally:
         release.set()
         thread = controller._refresh_thread
@@ -5076,7 +5116,8 @@ def test_refresh_chip_only_shows_during_manual_refresh(
             thread.join(2)
     assert controller._refresh_in_flight is False
     assert controller.latest_state.status_text == "Status: ✓ Synced"
-    assert pushed[-1] == "Status: ✓ Synced"
+    assert pushed[-1]["refreshing"] is False
+    assert pushed[-1]["statusSynced"] is True
 
 
 @pytest.mark.parametrize("reason", [None, "offline", "rate_limited", "server", "bad_response"])

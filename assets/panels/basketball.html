@@ -119,13 +119,11 @@
   .around b[data-lead="true"] { font-weight: 800; opacity: 1; }
   .footer { display: flex; align-items: center; gap: 8px 4px; padding: 8px 0 0; border-top: 1px solid #3c182a; flex-wrap: wrap; }
   .footer > .service-alerts { width: 100%; }
-  .footer > [data-action="analyze"] { margin-left: auto; }
-  .footer > [data-i18n-label] { min-width: 32px; padding-inline: 7px; }
-  .footer > [data-action="quit"] { position: relative; min-height: 25px; }
-  .footer > [data-action="quit"]::before, .footer > [data-action="quit"]::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); }
-  .footer > [data-action="quit"]::before { top: 7px; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid currentColor; border-top-color: transparent; border-radius: 50%; }
-  .footer > [data-action="quit"]::after { top: 6px; width: 1.5px; height: 5px; background: currentColor; }
-  .footer > [data-footer="status"] { width: 100%; font-size: 11px; line-height: 1.2; color: #f3dfc0; }
+  .footer > [data-action="refresh"] { margin-left: auto; min-width: 32px; max-width: 100%; padding-inline: 7px; white-space: normal; }
+  .footer > [data-state="warning"] { color: #ffcf5c; }
+  [data-refresh-icon]:not([hidden]) { display: inline-block; }
+  [data-state="refreshing"] [data-refresh-icon] { animation: refresh-spin 1s linear infinite; }
+  @keyframes refresh-spin { to { transform: rotate(1turn); } }
   .footer p { width: 100%; margin: 0; text-align: center; font-size: 10px; line-height: 1.2; color: #c9ad97; }
   .side[data-empty="true"] > * { visibility: hidden; }
   .reset .note { display: block; font-weight: 800; }
@@ -133,7 +131,8 @@
   .week [data-i18n] { font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; padding: 0 1px; }
   .service-alerts { margin-bottom: 8px; padding: 7px 11px; border-radius: 9px; background: #ffeac2; color: var(--alarm); font-size: 12px; font-weight: 700; line-height: 1.35; }
   .footer .attribution a { color: inherit; text-decoration: none; }
-  @media (prefers-reduced-motion: reduce) { .board::before { animation: none; } }
+  .footer .attribution a:hover { text-decoration: underline; }
+  @media (prefers-reduced-motion: reduce) { .board::before, [data-state="refreshing"] [data-refresh-icon] { animation: none; } }
 </style>
 </head>
 <body>
@@ -173,10 +172,9 @@
       <div class="around" id="all-games" data-all-games hidden></div>
       <section class="footer">
         <div class="service-alerts" data-footer="service-alerts" hidden></div>
-        <span data-footer="status" hidden></span>
-        <button data-action="open_sponsor" data-i18n="basketball_sponsor">☕ Sponsor</button>
-        <button data-action="analyze" data-i18n="analyze_usage">Report</button><button data-action="refresh" data-i18n-label="refresh_now">↻</button><button data-action="install" data-i18n="install_hook" hidden>Install Hook</button><button data-action="quit" data-i18n-label="quit"></button>
-        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza</p>
+        <button data-action="refresh" title="Refresh Now" aria-label="Refresh Now"><span data-refresh-icon aria-hidden="true">↻</span><span data-refresh-label></span></button>
+        <button data-action="install" data-i18n="install_hook" hidden>Install Hook</button>
+        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="basketball_sponsor">☕ Buy me a coffee</a></p>
       </section>
     </section>
   </main>
@@ -2905,10 +2903,48 @@ const Human = (gl, M, S) => {
       return measured && used ? used.trim() : "";
     }
 
+    const refreshButton = byData("action", "refresh");
+    const refreshIcon = refreshButton.querySelector("[data-refresh-icon]");
+    const refreshLabel = refreshButton.querySelector("[data-refresh-label]");
+    let wasRefreshing = false;
+    let syncedTimer = null;
+
+    function renderRefresh(footer) {
+      const refreshing = footer.refreshing === true;
+      const warning = footer.statusWarning === true;
+      if (refreshing || warning || !footer.statusSynced) {
+        clearTimeout(syncedTimer);
+        syncedTimer = null;
+      } else if (wasRefreshing) {
+        syncedTimer = setTimeout(() => {
+          syncedTimer = null;
+          renderRefresh(latestState.footer);
+        }, 2000);
+      }
+      wasRefreshing = refreshing;
+
+      let state = "idle";
+      let text = "";
+      if (refreshing) {
+        state = "refreshing";
+        text = " " + t("status_refreshing").replace(/^↻\s*/, "");
+      } else if (warning) {
+        state = "warning";
+        text = "⚠ " + footer.status;
+      } else if (syncedTimer !== null) {
+        state = "synced";
+        text = t("status_synced");
+      }
+      refreshButton.dataset.state = state;
+      refreshIcon.hidden = state === "warning" || state === "synced";
+      setText(refreshLabel, text);
+      const action = t("refresh_now");
+      refreshButton.title = text ? `${text.trim()} · ${action}` : action;
+      refreshButton.setAttribute("aria-label", refreshButton.title);
+    }
+
     function renderFooter(footer) {
-      const status = byData("footer", "status");
-      status.hidden = footer.statusWarning !== true;
-      setText(status, footer.status || "");
+      renderRefresh(footer);
       const alerts = (footer.serviceAlerts || []).slice(0, 2);
       const box = byData("footer", "service-alerts");
       box.replaceChildren(...alerts.map((alert) => {
@@ -2964,6 +3000,7 @@ const Human = (gl, M, S) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
       const action = button.dataset.action;
+      if (action === "open_sponsor") event.preventDefault();
       bridge()?.postMessage(action === "open_sponsor" ? JSON.stringify({ action }) : action);
     });
 
@@ -3253,6 +3290,7 @@ const Human = (gl, M, S) => {
     });
 
     applyStaticText();
+    renderRefresh({});
     renderGame();
     requestScores();
   </script>

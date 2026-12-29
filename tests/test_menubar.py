@@ -11,6 +11,7 @@ import logging
 import os
 import sys
 import time
+from collections.abc import Callable
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -839,6 +840,9 @@ def test_switch_panel_menu_contains_update_items(
         "Claude Code",
         "---",
         _t("en", "report_issue"),
+        _t("en", "analyze_usage"),
+        "---",
+        _t("en", "quit_usage"),
     ]
     assert settings[1].submenu is notification_submenu
     assert settings[1].state == 1
@@ -880,8 +884,6 @@ def test_switch_panel_menu_contains_update_items(
 def test_world_cup_menu_selects_and_refreshes_current_view(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from collections.abc import Callable
-
     from menubar import football
 
     scripts: list[str] = []
@@ -925,6 +927,31 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
     menubar_menu.build_switch_menu(cast(Any, app), object())
     items = cast(list[Any], _FakeMenu.instances[0].items)
     assert items[items.index(entry) - 1].title == "Hide Sections"
+    report, separator, quit_item = items[-3:]
+    assert (report.title, report.action, report.target) == ("Report", "analyzePanel:", app)
+    assert separator.title == "---"
+    assert (quit_item.title, quit_item.action, quit_item.target) == ("Quit usage", "quitApp:", app)
+
+
+@pytest.mark.parametrize(
+    ("value", "error", "expected"), [("7d", None, "7d"), (None, "error", "30d")]
+)
+def test_macos_settings_report_runs_analysis_with_the_panel_range(
+    value: str | None, error: str | None, expected: str
+) -> None:
+    received: list[str] = []
+
+    def evaluate(script: str, completion: Callable[[str | None, str | None], None]) -> None:
+        assert "projectRange" in script
+        completion(value, error)
+
+    view = SimpleNamespace(evaluateJavaScript_completionHandler_=evaluate)
+    app = SimpleNamespace(
+        popover_controller=SimpleNamespace(currentContentView=lambda: view),
+        analyzeUsage_=received.append,
+    )
+    menubar_menu.analyze_panel(app)
+    assert received == [expected]
 
 
 @pytest.mark.parametrize(

@@ -180,14 +180,13 @@ def test_html_panels_place_analyze_in_project_header() -> None:
         html = panel_path.read_text(encoding="utf-8")
         footer_index = html.index('<section class="footer"')
         analyze_buttons = list(re.finditer(r'<button\b[^>]*data-action="analyze"', html))
-        assert len(analyze_buttons) == 1, panel_path.name
-        analyze_index = analyze_buttons[0].start()
-
         if panel_path.name == "basketball.html":
-            # No project list during a game, so the report button moves to the footer.
             assert "toggle-project-range" not in html
-            assert footer_index < analyze_index
+            assert not analyze_buttons
+            assert 'data-action="quit"' not in html
         else:
+            assert len(analyze_buttons) == 1, panel_path.name
+            analyze_index = analyze_buttons[0].start()
             project_index = html.index('data-action="toggle-project-range"')
             assert project_index < analyze_index < footer_index, panel_path.name
         # The status line switch lives in the settings menu, not on the panel.
@@ -256,7 +255,10 @@ def test_shared_core_cycles_through_yesterday_and_updates_footer() -> None:
 def test_every_panel_shows_the_attribution_line(spec: PanelSpec) -> None:
     html = (Path("assets/panels") / spec.html_filename).read_text(encoding="utf-8")
     lines = re.findall(r'<p class="attribution">(.*?)</p>', html)
-    assert [re.sub(r"<[^>]+>", "", line) for line in lines] == ["based on usage by lollapalooza"]
+    attribution = "based on usage by lollapalooza"
+    if spec.id == "basketball":
+        attribution += " · ☕ Buy me a coffee"
+    assert [re.sub(r"<[^>]+>", "", line) for line in lines] == [attribution]
 
 
 @pytest.mark.parametrize("filename", CARD_PANEL_FILENAMES)

@@ -129,7 +129,7 @@ function load({ reduced = false, webgl = false, bridge = false, seed = 1831 } = 
   const resolution = new Map();
   const global = emitter({
     document, Math: math, Date: FakeDate, atob,
-    webkit: bridge ? { messageHandlers: { usage: { postMessage: (message) => messages.push(JSON.parse(message)) } } } : undefined,
+    webkit: bridge ? { messageHandlers: { usage: { postMessage: (message) => messages.push(message.startsWith("{") ? JSON.parse(message) : message) } } } : undefined,
     devicePixelRatio: 1,
     matchMedia(query) {
       if (query === "(prefers-reduced-motion: reduce)") return media;
@@ -571,17 +571,75 @@ test("the league capsule switches in both directions even without a game", () =>
   }
 });
 
-test("the footer displays only warning status and uses a fixed sponsor action", () => {
+test("refresh shows progress, flashes success once, and returns to its icon", () => {
+  const p = load({ reduced: true });
+  const button = p.node("action", "refresh");
+  const icon = button.querySelector("[data-refresh-icon]");
+  const label = button.querySelector("[data-refresh-label]");
+  const status = (footer) => p.state({ footer, language: "zh-TW" });
+
+  status({ statusSynced: true });
+  assert.equal(button.dataset.state, "idle");
+  assert.equal(button.title, "↻ 立即更新");
+  assert.equal(icon.hidden, false);
+  assert.equal(label.textContent, "");
+
+  status({ refreshing: true });
+  assert.equal(button.dataset.state, "refreshing");
+  assert.equal(icon.hidden, false);
+  assert.match(label.textContent, /更新中/);
+  assert.match(button.getAttribute("aria-label"), /更新中/);
+  assert.match(html, /prefers-reduced-motion: reduce[^\n]+refresh-icon[^\n]+animation: none/);
+
+  status({ statusSynced: true });
+  assert.equal(button.dataset.state, "synced");
+  assert.equal(icon.hidden, true);
+  assert.equal(label.textContent, "✓ 已同步");
+  assert.match(button.title, /已同步/);
+  p.advance(1500);
+  status({ statusSynced: true });
+  p.advance(499);
+  assert.equal(button.dataset.state, "synced");
+  p.advance(1);
+  assert.equal(button.dataset.state, "idle");
+  assert.equal(icon.hidden, false);
+  assert.equal(label.textContent, "");
+});
+
+test("a warning persists, retries on click, and cancels any success flash", () => {
   const p = load({ bridge: true });
-  const status = p.node("footer", "status");
-  for (const statusWarning of [false, true, false]) {
-    p.state({ footer: { status: "Status", statusWarning, showInstall: statusWarning } });
-    assert.equal(status.hidden, !statusWarning);
-    assert.equal(p.node("action", "install").hidden, !statusWarning);
-  }
+  const button = p.node("action", "refresh");
+  const label = button.querySelector("[data-refresh-label]");
+  p.state({ footer: { refreshing: true } });
+  p.state({ footer: { statusSynced: true } });
+  p.state({ footer: { statusWarning: true, status: "Offline", showInstall: true } });
+  p.advance(3000);
+  assert.equal(button.dataset.state, "warning");
+  assert.equal(label.textContent, "⚠ Offline");
+  assert.match(button.getAttribute("aria-label"), /Offline.*立即更新/);
+  assert.equal(p.node("action", "install").hidden, false);
+  button.dataset.action = "refresh";
   p.document.dispatchEvent({
     type: "click",
+    target: { closest: (selector) => selector === "[data-action]" ? button : null },
+  });
+  assert.equal(p.messages.at(-1), "refresh");
+  p.state({ footer: { refreshing: true } });
+  assert.equal(button.dataset.state, "refreshing");
+  p.state({ footer: {} });
+  assert.equal(button.dataset.state, "idle");
+  assert.equal(p.node("action", "install").hidden, true);
+});
+
+test("the sponsor attribution link sends only the fixed bridge action", () => {
+  const p = load({ bridge: true });
+  assert.match(html, /by lollapalooza · <a href="#" data-action="open_sponsor"/);
+  let prevented = false;
+  p.document.dispatchEvent({
+    type: "click",
+    preventDefault: () => { prevented = true; },
     target: { closest: (selector) => selector === "[data-action]" ? { dataset: { action: "open_sponsor" } } : null },
   });
+  assert.equal(prevented, true);
   assert.deepEqual(p.messages.at(-1), { action: "open_sponsor" });
 });

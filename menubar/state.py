@@ -211,6 +211,7 @@ class PopoverState:
     history_error: HistoryLoadErrorState | None = None
     refresh_status: tuple[str, bool] | None = None
     refresh_queued: bool = False
+    refresh_phase: str = "idle"
     service_known_cards: tuple[str, ...] = ()
     service_operational_cards: tuple[str, ...] = ()
     totals_ready: bool = True

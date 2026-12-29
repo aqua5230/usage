@@ -32,11 +32,24 @@ def finish(
         previous.refresh_queued = False
         if keep:
             begin(state)
+    state.refresh_phase = "refreshing" if queued else "idle" if previous is not state else "failed"
     return state
 
 
 def finish_mac(app: Any, state: PopoverState) -> PopoverState:
     return finish(app.latest_state, state, queued=bool(app._refresh_queued))
+
+
+def publish_mac_start(app: Any) -> None:
+    if app.latest_state.refresh_phase == "refreshing":
+        return
+    app.latest_state.refresh_phase = "refreshing"
+    if (
+        app.latest_state.refresh_status is None
+        and app._panel_window_is_visible()
+        and app.active_panel.id == "basketball"
+    ):
+        app.popover_controller.setState_(app.latest_state)
 
 
 def start_mac(app: Any) -> None:

@@ -420,6 +420,9 @@ class AppDelegate(NSObject):
         )
         thread.start()
 
+    def analyzePanel_(self, sender: Any) -> None:
+        menubar_menu.analyze_panel(self)
+
     def analyzeUsage_(self, sender: Any) -> None:
         period = _analysis_period_from_project_range(str(sender or "30d"))
         thread = threading.Thread(
@@ -703,6 +706,7 @@ class AppDelegate(NSObject):
             daemon=True,
         )
         thread.start()
+        manual_refresh.publish_mac_start(self)
 
     def refreshFromFileEvent_(self, changes: FileEventChanges) -> None:
         self._history_source_tracker.record_changes(
