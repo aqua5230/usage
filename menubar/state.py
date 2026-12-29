@@ -1016,7 +1016,7 @@ def build_popover_state(
             value=status_value,
         )
         status_long = bool(outcome.message) or snapshot.is_stale or snapshot.data_source != "hook"
-        status_warning = status_long
+        status_warning = not hide_claude and status_long
     else:
         claude_session = _missing_row(_t(language, "session_label"), CLAUDE_COLOR, language)
         claude_weekly = _missing_row(_t(language, "weekly_label"), CLAUDE_COLOR, language)

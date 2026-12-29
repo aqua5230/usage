@@ -42,7 +42,6 @@
   .side:is([data-level="warn"], [data-level="out"]) .big { text-shadow: 0 2px 4px rgba(42, 0, 6, .4); }
   .track { height: 7px; border-radius: 4px; background: rgba(42, 15, 28, .26); box-shadow: inset 0 1px 2px rgba(42, 15, 28, .28); overflow: hidden; }
   .track div { width: 0; height: 100%; background: var(--ink); border-radius: 4px; }
-  .side[data-side="codex"] .track div { margin-left: auto; }
   .side:is([data-level="warn"], [data-level="out"]) .track { background: rgba(255, 255, 255, .3); }
   .side:is([data-level="warn"], [data-level="out"]) .track div { background: #fff; }
   .reset { display: block; font: 700 11px/1.2 -apple-system, "Noto Sans TC", sans-serif; margin-top: 5px; white-space: nowrap; }
@@ -56,7 +55,6 @@
   .week .col { flex: 1; min-width: 0; }
   .week .track { height: 5px; }
   .week .col .reset { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: -.01em; white-space: normal; line-height: 1.12; }
-  .week > div:last-child .track div { margin-left: auto; }
   .week [data-label] { font: 800 12px/1 -apple-system, "Noto Sans TC", sans-serif; padding: 0 1px; }
 
   /* 球場下面：跟上面同一套燈箱做法 */
@@ -64,16 +62,18 @@
   .match { margin-bottom: 8px; }
   .match.score-waiting { padding: 8px 12px; border-radius: 8px; background: #ffeac2; color: var(--ink); text-align: center; font-size: 11.5px; }
   .match > .cap { display: flex; align-items: center; gap: 8px; padding: 0 0 4px; font-size: 11.5px; color: #e8d2bc; }
-  .match a { margin-left: auto; color: #c9ad97; font-size: 10px; text-decoration: none; }
-  .match [data-status] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .match a, .match [data-next-game], .match [data-league] { flex: none; white-space: nowrap; }
+  .scores-credit { display: block; width: max-content; margin: -6px 4px 0 auto; color: #9c7f88; font-size: 9.5px; text-decoration: none; }
+  .match [data-status] { margin-left: auto; font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .match [data-status][data-live="true"] { color: #ffcf5c; }
+  .match [data-status][data-live="true"]::before { content: "● "; }
+  .match [data-next-game], .match [data-league] { flex: none; white-space: nowrap; }
   .match[data-multiple="true"], .match [data-next-game], .match [data-league] { cursor: pointer; }
   .match button { border: 0; border-radius: 4px; padding: 0; box-shadow: none; background: none; color: inherit; transform: none; }
   .match button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
   /* 半透明玻璃加邊緣反光，選中時帶金色。 */
   .match :is([data-next-game], [data-league]), .footer > button { padding: 5px 12px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 999px; background: rgba(255, 255, 255, .07); -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 2px 8px rgba(0, 0, 0, .22); color: #fff3dc; font: 700 11.5px/1.2 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; }
   .match :is([data-next-game], [data-league]):hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
-  .match [data-next-game][aria-expanded="true"], .match [data-league], .match [data-league]:hover { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
+  .match [data-next-game][aria-expanded="true"] { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
   .match :is([data-next-game], [data-league]):active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
   .footer > button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
   .duel { display: grid; grid-template-columns: 1fr 1fr; row-gap: 4px; position: relative; }
@@ -108,6 +108,11 @@
   .around button { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px; border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: #fff3dc; text-align: left; }
   .around button + button { background-image: linear-gradient(rgba(255, 255, 255, .09), rgba(255, 255, 255, .09)); background-size: 1px calc(100% - 20px); background-position: left center; background-repeat: no-repeat; }
   .around[data-all-games] button { background-image: none; }
+  /* The list floats over the court, so the panel keeps its height: the duplicate tiles below fade instead of collapsing. */
+  .around[data-around] { transition: opacity .2s ease, visibility 0s linear 0s; }
+  .around[data-around][data-covered="true"] { opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; }
+  .around[data-all-games]:not([hidden]) { animation: games-in .2s ease-out; }
+  @keyframes games-in { from { opacity: 0; transform: translateY(6px); } }
   .around button:active { transform: none; background: #3a1729; }
   .around button:hover { background: rgba(255, 255, 255, .07); }
   .around button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: -2px; }
@@ -117,9 +122,18 @@
   .around i { justify-self: start; min-width: 34px; padding: 2px 4px; border-radius: 5px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); background: var(--team); color: var(--team-ink); font: 700 13px/1.15 var(--num); letter-spacing: .03em; text-align: center; }
   .around b { font: 700 18px/1 -apple-system, BlinkMacSystemFont, "Noto Sans TC", sans-serif; font-variant-numeric: tabular-nums; text-align: right; opacity: .56; }
   .around b[data-lead="true"] { font-weight: 800; opacity: 1; }
-  .footer { display: flex; align-items: center; gap: 8px 4px; padding: 8px 0 0; border-top: 1px solid #3c182a; flex-wrap: wrap; }
+  .footer { position: relative; display: flex; align-items: center; gap: 8px 4px; padding: 8px 0 0; border-top: 1px solid #3c182a; flex-wrap: wrap; }
   .footer > .service-alerts { width: 100%; }
-  .footer > [data-action="refresh"] { margin-left: auto; min-width: 32px; max-width: 100%; padding-inline: 7px; white-space: normal; }
+  .footer > button { flex: 1 1 0; min-width: 0; }
+  /* The setup prompt is long and asks for attention: it takes its own row above the three buttons. */
+  .footer > .service-alerts { order: -2; }
+  .footer > [data-action="install"] { order: -1; flex-basis: 100%; }
+  .footer > [data-action="refresh"] { white-space: normal; }
+  .footer > [data-share] { white-space: normal; overflow-wrap: anywhere; }
+  .footer > [data-share]:disabled { opacity: .6; cursor: wait; }
+  .share-menu { position: absolute; left: 0; z-index: 3; transform: translateY(-100%); display: grid; min-width: 136px; padding: 4px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: rgba(30, 10, 20, .94); -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 34px rgba(0, 0, 0, .45); }
+  .share-menu button { padding: 8px; border: 0; border-radius: 8px; background: transparent; box-shadow: none; color: var(--cream); text-align: left; }
+  .share-menu button:hover, .share-menu button:focus-visible { background: rgba(255, 255, 255, .12); }
   .footer > [data-state="warning"] { color: #ffcf5c; }
   [data-refresh-icon]:not([hidden]) { display: inline-block; }
   [data-state="refreshing"] [data-refresh-icon] { animation: refresh-spin 1s linear infinite; }
@@ -132,7 +146,7 @@
   .service-alerts { margin-bottom: 8px; padding: 7px 11px; border-radius: 9px; background: #ffeac2; color: var(--alarm); font-size: 12px; font-weight: 700; line-height: 1.35; }
   .footer .attribution a { color: inherit; text-decoration: none; }
   .footer .attribution a:hover { text-decoration: underline; }
-  @media (prefers-reduced-motion: reduce) { .board::before, [data-state="refreshing"] [data-refresh-icon] { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .board::before, [data-state="refreshing"] [data-refresh-icon], .around[data-all-games]:not([hidden]) { animation: none; } .around[data-around] { transition: none; } }
 </style>
 </head>
 <body>
@@ -160,7 +174,7 @@
     <section class="court" data-court aria-hidden="true"></section>
     <section class="deck">
       <div class="match" data-game>
-        <div class="cap"><button type="button" data-league>NBA ⇄</button><span data-status hidden></span><button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden></button><a href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a></div>
+        <div class="cap"><button type="button" data-league>NBA ⇄</button><button type="button" data-next-game aria-controls="all-games" aria-expanded="false" hidden></button><span data-status hidden></span></div>
         <div class="duel" hidden>
           <div data-team="home"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
           <div data-team="away"><div class="tb"><div class="who"><div class="abbr-line"><i data-abbr></i><button type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div><span data-name></span></div><strong data-total></strong></div><div class="qs"></div></div>
@@ -170,11 +184,15 @@
       <div class="match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</div>
       <div class="around" data-around hidden></div>
       <div class="around" id="all-games" data-all-games hidden></div>
+      <a class="scores-credit" href="https://sportscore.com/" target="_blank" data-scores-link>Powered by SportScore</a>
       <section class="footer">
         <div class="service-alerts" data-footer="service-alerts" hidden></div>
-        <button data-action="refresh" title="Refresh Now" aria-label="Refresh Now"><span data-refresh-icon aria-hidden="true">↻</span><span data-refresh-label></span></button>
+        <button type="button" data-share aria-expanded="false" aria-controls="basketball-share-menu" hidden>↗ Share</button>
+        <button data-action="refresh"><span data-refresh-icon aria-hidden="true">↻</span><span data-refresh-label> Refresh Now</span></button>
         <button data-action="install" data-i18n="install_hook" hidden>Install Hook</button>
-        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor">☕ Buy me a coffee</a></p>
+        <button data-action="quit" data-i18n="quit">Quit</button>
+        <div class="share-menu" id="basketball-share-menu" data-share-menu hidden></div>
+        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor" style="white-space: nowrap">☕ Buy me a coffee</a></p>
       </section>
     </section>
   </main>
@@ -610,6 +628,40 @@ const Human = (gl, M, S) => {
     const wr = o[R ? 20 : 21] || 0, d = V.uni([lerp(f[0], 0, wr), lerp(f[1], -0.7, wr), lerp(f[2], 0.75, wr)]); return [q1, q2, Qm(Qto(f, d), q2)];
   }
   const smoothTo = (a, b, dt, r) => a + (b - a) * (1 - Math.exp(-dt * r));
+  function idleArms(p, q, dt) {
+    const idle = !p.act && !p.hold && ball.h !== p && !p.catching &&
+      !(ball.mode === "free" && p.grab > 0.02) && !(p.swat > 0);
+    const state = p.idleArms ||= { blend: Number(idle), L: null, R: null };
+    const blend = state.blend = clamp(state.blend + (idle ? dt : -dt) / 0.16);
+    if (!blend) { state.L = state.R = null; return; }
+    const weight = smooth(blend) * (1 - smooth(seg(p.v, 0.45, 1.65)));
+    const hip = p.rt, chest = Qv(get(q, BI.chest), [0, 1, 0]);
+    const low = smooth(seg(chest[2], 0.17, 0.55));
+    for (const [s, side] of [["L", 1], ["R", -1]]) {
+      const upper = BI["uarm" + s], fore = BI["farm" + s], hand = BI["hand" + s];
+      const bones = [upper, fore, hand], original = bones.map((b) => get(q, b));
+      if (!idle) {
+        // Decay the last idle offset over the transition to the action pose.
+        if (state[s]) bones.forEach((b, i) => put(q, b, Qm(Qmix([0, 0, 0, 1], state[s][i], smooth(blend)), original[i])));
+        continue;
+      }
+      const wrist = joint(q, hip, hand), shoulder = joint(q, hip, upper);
+      const spread = lerp(side * (wrist[0] - hip[0]), lerp(0.25, 0.42, low), weight);
+      const height = lerp(wrist[1], hip[1] + lerp(-0.10, 0.15, low), weight);
+      const forward = lerp(wrist[2], hip[2] + 0.27 * low, weight);
+      const reach = [hip[0] + side * Math.max(0.21, spread), Math.max(0.70, height), forward];
+      const oldPole = V.uni(V.sub(joint(q, hip, fore), shoulder));
+      const pole = oldPole.map((v, i) => lerp(v, [side * 0.32, -0.45, -1][i], weight));
+      const limbShape = LIMB["arm" + s];
+      const [arm, elbow, fingers] = limb(limbShape, shoulder, reach, pole);
+      const palm = [side * 0.35, 0, 1], upright = V.uni(V.crs(palm, V.crs([0, 1, 0], palm)));
+      const handDir = V.uni(fingers.map((v, i) => lerp(v, upright[i], low * weight)));
+      const wristTurn = Qm(Qto(Qv(original[1], limbShape.f), fingers), original[2]);
+      const posed = [arm, elbow, Qmix(wristTurn, Qm(Qto(fingers, handDir), elbow), weight)];
+      state[s] = posed.map((v, i) => Qm(v, [-original[i][0], -original[i][1], -original[i][2], original[i][3]]));
+      bones.forEach((b, i) => put(q, b, posed[i]));
+    }
+  }
   function solve(p) {
     if (!p.q) { p.q = new Float32Array(84); p.rt = [0, 1, 0]; p.wc = 0; p.wa = { L: 1, R: 1 }; p.cp = (p.i || 0) * 0.37; p.mix = {}; }
     if (p.sT === T && p.pq) return;                         // 同一格只算一次
@@ -628,6 +680,7 @@ const Human = (gl, M, S) => {
     }
     if (dt > 0 && dt < 0.15 && p.pr) p.rt[1] = p.pr + clamp(p.rt[1] - p.pr, -(spr ? 4.2 : 3.2) * dt, (spr ? 4.2 : 3.2) * dt); p.pr = p.rt[1];
     (p.pq ||= new Float32Array(84)).set(q);
+    if (all.includes(p)) idleArms(p, q, dt);
     if (spr) {
       const grabIn = smooth(seg(p.at, 0.66, 0.685)), whip = Math.sin(seg(p.at, 0.68, 0.83) * Math.PI);
       const gw = grabIn * (1 - 0.85 * whip) * (1 - seg(p.at, 1.04, 1.12));
@@ -1295,8 +1348,9 @@ const Human = (gl, M, S) => {
 
   function scored(t, pts, p, kind) {
     const f = forced && forced.team === t, big = f || kind === "dunk" || pts === 3, h = hoops[t];
+    const shareDunk = f && forced.share;
     const tomahawk = kind === "dunk" && !p?.dunkStyle; h.net = tomahawk ? 1.35 : 1; h.sv += tomahawk ? dirOf(t) * 26 : rnd(-1, 1) * 5; if (kind !== "dunk") h.dv += 26;
-    if (f && real.key) { streak[t]++; streak[1 - t] = 0; }
+    if (f && real.key && !shareDunk) { streak[t]++; streak[1 - t] = 0; }
     else if (!real.key) { streak[t] = streak[t] >= 5 ? 0 : streak[t] + 1; }
     fx.crowd = Math.max(fx.crowd, big ? 1.9 : 0.75); fx.flash = big ? 1.5 : 0.5; fx.flashTeam = t;
     if (pts === 3 && T >= fx.threeAfter && !fx.dunk) {
@@ -1304,7 +1358,7 @@ const Human = (gl, M, S) => {
     }
     if (kind === "dunk" && p?.dunkStyle) { fx.shake = 0.42; fx.shakeK = 1; }
     if (big) { for (let i = 0; i < 9; i++) fx.sparks.push({ x: rnd(W), y: rnd(8, 118), t: -rnd(0.9) }); }
-    if (f || !real.key) pop("+" + pts, hoop(t) - dirOf(t) * 0.9, MID, 4.3, t, true);
+    if ((f && !shareDunk) || !real.key) pop("+" + pts, hoop(t) - dirOf(t) * 0.9, MID, 4.3, t, true);
     sidelineScore = { at: T, team: t, pts };
     if (p) p.joy = pick(CELEBRATE);
     const c = teams[1 - t];
@@ -1569,10 +1623,10 @@ const Human = (gl, M, S) => {
     else if (kind === "stepback" || kind === "hook" || kind === "floater" || kind === "turnaround") shoot(p, kind);
     else shoot(p);
   }
-  function setScene(t, pts) {
+  function setScene(t, pts, finish) {
     for (const p of all) { p.act = null; p.at = 0; p.air = false; p.y = 0; p.hold = null; p.fade = 1; p.delay = null; p.joy = null; p.catching = false; p.crash = null; p.blocker = null; p.pend = null; p.swat = 0; p.vx = p.vz = p.v = 0; p.feet = null; }
     const choices = pts === 3 ? LIVE_THREE : LIVE_TWO;
-    const kind = still ? "dunk" : forced ? choices[liveIndex[pts]++ % choices.length] : "layup";
+    const kind = finish ?? (still ? "dunk" : forced ? choices[liveIndex[pts]++ % choices.length] : "layup");
     if (forced) forced.kind = kind;
     const o = teams[t], h = o[0];
     setOffense(t, h, false, true); game.phase = "set"; game.clock = 0;
@@ -2761,6 +2815,56 @@ const Human = (gl, M, S) => {
     }, { once: true });
   }
   watchResolution();
+
+  const SHARE_ZOOM = 2.4;
+  let shareFrame = null;
+  function stageShareDunk() {
+    if (!shareFrame || shareFrame.player || forced || fx.wipe || queue.length) return;
+    const team = ball.h?.team ?? game.off;
+    forced = { team, pts: 2, share: true };
+    setScene(team, 2, "dunk");
+    shareFrame.player = fx.dunk = ball.h;
+  }
+  function atShareImpact() {
+    const p = shareFrame?.player;
+    return p?.act === "dunk" && p.at >= ACTS.dunk.rel;
+  }
+  window.usageCaptureBasketballCourt = (paint) => new Promise((resolve, reject) => {
+    const finish = () => {
+      const p = shareFrame?.player;
+      clearTimeout(timer);
+      shareFrame = null;
+      // Frame the dunker tightly so bystanders' chance poses stay out of the picture;
+      // the live camera is restored right after this one render.
+      const live = { zoom: fx.zoom, zx: fx.zx, zy: fx.zy, shake: fx.shake };
+      if (p?.act === "dunk") {
+        fx.zoom = SHARE_ZOOM;
+        fx.zx = lerp(hoop(p.team), p.x, 0.5) - dirOf(p.team) * 0.3;
+        fx.zy = 2.25;
+        fx.shake = 0;
+      }
+      try {
+        // render() composites the WebGL layers before their buffers are cleared.
+        render();
+        const height = Math.min(CH * DPR, canvas.height - CT * DPR);
+        if (FL.gl && G3.gl && height > 0 && canvas.width > 0) paint(canvas, CT * DPR, height);
+        resolve();
+      } catch (error) {
+        reject(error);
+      } finally {
+        Object.assign(fx, live);
+      }
+    };
+    if (G3.dead || FL.dead) { resolve(); return; }
+    const timer = setTimeout(finish, 4000);
+    shareFrame = { finish };
+    if (still) {
+      stageShareDunk();
+      for (let i = 0; shareFrame.player && i < 120 && !atShareImpact(); i++) step(1 / 60);
+      if (atShareImpact()) finish();
+    }
+  });
+
   let frameId, activeFrame;
   function startFrames() {
     let last = 0;
@@ -2768,13 +2872,15 @@ const Human = (gl, M, S) => {
       if (activeFrame !== frame) return;
       if (now - last >= 30) {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        if (queue.length || forced?.catchup) {
+        stageShareDunk();
+        if ((queue.length || forced?.catchup) && !forced?.share) {
           for (let i = 0; i < 4; i++) step(dt);
         } else {
           const p = fx.dunk;
           step(dt * (p?.act === "dunk" && p.at >= 0.26 && p.at < (p.dunkStyle ? STYLED_DUNK.rel : ACTS.dunk.rel) ? 0.45 : 1));
         }
-        render();
+        if (atShareImpact()) shareFrame.finish();
+        else render();
       }
       frameId = requestAnimationFrame(frame);
     };
@@ -2816,10 +2922,9 @@ const Human = (gl, M, S) => {
     function applyStaticText() {
       document.documentElement.lang = language === "zh-TW" ? "zh-Hant" : language;
       document.querySelectorAll("[data-i18n]").forEach((node) => setText(node, t(node.dataset.i18n)));
-      document.querySelectorAll("[data-i18n-label]").forEach((node) => {
-        node.title = t(node.dataset.i18nLabel);
-        node.setAttribute("aria-label", node.title);
-      });
+      shareButton.hidden = !canShare();
+      if (shareButton.hidden && !shareMenu.hidden) toggleShareMenu(false);
+      renderShareLabel();
     }
 
     // Two teams fit on a court. Each tool brings its own colours: light, middle and dark for the board, one for the kit.
@@ -2924,7 +3029,7 @@ const Human = (gl, M, S) => {
       wasRefreshing = refreshing;
 
       let state = "idle";
-      let text = "";
+      let text = " " + t("refresh_now").replace(/^↻\s*/, "");
       if (refreshing) {
         state = "refreshing";
         text = " " + t("status_refreshing").replace(/^↻\s*/, "");
@@ -2939,7 +3044,7 @@ const Human = (gl, M, S) => {
       refreshIcon.hidden = state === "warning" || state === "synced";
       setText(refreshLabel, text);
       const action = t("refresh_now");
-      refreshButton.title = text ? `${text.trim()} · ${action}` : action;
+      refreshButton.title = state === "idle" ? text.trim() : `${text.trim()} · ${action}`;
       refreshButton.setAttribute("aria-label", refreshButton.title);
     }
 
@@ -3049,6 +3154,212 @@ const Human = (gl, M, S) => {
       return 0.299 * (value >> 16) + 0.587 * ((value >> 8) & 255) + 0.114 * (value & 255) > 158;
     };
 
+    // ── Share the court ─────────────────────────────────────────────────────
+    const shareButton = document.querySelector("[data-share]");
+    const shareMenu = document.querySelector("[data-share-menu]");
+    const shareOptions = ["threads", "x", "copy", "save", "more"];
+    const canShare = () => window.usageHost !== "windows" && !window.pywebview && Boolean(bridge());
+    let shareFeedback, shareFeedbackTimer, pendingShare, nextShareRequest = 0;
+
+    function renderShareLabel() {
+      const label = shareFeedback ? t(shareFeedback) : "↗ " + t("panel_card_share");
+      const checked = shareFeedback === "panel_card_shared_copy" || shareFeedback === "panel_card_shared_save";
+      setText(shareButton, checked ? "✓" : label);
+      shareButton.title = label;
+      shareButton.setAttribute("aria-label", label);
+      for (const option of shareMenu.children) setText(option, t("panel_card_share_" + option.dataset.shareTarget));
+    }
+
+    function toggleShareMenu(open) {
+      shareMenu.hidden = !open;
+      shareButton.setAttribute("aria-expanded", String(open));
+      if (open) {
+        shareMenu.style.top = (shareButton.offsetTop - 8) + "px";
+        shareMenu.children[0].focus();
+      }
+    }
+
+    window.usageShareCardResult = (result) => {
+      if (pendingShare && result?.requestId === pendingShare.requestId) pendingShare.finish(result.success === true);
+    };
+    function requestShare(message) {
+      return new Promise((resolve, reject) => {
+        const requestId = ++nextShareRequest;
+        const finish = (success) => {
+          clearTimeout(timer);
+          pendingShare = null;
+          resolve(success);
+        };
+        const timer = setTimeout(() => finish(false), 10000);
+        pendingShare = { requestId, finish };
+        try {
+          bridge().postMessage(JSON.stringify({ ...message, requestId }));
+        } catch (error) {
+          clearTimeout(timer);
+          pendingShare = null;
+          reject(error);
+        }
+      });
+    }
+
+    async function basketballSharePng() {
+      const picture = document.createElement("canvas");
+      const width = picture.width = 1080, courtHeight = 1090;
+      picture.height = 1350;
+      const ctx = picture.getContext("2d");
+      const cream = "#fff3dc", gold = "#ffcf5c", ink = "#240d19";
+      ctx.fillStyle = ink;
+      ctx.fillRect(0, 0, width, courtHeight);
+      await window.usageCaptureBasketballCourt((source, top, height) => {
+        const scale = Math.max(width / source.width, courtHeight / height);
+        const w = width / scale, h = courtHeight / scale;
+        ctx.drawImage(source, (source.width - w) / 2, top + (height - h) / 2, w, h, 0, 0, width, courtHeight);
+      });
+      const game = card;
+      const leagueKey = (basketballLeague ?? basketballLeagues[0]).replace(/-/g, "_");
+      const league = game?.league ?? t("basketball_league_" + leagueKey);
+      const caption = t("basketball_share_caption", { league });
+      const session = t("session_label"), platforms = t("basketball_share_free");
+      const period = game ? `${league} ${gameStatus(game)}` : "";
+      const quotas = [];
+      for (const [team, color] of [["claude", "#ff9a45"], ["codex", "#43cdb9"]]) {
+        if (lineup[team] !== team || !isMeasured(latestState?.[team]?.session)) continue;
+        const percent = byData("pct", team + "-session").textContent;
+        if (percent.endsWith("%")) quotas.push({ name: t(team + "_name"), percent, color });
+      }
+      const sans = '-apple-system, "Noto Sans TC", sans-serif';
+      const number = '"Avenir Next Condensed", "HelveticaNeue-CondensedBlack", Impact, ' + sans;
+      const box = (x, y, w, h, r, color) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+      };
+      const text = (value, x, y, color = cream, maxWidth = width) => {
+        ctx.fillStyle = color;
+        ctx.fillText(value, x, y, maxWidth);
+      };
+      const pill = (value, edge, y, h, padding, r, color, textColor, align = 0) => {
+        const w = Math.ceil(ctx.measureText(value).width) + padding * 2;
+        const x = edge - align * w;
+        box(x, y - h / 2, w, h, r, color);
+        text(value, x + padding, y, textColor);
+        return w;
+      };
+      const bar = (y, h) => {
+        box(28, y, 1024, h, 12, "#4a2034");
+        box(30, y + 2, 1020, h - 4, 10, "#1a0812");
+      };
+      ctx.textBaseline = "middle";
+      bar(26, 76);
+      ctx.font = "italic 900 32px " + sans;
+      text("USAGE", 54, 64, gold);
+      ctx.font = "700 17px " + sans;
+      let right = 1026 - pill(session, 1026, 64, 32, 10, 6, "#2c1220", "#cbb6a2", 1) - 26;
+      for (const { name, percent, color } of quotas.slice().reverse()) {
+        ctx.font = "italic 900 34px " + number;
+        right -= ctx.measureText(percent).width;
+        text(percent, right, 64, color);
+        ctx.font = "700 23px " + sans;
+        right -= 10 + ctx.measureText(name).width;
+        text(name, right, 64);
+        box(right - 18, 50, 8, 28, 3, color);
+        right -= 44;
+      }
+
+      if (game) {
+        bar(984, 82);
+        ctx.font = "800 19px " + sans;
+        const half = pill(period, 540, 1025, 40, 16, 8, cream, ink, 0.5) / 2;
+        for (const [team, away] of [[game.home, false], [game.away, true]]) {
+          ctx.font = "italic 900 26px " + sans;
+          const chip = pill(team.abbr, away ? 1028 : 52, 1025, 36, 12, 7, team.color, isPale(team.color) ? "#2a0f1c" : "#fff", Number(away));
+          const score = team.score == null || game.state === "next" ? "–" : String(team.score);
+          ctx.font = "italic 900 46px " + number;
+          const scoreWidth = ctx.measureText(score).width;
+          const scoreX = away ? 558 + half : 522 - half - scoreWidth;
+          text(score, scoreX, 1025, "#fff");
+          ctx.font = "700 22px " + sans;
+          const nameWidth = away ? 1014 - chip - scoreX - scoreWidth - 14 : scoreX - 80 - chip;
+          if (nameWidth > 0) {
+            const nameX = away ? 1014 - chip - Math.min(ctx.measureText(team.name).width, nameWidth) : 66 + chip;
+            text(team.name, nameX, 1025, cream, nameWidth);
+          }
+        }
+      }
+
+      ctx.fillStyle = "#170810";
+      ctx.fillRect(0, courtHeight, width, picture.height - courtHeight);
+      ctx.fillStyle = "#351525";
+      ctx.fillRect(0, courtHeight, width, 2);
+      const usage = quotas.length ? "｜" + quotas.map(({ name, percent }) => `${name} ${percent}`).join("・") : "";
+      ctx.font = "800 36px " + sans;
+      const captionWidth = ctx.measureText(caption).width, usageWidth = ctx.measureText(usage).width;
+      const fit = Math.min(1, 992 / (captionWidth + usageWidth));
+      text(caption, 44, 1174, cream, captionWidth * fit);
+      if (usage) text(usage, 44 + captionWidth * fit, 1174, gold, usageWidth * fit);
+      ctx.fillStyle = "rgba(255, 243, 220, .14)";
+      ctx.fillRect(44, 1218, 992, 1);
+      ctx.font = "italic 900 42px " + sans;
+      text("getusage.app", 44, 1266, gold);
+      ctx.font = "800 21px " + sans;
+      pill(platforms, 1036, 1266, 45, 20, 8, cream, ink, 1);
+      const url = picture.toDataURL("image/png"), prefix = "data:image/png;base64,";
+      if (!url.startsWith(prefix)) throw new Error("PNG encoding failed");
+      return url.slice(prefix.length);
+    }
+
+    async function shareBasketball(target) {
+      if (shareButton.disabled || !canShare()) return;
+      toggleShareMenu(false);
+      shareButton.disabled = true;
+      clearTimeout(shareFeedbackTimer);
+      shareFeedback = null;
+      renderShareLabel();
+      const errorKey = target === "save" ? "panel_card_save_error" : "panel_card_share_error";
+      try {
+        const { left: x, top: y, width: w, height: h } = shareButton.getBoundingClientRect();
+        const text = t("basketball_share_post");
+        const png = await basketballSharePng();
+        const success = canShare() && await requestShare({ action: "share_pal_card", target, name: "basketball", png, text, anchor: { x, y, w, h } });
+        shareFeedback = success ? (target === "more" ? null : "panel_card_shared_" + target) : errorKey;
+      } catch (error) {
+        console.error("Could not share the basketball card", error);
+        shareFeedback = errorKey;
+      } finally {
+        shareButton.disabled = false;
+        renderShareLabel();
+        if (shareFeedback) shareFeedbackTimer = setTimeout(() => {
+          shareFeedback = null;
+          renderShareLabel();
+        }, 2400);
+      }
+    }
+
+    for (const target of shareOptions) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.dataset.shareTarget = target;
+      option.addEventListener("click", () => shareBasketball(target));
+      shareMenu.append(option);
+    }
+    shareButton.addEventListener("click", () => {
+      if (!shareButton.disabled && canShare()) toggleShareMenu(shareMenu.hidden);
+    });
+    document.addEventListener("click", (event) => {
+      if (!shareMenu.hidden && !event.target.closest("[data-share], [data-share-menu]")) toggleShareMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || shareMenu.hidden) return;
+      toggleShareMenu(false);
+      shareButton.focus();
+    });
+
     // The other games of the day, like the score bug in the corner of a broadcast. Pressing one puts it on the court.
     const around = document.querySelector("[data-around]");
     const allGames = document.querySelector("[data-all-games]");
@@ -3090,6 +3401,7 @@ const Human = (gl, M, S) => {
       const changed = around.hidden !== (others.length === 0);
       around.hidden = others.length === 0;
       if (around.hidden) allGames.hidden = true;
+      around.dataset.covered = String(!allGames.hidden);
       fillTiles(around, others.slice(0, 3));
       fillTiles(allGames, allGames.hidden ? [] : cards);
       gameBox.querySelector("[data-next-game]").setAttribute("aria-expanded", String(!allGames.hidden));
@@ -3128,6 +3440,7 @@ const Human = (gl, M, S) => {
       if (card) {
         box.dataset.state = card.state;
         setText(status, gameStatus(card));
+        status.dataset.live = String(card.state === "live");
         nextGame.title = t("basketball_all_games");
         nextGame.setAttribute("aria-label", nextGame.title);
         setText(nextGame, multiple ? `${index + 1}/${cards.length} ${allGames.hidden ? "▼" : "▲"}` : "");
@@ -3220,7 +3533,11 @@ const Human = (gl, M, S) => {
       bridge().postMessage(JSON.stringify({ action: "basketball_scores", game: manualGame ?? undefined }));
     }
 
+    // The league chip flips on click; until the new league answers, a reply still in flight for the old one is dropped.
+    let pendingLeague = null;
     window.usageBasketballScores = function usageBasketballScores({ league, cards: nextCards, selected, favorites: nextFavorites, nextPollMs, waiting }) {
+      if (pendingLeague && basketballLeagues.includes(league) && league !== pendingLeague) return;
+      pendingLeague = null;
       if (basketballLeagues.includes(league)) basketballLeague = league;
       cards = nextCards;
       if (nextFavorites) favorites = new Set(nextFavorites);
@@ -3236,13 +3553,16 @@ const Human = (gl, M, S) => {
         const handler = bridge();
         if (handler) {
           manualGame = null;
-          toggleGames(false);
+          pendingLeague = basketballLeague = league;
+          cards = [];
+          allGames.hidden = true;
+          window.usageApplyGame(null, { waiting: true });
           schedulePoll(Date.now() + 45000);
           handler.postMessage(JSON.stringify({ action: "set_score_league", league }));
         }
         return;
       }
-      if (!card || event.target.closest("a")) return;
+      if (!card) return;
       const button = event.target.closest("[data-favorite]");
       if (button) {
         const slug = card[button.dataset.favorite].slug;

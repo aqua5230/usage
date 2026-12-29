@@ -150,9 +150,6 @@ class _ScoreMenuTarget(NSObject):  # type: ignore[misc]
         )
         parent.setHidden_(not teams)
         menu = parent.submenu()
-        if [slug for slug, _ in teams] == [row.representedObject() for row in menu.itemArray()]:
-            return
-        menu.removeAllItems()
         for slug, name in teams:
             item = NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
                 name, "toggleFavoriteTeam:", ""

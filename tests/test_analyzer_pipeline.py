@@ -334,6 +334,7 @@ def test_html_panels_expose_analyze_action() -> None:
             assert 'data-card="muse"' in html, path.name
             assert "renderMuse(state.muse)" in html, path.name
             assert "hideMuse: true" in html, path.name
+        # Basketball Night has no Report: the other games replace its project card.
         has_report_button = path.name != "basketball.html"
         assert ('data-action="analyze"' in html) is has_report_button, path.name
         assert ('data-i18n="analyze_usage"' in html) is has_report_button, path.name

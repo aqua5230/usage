@@ -840,9 +840,6 @@ def test_switch_panel_menu_contains_update_items(
         "Claude Code",
         "---",
         _t("en", "report_issue"),
-        _t("en", "analyze_usage"),
-        "---",
-        _t("en", "quit_usage"),
     ]
     assert settings[1].submenu is notification_submenu
     assert settings[1].state == 1
@@ -927,31 +924,6 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
     menubar_menu.build_switch_menu(cast(Any, app), object())
     items = cast(list[Any], _FakeMenu.instances[0].items)
     assert items[items.index(entry) - 1].title == "Hide Sections"
-    report, separator, quit_item = items[-3:]
-    assert (report.title, report.action, report.target) == ("Report", "analyzePanel:", app)
-    assert separator.title == "---"
-    assert (quit_item.title, quit_item.action, quit_item.target) == ("Quit usage", "quitApp:", app)
-
-
-@pytest.mark.parametrize(
-    ("value", "error", "expected"), [("7d", None, "7d"), (None, "error", "30d")]
-)
-def test_macos_settings_report_runs_analysis_with_the_panel_range(
-    value: str | None, error: str | None, expected: str
-) -> None:
-    received: list[str] = []
-
-    def evaluate(script: str, completion: Callable[[str | None, str | None], None]) -> None:
-        assert "projectRange" in script
-        completion(value, error)
-
-    view = SimpleNamespace(evaluateJavaScript_completionHandler_=evaluate)
-    app = SimpleNamespace(
-        popover_controller=SimpleNamespace(currentContentView=lambda: view),
-        analyzeUsage_=received.append,
-    )
-    menubar_menu.analyze_panel(app)
-    assert received == [expected]
 
 
 @pytest.mark.parametrize(
@@ -4445,26 +4417,21 @@ def test_basketball_menu_refreshes_and_closing_cancels_scores(
     )
     monkeypatch.setattr(football._basketball_requests, "cancel", lambda: cancelled.append(True))
 
-    monkeypatch.setattr(football, "keep_menu_open", lambda item: None)
     entry, target = menubar_menu.build_score_menu(cast(Any, app), "basketball")
     assert entry.title() == "Basketball Teams to Follow"
     teams = entry.submenu().itemArray()
     assert len(teams) == 30 and not any(item.state() for item in teams)
+    # AppKit closes the menu on a click unless the row has its own view.
+    assert all(item.view() is not None for item in teams)
     lakers = next(item for item in teams if item.title() == "LAL  Lakers")
-    states = [lakers.state()]
-    sender = SimpleNamespace(
-        representedObject=lakers.representedObject,
-        state=lambda: states[-1],
-        setState_=states.append,
-    )
     refreshed: list[bool] = []
     monkeypatch.setattr(
         football._basketball_requests, "refresh", lambda *_, **__: refreshed.append(True)
     )
     for expected in (["los-angeles-lakers"], []):
-        target.toggleFavoriteTeam_(sender)
+        lakers.view().mouseUp_(None)
         assert basketball_scores.basketball_favorites() == expected
-        assert states[-1] == bool(expected)
+        assert lakers.state() == bool(expected)
     assert refreshed == [True, True]
     requests: list[bool] = []
     monkeypatch.setattr(

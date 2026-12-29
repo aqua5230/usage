@@ -314,14 +314,13 @@ def windows_menu_model(
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("check_update", "check_update"),
         MenuCommand("report_issue", "report_issue", surfaces=_BOTH),
-        MenuCommand("analyze_usage", "analyze", surfaces=_BOTH),
         MenuCommand(
             "reset_panel_position",
             "reset_panel_position",
             surfaces=_TRAY_ONLY,
         ),
-        MenuSeparator(_BOTH),
-        MenuCommand("quit", "quit", surfaces=_BOTH),
+        MenuSeparator(_TRAY_ONLY),
+        MenuCommand("quit", "quit", surfaces=_TRAY_ONLY),
     )
 
 

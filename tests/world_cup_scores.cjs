@@ -898,6 +898,11 @@ test("the soccer league list opens, picks a league and closes with Escape or out
   assert.equal(list.hidden, true);
   assert.equal(p.document.activeElement, button);
   assert.deepEqual(p.messages.at(-1), { action: "set_score_league", league: "bundesliga" });
+  // The name flips at once; a reply still in flight for the old league is dropped.
+  const bundesliga = i18n["zh-TW"].football_league_bundesliga + " ▾";
+  assert.equal(button.textContent, bundesliga);
+  reply(p, 60000, "[]", "english-premier-league");
+  assert.equal(button.textContent, bundesliga);
   reply(p, 60000, "[]", "bundesliga");
-  assert.equal(button.textContent, i18n["zh-TW"].football_league_bundesliga + " ▾");
+  assert.equal(button.textContent, bundesliga);
 });

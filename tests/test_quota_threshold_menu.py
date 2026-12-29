@@ -177,9 +177,6 @@ def test_windows_panel_top_level_menu_order() -> None:
         "separator",
         "check_update",
         "report_issue",
-        "analyze_usage",
-        "separator",
-        "quit",
     ]
 
 

@@ -183,7 +183,7 @@ def test_html_panels_place_analyze_in_project_header() -> None:
         if panel_path.name == "basketball.html":
             assert "toggle-project-range" not in html
             assert not analyze_buttons
-            assert 'data-action="quit"' not in html
+            assert footer_index < html.index('data-action="quit"')
         else:
             assert len(analyze_buttons) == 1, panel_path.name
             analyze_index = analyze_buttons[0].start()

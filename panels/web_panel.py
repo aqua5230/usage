@@ -154,16 +154,6 @@ def _handle_injection_error(view: Any, payload: dict[str, object], error: Any) -
     _reload_web_panel(view)
 
 
-def request_panel_analysis(delegate: Any, view: Any) -> None:
-    if not hasattr(view, "evaluateJavaScript_completionHandler_"):
-        delegate.analyzeUsage_("30d")
-        return
-    view.evaluateJavaScript_completionHandler_(
-        "typeof projectRange === 'string' ? projectRange : '30d'",
-        lambda value, error: delegate.analyzeUsage_(value if error is None else "30d"),
-    )
-
-
 class UsageScriptBridge(NSObject):
     delegate = objc.ivar()
     web_view = objc.ivar()
@@ -260,7 +250,10 @@ class UsageScriptBridge(NSObject):
         elif action == "switch":
             self.delegate.switchPanel_(self.web_view)
         elif action == "analyze":
-            request_panel_analysis(self.delegate, self.web_view)
+            self.web_view.evaluateJavaScript_completionHandler_(
+                "typeof projectRange === 'string' ? projectRange : '30d'",
+                lambda value, error: self.delegate.analyzeUsage_(value if error is None else "30d"),
+            )
         elif action in {"toggle_statusline", "toggle-statusline"}:
             self.delegate.toggleStatusline_(None)
         elif action == "install_statusline":

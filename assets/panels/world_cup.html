@@ -955,7 +955,7 @@
           <button class="action" data-action="install" data-i18n="install_hook">Install Hook</button>
           <button class="action" data-action="quit" data-i18n="quit">Quit</button>
         </div>
-        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor">☕ Buy me a coffee</a></p>
+        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor" style="white-space: nowrap">☕ Buy me a coffee</a></p>
       </section>
     </main>
   </div>
@@ -2861,7 +2861,11 @@
       bridge.postMessage(JSON.stringify({ action: "football_scores" }));
     }
 
+    // The league name flips on pick; until the new league answers, a reply still in flight for the old one is dropped.
+    let pendingFootballLeague = null;
     window.usageFootballScores = function usageFootballScores({ league, matches, favorites: nextFavorites, nextPollMs, waiting }) {
+      if (pendingFootballLeague && footballLeagues.includes(league) && league !== pendingFootballLeague) return;
+      pendingFootballLeague = null;
       if (footballLeagues.includes(league) && league !== footballLeague) {
         window.usageApplyScores(null);
         scoreBook = createScoreBook();
@@ -2898,6 +2902,10 @@
         toggleLeagueList(false);
         leagueButton.focus();
         if (league !== footballLeague && footballBridge()) {
+          pendingFootballLeague = footballLeague = league;
+          scoreBook = createScoreBook();
+          window.usageApplyScores(null, true);
+          paintLeague();
           scheduleFootballPoll(Date.now() + 45000);
           sendFootballAction({ action: "set_score_league", league });
         }

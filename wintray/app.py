@@ -3288,8 +3288,6 @@ class _WindowsTrayController:
                 self.check_update()
             elif action == "report_issue":
                 self.report_issue()
-            elif action == "analyze":
-                self.analyze()
             elif action == "quit":
                 self.quit()
             return None
@@ -3307,24 +3305,15 @@ class _WindowsTrayController:
         elif action == "install":
             threading.Thread(target=self._install_hook, daemon=True).start()
         elif action == "analyze":
-            self.analyze()
+            project_range = self.window.evaluate_js(
+                "typeof projectRange === 'string' ? projectRange : '30d'"
+            )
+            threading.Thread(
+                target=self._analyze_usage,
+                args=(str(project_range or "30d"),),
+                daemon=True,
+            ).start()
         return None
-
-    def analyze(self, _icon: Any = None, _item: Any = None) -> None:
-        project_range = None
-        if self.window is not None:
-            # The page may be closed or still loading when the tray menu is used.
-            try:
-                project_range = self.window.evaluate_js(
-                    "typeof projectRange === 'string' ? projectRange : '30d'"
-                )
-            except Exception:
-                project_range = None
-        threading.Thread(
-            target=self._analyze_usage,
-            args=(str(project_range or "30d"),),
-            daemon=True,
-        ).start()
 
     def _toggle_statusline(self) -> None:
         try:

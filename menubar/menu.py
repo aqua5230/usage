@@ -248,9 +248,6 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     menu.addItem_(claude_parent)
     menu.addItem_(NSMenuItem.separatorItem())
     menu.addItem_(build_menu_item(app.language, "report_issue", "reportIssue:", target=app))
-    menu.addItem_(build_menu_item(app.language, "analyze_usage", "analyzePanel:", target=app))
-    menu.addItem_(NSMenuItem.separatorItem())
-    menu.addItem_(build_menu_item(app.language, "quit_usage", "quitApp:", target=app))
     app._switch_menu_action_taken = False
     menu.popUpMenuPositioningItem_atLocation_inView_(None, NSMakePoint(0, 0), sender)
     # Dismissing the menu without picking anything used to close the panel:
@@ -259,12 +256,6 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     # read as "cancelling the menu threw my panel away".
     app._resync_popover_after_menu()
     del score_target
-
-
-def analyze_panel(app: Any) -> None:
-    from panels.web_panel import request_panel_analysis
-
-    request_panel_analysis(app, app.popover_controller.currentContentView())
 
 
 def build_score_menu(app: _SwitchMenuApp, panel_id: str) -> tuple[Any, Any]:
