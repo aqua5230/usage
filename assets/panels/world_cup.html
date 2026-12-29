@@ -955,7 +955,7 @@
           <button class="action" data-action="install" data-i18n="install_hook">Install Hook</button>
           <button class="action" data-action="quit" data-i18n="quit">Quit</button>
         </div>
-        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza</p>
+        <p class="attribution">based on <a href="https://github.com/aqua5230/usage" target="_blank">usage</a> by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor">☕ Buy me a coffee</a></p>
       </section>
     </main>
   </div>
@@ -1333,6 +1333,11 @@
     document.addEventListener("click", (event) => {
       const button = event.target.closest("[data-action]");
       if (!button) return;
+      if (button.dataset.action === "open_sponsor") {
+        event.preventDefault();
+        window.webkit?.messageHandlers?.usage?.postMessage(JSON.stringify({ action: "open_sponsor" }));
+        return;
+      }
       if (button.dataset.action === "toggle-project-range") {
         projectRange = projectRange === "1d" ? "7d" : projectRange === "7d" ? "30d" : projectRange === "30d" ? "all" : "1d";
         button.textContent = projectRangeLabel(projectRange);

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import webbrowser
 from typing import TYPE_CHECKING, Any
 
 import objc
@@ -37,6 +38,7 @@ from panels.payload import (
 from panels.share_card import share_pal_card
 from panels.window_drag import inject_window_drag_script
 from usage_common.i18n import _load_i18n_bundle
+from usage_common.site_links import SPONSOR_URL
 
 __all__ = [
     "_data_uri",
@@ -192,6 +194,9 @@ class UsageScriptBridge(NSObject):
             except ValueError:
                 parsed = None
             if isinstance(parsed, dict) and "action" in parsed:
+                if parsed["action"] == "open_sponsor":
+                    webbrowser.open(SPONSOR_URL)
+                    return
                 if handle_score_action(self.delegate, self.web_view, parsed):
                     return
                 if parsed["action"] == "content_height":

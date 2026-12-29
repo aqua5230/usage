@@ -3126,10 +3126,6 @@ class _WindowsTrayController:
         if action == "open_sportscore":
             webbrowser.open(SPORTSCORE_URL)
             return
-        if action == "open_sponsor":
-            if panel_id == "basketball":
-                webbrowser.open(SPONSOR_URL)
-            return
         if action == "set_score_favorite":
             basketball = panel_id == "basketball"
             save_favorite = save_basketball_favorite if basketball else save_football_favorite
@@ -3203,7 +3199,6 @@ class _WindowsTrayController:
                 "football_scores",
                 "set_world_cup_folded",
                 "open_sportscore",
-                "open_sponsor",
                 "basketball_scores",
                 "set_score_league",
                 "set_score_favorite",
@@ -3258,6 +3253,8 @@ class _WindowsTrayController:
                     "hide_muse_section",
                 }:
                     self.toggle_hide_section(preference_key)
+            elif action == "open_sponsor":
+                webbrowser.open(SPONSOR_URL)
             elif action == "open_blog":
                 self.open_blog()
             elif action == "reset_panel_position":

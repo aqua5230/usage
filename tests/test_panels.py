@@ -255,9 +255,7 @@ def test_shared_core_cycles_through_yesterday_and_updates_footer() -> None:
 def test_every_panel_shows_the_attribution_line(spec: PanelSpec) -> None:
     html = (Path("assets/panels") / spec.html_filename).read_text(encoding="utf-8")
     lines = re.findall(r'<p class="attribution">(.*?)</p>', html)
-    attribution = "based on usage by lollapalooza"
-    if spec.id == "basketball":
-        attribution += " · ☕ Buy me a coffee"
+    attribution = "based on usage by lollapalooza · ☕ Buy me a coffee"
     assert [re.sub(r"<[^>]+>", "", line) for line in lines] == [attribution]
 
 

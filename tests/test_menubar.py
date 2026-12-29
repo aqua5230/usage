@@ -4605,14 +4605,3 @@ def test_soccer_menu_fills_in_teams_when_the_new_league_arrives(
     entry, _target = menubar_menu.build_score_menu(cast(Any, app), "world_cup")
     assert not entry.isHidden()
     assert [item.title() for item in entry.submenu().itemArray()] == ["Inter"]
-
-    opened: list[str] = []
-    monkeypatch.setattr("menubar.football.webbrowser.open", opened.append)
-    sponsor = {"action": "open_sponsor", "url": "https://example.invalid"}
-    assert football.handle_action(app, view, sponsor)
-    assert not opened
-    app.active_panel.id = "basketball"
-    assert football.handle_action(app, object(), sponsor)
-    assert not opened
-    assert football.handle_action(app, view, sponsor)
-    assert opened == ["https://ko-fi.com/lollapalooza"]

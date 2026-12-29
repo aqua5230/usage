@@ -25,7 +25,6 @@ from usage_common.football_scores import (
     save_football_league,
     save_football_projects_folded,
 )
-from usage_common.site_links import SPONSOR_URL
 
 _requests = FootballRequests()
 _basketball_requests = BasketballRequests()
@@ -62,15 +61,12 @@ def handle_action(app: Any, view: Any, payload: dict[str, Any]) -> bool:
         elif view is not None and _current_view(app) is view and save_football_favorite(team, on):
             _request(app, view, refresh=True)
         return True
-    if action in ("set_score_league", "open_sponsor"):
+    if action == "set_score_league":
         if view is not None and _current_view(app, "basketball") is view:
-            if action == "open_sponsor":
-                webbrowser.open(SPONSOR_URL)
-            elif save_basketball_league(payload.get("league")):
+            if save_basketball_league(payload.get("league")):
                 _request(app, view, "basketball")
         elif (
-            action == "set_score_league"
-            and view is not None
+            view is not None
             and _current_view(app) is view
             and save_football_league(payload.get("league"))
         ):

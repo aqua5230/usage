@@ -6464,6 +6464,21 @@ def test_team_menu_toggles_the_followed_team(
     assert refreshed == [True, True]
 
 
+def test_windows_bridge_opens_fixed_sponsor_url_from_classic(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from usage_common.site_links import SPONSOR_URL
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.active_panel_id = "classic"
+    opened: list[str] = []
+    monkeypatch.setattr("wintray.app.webbrowser.open", opened.append)
+
+    controller.handle_panel_message('{"action":"open_sponsor","url":"https://example.invalid"}')
+
+    assert opened == [SPONSOR_URL]
+
+
 def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -6510,8 +6525,7 @@ def test_basketball_menu_and_scores_cancel_on_hide_and_switch(
     opened: list[str] = []
     monkeypatch.setattr("wintray.app.webbrowser.open", opened.append)
     controller.handle_panel_message('{"action":"open_sportscore"}')
-    controller.handle_panel_message('{"action":"open_sponsor","url":"https://example.invalid"}')
-    assert opened == ["https://sportscore.com/", "https://ko-fi.com/lollapalooza"]
+    assert opened == ["https://sportscore.com/"]
 
     replies: list[Callable[[str], None]] = []
     cancelled: list[bool] = []

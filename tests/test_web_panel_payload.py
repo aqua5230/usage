@@ -20,6 +20,7 @@ from menubar import grok as menubar_grok
 from panels.web_panel import UsageScriptBridge, _row_payload, _state_payload
 from quota.burn_rate import BurnRateTracker
 from usage_common import prefs
+from usage_common.site_links import SPONSOR_URL
 
 
 @pytest.mark.parametrize("reported_period", [None, "session"])
@@ -324,6 +325,22 @@ def _script_message(body: str, *, main_frame: bool = True) -> SimpleNamespace:
     return SimpleNamespace(
         body=lambda: body, frameInfo=lambda: SimpleNamespace(isMainFrame=lambda: main_frame)
     )
+
+
+def test_mac_bridge_opens_fixed_sponsor_url_from_classic(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened: list[str] = []
+    monkeypatch.setattr("panels.web_panel.webbrowser.open", opened.append)
+    view = SimpleNamespace()
+    delegate = SimpleNamespace(active_panel=SimpleNamespace(id="classic"))
+    bridge = UsageScriptBridge.alloc().initWithDelegate_webView_(delegate, view)
+    message = '{"action":"open_sponsor","url":"https://example.invalid"}'
+
+    bridge.userContentController_didReceiveScriptMessage_(
+        None, _script_message(message, main_frame=False)
+    )
+    assert not opened
+    bridge.userContentController_didReceiveScriptMessage_(None, _script_message(message))
+    assert opened == [SPONSOR_URL]
 
 
 def test_bridge_saves_valid_card_order_and_ignores_invalid_input(

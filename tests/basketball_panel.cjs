@@ -631,7 +631,55 @@ test("a warning persists, retries on click, and cancels any success flash", () =
   assert.equal(p.node("action", "install").hidden, true);
 });
 
-test("the sponsor attribution link sends only the fixed bridge action", () => {
+test("each panel attribution has one localized sponsor link with no external sponsor URL", () => {
+  const directory = path.join(__dirname, "..", "assets", "panels");
+  let credits = 0;
+  for (const name of fs.readdirSync(directory).filter((name) => name.endsWith(".html"))) {
+    const page = read(`assets/panels/${name}`);
+    assert.doesNotMatch(page, /ko-fi\.com/i, name);
+    const credit = page.match(/<p class="attribution">(.*?)<\/p>/)?.[1];
+    const links = [...page.matchAll(/<a\b[^>]*\bdata-action="open_sponsor"[^>]*>/g)];
+    if (name === "picker.html") {
+      assert.equal(credit, undefined, name);
+      assert.equal(links.length, 0, name);
+      continue;
+    }
+    assert.ok(credit, name);
+    assert.equal(links.length, 1, name);
+    assert.match(credit, /by lollapalooza · <a href="#" data-action="open_sponsor" data-i18n="panel_sponsor">/, name);
+    credits++;
+  }
+  assert.equal(credits, 27);
+  for (const language of ["zh-TW", "en", "zh-CN", "ja", "ko"]) {
+    assert.match(i18n[language].panel_sponsor, /^☕ .+/);
+    assert.equal(i18n[language].basketball_sponsor, undefined);
+  }
+});
+
+for (const script of ["panel_core.js", "world_cup.html", "basketball.html"]) {
+  test(`${script} prevents sponsor navigation with or without the bridge`, () => {
+    const source = read(`assets/panels/${script}`);
+    const listener = source.match(/^    document\.addEventListener\("click", \(event\) => \{[\s\S]*?^    \}\);/m);
+    assert.ok(listener);
+    let click;
+    const document = { addEventListener(type, handler) { click = handler; } };
+    const messages = [];
+    const window = {};
+    vm.runInNewContext(listener[0], {
+      document, window, bridge: () => window.webkit?.messageHandlers?.usage,
+    });
+    const target = { closest: (selector) => selector === "[data-action]" ? { dataset: { action: "open_sponsor" } } : null };
+    for (const connected of [false, true]) {
+      if (connected) window.webkit = { messageHandlers: { usage: { postMessage: (body) => messages.push(JSON.parse(body)) } } };
+      let prevented = false;
+      click({ target, preventDefault() { prevented = true; } });
+      assert.equal(prevented, true);
+      assert.deepEqual(messages, connected ? [{ action: "open_sponsor" }] : []);
+    }
+  });
+}
+
+test("the basketball sponsor link uses the panel's bridge", () => {
   const p = load({ bridge: true });
   assert.match(html, /by lollapalooza · <a href="#" data-action="open_sponsor"/);
   let prevented = false;
