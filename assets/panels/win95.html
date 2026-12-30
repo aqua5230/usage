@@ -647,6 +647,12 @@
       position: relative;
     }
 
+    /* One fixed size, that of a card listing three projects, whatever is underneath. */
+    .card[data-card="projects"][data-minesweeper="open"] {
+      flex: none;
+      height: 255px;
+    }
+
     .card[data-card="projects"][data-minesweeper="open"] > :not(.ms-layer) {
       visibility: hidden;
     }
@@ -1108,8 +1114,7 @@
   <script>
     (() => {
       const COLS = 16;
-      const MIN_ROWS = 5;
-      const MAX_ROWS = 8;
+      const ROWS = 8;
       // Beginner is 10 mines on 8x8; the wide board keeps that density.
       const MINE_DENSITY = 10 / 64;
       const FLAG = 1;
@@ -1128,16 +1133,14 @@
       const folderIcon = card.querySelector(".brand-icon");
       const msLayer = card.querySelector(".ms-layer");
       const closeIcon = card.querySelector(".ms-close-icon");
-      const msBody = card.querySelector(".ms-body");
       const boardEl = card.querySelector(".ms-board");
       const faceBtn = card.querySelector(".ms-face");
       const cascadeEl = card.querySelector(".ms-cascade");
       const mineDigits = [...card.querySelectorAll("[data-ms-mines] .ms-seg")];
       const timerDigits = [...card.querySelectorAll("[data-ms-timer] .ms-seg")];
-      if (!folderIcon || !msLayer || !closeIcon || !msBody || !boardEl || !faceBtn || !cascadeEl) return;
+      if (!folderIcon || !msLayer || !closeIcon || !boardEl || !faceBtn || !cascadeEl) return;
 
       let isOpen = false;
-      let rows = 0;
       let mineCount = 0;
       let flagCount = 0;
       let revealedCount = 0;
@@ -1229,7 +1232,7 @@
         const r = Math.floor(idx / COLS);
         const c = idx % COLS;
         const found = [];
-        for (let nr = Math.max(0, r - 1); nr <= Math.min(rows - 1, r + 1); nr++) {
+        for (let nr = Math.max(0, r - 1); nr <= Math.min(ROWS - 1, r + 1); nr++) {
           for (let nc = Math.max(0, c - 1); nc <= Math.min(COLS - 1, c + 1); nc++) {
             if (nr !== r || nc !== c) found.push(nr * COLS + nc);
           }
@@ -1286,7 +1289,7 @@
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         cascadeEl.hidden = false;
         const width = COLS * CELL;
-        const height = rows * CELL;
+        const height = ROWS * CELL;
         const scale = Math.max(1, Math.round(window.devicePixelRatio || 1));
         cascadeEl.width = (width + 4) * scale;
         cascadeEl.height = (height + 4) * scale;
@@ -1358,7 +1361,7 @@
         clearPressed();
         isHolding = false;
         isChording = false;
-        const total = COLS * rows;
+        const total = COLS * ROWS;
         mineCount = Math.round(total * MINE_DENSITY);
         flagCount = 0;
         revealedCount = 0;
@@ -1380,9 +1383,8 @@
         setCounter(timerDigits, 0, false);
       }
 
-      function buildBoard(rowCount) {
-        rows = rowCount;
-        const total = COLS * rows;
+      function buildBoard() {
+        const total = COLS * ROWS;
         const frag = document.createDocumentFragment();
         cells = new Array(total);
         for (let i = 0; i < total; i++) {
@@ -1398,7 +1400,7 @@
       }
 
       function placeMines(firstIdx) {
-        const total = COLS * rows;
+        const total = COLS * ROWS;
         const order = Array.from({ length: total }, (_, i) => i);
         for (let i = total - 1; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
@@ -1428,7 +1430,7 @@
           stopTimer();
           status = "lost";
           faceBtn.dataset.face = "dead";
-          const total = COLS * rows;
+          const total = COLS * ROWS;
           for (let i = 0; i < total; i++) {
             if (i === idx) {
               cells[i].dataset.state = "boom";
@@ -1460,11 +1462,11 @@
           }
         }
 
-        if (revealedCount === COLS * rows - mineCount) {
+        if (revealedCount === COLS * ROWS - mineCount) {
           stopTimer();
           status = "won";
           faceBtn.dataset.face = "win";
-          const total = COLS * rows;
+          const total = COLS * ROWS;
           for (let i = 0; i < total; i++) {
             if (mines[i] && marks[i] !== FLAG) {
               marks[i] = FLAG;
@@ -1506,21 +1508,7 @@
         if (isOpen) return;
         card.dataset.minesweeper = "open";
         msLayer.hidden = false;
-        let fitted = 0;
-        for (let r = MAX_ROWS; r >= MIN_ROWS; r--) {
-          buildBoard(r);
-          if (msBody.clientHeight > 0 && msBody.scrollHeight <= msBody.clientHeight) {
-            fitted = r;
-            break;
-          }
-        }
-        if (!fitted) {
-          boardEl.replaceChildren();
-          cells = [];
-          msLayer.hidden = true;
-          delete card.dataset.minesweeper;
-          return;
-        }
+        buildBoard();
         isOpen = true;
         resetRound();
       }
@@ -1588,12 +1576,6 @@
         if (cell) chord(Number(cell.dataset.index));
       });
 
-      new ResizeObserver(() => {
-        if (!isOpen) return;
-        if (msBody.clientHeight === 0 || msBody.scrollHeight > msBody.clientHeight) {
-          closeGame();
-        }
-      }).observe(card);
     })();
   </script>
 </body>
