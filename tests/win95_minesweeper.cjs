@@ -25,8 +25,7 @@ class FakeElement {
   closest(selector) { return `.${this.className}` === selector ? this : null; }
 }
 
-// `space` is the height left under the title bar; the counters take 44px of it.
-function load({ space = 214, reduced = false } = {}) {
+function load({ reduced = false } = {}) {
   const parts = {};
   const part = (selector) => (parts[selector] ||= new FakeElement(selector.slice(1)));
   const digits = { "[data-ms-mines] .ms-seg": [], "[data-ms-timer] .ms-seg": [] };
@@ -35,12 +34,6 @@ function load({ space = 214, reduced = false } = {}) {
   card.querySelector = part;
   card.querySelectorAll = (selector) => digits[selector];
   const board = part(".ms-board");
-  const body = part(".ms-body");
-  let height = space;
-  Object.defineProperties(body, {
-    clientHeight: { get: () => height },
-    scrollHeight: { get: () => Math.max(height, 44 + (board.children.length / COLS) * 20) },
-  });
   part(".ms-layer").hidden = true;
   const cascade = part(".ms-cascade");
   cascade.hidden = true;
@@ -58,13 +51,11 @@ function load({ space = 214, reduced = false } = {}) {
   const timers = new Map();
   const frames = new Map();
   let nextId = 1;
-  let resized;
   const math = Object.create(Math, { random: { value: () => 0 } });
   for (const key of ["floor", "round", "max", "min", "abs"]) math[key] = Math[key];
   const window = { matchMedia: () => ({ matches: reduced }), devicePixelRatio: 1 };
   vm.runInNewContext(script, {
     window, document, Math: math, Element: FakeElement, Path2D: class {},
-    ResizeObserver: class { constructor(callback) { resized = callback; } observe() {} },
     setInterval: (callback) => { timers.set(nextId, callback); return nextId++; },
     clearInterval: (id) => timers.delete(id),
     requestAnimationFrame: (callback) => { frames.set(nextId, callback); return nextId++; },
@@ -84,7 +75,6 @@ function load({ space = 214, reduced = false } = {}) {
     mark: (i) => part(".ms-layer").fire("contextmenu", { target: cell(i), preventDefault() {} }),
     chord(i) { press(i, { button: 2, buttons: 3 }); release(i); },
     count: (name) => digits[`[data-ms-${name}] .ms-seg`].map((digit) => digit.dataset.digit).join(""),
-    resize(value) { height = value; resized(); },
     runFrames() {
       let now = 0;
       let guard = 0;
@@ -125,15 +115,9 @@ test("the folder icon opens the game and the mine icon closes it", () => {
   assert.equal(game.card.dataset.minesweeper, undefined);
 });
 
-test("the board shrinks to the card and stays shut when five rows do not fit", () => {
-  const shorter = load({ space: 170 });
-  shorter.open();
-  assert.equal(shorter.board.children.length, 6 * COLS);
-  shorter.resize(100);
-  assert.equal(shorter.layer.hidden, true);
-  const tooShort = load({ space: 140 });
-  tooShort.open();
-  assert.equal(tooShort.layer.hidden, true);
+test("the open card has one fixed height, whatever it lists", () => {
+  const rule = /\.card\[data-card="projects"\]\[data-minesweeper="open"\] \{\s*flex: none;\s*height: 255px;/;
+  assert.match(html, rule);
 });
 
 test("a mine under the first click moves away", () => {
