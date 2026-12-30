@@ -642,6 +642,279 @@
     [data-codex-stale] {
       color: var(--muted);
     }
+
+    .card[data-card="projects"] {
+      position: relative;
+    }
+
+    .card[data-card="projects"][data-minesweeper="open"] > :not(.ms-layer) {
+      visibility: hidden;
+    }
+
+    .ms-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      padding: 2px;
+      background: #c0c0c0;
+      overflow: hidden;
+    }
+
+    .ms-layer[hidden] {
+      display: none;
+    }
+
+    .ms-titlebar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+      padding: 3px 4px;
+      background: linear-gradient(to right, #000080 0%, #1084d0 100%);
+      color: #ffffff;
+      font-weight: 700;
+      flex: none;
+    }
+
+    .ms-close-icon {
+      width: 20px;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+    }
+
+    .ms-close-icon svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+    }
+
+    .ms-title {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 15px;
+      line-height: 1.2;
+      padding-block: 0.2em;
+      margin-block: -0.2em;
+    }
+
+    html.compact-cards body .card[data-card="projects"] .ms-title {
+      font-size: 13px;
+    }
+
+    .ms-body {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .ms-spacer {
+      flex: 1 1 0;
+      min-height: 2px;
+      width: 100%;
+    }
+
+    .ms-hud {
+      flex: none;
+      width: 324px;
+      padding: 3px 5px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+    }
+
+    .ms-counter {
+      display: inline-flex;
+      gap: 2px;
+      padding: 2px 3px;
+      background: #000000;
+      border: 1px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+    }
+
+    .ms-seg {
+      width: 10px;
+      height: 18px;
+      display: block;
+    }
+
+    .ms-seg polygon {
+      fill: #400000;
+    }
+
+    .ms-seg:is([data-digit="0"], [data-digit="2"], [data-digit="3"], [data-digit="5"], [data-digit="6"], [data-digit="7"], [data-digit="8"], [data-digit="9"]) .seg-a,
+    .ms-seg:is([data-digit="0"], [data-digit="1"], [data-digit="2"], [data-digit="3"], [data-digit="4"], [data-digit="7"], [data-digit="8"], [data-digit="9"]) .seg-b,
+    .ms-seg:is([data-digit="0"], [data-digit="1"], [data-digit="3"], [data-digit="4"], [data-digit="5"], [data-digit="6"], [data-digit="7"], [data-digit="8"], [data-digit="9"]) .seg-c,
+    .ms-seg:is([data-digit="0"], [data-digit="2"], [data-digit="3"], [data-digit="5"], [data-digit="6"], [data-digit="8"], [data-digit="9"]) .seg-d,
+    .ms-seg:is([data-digit="0"], [data-digit="2"], [data-digit="6"], [data-digit="8"]) .seg-e,
+    .ms-seg:is([data-digit="0"], [data-digit="4"], [data-digit="5"], [data-digit="6"], [data-digit="8"], [data-digit="9"]) .seg-f,
+    .ms-seg:is([data-digit="-"], [data-digit="2"], [data-digit="3"], [data-digit="4"], [data-digit="5"], [data-digit="6"], [data-digit="8"], [data-digit="9"]) .seg-g {
+      fill: #ff0000;
+    }
+
+    .ms-face {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      display: grid;
+      place-items: center;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #808080 #808080 #ffffff;
+      box-shadow: inset 1px 1px 0 #dfdfdf;
+      border-radius: 0;
+    }
+
+    .ms-face:active {
+      border-color: #808080 #ffffff #ffffff #808080;
+      box-shadow: none;
+      transform: translate(1px, 1px);
+    }
+
+    .ms-face svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+    }
+
+    .ms-face-idle,
+    .ms-face-o,
+    .ms-face-dead,
+    .ms-face-win {
+      display: none;
+    }
+
+    .ms-face[data-face="idle"] .ms-face-idle,
+    .ms-face[data-face="o"] .ms-face-o,
+    .ms-face[data-face="dead"] .ms-face-dead,
+    .ms-face[data-face="win"] .ms-face-win {
+      display: block;
+    }
+
+    .ms-board-frame {
+      flex: none;
+      border: 2px solid;
+      border-color: #808080 #ffffff #ffffff #808080;
+      background: #c0c0c0;
+    }
+
+    .ms-board-frame {
+      position: relative;
+    }
+
+    .ms-cascade {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .ms-cascade[hidden] {
+      display: none;
+    }
+
+    .ms-board {
+      display: grid;
+      grid-template-columns: repeat(16, 20px);
+      grid-auto-rows: 20px;
+    }
+
+    .ms-cell {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #808080 #808080 #ffffff;
+    }
+
+    .ms-cell[data-pressed="true"],
+    .ms-cell[data-state="open"],
+    .ms-cell[data-state="mine"],
+    .ms-cell[data-state="boom"],
+    .ms-cell[data-state="wrong-flag"] {
+      border-width: 1px 0 0 1px;
+      border-style: solid;
+      border-color: #808080;
+    }
+
+    .ms-cell[data-state="boom"] {
+      background: #ff0000;
+    }
+
+    .ms-cell[data-state="open"][data-num]::after {
+      content: attr(data-num);
+      font-family: "Tahoma", "Geneva", "MS Sans Serif", sans-serif;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .ms-cell[data-mark="question"][data-state="closed"]::after {
+      content: "?";
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .ms-cell[data-num="1"] { color: #0000ff; }
+    .ms-cell[data-num="2"] { color: #008000; }
+    .ms-cell[data-num="3"] { color: #ff0000; }
+    .ms-cell[data-num="4"] { color: #000080; }
+    .ms-cell[data-num="5"] { color: #800000; }
+    .ms-cell[data-num="6"] { color: #008080; }
+    .ms-cell[data-num="7"] { color: #000000; }
+    .ms-cell[data-num="8"] { color: #808080; }
+
+    .ms-cell svg {
+      display: none;
+      width: 16px;
+      height: 16px;
+      pointer-events: none;
+    }
+
+    .ms-ico-flag,
+    .ms-ico-mine,
+    .ms-ico-x {
+      display: none;
+    }
+
+    .ms-cell[data-mark="flag"][data-state="closed"] svg,
+    .ms-cell[data-state="mine"] svg,
+    .ms-cell[data-state="boom"] svg,
+    .ms-cell[data-state="wrong-flag"] svg {
+      display: block;
+    }
+
+    .ms-cell[data-mark="flag"][data-state="closed"] .ms-ico-flag {
+      display: block;
+    }
+
+    .ms-cell[data-state="mine"] .ms-ico-mine,
+    .ms-cell[data-state="boom"] .ms-ico-mine,
+    .ms-cell[data-state="wrong-flag"] .ms-ico-mine {
+      display: block;
+    }
+
+    .ms-cell[data-state="wrong-flag"] .ms-ico-x {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -713,7 +986,7 @@
 
     <section class="card" data-card="projects" style="--accent: var(--projects)">
       <header class="brand">
-        <div class="brand-icon"><svg viewBox="0 0 20 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 4h6l2 2h8v11H2z" fill="#ffd84a" stroke="#000"/><path d="M3 8h14" stroke="#fff6c0"/><path d="M17 8v8H3" fill="none" stroke="#a87c00"/></svg></div>
+        <div class="brand-icon" data-window-no-drag><svg viewBox="0 0 20 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M2 4h6l2 2h8v11H2z" fill="#ffd84a" stroke="#000"/><path d="M3 8h14" stroke="#fff6c0"/><path d="M17 8v8H3" fill="none" stroke="#a87c00"/></svg></div>
         <h1 data-i18n="projects_title">Project Usage</h1>
         <div class="codex-stale" data-history-error hidden>
           <span aria-hidden="true">⚠</span>
@@ -726,6 +999,58 @@
         <button class="switch" data-action="analyze" data-i18n="analyze_usage">Analyze</button>
       </header>
       <div data-project-list></div>
+      <div class="ms-layer" data-window-no-drag hidden>
+        <div class="ms-titlebar">
+          <div class="ms-close-icon"><svg viewBox="0 0 20 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="20" height="20" fill="#c0c0c0"/><rect x="9" y="2" width="2" height="16" fill="#000"/><rect x="2" y="9" width="16" height="2" fill="#000"/><rect x="4" y="4" width="2" height="2" fill="#000"/><rect x="14" y="4" width="2" height="2" fill="#000"/><rect x="4" y="14" width="2" height="2" fill="#000"/><rect x="14" y="14" width="2" height="2" fill="#000"/><rect x="6" y="5" width="8" height="10" fill="#000"/><rect x="5" y="6" width="10" height="8" fill="#000"/><rect x="7" y="7" width="2" height="2" fill="#fff"/></svg></div>
+          <span class="ms-title" data-i18n="win95_minesweeper_title">Minesweeper</span>
+        </div>
+        <div class="ms-body">
+          <div class="ms-spacer"></div>
+          <div class="ms-hud">
+            <div class="ms-counter" data-ms-mines>
+              <svg class="ms-seg" viewBox="0 0 10 18" data-digit="0" aria-hidden="true"><polygon class="seg-a" points="2,1 8,1 7,3 3,3"/><polygon class="seg-b" points="8,2 9,3 9,8 8,9 7,8 7,3"/><polygon class="seg-c" points="8,9 9,10 9,15 8,16 7,15 7,10"/><polygon class="seg-d" points="3,15 7,15 8,17 2,17"/><polygon class="seg-e" points="2,9 3,10 3,15 2,16 1,15 1,10"/><polygon class="seg-f" points="2,2 3,3 3,8 2,9 1,8 1,3"/><polygon class="seg-g" points="2,9 3,8 7,8 8,9 7,10 3,10"/></svg>
+              <svg class="ms-seg" viewBox="0 0 10 18" data-digit="0" aria-hidden="true"><polygon class="seg-a" points="2,1 8,1 7,3 3,3"/><polygon class="seg-b" points="8,2 9,3 9,8 8,9 7,8 7,3"/><polygon class="seg-c" points="8,9 9,10 9,15 8,16 7,15 7,10"/><polygon class="seg-d" points="3,15 7,15 8,17 2,17"/><polygon class="seg-e" points="2,9 3,10 3,15 2,16 1,15 1,10"/><polygon class="seg-f" points="2,2 3,3 3,8 2,9 1,8 1,3"/><polygon class="seg-g" points="2,9 3,8 7,8 8,9 7,10 3,10"/></svg>
+              <svg class="ms-seg" viewBox="0 0 10 18" data-digit="0" aria-hidden="true"><polygon class="seg-a" points="2,1 8,1 7,3 3,3"/><polygon class="seg-b" points="8,2 9,3 9,8 8,9 7,8 7,3"/><polygon class="seg-c" points="8,9 9,10 9,15 8,16 7,15 7,10"/><polygon class="seg-d" points="3,15 7,15 8,17 2,17"/><polygon class="seg-e" points="2,9 3,10 3,15 2,16 1,15 1,10"/><polygon class="seg-f" points="2,2 3,3 3,8 2,9 1,8 1,3"/><polygon class="seg-g" points="2,9 3,8 7,8 8,9 7,10 3,10"/></svg>
+            </div>
+            <button type="button" class="ms-face" data-face="idle">
+              <svg viewBox="0 0 18 18" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M5 1h8v1h2v1h1v2h1v8h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z" fill="#000"/>
+                <path d="M5 2h8v1h2v2h1v8h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z" fill="#ff0"/>
+                <g class="ms-face-idle" fill="#000">
+                  <rect x="5" y="6" width="2" height="2"/><rect x="11" y="6" width="2" height="2"/>
+                  <rect x="5" y="11" width="1" height="1"/><rect x="6" y="12" width="6" height="1"/><rect x="12" y="11" width="1" height="1"/>
+                </g>
+                <g class="ms-face-o" fill="#000">
+                  <rect x="5" y="5" width="2" height="2"/><rect x="11" y="5" width="2" height="2"/>
+                  <path d="M7 10h4v1h1v2h-1v1H7v-1H6v-2h1zm1 1v2h2v-2z"/>
+                </g>
+                <g class="ms-face-dead" fill="#000">
+                  <rect x="4" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="5" y="6" width="1" height="1"/><rect x="4" y="7" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/>
+                  <rect x="11" y="5" width="1" height="1"/><rect x="13" y="5" width="1" height="1"/><rect x="12" y="6" width="1" height="1"/><rect x="11" y="7" width="1" height="1"/><rect x="13" y="7" width="1" height="1"/>
+                  <rect x="5" y="13" width="1" height="1"/><rect x="6" y="12" width="6" height="1"/><rect x="12" y="13" width="1" height="1"/>
+                </g>
+                <g class="ms-face-win" fill="#000">
+                  <rect x="2" y="6" width="14" height="1"/>
+                  <rect x="4" y="6" width="4" height="3"/><rect x="10" y="6" width="4" height="3"/>
+                  <rect x="5" y="9" width="2" height="1"/><rect x="11" y="9" width="2" height="1"/>
+                  <rect x="5" y="7" width="1" height="1" fill="#808080"/><rect x="11" y="7" width="1" height="1" fill="#808080"/>
+                  <rect x="5" y="11" width="1" height="1"/><rect x="6" y="12" width="6" height="1"/><rect x="12" y="11" width="1" height="1"/>
+                </g>
+              </svg>
+            </button>
+            <div class="ms-counter" data-ms-timer>
+              <svg class="ms-seg" viewBox="0 0 10 18" data-digit="0" aria-hidden="true"><polygon class="seg-a" points="2,1 8,1 7,3 3,3"/><polygon class="seg-b" points="8,2 9,3 9,8 8,9 7,8 7,3"/><polygon class="seg-c" points="8,9 9,10 9,15 8,16 7,15 7,10"/><polygon class="seg-d" points="3,15 7,15 8,17 2,17"/><polygon class="seg-e" points="2,9 3,10 3,15 2,16 1,15 1,10"/><polygon class="seg-f" points="2,2 3,3 3,8 2,9 1,8 1,3"/><polygon class="seg-g" points="2,9 3,8 7,8 8,9 7,10 3,10"/></svg>
+              <svg class="ms-seg" viewBox="0 0 10 18" data-digit="0" aria-hidden="true"><polygon class="seg-a" points="2,1 8,1 7,3 3,3"/><polygon class="seg-b" points="8,2 9,3 9,8 8,9 7,8 7,3"/><polygon class="seg-c" points="8,9 9,10 9,15 8,16 7,15 7,10"/><polygon class="seg-d" points="3,15 7,15 8,17 2,17"/><polygon class="seg-e" points="2,9 3,10 3,15 2,16 1,15 1,10"/><polygon class="seg-f" points="2,2 3,3 3,8 2,9 1,8 1,3"/><polygon class="seg-g" points="2,9 3,8 7,8 8,9 7,10 3,10"/></svg>
+              <svg class="ms-seg" viewBox="0 0 10 18" data-digit="0" aria-hidden="true"><polygon class="seg-a" points="2,1 8,1 7,3 3,3"/><polygon class="seg-b" points="8,2 9,3 9,8 8,9 7,8 7,3"/><polygon class="seg-c" points="8,9 9,10 9,15 8,16 7,15 7,10"/><polygon class="seg-d" points="3,15 7,15 8,17 2,17"/><polygon class="seg-e" points="2,9 3,10 3,15 2,16 1,15 1,10"/><polygon class="seg-f" points="2,2 3,3 3,8 2,9 1,8 1,3"/><polygon class="seg-g" points="2,9 3,8 7,8 8,9 7,10 3,10"/></svg>
+            </div>
+          </div>
+          <div class="ms-spacer"></div>
+          <div class="ms-board-frame">
+            <div class="ms-board"></div><canvas class="ms-cascade" hidden></canvas>
+          </div>
+          <div class="ms-spacer"></div>
+        </div>
+      </div>
     </section>
 
     <section class="footer">
@@ -779,6 +1104,497 @@
       setBlocks(fill, project.sharePercent);
       return row;
     };
+  </script>
+  <script>
+    (() => {
+      const COLS = 16;
+      const MIN_ROWS = 5;
+      const MAX_ROWS = 8;
+      // Beginner is 10 mines on 8x8; the wide board keeps that density.
+      const MINE_DENSITY = 10 / 64;
+      const FLAG = 1;
+      const QUESTION = 2;
+      const CELL = 20;
+      const CASCADE_STEP_MS = 25;
+      const CASCADE_LAUNCH_STEPS = 9;
+      const FLAG_ART = [
+        ["#ff0000", "M8 2v5H3V3h5z"],
+        ["#000", "M8 2h1v10H8zM5 11h6v1H5zM3 12h10v2H3z"],
+      ];
+      const SVG_NS = "http://www.w3.org/2000/svg";
+
+      const card = document.querySelector('.card[data-card="projects"]');
+      if (!card) return;
+      const folderIcon = card.querySelector(".brand-icon");
+      const msLayer = card.querySelector(".ms-layer");
+      const closeIcon = card.querySelector(".ms-close-icon");
+      const msBody = card.querySelector(".ms-body");
+      const boardEl = card.querySelector(".ms-board");
+      const faceBtn = card.querySelector(".ms-face");
+      const cascadeEl = card.querySelector(".ms-cascade");
+      const mineDigits = [...card.querySelectorAll("[data-ms-mines] .ms-seg")];
+      const timerDigits = [...card.querySelectorAll("[data-ms-timer] .ms-seg")];
+      if (!folderIcon || !msLayer || !closeIcon || !msBody || !boardEl || !faceBtn || !cascadeEl) return;
+
+      let isOpen = false;
+      let rows = 0;
+      let mineCount = 0;
+      let flagCount = 0;
+      let revealedCount = 0;
+      let seconds = 0;
+      let timerId = null;
+      let status = "idle";
+      let cells = [];
+      let mines = [];
+      let adj = [];
+      let revealed = [];
+      let marks = [];
+      let isHolding = false;
+      let cascadeFrame = 0;
+      let isChording = false;
+      let pressedCells = [];
+
+      function createSvgEl(tag, attrs) {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        return el;
+      }
+
+      // Build one SVG template once; cloning avoids parsing markup or mutating DOM during play.
+      const cellSvgProto = (() => {
+        const svg = createSvgEl("svg", {
+          viewBox: "0 0 16 16",
+          "shape-rendering": "crispEdges",
+          "aria-hidden": "true",
+        });
+        const flagGroup = createSvgEl("g", { class: "ms-ico-flag" });
+        flagGroup.append(...FLAG_ART.map(([fill, d]) => createSvgEl("path", { d, fill })));
+        const mineGroup = createSvgEl("g", { class: "ms-ico-mine" });
+        mineGroup.append(
+          createSvgEl("rect", { x: "7", y: "1", width: "2", height: "14", fill: "#000" }),
+          createSvgEl("rect", { x: "1", y: "7", width: "14", height: "2", fill: "#000" }),
+          createSvgEl("rect", { x: "3", y: "3", width: "2", height: "2", fill: "#000" }),
+          createSvgEl("rect", { x: "11", y: "3", width: "2", height: "2", fill: "#000" }),
+          createSvgEl("rect", { x: "3", y: "11", width: "2", height: "2", fill: "#000" }),
+          createSvgEl("rect", { x: "11", y: "11", width: "2", height: "2", fill: "#000" }),
+          createSvgEl("rect", { x: "5", y: "4", width: "6", height: "8", fill: "#000" }),
+          createSvgEl("rect", { x: "4", y: "5", width: "8", height: "6", fill: "#000" }),
+          createSvgEl("rect", { x: "6", y: "6", width: "2", height: "2", fill: "#fff" })
+        );
+        const xGroup = createSvgEl("g", { class: "ms-ico-x" });
+        xGroup.append(
+          createSvgEl("path", { d: "M2 2h2l4 4 4-4h2v2l-4 4 4 4v2h-2l-4-4-4 4H2v-2l4-4-4-4z", fill: "#ff0000" })
+        );
+        svg.append(flagGroup, mineGroup, xGroup);
+        return svg;
+      })();
+
+      function setCounter(digits, value, allowNegative) {
+        let chars;
+        if (allowNegative && value < 0) {
+          const abs = Math.min(99, Math.abs(value));
+          chars = "-" + String(abs).padStart(2, "0");
+        } else {
+          const clamped = Math.max(0, Math.min(999, value));
+          chars = String(clamped).padStart(3, "0");
+        }
+        for (let i = 0; i < 3; i++) {
+          digits[i].dataset.digit = chars[i];
+        }
+      }
+
+      function stopTimer() {
+        if (timerId !== null) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+      }
+
+      function startTimer() {
+        stopTimer();
+        seconds = 1;
+        setCounter(timerDigits, seconds, false);
+        timerId = setInterval(() => {
+          if (seconds >= 999) {
+            stopTimer();
+            return;
+          }
+          seconds++;
+          setCounter(timerDigits, seconds, false);
+          if (seconds >= 999) stopTimer();
+        }, 1000);
+      }
+
+      function neighbors(idx) {
+        const r = Math.floor(idx / COLS);
+        const c = idx % COLS;
+        const found = [];
+        for (let nr = Math.max(0, r - 1); nr <= Math.min(rows - 1, r + 1); nr++) {
+          for (let nc = Math.max(0, c - 1); nc <= Math.min(COLS - 1, c + 1); nc++) {
+            if (nr !== r || nc !== c) found.push(nr * COLS + nc);
+          }
+        }
+        return found;
+      }
+
+      function clearPressed() {
+        pressedCells.forEach((cell) => delete cell.dataset.pressed);
+        pressedCells = [];
+      }
+
+      function setPressed(cell) {
+        clearPressed();
+        if (!cell) return;
+        const idx = Number(cell.dataset.index);
+        pressedCells = (isChording ? [idx, ...neighbors(idx)] : [idx])
+          .filter((i) => !revealed[i] && marks[i] !== FLAG)
+          .map((i) => cells[i]);
+        pressedCells.forEach((el) => { el.dataset.pressed = "true"; });
+      }
+
+      function release() {
+        isHolding = false;
+        isChording = false;
+        clearPressed();
+        if (isPlayable()) faceBtn.dataset.face = "idle";
+      }
+
+      function isPlayable() {
+        return isOpen && (status === "ready" || status === "playing");
+      }
+
+      // Drawn as a small playing card: the raised cell's grey bevel smears into a blur.
+      function drawFlagTile(ctx) {
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, CELL, CELL);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(1, 1, CELL - 2, CELL - 2);
+        ctx.translate(2, 2);
+        FLAG_ART.forEach(([fill, d]) => {
+          ctx.fillStyle = fill;
+          ctx.fill(new Path2D(d));
+        });
+      }
+
+      function stopCascade() {
+        cancelAnimationFrame(cascadeFrame);
+        cascadeEl.hidden = true;
+      }
+
+      // The Solitaire win: flags bounce off the board one by one and leave their trails.
+      function startCascade() {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        cascadeEl.hidden = false;
+        const width = COLS * CELL;
+        const height = rows * CELL;
+        const scale = Math.max(1, Math.round(window.devicePixelRatio || 1));
+        cascadeEl.width = (width + 4) * scale;
+        cascadeEl.height = (height + 4) * scale;
+        const ctx = cascadeEl.getContext("2d");
+        ctx.scale(scale, scale);
+        ctx.translate(2, 2);
+        ctx.beginPath();
+        ctx.rect(0, 0, width, height);
+        ctx.clip();
+        const tile = document.createElement("canvas");
+        tile.width = tile.height = CELL * scale;
+        const tileCtx = tile.getContext("2d");
+        tileCtx.scale(scale, scale);
+        drawFlagTile(tileCtx);
+
+        const waiting = [...cells.keys()].filter((i) => mines[i])
+          .map((i) => ({ i, sort: Math.random() }))
+          .sort((a, b) => a.sort - b.sort)
+          .map(({ i }) => ({
+            x: (i % COLS) * CELL,
+            y: Math.floor(i / COLS) * CELL,
+            vx: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 4),
+            vy: -Math.random() * 5,
+          }));
+        const flying = [];
+        let steps = 0;
+        let last = null;
+
+        function step() {
+          if (steps++ % CASCADE_LAUNCH_STEPS === 0 && waiting.length) {
+            const flag = waiting.shift();
+            ctx.fillStyle = "#808080";
+            ctx.fillRect(flag.x, flag.y, CELL, CELL);
+            ctx.fillStyle = "#c0c0c0";
+            ctx.fillRect(flag.x + 1, flag.y + 1, CELL - 1, CELL - 1);
+            flying.push(flag);
+          }
+          for (let i = flying.length - 1; i >= 0; i--) {
+            const flag = flying[i];
+            flag.vy += 0.6;
+            flag.x += flag.vx;
+            flag.y += flag.vy;
+            if (flag.y > height - CELL) {
+              flag.y = height - CELL;
+              flag.vy *= -0.82;
+            }
+            ctx.drawImage(tile, Math.round(flag.x), Math.round(flag.y), CELL, CELL);
+            if (flag.x < -CELL || flag.x > width) flying.splice(i, 1);
+          }
+        }
+
+        function frame(now) {
+          if (last === null) last = now;
+          // A panel that was hidden for a while resumes instead of jumping ahead.
+          last = Math.max(last, now - 100);
+          while (now - last >= CASCADE_STEP_MS) {
+            last += CASCADE_STEP_MS;
+            step();
+          }
+          if (waiting.length || flying.length) cascadeFrame = requestAnimationFrame(frame);
+        }
+        window.usageRunFrames?.(15000);
+        cascadeFrame = requestAnimationFrame(frame);
+      }
+
+      function resetRound() {
+        stopTimer();
+        stopCascade();
+        clearPressed();
+        isHolding = false;
+        isChording = false;
+        const total = COLS * rows;
+        mineCount = Math.round(total * MINE_DENSITY);
+        flagCount = 0;
+        revealedCount = 0;
+        seconds = 0;
+        status = "ready";
+        mines = new Uint8Array(total);
+        adj = new Uint8Array(total);
+        revealed = new Uint8Array(total);
+        marks = new Uint8Array(total);
+        for (let i = 0; i < total; i++) {
+          const cell = cells[i];
+          cell.dataset.state = "closed";
+          delete cell.dataset.num;
+          delete cell.dataset.mark;
+          delete cell.dataset.pressed;
+        }
+        faceBtn.dataset.face = "idle";
+        setCounter(mineDigits, mineCount, true);
+        setCounter(timerDigits, 0, false);
+      }
+
+      function buildBoard(rowCount) {
+        rows = rowCount;
+        const total = COLS * rows;
+        const frag = document.createDocumentFragment();
+        cells = new Array(total);
+        for (let i = 0; i < total; i++) {
+          const cell = document.createElement("div");
+          cell.className = "ms-cell";
+          cell.dataset.index = String(i);
+          cell.dataset.state = "closed";
+          cell.append(cellSvgProto.cloneNode(true));
+          cells[i] = cell;
+          frag.append(cell);
+        }
+        boardEl.replaceChildren(frag);
+      }
+
+      function placeMines(firstIdx) {
+        const total = COLS * rows;
+        const order = Array.from({ length: total }, (_, i) => i);
+        for (let i = total - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        order.slice(0, mineCount).forEach((i) => { mines[i] = 1; });
+        // As in the original, only the first square itself is safe: a mine there moves away.
+        if (mines[firstIdx]) {
+          mines[mines.findIndex((mine, i) => !mine && i !== firstIdx)] = 1;
+          mines[firstIdx] = 0;
+        }
+        for (let i = 0; i < total; i++) {
+          adj[i] = neighbors(i).filter((n) => mines[n]).length;
+        }
+      }
+
+      function revealCell(idx) {
+        if (!isPlayable() || marks[idx] === FLAG || revealed[idx]) return;
+
+        if (status === "ready") {
+          placeMines(idx);
+          status = "playing";
+          startTimer();
+        }
+
+        if (mines[idx]) {
+          stopTimer();
+          status = "lost";
+          faceBtn.dataset.face = "dead";
+          const total = COLS * rows;
+          for (let i = 0; i < total; i++) {
+            if (i === idx) {
+              cells[i].dataset.state = "boom";
+            } else if (mines[i] && marks[i] !== FLAG) {
+              cells[i].dataset.state = "mine";
+            } else if (!mines[i] && marks[i] === FLAG) {
+              cells[i].dataset.state = "wrong-flag";
+            }
+          }
+          return;
+        }
+
+        const queue = [idx];
+        let head = 0;
+        revealed[idx] = 1;
+        while (head < queue.length) {
+          const cur = queue[head++];
+          revealedCount++;
+          cells[cur].dataset.state = "open";
+          if (adj[cur] > 0) {
+            cells[cur].dataset.num = String(adj[cur]);
+            continue;
+          }
+          for (const nb of neighbors(cur)) {
+            if (!revealed[nb] && marks[nb] !== FLAG) {
+              revealed[nb] = 1;
+              queue.push(nb);
+            }
+          }
+        }
+
+        if (revealedCount === COLS * rows - mineCount) {
+          stopTimer();
+          status = "won";
+          faceBtn.dataset.face = "win";
+          const total = COLS * rows;
+          for (let i = 0; i < total; i++) {
+            if (mines[i] && marks[i] !== FLAG) {
+              marks[i] = FLAG;
+              cells[i].dataset.mark = "flag";
+              flagCount++;
+            }
+          }
+          setCounter(mineDigits, mineCount - flagCount, true);
+          startCascade();
+        }
+      }
+
+      function chord(idx) {
+        if (!isPlayable() || !revealed[idx] || !adj[idx]) return;
+        const around = neighbors(idx);
+        if (around.filter((n) => marks[n] === FLAG).length !== adj[idx]) return;
+        around.forEach(revealCell);
+      }
+
+      // Flag, then question mark, then blank again.
+      function cycleMark(idx) {
+        if (!isPlayable() || revealed[idx]) return;
+        if (marks[idx] === FLAG) {
+          marks[idx] = QUESTION;
+          cells[idx].dataset.mark = "question";
+          flagCount--;
+        } else if (marks[idx] === QUESTION) {
+          marks[idx] = 0;
+          delete cells[idx].dataset.mark;
+        } else {
+          marks[idx] = FLAG;
+          cells[idx].dataset.mark = "flag";
+          flagCount++;
+        }
+        setCounter(mineDigits, mineCount - flagCount, true);
+      }
+
+      function openGame() {
+        if (isOpen) return;
+        card.dataset.minesweeper = "open";
+        msLayer.hidden = false;
+        let fitted = 0;
+        for (let r = MAX_ROWS; r >= MIN_ROWS; r--) {
+          buildBoard(r);
+          if (msBody.clientHeight > 0 && msBody.scrollHeight <= msBody.clientHeight) {
+            fitted = r;
+            break;
+          }
+        }
+        if (!fitted) {
+          boardEl.replaceChildren();
+          cells = [];
+          msLayer.hidden = true;
+          delete card.dataset.minesweeper;
+          return;
+        }
+        isOpen = true;
+        resetRound();
+      }
+
+      function closeGame() {
+        if (!isOpen) return;
+        isOpen = false;
+        status = "idle";
+        stopTimer();
+        stopCascade();
+        clearPressed();
+        isHolding = false;
+        boardEl.replaceChildren();
+        cells = [];
+        msLayer.hidden = true;
+        delete card.dataset.minesweeper;
+      }
+
+      folderIcon.addEventListener("click", openGame);
+      closeIcon.addEventListener("click", closeGame);
+      faceBtn.addEventListener("click", () => {
+        if (isOpen) resetRound();
+      });
+
+      msLayer.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        const cell = event.target.closest(".ms-cell");
+        if (cell && !isChording) cycleMark(Number(cell.dataset.index));
+      });
+
+      boardEl.addEventListener("mousedown", (event) => {
+        if (!isPlayable()) return;
+        const bothButtons = (event.buttons & 3) === 3;
+        // Control-click is a right click on macOS.
+        if (!bothButtons && (event.button !== 0 || event.ctrlKey)) return;
+        isHolding = true;
+        isChording = bothButtons;
+        faceBtn.dataset.face = "o";
+        setPressed(event.target.closest(".ms-cell"));
+      });
+
+      boardEl.addEventListener("mouseover", (event) => {
+        if (isHolding) setPressed(event.target.closest(".ms-cell"));
+      });
+
+      boardEl.addEventListener("mouseleave", () => {
+        if (isHolding) setPressed(null);
+      });
+
+      // Squares open on release, wherever the pointer ended up, as in the original.
+      document.addEventListener("mouseup", (event) => {
+        if (!isHolding) return;
+        const wasChording = isChording;
+        const cell = event.target instanceof Element ? event.target.closest(".ms-cell") : null;
+        release();
+        if (!cell) return;
+        (wasChording ? chord : revealCell)(Number(cell.dataset.index));
+      });
+
+      cascadeEl.addEventListener("click", stopCascade);
+
+      // A trackpad cannot press both buttons at once.
+      boardEl.addEventListener("dblclick", (event) => {
+        const cell = event.target.closest(".ms-cell");
+        if (cell) chord(Number(cell.dataset.index));
+      });
+
+      new ResizeObserver(() => {
+        if (!isOpen) return;
+        if (msBody.clientHeight === 0 || msBody.scrollHeight > msBody.clientHeight) {
+          closeGame();
+        }
+      }).observe(card);
+    })();
   </script>
 </body>
 </html>
