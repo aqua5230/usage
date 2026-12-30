@@ -6,6 +6,10 @@
 
 ### 你的 Claude Code、Codex、Antigravity、Grok CLI 和 Muse Code 配额，一直都在屏幕上。
 
+<p align="center">
+  <img src="themes-hero.en.webp" alt="usage 面板主题轮播" width="820">
+</p>
+
 `usage` 把 5 小时和每周限额放在 macOS 菜单栏或 Windows 系统托盘中，额度快用完时变红提醒。重构做到一半才发现配额用完，很难受；现在你会提前看到。不用跑命令，也不用开页面。
 
 [繁體中文](README.zh-TW.md) · 简体中文 · [English](../README.md) · [日本語](README.ja.md) · [한국어](README.ko.md) &nbsp;|&nbsp; [Discussions](https://github.com/aqua5230/usage/discussions) &nbsp;|&nbsp; [官方介绍页](https://getusage.app/) &nbsp;|&nbsp; [博客（英文）](https://getusage.app/blog/)
@@ -21,15 +25,15 @@
 [![许可证：AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../LICENSE)
 [![OpenSSF 最佳实践](https://www.bestpractices.dev/projects/13538/badge)](https://www.bestpractices.dev/projects/13538)
 
-<p align="center">
-  <img src="showcase-v3.en.png" alt="usage — 固定在 macOS 菜单栏中的 Claude Code、Codex 与 Antigravity 配额" width="820">
-</p>
-
 - **各项配额一览：** Claude Code、Codex、Antigravity、Muse Code 的会话与每周限额及重置倒计时，加上 Grok CLI 的每周配额。
-- **读取你电脑上已有数据：** Claude Code、Codex、Grok CLI、Muse Code 的 token 与费用来自本地日志。Antigravity 配额先问 CLI（命令行工具），查不到就问这台电脑上正在运行的桌面应用，最后才用 CLI 保存的登录身份向 Google 官方接口查询。这些查询都不调用模型。Muse 额度则先运行不调用模型的 `muse usage --json`（Muse 1.4.13 起支持），读不到才退回在空文件夹用 `muse exec` 在后台发送一次小模型调用。
+- **读取你电脑上已有数据：** token 与费用来自本地日志。[各家配额是怎么读到的](#隐私与数据来源)。
 - **在 token 浪费前提醒：** Claude Code 状态栏会在上下文窗口膨胀和 prompt 缓存变冷前发出提醒。横幅会显示 Claude 或 Codex 故障。
 - **Claude Code 内置辅助：** 侧边面板、读一遍就懂的回复、新会话的进度交接，以及额度感知规划。全部可选。
 - **报告与 27 款主题：** 展示 token 趋势和费用的 HTML 报告，以及 27 款可供选择的面板主题。
+
+<p align="center">
+  <img src="showcase-v3.en.png" alt="usage — 固定在 macOS 菜单栏中的 Claude Code、Codex 与 Antigravity 配额" width="820">
+</p>
 
 ## 安装
 

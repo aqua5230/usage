@@ -6,6 +6,10 @@
 
 ### Your Claude Code, Codex, Antigravity, Grok CLI, and Muse Code quota, always on screen.
 
+<p align="center">
+  <img src="docs/themes-hero.en.webp" alt="usage panel themes" width="820">
+</p>
+
 `usage` puts your 5-hour and weekly limits in the macOS menu bar or Windows system tray, and turns a quota red as it nears its limit. Hitting the limit halfway through a long refactor is a bad way to find out you were running low. Now you see it coming. There's nothing to run and no page to open.
 
 [繁體中文](docs/README.zh-TW.md) · [简体中文](docs/README.zh-CN.md) · English · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) &nbsp;|&nbsp; [Discussions](https://github.com/aqua5230/usage/discussions) &nbsp;|&nbsp; [Landing page](https://getusage.app/) &nbsp;|&nbsp; [Blog](https://getusage.app/blog/)
@@ -21,15 +25,15 @@
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13538/badge)](https://www.bestpractices.dev/projects/13538)
 
-<p align="center">
-  <img src="docs/showcase-v3.en.png" alt="usage — Claude Code, Codex, and Antigravity quota pinned to the macOS menu bar" width="820">
-</p>
-
 - **Every quota at a glance:** Claude Code, Codex, Antigravity, and Muse Code session and weekly limits with reset countdowns, plus Grok CLI's weekly credit.
-- **Reads what's already on your machine:** Claude Code, Codex, Grok CLI, and Muse Code tokens and cost come from local logs. For Antigravity quota, usage tries the CLI first, then the running desktop app on this computer, then Google's official endpoint using the CLI's saved sign-in. These checks make no model calls. Muse quota comes from `muse usage --json` (no model call, Muse 1.4.13+), or from a small background model call through `muse exec` in an empty folder when that has no reading.
+- **Reads what's already on your machine:** tokens and cost come from local logs. [How each quota is read](#privacy--data-sources).
 - **Warns before tokens go to waste:** The Claude Code status line flags a bloating context window and a cold prompt cache. A banner shows Claude or Codex outages.
 - **Helpers inside Claude Code:** A side pane, replies you get on the first read, a progress hand-off for new sessions, and quota-aware planning. All optional.
 - **Reports and 27 themes:** HTML reports of token trends and cost, and 27 panel themes to pick from.
+
+<p align="center">
+  <img src="docs/showcase-v3.en.png" alt="usage — Claude Code, Codex, and Antigravity quota pinned to the macOS menu bar" width="820">
+</p>
 
 ## Install
 

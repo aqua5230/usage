@@ -6,6 +6,10 @@
 
 ### Claude Code, Codex, Antigravity, Grok CLI, Muse Code 할당량이 언제나 화면에.
 
+<p align="center">
+  <img src="themes-hero.en.webp" alt="usage 패널 테마" width="820">
+</p>
+
 `usage`는 5시간 및 주간 한도를 macOS 메뉴 막대나 Windows 시스템 트레이에 표시하고, 한도에 가까워지면 빨간색으로 알려 줍니다. 긴 리팩터링 도중에 한도에 부딪혀서야 잔여량이 부족했다는 걸 알게 되는 건 난감한 일입니다. 이제 미리 확인할 수 있습니다. 실행할 명령도, 열 페이지도 없습니다.
 
 [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [English](../README.md) · [日本語](README.ja.md) · 한국어 &nbsp;|&nbsp; [Discussions](https://github.com/aqua5230/usage/discussions) &nbsp;|&nbsp; [공식 사이트](https://getusage.app/) &nbsp;|&nbsp; [블로그(영어)](https://getusage.app/blog/)
@@ -21,15 +25,15 @@
 [![라이선스: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../LICENSE)
 [![OpenSSF 모범 사례](https://www.bestpractices.dev/projects/13538/badge)](https://www.bestpractices.dev/projects/13538)
 
-<p align="center">
-  <img src="showcase-v3.en.png" alt="usage — macOS 메뉴 막대에 고정된 Claude Code, Codex, Antigravity 할당량" width="820">
-</p>
-
 - **모든 할당량을 한눈에:** Claude Code, Codex, Antigravity, Muse Code의 세션 및 주간 한도와 리셋 카운트다운, 그리고 Grok CLI의 주간 크레딧.
-- **컴퓨터에 이미 있는 데이터 읽기:** Claude Code, Codex, Grok CLI, Muse Code의 토큰과 비용은 로컬 로그에서 가져옵니다. Antigravity 할당량은 먼저 CLI에서 조회합니다. 실패하면 이 컴퓨터에서 실행 중인 데스크톱 앱에 요청합니다. 그래도 조회할 수 없으면 CLI에 저장된 로그인 정보로 Google 공식 엔드포인트에 요청합니다. 이 조회들은 모델을 호출하지 않습니다. Muse 할당량은 먼저 모델을 호출하지 않는 `muse usage --json`(Muse 1.4.13부터 지원)을 실행해 가져오고, 읽지 못할 때만 빈 폴더에서 `muse exec`로 백그라운드 소규모 모델 호출을 실행합니다.
+- **컴퓨터에 이미 있는 데이터 읽기:** token과 비용은 로컬 로그에서 가져옵니다. [할당량을 읽는 방식](#개인정보-보호와-데이터-소스).
 - **token이 낭비되기 전에 경고:** Claude Code 상태 줄이 컨텍스트 창 비대화와 식은 prompt cache를 미리 알립니다. 배너는 Claude 또는 Codex의 장애를 표시합니다.
 - **Claude Code 내부 도우미:** 사이드 패널, 한 번에 이해되는 답변, 새 세션을 위한 진행 상황 인계, 할당량 인식 계획. 모두 선택 사항입니다.
 - **보고서와 27가지 테마:** token 추세와 비용을 보여주는 HTML 보고서, 그리고 선택할 수 있는 27가지 패널 테마.
+
+<p align="center">
+  <img src="showcase-v3.en.png" alt="usage — macOS 메뉴 막대에 고정된 Claude Code, Codex, Antigravity 할당량" width="820">
+</p>
 
 ## 설치
 
