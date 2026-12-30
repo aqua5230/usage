@@ -291,8 +291,16 @@ def _terminal_width(value: Any) -> int:
 
 
 def _quota_keys(data: Dict[str, Any]) -> Tuple[str, str]:
-    # The CLI sends display names as ids, e.g. "Orchestrator (Argon)" draws on the Argon pool.
-    name = str(_as_dict(data.get("model")).get("id") or "").lower()
+    model = _as_dict(data.get("model"))
+    # agy 1.6.5+ names the tightest governing key in `quota`, e.g. "gemini-weekly".
+    bucket = model.get("quota_bucket")
+    if isinstance(bucket, str):
+        for suffix in ("-5h", "-weekly"):
+            if bucket.endswith(suffix) and len(bucket) > len(suffix):
+                pool = bucket[: -len(suffix)]
+                return f"{pool}-5h", f"{pool}-weekly"
+    # Older CLIs: the id is a display name, e.g. "Orchestrator (Argon)" draws on the Argon pool.
+    name = str(model.get("id") or "").lower()
     if "argon" in name:
         return "argon-5h", "argon-weekly"
     if "gemini" in name or "orchestrator" in name:
