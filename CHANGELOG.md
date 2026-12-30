@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - **The today share card is a felt meadow scene.** Today's numbers sit on a signboard and your panel's plush pal stands below it, with the per-service list in larger type underneath.
+- **The Antigravity CLI status line shows the quota pool the CLI reports for the current model.** With agy 1.6.5 or later it no longer guesses the pool from the model name; older versions keep the name-based guess.
 
 ### Fixed
 - **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.

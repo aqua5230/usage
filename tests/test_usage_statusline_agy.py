@@ -166,6 +166,39 @@ def test_render_selects_quota_bucket_for_model(
     assert expected_weekly in output
 
 
+@pytest.mark.parametrize(
+    ("bucket", "expected_five", "expected_weekly"),
+    [
+        ("3p-weekly", "70%", "80%"),
+        ("3p-5h", "70%", "80%"),
+        ("unknown-shape", "10%", "20%"),
+    ],
+)
+def test_render_prefers_cli_quota_bucket(
+    monkeypatch: pytest.MonkeyPatch,
+    bucket: str,
+    expected_five: str,
+    expected_weekly: str,
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    data = _fixture_data()
+    data["terminal_width"] = 300
+    # The name says Gemini; the CLI's bucket wins when it has the <pool>-<window> shape.
+    data["model"]["id"] = "Gemini 3.6 Flash"
+    data["model"]["quota_bucket"] = bucket
+    data["quota"] = {
+        "gemini-5h": {"remaining_fraction": 0.9},
+        "gemini-weekly": {"remaining_fraction": 0.8},
+        "3p-5h": {"remaining_fraction": 0.3},
+        "3p-weekly": {"remaining_fraction": 0.2},
+    }
+
+    output = usage_statusline_agy.render(data)
+
+    assert expected_five in output
+    assert expected_weekly in output
+
+
 def test_render_argon_falls_back_to_shared_gemini_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("USAGE_LANG", "en")
     data = _fixture_data()
