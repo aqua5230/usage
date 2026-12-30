@@ -269,7 +269,7 @@ Windows 可完整使用核心功能：系統匣 UI（與 macOS 相同的 27 款�
 - **Muse 額度：** Muse 本機沒有額度檔。`usage` 會先執行不呼叫模型的 `muse usage --json`（Muse 1.4.13 起支援），把回傳額度存到 `~/.usage/muse_quota.json`；讀不到才退回在空資料夾用 Muse 自己的登入執行 `muse exec`（帶 `--no-session-log`），這會連到 Muse 送一次小模型呼叫，用掉一點 Muse 額度。裝了 Muse 且有對話時會取得第一份快照。快照超過 5 分鐘後，最多每 5 分鐘重跑一次 `muse usage --json`；只有快照超過 30 分鐘、又有更新的 Muse 對話，才可能退回 `muse exec`。`muse exec` 失敗後至少等 30 分鐘，還要有新的 Muse 用量才重試。`muse usage --json` 回報帳號沒有訂閱額度時，`usage` 會刪掉快照，額度卡隨之消失。可在「隱藏區塊」關掉 Muse 額度卡。
 - **Codex 額度與額度重置：** 有裝 Codex CLI 時，`usage` 最多每 30 分鐘（或你按「立即更新」、開報告時）啟動一次 `codex app-server`，向它查你目前的額度和額度重置（`account/rateLimits/read`），由它從你的 Codex 帳號讀回。這份額度包含你在其他電腦和網頁上的用量。不呼叫模型、不耗額度。結果存在 `~/.usage/codex_reset_credits.json`。
 - **其他背景連網：** 用來標示故障的 Claude 與 Codex 公開狀態頁、估算成本用的公開價格表（斷網會用內建預設），以及偶爾檢查 GitHub 版本更新。足球主場或籃球主場面板開啟時，usage 會向 SportScore 抓取足球或籃球比分，不會傳送用量資料。可用面板上的聯盟按鈕切換聯盟，面板關閉時就不會再抓取。
-- **新手模式**只有你打開才會連網：它透過你自己的 Claude Code 登入，把 Claude Code 最新一則回答送給 Claude Haiku 挑名詞。為了挑這輪的重點，Haiku 也會收到這輪改動的程式碼片段（最多 4,000 字元），以及 Claude 這輪跑的非唯讀指令（最多 1,500 字元）。Claude 有改檔或跑了這類指令時，也會送出你這輪的要求（最多 6,000 字元）。指令失敗時，會送出一行錯誤訊息（最多 200 字元），每輪最多兩則。你的名詞、重點紀錄和 Haiku 用量存在 `~/.usage/glossary.json`。
+- **新手模式**只有你打開才會連網：它透過你自己的 Claude Code 登入，把 Claude Code 最新一則回答送給 Claude Haiku 挑名詞。為了挑這輪的重點，Haiku 也會收到這輪改動的程式碼片段（最多 4,000 字元），以及 Claude 這輪跑的非唯讀指令（最多 1,500 字元）。Claude 有改檔或跑了這類指令時，也會送出你這輪的要求（最多 6,000 字元）。指令失敗時，會送出一行錯誤訊息（最多 200 字元），每輪最多兩則。你的名詞、重點紀錄和 Haiku 用量存在 `~/.usage/beginner/` 資料夾。
 - **長期紀錄**：Claude Code 預設會刪掉 30 天前的對話紀錄。app 開著時，`usage` 每 6 小時把每日總量存進 `~/.usage/usage_snapshot.json` 和 `~/.usage/year_ledger.json`，報表才看得到更早的日子。這些檔只存在本機。換電腦時，記得把整個 `~/.usage/` 資料夾一起搬過去。
 
 <details>

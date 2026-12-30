@@ -1,10 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { ModelCompleteRequest, On, ToolResultOf } from 'claude-code'
+import { MemoryFiles, savedGlossary, seed, STATE_PATH, stubStorage } from './storage-fixture'
 import { bashError, changeOf, changesExcerpt, commandsExcerpt, focusKind, keptCommand, parseTurnReply } from './focus'
 
 const path = '/test/main.ts'
-const glossaryPath = '/test/.usage/glossary.json'
 const patch = { oldStart: 39, oldLines: 2, newStart: 39, newLines: 2, lines: [' const x = 1', '-return x', '+return x + 1'] }
 const edit: ToolResultOf<'Edit'> = {
   filePath: path, originalFile: 'return x', oldString: 'return x', newString: 'return x + 1',
@@ -17,9 +17,7 @@ const focus = {
   file: path, lines: '40-40', risky: false,
 }
 const usage = { input_tokens: 11, output_tokens: 7, cache_creation_input_tokens: 3, cache_read_input_tokens: 9 }
-const readPath = (file: string) => file.replaceAll('\\', '/').replace(/^[a-z]:/i, '')
 const configPath = 'usage-beginner.json'
-const fileKey = (file: string) => file.endsWith(configPath) ? configPath : readPath(file)
 const settle = () => new Promise(resolve => setTimeout(resolve, 10))
 
 test('Edit and Write results become unified diffs, skipping unwritten and unchanged files', () => {
@@ -210,21 +208,12 @@ test('risky changes always show notes and the persisted skip count gives the 4/1
 function setup($: Engine, on: On, beforeEdit?: () => Promise<void>, bashDiff?: ToolResultOf<'Bash'>['bashEditDiff']) {
   let replyText = JSON.stringify({ terms: [term], focus })
   let now = 1_000_000
-  const files = new Map([[glossaryPath, '{"version":1,"terms":{}}']])
+  const files = new MemoryFiles()
+  files.set(STATE_PATH, '{"version":2}')
   const calls: ModelCompleteRequest[] = []
   on('env.get', () => ({ value: '/test' }))
   on('clock.now', () => ({ value: now }))
-  on('fs.exists', (_$, e) => ({ value: files.has(fileKey(e.path)) }))
-  on('fs.read', (_$, e) => ({ value: files.get(fileKey(e.path)) ?? '{}' }))
-  on('fs.write', (_$, e) => { files.set(readPath(e.path), e.text); return { value: undefined } })
-  on('fs.rename', (_$, e) => {
-    const from = readPath(e.from)
-    const text = files.get(from)
-    if (text === undefined) throw new Error(`Missing temporary file: ${from}`)
-    files.set(readPath(e.to), text)
-    files.delete(from)
-    return { value: undefined }
-  })
+  stubStorage(on, files)
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_$, e) => ({ text: e.answer }))
   on('tool.call', { tool: 'Edit' }, async (_$, e) => {
@@ -272,7 +261,7 @@ function setup($: Engine, on: On, beforeEdit?: () => Promise<void>, bashDiff?: T
   }
   return {
     files, calls, start, complete, callEdit, callBash, band,
-    saved: () => JSON.parse(files.get(glossaryPath)!),
+    saved: () => savedGlossary(files),
     reply: (text: object) => { replyText = JSON.stringify(text) },
     tick: () => { now++ },
     mount: (props = band) => $.ui.mount({ plugin: 'usage-beginner', surface: 'terminal', component: 'AbovePrompt', props }),
@@ -315,7 +304,7 @@ test('read-only Bash failures show only the latest two errors and can render a d
   expect(text).not.toContain('Terms')
   expect(h.saved().terms).toEqual({})
   expect(h.saved().focus_history).toBeUndefined()
-  expect(h.files.get(glossaryPath)).not.toContain('Permission denied')
+  expect(h.files.get(STATE_PATH)).not.toContain('Permission denied')
   expect((await ui.find({ key: 'dismiss' }))?.text).toBe('Dismiss')
   await ui.press({ key: 'dismiss' })
   expect((await ui.findAll({ type: 'Text' })).map(node => node.text)).not.toContain('錯誤訊息白話')
@@ -426,7 +415,7 @@ test('main Bash and edits share one call with at most ten commands from the curr
 
 test('commands alone show a note without a toggle and keep it in history', async ($, on) => {
   const h = setup($, on)
-  h.files.set(glossaryPath, JSON.stringify({ version: 1, terms: {}, focus_schedule: { turns: 3, unopened: 0 } }))
+  h.files.set(STATE_PATH, JSON.stringify({ version: 2, focus_schedule: { turns: 3, unopened: 0 } }))
   const note = 'Claude removed the old files.'
   h.reply({ terms: [], focus: { note, risky: true } })
   await h.start('commands')
@@ -453,7 +442,7 @@ test('legacy history keeps its notes and locations while ignoring retired fields
     { time: 1, kind: 'note', text: 'Claude ran a command to remove the old files.' },
     { time: 2, kind: 'note', text: longNote, file: path, lines: '40' },
   ]
-  h.files.set(glossaryPath, JSON.stringify({ version: 1, terms: {}, focus_history: [
+  h.files.set(STATE_PATH, JSON.stringify({ version: 2, focus_history: [
     { ...records[0], actions: ['Removed old files'] },
     { ...records[1], before: 'Gave the same number', after: 'Gives one more', unrequested: ['extra.json'] },
   ] }))
@@ -667,13 +656,13 @@ test('localized risky focus appears on a question turn even without terms and hi
   h.files.set(configPath, JSON.stringify({ lang: 'zh-TW', strings: {
     claude_beginner_focus_note: '這輪重點', claude_beginner_focus_open_note: '看是哪裡',
   } }))
-  h.files.set(glossaryPath, JSON.stringify({
+  seed(h.files, {
     version: 1, focus_schedule: { turns: 3, unopened: 0 },
     terms: {
       api: { ...term, first_seen: 1, seen_count: 1, known: true, review_at: 1 },
       branch: { ...term, term: 'branch', plain: 'A separate line of work', first_seen: 1, seen_count: 1, known: false },
     },
-  }))
+  })
   h.reply({ terms: [], focus: { ...focus, note: '給出答案前會先加一。', risky: true } })
   await $.session.start({ cwd: '/test', surface: 'terminal', isInteractive: true })
   const ui = await h.mount()
@@ -696,7 +685,7 @@ test('localized risky focus appears on a question turn even without terms and hi
 
 test('a question hidden by the interface does not count as shown', async ($, on) => {
   const h = setup($, on)
-  h.files.set(glossaryPath, JSON.stringify({ version: 1, terms: {}, focus_schedule: { turns: 3, unopened: 0 } }))
+  h.files.set(STATE_PATH, JSON.stringify({ version: 2, focus_schedule: { turns: 3, unopened: 0 } }))
   const ui = await h.mount({ ...h.band, isWorking: true })
   await h.start('hidden')
   await h.callEdit()
@@ -718,8 +707,8 @@ test('opening a note restores normal cadence after four missed questions only', 
   const h = setup($, on)
   const ui = await h.mount()
   for (const unopened of [3, 4]) {
-    h.files.set(glossaryPath, JSON.stringify({
-      version: 1, terms: {}, focus_schedule: { turns: 16, unopened, last_question_turn: 16 },
+    h.files.set(STATE_PATH, JSON.stringify({
+      version: 2, focus_schedule: { turns: 16, unopened, last_question_turn: 16 },
     }))
     await h.start(String(unopened))
     await h.callEdit()
@@ -738,9 +727,9 @@ test('history keeps 50 highlights newest first and usage keeps 200 calls without
   const oldUsage = Array.from({ length: 200 }, (_, i) => ({ input_tokens: i, output_tokens: 0, has_changes: false }))
   const oldFocus = Array.from({ length: 50 }, (_, i) =>
     ({ time: i, kind: 'note', file: '/old.ts', lines: '1', text: `Highlight ${i}` }))
-  h.files.set(glossaryPath, JSON.stringify({
+  seed(h.files, {
     version: 1, terms: { api: known }, haiku_usage: oldUsage, focus_history: oldFocus,
-  }))
+  })
   h.reply({ terms: [term], focus: { ...focus, explain: [{ op: 'add', code: 'return x + 1', plain: 'Give one more' }] } })
   await h.start('one')
   await h.callEdit()

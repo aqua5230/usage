@@ -5,39 +5,16 @@ import { graded, hidden, isIdentifier, keyOf, namesOf, parseTerms, quizOf, quota
 import type { Glossary } from './glossary'
 import { extract, grade, record, setKnown } from './register'
 import { readGlossary, updateGlossary } from './storage'
+import { DIR as PATH, MemoryFiles, savedGlossary, seed, STATE_PATH } from './storage-fixture'
+import { shardOf } from './storage-data'
 
 const usage = { input_tokens: 11, output_tokens: 7, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
 const extractTerms = async (...args: Parameters<typeof extract>) => (await extract(...args)).items
 
 const ANSWER = 'SQLite mode=ro '.repeat(30)
-const PATH = '/test/.usage/glossary.json'
 const DAY = 86_400_000
 const term = (name: string) => ({ term: name, plain: 'A simple explanation', example: 'A short example' })
 const entry = (name: string, known = false) => ({ ...term(name), known, seen_count: 1, first_seen: 123 })
-
-test('a concurrent overwrite of a newly added term is merged and retried', async () => {
-  const f = fake()
-  const originalRename = f.$.fs.rename
-  let writes = 0
-  f.$.fs.rename = async (from: string, to: string) => {
-    await originalRename(from, to)
-    if (to === PATH && ++writes === 1) {
-      f.files.set(PATH, JSON.stringify({ version: 1, terms: { branch: entry('Branch') } }))
-    }
-  }
-
-  expect(await record(f.$, PATH, [term('Commit')])).toEqual([term('Commit')])
-  expect(Object.keys((await readGlossary(f.$, PATH)).terms).sort()).toEqual(['branch', 'commit'])
-  expect(writes).toBe(2)
-})
-
-test('a term overwritten after the first check is put back a second later', async () => {
-  const f = fake()
-  expect(await record(f.$, PATH, [term('Commit')])).toEqual([term('Commit')])
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: { branch: entry('Branch') } }))
-  await new Promise(resolve => setTimeout(resolve, 1200))
-  expect(Object.keys(JSON.parse(f.files.get(PATH)!).terms).sort()).toEqual(['branch', 'commit'])
-})
 
 test('typed terms use ASCII word boundaries, normalization and CJK substrings', () => {
   for (const text of ['PR搞定', 'open a PR', ' pr ', 'improper PR']) expect(userTyped(' PR ', text)).toBe(true)
@@ -61,36 +38,32 @@ test('typed entries stay hidden, are not quizzed, and forgetting clears the mark
   expect(withKnown(row, true, 100 * DAY).user_typed_at).toBe(0)
 })
 
-test('readGlossary preserves valid typed timestamps and rejects invalid values', async () => {
+test('readGlossary preserves valid typed timestamps and drops invalid entries', async () => {
   const f = fake()
   for (const user_typed_at of [0, 123.5]) {
-    f.files.set(PATH, JSON.stringify({ version: 1, terms: { api: { ...entry('API'), user_typed_at } } }))
+    seed(f.files, { version: 1, terms: { api: { ...entry('API'), user_typed_at } } })
     expect((await readGlossary(f.$, PATH)).terms.api!.user_typed_at).toBe(user_typed_at)
     await setKnown(f.$, PATH, ['api'], false)
-    expect(JSON.parse(f.files.get(PATH)!).terms.api.user_typed_at).toBeUndefined()
+    expect(savedGlossary(f.files).terms.api.user_typed_at).toBeUndefined()
   }
   for (const user_typed_at of ['123', null, true, {}, -1]) {
-    f.files.set(PATH, JSON.stringify({ version: 1, terms: { api: { ...entry('API'), user_typed_at } } }))
-    await expect(readGlossary(f.$, PATH)).rejects.toThrow('Invalid glossary entry')
+    seed(f.files, { version: 1, terms: { api: { ...entry('API'), user_typed_at: user_typed_at as number } } })
+    expect((await readGlossary(f.$, PATH)).terms.api).toBeUndefined()
   }
-  f.files.set(PATH, '{"version":1,"terms":{"api":{"term":"API","plain":"p","example":"e","known":false,"seen_count":1,"first_seen":0,"user_typed_at":1e400}}}')
-  await expect(readGlossary(f.$, PATH)).rejects.toThrow('Invalid glossary entry')
+  f.files.set(PATH + '/' + shardOf('api'), '{"version":2,"terms":{"api":{"term":"API","plain":"p","example":"e","known":false,"seen_count":1,"first_seen":0,"user_typed_at":1e400}}}')
+  expect((await readGlossary(f.$, PATH)).terms.api).toBeUndefined()
 })
 
 function fake(status?: string) {
-  const files = new Map<string, string>()
+  const files = new MemoryFiles()
   if (status !== undefined) files.set('/test/.claude/usage-status.json', status)
+  seed(files)
   const calls: ModelCompleteRequest[] = [], logs: string[] = []
   let response = { isAnswered: true, text: JSON.stringify([term('SQLite')]), usage } as unknown
   const $ = {
     env: { get: async () => '/test' },
     clock: { now: async () => 1000000 },
-    fs: {
-      exists: async (path: string) => files.has(path),
-      read: async (path: string) => { if (!files.has(path)) throw new Error('Missing file'); return files.get(path)! },
-      write: async (path: string, value: string) => { files.set(path, value) },
-      rename: async (from: string, to: string) => { files.set(to, files.get(from)!); files.delete(from) },
-    },
+    fs: { ...files.fs },
     model: { complete: async (request: ModelCompleteRequest) => { calls.push(request); return response } },
     ui: { log: async (text: string) => { logs.push(text) } },
   } as unknown as EngineInterface
@@ -115,28 +88,28 @@ test('bad JSON and unanswered replies stay hidden and logged', async () => {
   for (const reply of [{ isAnswered: true, text: 'broken' }, { isAnswered: false, reason: 'empty-reply' }]) {
     const f = fake(); f.reply(reply)
     expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([])
-    expect(JSON.parse(f.files.get(PATH)!).haiku_usage).toEqual([{ input_tokens: 11, output_tokens: 7, has_changes: false }])
+    expect(savedGlossary(f.files).haiku_usage).toEqual([{ input_tokens: 11, output_tokens: 7, has_changes: false }])
     expect(f.logs.length).toBe(1)
   }
 })
 test('eight candidates exclude understood and cooling terms, bring back cooled ones and show only three', async () => {
   const f = fake(), now = 2 * DAY
   f.$.clock.now = async () => now
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: {
+  seed(f.files, { version: 1, terms: {
     sqlite: entry('SQLite', true), 'mode=ro': entry('mode=ro'), json: { ...entry('JSON'), last_seen: DAY + 1 },
-  } }))
+  } })
   f.reply({ isAnswered: true, text: JSON.stringify([' SQLite ', 'MODE=RO', 'JSON', 'API', 'SDK', 'CLI', 'RPC', 'MCP'].map(term)) })
   expect((await extractTerms(f.$, ANSWER + 'JSON API SDK CLI RPC MCP', 'en')).map(row => row.term)).toEqual(['MODE=RO', 'API', 'SDK'])
-  const saved = JSON.parse(f.files.get(PATH)!)
+  const saved = savedGlossary(f.files)
   expect(saved.terms.api).toEqual({ ...term('API'), first_seen: now, last_seen: now, seen_count: 1, known: false })
   expect(saved.terms['mode=ro']).toEqual({ ...entry('mode=ro'), last_seen: now, seen_count: 2 })
   expect(saved.terms.sqlite.known).toBe(true)
 })
 test('understood and cooling candidates stay hidden', async () => {
   const f = fake()
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: { sqlite: entry('SQLite', true) } }))
+  seed(f.files, { version: 1, terms: { sqlite: entry('SQLite', true) } })
   expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([])
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: { sqlite: entry('SQLite') } }))
+  seed(f.files, { version: 1, terms: { sqlite: entry('SQLite') } })
   expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([])
 })
 test('identifier filtering keeps terms with context and key=value parameters', () => {
@@ -162,7 +135,7 @@ test('only terms in the excerpt sent to Haiku fill the three slots', async () =>
   const candidates = ['feat/example', '#395', '8591', 'SQLite', 'SDK', '分支', 'http 404', 'MODE=RO', 'HTTP']
   f.reply({ isAnswered: true, text: JSON.stringify(candidates.map(term)) })
   expect((await extractTerms(f.$, excerpt + ' SDK', 'en')).map(row => row.term)).toEqual(['分支', 'http 404', 'MODE=RO'])
-  expect(Object.keys(JSON.parse(f.files.get(PATH)!).terms)).toEqual(['分支', 'http 404', 'mode=ro'])
+  expect(Object.keys(savedGlossary(f.files).terms).sort()).toEqual(['http 404', 'mode=ro', '分支'])
 })
 test('grounding checks the original term before truncating it for display and storage', async () => {
   const f = fake()
@@ -217,32 +190,29 @@ test('marking all displayed terms known preserves other records; history toggles
   const f = fake()
   await record(f.$, PATH, [term('SQLite'), term('API')])
   await setKnown(f.$, PATH, ['sqlite', 'api'], true)
-  expect(Object.values(JSON.parse(f.files.get(PATH)!).terms).map(row => (row as { known: boolean }).known)).toEqual([true, true])
+  expect(Object.values(savedGlossary(f.files).terms).map(row => (row as { known: boolean }).known)).toEqual([true, true])
   await setKnown(f.$, PATH, ['api'])
-  expect(JSON.parse(f.files.get(PATH)!).terms.api.known).toBe(false)
-  expect(JSON.parse(f.files.get(PATH)!).terms.sqlite.known).toBe(true)
+  expect(savedGlossary(f.files).terms.api.known).toBe(false)
+  expect(savedGlossary(f.files).terms.sqlite.known).toBe(true)
 })
 test('extraction filters and merges using changes made after the preflight read', async () => {
   const f = fake()
-  let reads = 0
   const sqlite = { ...entry('SQLite', true), reviews: 1, review_at: 1000 }
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: { sqlite: entry('SQLite') } }))
+  seed(f.files, { version: 1, terms: { sqlite: entry('SQLite') } })
   f.reply({ isAnswered: true, text: JSON.stringify(['SQLite', 'mode=ro'].map(term)) })
-  const original = f.$.fs.read
-  f.$.fs.read = (async (path: string) => {
-    if (path === PATH && ++reads === 2) {
-      f.files.set(PATH, JSON.stringify({ version: 1, terms: { sqlite, concurrent: entry('Concurrent') } }))
-    }
-    return original(path)
-  }) as EngineInterface['fs']['read']
+  const complete = f.$.model.complete
+  f.$.model.complete = async request => {
+    seed(f.files, { terms: { sqlite, concurrent: entry('Concurrent') } })
+    return complete(request)
+  }
   expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([term('mode=ro')])
-  const saved = JSON.parse(f.files.get(PATH)!).terms
-  expect(Object.keys(saved)).toEqual(['sqlite', 'concurrent', 'mode=ro'])
+  const saved = savedGlossary(f.files).terms
+  expect(Object.keys(saved).sort()).toEqual(['concurrent', 'mode=ro', 'sqlite'])
   expect(saved.sqlite).toEqual(sqlite)
 })
 test('two writers apply their prepared changes to the latest glossary in sequence', async () => {
   const f = fake(), other = { ...f.$ }
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: { api: entry('API') } }))
+  seed(f.files, { version: 1, terms: { api: entry('API') } })
   const markApi = (data: Glossary) => {
     data.terms.api = withKnown(data.terms.api!, true, 0)
     return true
@@ -256,7 +226,7 @@ test('two writers apply their prepared changes to the latest glossary in sequenc
     updateGlossary(f.$, PATH, markApi),
     updateGlossary(other, PATH, addCi),
   ])
-  const saved = JSON.parse(f.files.get(PATH)!)
+  const saved = savedGlossary(f.files)
   expect(saved.terms.api.known).toBe(true)
   expect(saved.terms.ci).toEqual(ci)
 })
@@ -287,33 +257,16 @@ test('stale detached results are dropped', async () => {
   f.$.model.complete = async () => { active = false; return { isAnswered: true, text: JSON.stringify([term('API')]), usage } }
   let active = true
   expect(await extractTerms(f.$, ANSWER, 'en', () => active)).toEqual([])
-  const saved = JSON.parse(f.files.get(PATH)!)
+  const saved = savedGlossary(f.files)
   expect(saved.terms).toEqual({})
   expect(saved.haiku_usage).toEqual([{ input_tokens: 11, output_tokens: 7, has_changes: false }])
 })
-test('a corrupt glossary blocks Haiku, caches its validation error and recovers after a repair', async () => {
-  const f = fake(), valid = '{"version":1,"terms":{}}', broken = 'x'.repeat(valid.length)
-  f.files.set(PATH, broken)
-  const error = await readGlossary(f.$, PATH).catch((error: unknown) => error)
-  expect(error).toBeInstanceOf(SyntaxError)
-  expect(await readGlossary(f.$, PATH).catch((error: unknown) => error)).toBe(error)
-  for (let i = 0; i < 2; i++) expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([])
-  expect(f.calls.length).toBe(0)
-  expect(f.files.get(PATH)).toBe(broken)
-  expect(f.logs.length).toBeGreaterThan(0)
-  await expect(setKnown(f.$, PATH, ['sqlite'], true)).rejects.toThrow()
-  expect(f.files.get(PATH)).toBe(broken)
-  f.files.set(PATH, valid)
-  expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([term('SQLite')])
-  expect(f.calls.length).toBe(1)
-})
 test('an unreadable glossary blocks Haiku and only logs the failure', async () => {
   const f = fake()
-  f.$.fs.exists = async path => path === PATH
+  f.$.fs.read = async () => { throw new Error('read denied') }
   expect(await extractTerms(f.$, ANSWER, 'en')).toEqual([])
   expect(f.calls.length).toBe(0)
-  expect(f.files.has(PATH)).toBe(false)
-  expect(f.logs[0]).toContain('Missing file')
+  expect(f.logs[0]).toContain('read denied')
 })
 test('quota rejects future timestamps and non-number fields', () => {
   expect(quotaPaused(JSON.stringify({ rate_limits: { five_hour: { used_percentage: '90' } }, _received_at_ts: 1000 }), 1000000)).toBe(false)
@@ -428,20 +381,20 @@ test('understanding schedules a 7-day quiz; right answers move it to 21, 60, the
 })
 test('quiz fields survive other writers, the history toggle schedules a quiz, and grading re-reads', async () => {
   const f = fake()
-  f.files.set(PATH, JSON.stringify({ version: 1, quizzed_at: 5, terms: { push: { ...entry('push', true), review_at: 9, reviews: 1 }, sqlite: entry('SQLite') } }))
+  seed(f.files, { version: 1, quizzed_at: 5, terms: { push: { ...entry('push', true), review_at: 9, reviews: 1 }, sqlite: entry('SQLite') } })
   f.$.clock.now = async () => 2 * DAY
   await record(f.$, PATH, [term('API')])
-  let saved = JSON.parse(f.files.get(PATH)!)
+  let saved = savedGlossary(f.files)
   expect(saved.quizzed_at).toBe(5)
   expect(saved.terms.push).toEqual({ ...entry('push', true), review_at: 9, reviews: 1 })
   await setKnown(f.$, PATH, ['sqlite'])
-  saved = JSON.parse(f.files.get(PATH)!)
+  saved = savedGlossary(f.files)
   expect(saved.terms.sqlite).toEqual({ ...entry('SQLite', true), review_at: 9 * DAY, reviews: 0 })
   expect((await grade(f.$, PATH, 'api', true))).toBeUndefined()
   expect((await grade(f.$, PATH, 'push', false))?.known).toBe(false)
-  expect(JSON.parse(f.files.get(PATH)!).terms.push).toEqual(entry('push'))
-  f.files.set(PATH, JSON.stringify({ version: 1, quizzed_at: -1, terms: {} }))
-  await expect(readGlossary(f.$, PATH)).rejects.toThrow()
+  expect(savedGlossary(f.files).terms.push).toEqual(entry('push'))
+  seed(f.files, { version: 1, quizzed_at: -1, terms: {} })
+  expect((await readGlossary(f.$, PATH)).quizzed_at).toBeUndefined()
 })
 
 test('both halves of "X（Y）" name one idea; identifiers and calls do not', () => {
@@ -460,18 +413,18 @@ test('both halves of "X（Y）" name one idea; identifiers and calls do not', ()
 test('another name of a marked idea stays hidden; an unmarked one reuses its entry and repairs a cut explanation', async () => {
   const f = fake()
   f.$.clock.now = async () => 2 * DAY
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: {
+  seed(f.files, { version: 1, terms: {
     'pr（pull request）': entry('PR（Pull Request）', true),
     '分支（branch）': { ...entry('分支（branch）'), first_seen: 0, plain: 'A line of wo…' },
-  } }))
+  } })
   const found = await record(f.$, PATH, ['PR', 'pull request', 'branch'].map(term))
   expect(found).toEqual([{ ...term('branch'), term: '分支（branch）' }])
-  const saved = JSON.parse(f.files.get(PATH)!).terms
-  expect(Object.keys(saved)).toEqual(['pr（pull request）', '分支（branch）'])
+  const saved = savedGlossary(f.files).terms
+  expect(Object.keys(saved).sort()).toEqual(['pr（pull request）', '分支（branch）'])
   expect(saved['分支（branch）']).toMatchObject({ term: '分支（branch）', plain: 'A simple explanation', seen_count: 2, last_seen: 2 * DAY })
   // The hint's mark button finds the entry by the term it shows.
   await setKnown(f.$, PATH, [keyOf(found[0]!.term)], true)
-  expect(JSON.parse(f.files.get(PATH)!).terms['分支（branch）'].known).toBe(true)
+  expect(savedGlossary(f.files).terms['分支（branch）'].known).toBe(true)
   expect(await record(f.$, PATH, [term('分支')])).toEqual([])
 })
 test('typing either name of a term counts as knowing it', async () => {
@@ -482,11 +435,11 @@ test('typing either name of a term counts as knowing it', async () => {
 })
 test('a wrong quiz answer brings back every marked name of the idea; other names are not distractors', async () => {
   const f = fake()
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: {
+  seed(f.files, { version: 1, terms: {
     branch: { ...entry('branch', true), review_at: 1, reviews: 0 }, '分支（branch）': entry('分支（branch）', true), tag: entry('tag', true),
-  } }))
+  } })
   await grade(f.$, PATH, 'branch', false)
-  const saved = JSON.parse(f.files.get(PATH)!).terms
+  const saved = savedGlossary(f.files).terms
   expect([saved.branch.known, saved['分支（branch）'].known, saved.tag.known]).toEqual([false, false, true])
   const quiz = quizOf({ version: 1, terms: {
     'pr (pull request)': learned('PR (pull request)', 'Asks to merge', 1),
@@ -500,13 +453,13 @@ test('learning a single name first saves composite synonyms as aliases and keeps
     const f = fake()
     f.$.clock.now = async () => 2 * DAY
     const initial = alreadyKnown ? { ...entry('branch', true), review_at: 7 * DAY, reviews: 0 } : { ...entry('branch'), first_seen: 0 }
-    f.files.set(PATH, JSON.stringify({ version: 1, terms: { branch: initial } }))
+    seed(f.files, { version: 1, terms: { branch: initial } })
     const first = await record(f.$, PATH, [term('分支（branch）')])
     expect(first.map(row => row.term)).toEqual(alreadyKnown ? [] : ['branch'])
     if (!alreadyKnown) await setKnown(f.$, PATH, ['branch'], true)
     const second = await record(f.$, PATH, [term('分支')])
     expect(second).toEqual([])
-    const saved = JSON.parse(f.files.get(PATH)!).terms
+    const saved = savedGlossary(f.files).terms
     expect(Object.keys(saved)).toEqual(['branch'])
     expect(saved.branch.known).toBe(true)
     expect(saved.branch.aliases).toEqual(['分支（branch）'])
@@ -521,8 +474,8 @@ test('extract writes usage when all candidates are already known and keeps cache
   const f = fake()
   let reads = 0
   const originalRead = f.$.fs.read
-  f.$.fs.read = (async (path: string) => { if (path === PATH) reads++; return originalRead(path) }) as EngineInterface['fs']['read']
-  f.files.set(PATH, JSON.stringify({ version: 1, terms: { sqlite: entry('SQLite', true), api: entry('API', true) } }))
+  f.$.fs.read = (async (path: string) => { if (path === STATE_PATH) reads++; return originalRead(path) }) as EngineInterface['fs']['read']
+  seed(f.files, { version: 1, terms: { sqlite: entry('SQLite', true), api: entry('API', true) } })
   f.reply({ isAnswered: true, text: JSON.stringify(['SQLite', 'API'].map(term)) })
   expect(await extractTerms(f.$, ANSWER + ' API', 'en')).toEqual([])
   expect(reads).toBe(2)

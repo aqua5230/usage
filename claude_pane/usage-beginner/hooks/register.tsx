@@ -3,7 +3,7 @@
 /* @jsxFrag Fragment */
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 import { configure, lang, t } from './strings'
-import { entryNames, graded, hidden, ideasFor, indexEntry, indexIdeas, inExcerpt, isIdentifier, keyOf, languageName, MAX_CANDIDATES, namesOf, quizOf, quotaPaused, REVIEW_DAYS, sameIdea, userTyped, withKnown } from './glossary'
+import { DAY, entryNames, graded, hidden, ideasFor, indexEntry, indexIdeas, inExcerpt, isIdentifier, keyOf, languageName, MAX_CANDIDATES, namesOf, quizOf, quotaPaused, REVIEW_DAYS, sameIdea, userTyped, withKnown } from './glossary'
 import type { Glossary, IdeaIndex, Term, Entry, Quiz } from './glossary'
 import { basename, bashChanges, bashError, changeOf, changesExcerpt, commandsExcerpt, focusKind, focusSystem, keptCommand, parseTurnReply, COMMAND_COUNT_LIMIT, FOCUS_HISTORY_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
 import type { ChangedTurn, ErrorCard, Focus } from './focus'
@@ -92,18 +92,19 @@ export async function grade($: EngineInterface, path: string, key: string, corre
   })
 }
 
-export async function markQuizzed($: EngineInterface, path: string): Promise<void> {
+export async function markQuizzed($: EngineInterface, path: string, current = () => true): Promise<boolean> {
   const now = await $.clock.now()
-  await updateGlossary($, path, data => {
+  return (await updateGlossary($, path, data => {
+    if (!current() || (data.quizzed_at !== undefined && now - data.quizzed_at < DAY)) return undefined
     data.quizzed_at = now
     return true
-  })
+  })) ?? false
 }
 
 export async function glossaryPath($: EngineInterface): Promise<string> {
   const home = await $.env.get('HOME') || await $.env.get('USERPROFILE')
   if (!home) throw new Error('HOME is not set')
-  return `${home}/.usage/glossary.json`
+  return `${home}/.usage/beginner`
 }
 
 type FocusView = { card: Focus; path: string; turn: number; rendered: boolean; opened: boolean }
@@ -121,7 +122,7 @@ export async function extract($: EngineInterface, answer: string, lang: string, 
   if (answer.length < 200 && !active) return empty
   const text = userText, excerpt = answer.slice(0, 6000)
   try {
-    const path = await glossaryPath($), home = path.slice(0, -'/.usage/glossary.json'.length)
+    const path = await glossaryPath($), home = path.slice(0, -'/.usage/beginner'.length)
     let status = ''
     try { status = await $.fs.read(`${home}/.claude/usage-status.json`) } catch { /* unavailable quota permits extraction */ }
     const paused = quotaPaused(status, await $.clock.now())
@@ -192,7 +193,7 @@ let activeTurn: (Required<ChangedTurn> & { id: string }) | undefined
 let focus: FocusView | undefined, focusExpanded = false
 let errorCard: ErrorCard | undefined
 const ASKING = /是什麼|是甚麼|什麼是|甚麼是|什麼意思|啥意思|what is|what's|what does|meaning of/i
-let quiz: Quiz | undefined, quizResult: string | undefined, quizStamped = false
+let quiz: Quiz | undefined, quizResult: string | undefined, quizClaim: 'pending' | 'claimed' | undefined
 function hide($: EngineInterface): void {
   generation++
   items = []
@@ -201,7 +202,7 @@ function hide($: EngineInterface): void {
   focusExpanded = false
   expanded = new Set()
   understood = new Set()
-  quiz = quizResult = undefined
+  quiz = quizResult = quizClaim = undefined
   $.ui.invalidate('ui.render')
 }
 
@@ -275,7 +276,7 @@ async function toggleFocus($: EngineInterface, view: FocusView): Promise<void> {
 }
 const pendingAnswers = new WeakSet<Quiz>()
 async function answer($: EngineInterface, shown: Quiz, index: number): Promise<void> {
-  if (quiz !== shown || quizResult !== undefined || pendingAnswers.has(shown)) return
+  if (quiz !== shown || quizClaim !== 'claimed' || quizResult !== undefined || pendingAnswers.has(shown)) return
   pendingAnswers.add(shown)
   const correct = index === shown.answer
   let row: Entry | undefined
@@ -320,13 +321,14 @@ export const register: Register = on => {
       }
     } catch (error) { await $.ui.log(t('error', { error: String(error) })) }
     await $.command.register({ name: 'terms', description: t('description') })
-    if (e.isInteractive) {
-      try {
-        quiz = quizOf(await readGlossary($, await glossaryPath($)), await $.clock.now(), Math.random)
-        quizStamped = false
+    try {
+      const path = await glossaryPath($)
+      await updateGlossary($, path, () => undefined)
+      if (e.isInteractive) {
+        quiz = quizOf(await readGlossary($, path), await $.clock.now(), Math.random)
         $.ui.invalidate('ui.render')
-      } catch (error) { await $.ui.log(t('error', { error: String(error) })) }
-    }
+      }
+    } catch (error) { await $.ui.log(t('error', { error: String(error) })) }
     return next(e)
   })
   // Since Claude Code 2.1.299 subagents' and teammates' turns fire turn.start too; only the main loop's has no agentId.
@@ -412,12 +414,19 @@ export const register: Register = on => {
     if (!items.length && !view && !errorCard && quiz) {
       const asked = quiz
       // The day's quiz is spent once it is drawn, not when a conversation merely starts or the module reloads.
-      if (!quizStamped) {
-        quizStamped = true
+      if (!quizClaim) {
+        quizClaim = 'pending'
         void (async () => {
-          try { await markQuizzed($, await glossaryPath($)) } catch (error) { await $.ui.log(t('error', { error: String(error) })) }
+          let claimed = false
+          try { claimed = await markQuizzed($, await glossaryPath($), () => quiz === asked) }
+          catch (error) { await $.ui.log(t('error', { error: String(error) })) }
+          if (quiz !== asked) return
+          if (claimed) quizClaim = 'claimed'
+          else quiz = quizClaim = undefined
+          $.ui.invalidate('ui.render')
         })()
       }
+      if (quizClaim !== 'claimed') return below
       return <Box flexDirection="column">
         {below}
         <Text dimColor>{t('quiz_title')}</Text>
