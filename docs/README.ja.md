@@ -6,6 +6,10 @@
 
 ### Claude Code、Codex、Antigravity、Grok CLI、Muse Codeのクォータを、いつでも画面に。
 
+<p align="center">
+  <img src="themes-hero.en.webp" alt="usage のパネルテーマ" width="820">
+</p>
+
 `usage` は5時間と週ごとの上限を macOS のメニューバーや Windows のシステムトレイに表示し、上限が近づくと赤で知らせます。長いリファクタリングの途中で上限に達して残量不足に気づくのは、痛いものです。これなら事前に把握できます。コマンドを実行する必要も、ページを開く必要もありません。
 
 [繁體中文](README.zh-TW.md) · [简体中文](README.zh-CN.md) · [English](../README.md) · 日本語 · [한국어](README.ko.md) &nbsp;|&nbsp; [Discussions](https://github.com/aqua5230/usage/discussions) &nbsp;|&nbsp; [公式サイト](https://getusage.app/) &nbsp;|&nbsp; [ブログ（英語）](https://getusage.app/blog/)
@@ -21,15 +25,15 @@
 [![ライセンス：AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](../LICENSE)
 [![OpenSSF ベストプラクティス](https://www.bestpractices.dev/projects/13538/badge)](https://www.bestpractices.dev/projects/13538)
 
-<p align="center">
-  <img src="showcase-v3.en.png" alt="usage — macOSメニューバーに固定されたClaude Code、Codex、Antigravityのクォータ" width="820">
-</p>
-
 - **すべてのクォータを一目で把握：** Claude Code、Codex、Antigravity、Muse Code のセッションおよび週間上限をリセットまでのカウントダウンとともに表示し、さらに Grok CLI の週間クレジットも確認できます。
-- **マシン上の既存データを読み取り：** Claude Code、Codex、Grok CLI、Muse Code のトークンと費用はローカルログから読み取ります。Antigravity のクォータはまず CLI で確認します。取得できなければ、このコンピューターで実行中のデスクトップアプリに問い合わせます。それでも取得できなければ、CLI に保存されたサインイン情報を使って Google の公式エンドポイントに問い合わせます。どの方法でもモデルは呼び出しません。Muse のクォータはまずモデル呼び出しなしの `muse usage --json`（Muse 1.4.13 以降対応）で取得し、取得できない場合のみ空のフォルダーで `muse exec` による小さなバックグラウンドのモデル呼び出しにフォールバックします。
+- **マシン上の既存データを読み取り：** token と費用はローカルログから読み取ります。[各クォータの取得方法](#プライバシーとデータソース)。
 - **tokenが無駄になる前に警告：** Claude Code のステータスラインがコンテキストウィンドウの膨張や prompt cache の冷えを警告します。バナーで Claude や Codex の障害も表示します。
 - **Claude Code 内の支援機能：** サイドペイン、一読でわかる回答、新しいセッションへの進捗引き継ぎ、クォータを意識した計画立案。すべて任意です。
 - **レポートと27種類のテーマ：** token推移とコストのHTMLレポート、および選べる27種類のパネルテーマ。
+
+<p align="center">
+  <img src="showcase-v3.en.png" alt="usage — macOSメニューバーに固定されたClaude Code、Codex、Antigravityのクォータ" width="820">
+</p>
 
 ## インストール
 
