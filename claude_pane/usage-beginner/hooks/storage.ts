@@ -1,176 +1,298 @@
-// The host has no file locks or atomic replacement, so new terms are verified right after
-// saving and once more a second later, when another host's older copy has surely landed.
-// A malformed file is left alone.
-import type { EngineInterface } from 'claude-code'
-import { clean, cleanCodeLine } from './clean'
-import { FOCUS_HISTORY_LIMIT, FOCUS_NOTE_LIMIT, USAGE_HISTORY_LIMIT } from './focus'
-import { keyOf, termOf } from './glossary'
-import type { Entry, Glossary } from './glossary'
+import type { EngineInterface, FsStat } from 'claude-code'
+import type { Glossary } from './glossary'
+import { decode, emptyTerms, mergeLegacy, parseObject, readState, readTerms, SHARDS, shardOf, STATE } from './storage-data'
+import type { LegacyStamp, Shard, State, StoredFile } from './storage-data'
 
-const emptyGlossary = (): Glossary => ({ version: 1, terms: Object.create(null) })
-const invalid = new Map<string, { length: number; hash: number; error: unknown }>()
-const valid = new Map<string, { text: string; data: Glossary }>()
-const pending = new Map<string, Promise<unknown>>()
-const RECHECK_MS = 1000
+const FILES = [...SHARDS, STATE]
+const RANGE = 2 * 1024 * 1024
+const WRITE_LIMIT = 4 * 1024 * 1024
+const LOCK_TTL = 10_000
+const BACKUP_AGE = 86_400_000
+const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const randomId = () => Math.random().toString(36).slice(2)
+const missing = (error: unknown) => /\bENOENT$/.test(String(error))
 
-function cloneGlossary(data: Glossary): Glossary {
-  const terms: Record<string, Entry> = Object.create(null)
-  for (const [key, row] of Object.entries(data.terms)) {
-    terms[key] = row.aliases ? { ...row, aliases: [...row.aliases] } : { ...row }
-  }
-  return {
-    ...data, terms,
-    ...(data.focus_history && { focus_history: data.focus_history.map(row => ({ ...row })) }),
-    ...(data.focus_schedule && { focus_schedule: { ...data.focus_schedule } }),
-    ...(data.haiku_usage && { haiku_usage: data.haiku_usage.map(row => ({ ...row })) }),
+type Decoded = NonNullable<ReturnType<typeof decode>>
+type Loaded = { stat?: FsStat; decoded?: Decoded; broken?: string }
+type Lease = { version: number; expiresAt: number }
+
+async function stat($: EngineInterface, path: string): Promise<FsStat | undefined> {
+  try { return await $.fs.stat(path) } catch (error) {
+    if (!missing(error) && await $.fs.exists(path)) throw error
   }
 }
 
-const count = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0
+function sameStat(a: FsStat, b: FsStat): boolean {
+  return a.version === b.version && a.size === b.size && a.mtimeMs === b.mtimeMs
+}
 
-function readFocusData(value: Record<string, unknown>, data: Glossary): void {
-  // Optional metadata can be repaired independently of the learner's existing terms.
-  if (Array.isArray(value.focus_history)) {
-    data.focus_history = value.focus_history.slice(-FOCUS_HISTORY_LIMIT).flatMap(row => {
-      if (!row || !Number.isFinite(row.time) || row.time < 0 || row.time > 8.64e15 ||
-          (row.kind !== 'note' && row.kind !== 'question') || typeof row.text !== 'string') return []
-      const hasLocation = typeof row.file === 'string' && typeof row.lines === 'string'
-      if (!hasLocation && (row.file !== undefined || row.lines !== undefined || row.kind === 'question')) return []
-      const text = clean(row.text, row.kind === 'note' ? FOCUS_NOTE_LIMIT : 160)
-      const file = hasLocation ? cleanCodeLine(row.file) : '', lines = hasLocation ? clean(row.lines, 20) : ''
-      if (!text || (hasLocation && (!file || !lines))) return []
-      return [{ time: row.time, kind: row.kind, text, ...(hasLocation && { file, lines }) }]
-    })
+async function readRanges($: EngineInterface, path: string, size: number): Promise<string> {
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  while (offset < size) {
+    const { base64 } = await $.fs.read(path, { as: 'bytes', offset, length: Math.min(RANGE, size - offset) })
+    const chunk = Uint8Array.fromBase64(base64)
+    if (!chunk.length) break
+    bytes.set(chunk, offset)
+    offset += chunk.length
   }
-  const schedule = value.focus_schedule as Partial<NonNullable<Glossary['focus_schedule']>> | undefined
-  if (schedule && count(schedule.turns) && count(schedule.unopened)) {
-    data.focus_schedule = { turns: schedule.turns, unopened: Math.min(4, schedule.unopened) }
-    if (count(schedule.last_question_turn) && schedule.last_question_turn <= schedule.turns) {
-      data.focus_schedule.last_question_turn = schedule.last_question_turn
+  return new TextDecoder().decode(bytes.subarray(0, offset))
+}
+
+async function readText($: EngineInterface, path: string, info: FsStat): Promise<string> {
+  return info.size > WRITE_LIMIT ? readRanges($, path, info.size) : $.fs.read(path)
+}
+
+async function load($: EngineInterface, dir: string, file: string, cached?: Loaded, schema = file): Promise<Loaded> {
+  const path = `${dir}/${file}`
+  let info = await stat($, path)
+  if (!info) return {}
+  if (cached?.stat && sameStat(info, cached.stat)) return cached
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const text = await readText($, path, info)
+      const value = parseObject(text, false)
+      if (value) {
+        const decoded = decode(value, schema)
+        return decoded ? { stat: info, decoded } : { stat: info, broken: text }
+      }
+      if (attempt) return { stat: info, broken: text }
+    } catch (error) {
+      if (!missing(error)) throw error
     }
-  }
-  if (Array.isArray(value.haiku_usage)) {
-    data.haiku_usage = value.haiku_usage.slice(-USAGE_HISTORY_LIMIT).flatMap(row =>
-      row && count(row.input_tokens) && count(row.output_tokens) && typeof row.has_changes === 'boolean'
-        ? [{ input_tokens: row.input_tokens, output_tokens: row.output_tokens, has_changes: row.has_changes }]
-        : [])
+    if (attempt) return {}
+    await delay(50)
+    info = await stat($, path)
+    if (!info) return {}
   }
 }
 
-function contentHash(text: string): number {
-  let hash = 2166136261
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619)
-  return hash
-}
+async function claimLock($: EngineInterface, path: string): Promise<Lease> {
+  const owner = randomId(), deadline = Date.now() + 3_000
+  do {
+    try {
+      const expiresAt = Date.now() + LOCK_TTL
+      const claim = await $.fs.write(path, JSON.stringify({ owner, expiresAt }), { ifVersion: 0 })
+      if (claim.isSet) return { version: claim.version, expiresAt }
 
-function parseGlossary(path: string, text: string): Glossary {
-  const cached = valid.get(path)
-  if (cached?.text === text) return cloneGlossary(cached.data)
-  const previous = invalid.get(path)
-  if (previous?.length === text.length && previous.hash === contentHash(text)) throw previous.error
-  try {
-    const value = JSON.parse(text)
-    // Optional fields are absent or non-negative numbers (integers for counts).
-    const bad = (field: unknown, integer = false) =>
-      field !== undefined && (!(integer ? Number.isInteger(field) : Number.isFinite(field)) || (field as number) < 0)
-    if (value?.version !== 1 || !value.terms || typeof value.terms !== 'object' || Array.isArray(value.terms) || bad(value.quizzed_at)) {
-      throw new Error('Invalid glossary.json')
-    }
-    const data = emptyGlossary()
-    for (const [key, raw] of Object.entries(value.terms)) {
-      const row = raw as Entry, term = termOf(raw)
-      if (!term || keyOf(term.term) !== key || typeof row.known !== 'boolean' ||
-          !Number.isFinite(row.first_seen) || row.first_seen < 0 || bad(row.last_seen) || bad(row.review_at) || bad(row.reviews, true) || bad(row.user_typed_at) ||
-          !Number.isInteger(row.seen_count) || row.seen_count < 1) throw new Error('Invalid glossary entry')
-      let aliases: string[] | undefined
-      if (row.aliases !== undefined) {
-        if (!Array.isArray(row.aliases)) throw new Error('Invalid glossary entry')
-        aliases = []
-        for (const alias of row.aliases) {
-          if (typeof alias !== 'string') throw new Error('Invalid glossary entry')
-          const cleaned = clean(alias, 40)
-          if (!cleaned) throw new Error('Invalid glossary entry')
-          aliases.push(cleaned)
+      const info = await stat($, path)
+      if (info?.version) {
+        const text = await $.fs.read(path).catch(() => '')
+        const lock = parseObject(text, false)
+        const expiry = typeof lock?.owner === 'string' && typeof lock.expiresAt === 'number' && Number.isFinite(lock.expiresAt)
+          ? lock.expiresAt : info.mtimeMs + LOCK_TTL
+        if (expiry <= Date.now()) {
+          const expiresAt = Date.now() + LOCK_TTL
+          const stolen = await $.fs.write(path, JSON.stringify({ owner, expiresAt }), { ifVersion: info.version })
+          if (stolen.isSet) return { version: stolen.version, expiresAt }
         }
       }
-      data.terms[key] = {
-        ...term, first_seen: row.first_seen, ...(row.last_seen === undefined ? {} : { last_seen: row.last_seen }),
-        seen_count: row.seen_count, known: row.known,
-        ...(row.review_at === undefined ? {} : { review_at: row.review_at }), ...(row.reviews === undefined ? {} : { reviews: row.reviews }),
-        ...(row.user_typed_at === undefined ? {} : { user_typed_at: row.user_typed_at }),
-        ...(aliases?.length ? { aliases } : {}),
-      }
+    } catch (error) {
+      if (!/\b(ELOCKED|EBUSY)$/.test(String(error))) throw error
     }
-    if (value.quizzed_at !== undefined) data.quizzed_at = value.quizzed_at
-    readFocusData(value, data)
-    invalid.delete(path)
-    valid.set(path, { text, data: cloneGlossary(data) })
-    return data
+    await delay(20 + Math.random() * 40)
+  } while (Date.now() < deadline)
+  throw new Error(`Timed out acquiring beginner storage lock: ${path}`)
+}
+
+function checkLease(lease: Lease): void {
+  if (Date.now() >= lease.expiresAt) throw new Error('Beginner storage lock expired during a write')
+}
+
+async function atomicWrite($: EngineInterface, path: string, text: string, lease: Lease): Promise<void> {
+  checkLease(lease)
+  const temp = `${path}.${randomId()}.tmp`
+  await $.fs.write(temp, text)
+  checkLease(lease)
+  await $.fs.rename(temp, path)
+}
+
+async function saveFile($: EngineInterface, path: string, text: string, lease: Lease): Promise<void> {
+  await atomicWrite($, path, text, lease)
+  try {
+    const backup = await stat($, path + '.bak')
+    if (!backup || Date.now() - backup.mtimeMs >= BACKUP_AGE) await atomicWrite($, path + '.bak', text, lease)
   } catch (error) {
-    valid.delete(path)
-    invalid.set(path, { length: text.length, hash: contentHash(text), error })
-    throw error
+    await $.ui.log(`Beginner storage could not back up ${path}: ${String(error)}`)
   }
 }
 
-export async function readGlossary($: EngineInterface, path: string): Promise<Glossary> {
-  if (await $.fs.exists(path)) return parseGlossary(path, await $.fs.read(path))
-  invalid.delete(path)
-  valid.delete(path)
-  return emptyGlossary()
+async function quarantine($: EngineInterface, dir: string, source: string, lease: Lease,
+  bad?: Record<string, unknown>): Promise<void> {
+  checkLease(lease)
+  const folder = `${dir}/quarantine`, file = source.slice(source.lastIndexOf('/') + 1)
+  const name = `${file}-${Date.now()}-${randomId()}`
+  const target = `${folder}/${name}`
+  const text = bad && JSON.stringify(bad)
+  if (text && new TextEncoder().encode(text).length <= WRITE_LIMIT) await $.fs.write(target, text)
+  else await $.fs.copy(source, target)
+  const files = (await $.fs.list(folder)).filter(entry => entry.name !== name && entry.kind === 'file' && !entry.isLink)
+  const timestamp = (name: string) => Number(name.match(/-(\d+)-[^-]+$/)?.[1] ?? 0)
+  files.sort((a, b) => timestamp(b.name) - timestamp(a.name))
+  for (const entry of files.slice(9)) {
+    checkLease(lease)
+    await $.fs.remove(`${folder}/${entry.name}`)
+  }
+}
+
+async function repair($: EngineInterface, dir: string, file: string, loaded: Loaded, lease: Lease): Promise<StoredFile | undefined> {
+  const path = `${dir}/${file}`
+  let decoded = loaded.decoded, action = '', source = path
+  if (loaded.broken !== undefined) {
+    await quarantine($, dir, path, lease)
+    decoded = decode(parseObject(loaded.broken, true), file)
+    action = 'salvaged the JSON prefix'
+    if (!decoded) {
+      source = path + '.bak'
+      decoded = (await load($, dir, file + '.bak', undefined, file)).decoded
+      action = decoded ? 'restored the backup' : 'reset the file'
+    }
+  }
+  if (decoded?.bad) {
+    await quarantine($, dir, source, lease, decoded.bad)
+    if (!action) action = 'removed invalid entries'
+  }
+  if (decoded?.dirty && !action) action = 'repaired optional metadata'
+  if (!action) return decoded?.data
+  const replacement: StoredFile = decoded?.data ?? (file === STATE ? { version: 2 } : { version: 2, terms: emptyTerms() })
+  await saveFile($, path, JSON.stringify(replacement), lease)
+  await $.ui.log(`Beginner storage ${file}: ${action}`)
+  return replacement
+}
+
+function assemble(parts: (StoredFile | undefined)[], clone: boolean): { data: Glossary; legacy?: LegacyStamp } {
+  const { legacy, version: _version, ...state } = (parts.at(-1) as State | undefined) ?? { version: 2 }
+  const data: Glossary = { ...state, version: 1, terms: emptyTerms() }
+  for (const part of parts) {
+    if (!part || !('terms' in part)) continue
+    for (const [key, row] of Object.entries(part.terms)) {
+      data.terms[key] = clone ? { ...row, ...(row.aliases && { aliases: [...row.aliases] }) } : row
+    }
+  }
+  if (clone) {
+    if (data.focus_history) data.focus_history = data.focus_history.map(row => ({ ...row }))
+    if (data.focus_schedule) data.focus_schedule = { ...data.focus_schedule }
+    if (data.haiku_usage) data.haiku_usage = data.haiku_usage.map(row => ({ ...row }))
+  }
+  return { data, legacy }
+}
+
+function serialize(data: Glossary, legacy?: LegacyStamp): string[] {
+  const { terms, version: _version, ...metadata } = data
+  const byFile = new Map<string, Shard>(SHARDS.map(file => [file, { version: 2, terms: emptyTerms() }]))
+  for (const [key, row] of Object.entries(terms)) byFile.get(shardOf(key))!.terms[key] = row
+  return [...byFile.values(), { version: 2, ...metadata, ...(legacy && { legacy }) }].map(value => JSON.stringify(value))
+}
+
+async function saveChanges($: EngineInterface, dir: string, before: (string | undefined)[],
+  after: string[], lease: Lease, expectedCount?: number): Promise<void> {
+  for (let i = 0; i < SHARDS.length; i++) {
+    if (before[i] !== after[i]) await saveFile($, `${dir}/${SHARDS[i]}`, after[i]!, lease)
+  }
+  if (expectedCount !== undefined) {
+    const saved = await Promise.all(SHARDS.map(file => load($, dir, file)))
+    const total = saved.reduce((sum, file) => sum + Object.keys((file.decoded?.data as Shard | undefined)?.terms ?? {}).length, 0)
+    if (total !== expectedCount || saved.some(file => !file.decoded || file.decoded.bad)) {
+      throw new Error(`Beginner storage migration verification failed: expected ${expectedCount} terms, found ${total}`)
+    }
+  }
+  if (before.at(-1) !== after.at(-1)) await saveFile($, `${dir}/${STATE}`, after.at(-1)!, lease)
+}
+
+async function refreshLegacy($: EngineInterface, dir: string, data: Glossary, legacy: LegacyStamp | undefined,
+  needsState: boolean, lease: Lease): Promise<LegacyStamp | undefined> {
+  const path = `${dir.slice(0, dir.lastIndexOf('/'))}/glossary.json`
+  const info = await stat($, path)
+  if (!info || (legacy?.size === info.size && legacy.mtimeMs === info.mtimeMs)) {
+    if (needsState) await saveFile($, `${dir}/${STATE}`, '{"version":2}', lease)
+    return legacy
+  }
+
+  const before = needsState ? [] : serialize(data, legacy)
+  let current = info, text = await readRanges($, path, current.size), value = parseObject(text, false)
+  let afterRead = await stat($, path)
+  if (!value || !afterRead || !sameStat(current, afterRead)) {
+    await delay(50)
+    const retry = await stat($, path)
+    if (!retry) throw new Error('Legacy glossary disappeared during migration')
+    current = retry
+    text = await readRanges($, path, current.size)
+    value = parseObject(text, false)
+    afterRead = await stat($, path)
+    if (!afterRead || !sameStat(current, afterRead)) throw new Error('Legacy glossary changed during migration')
+  }
+  const wasBroken = !value
+  value ??= parseObject(text, true)
+  const usable = value?.version === 1 && value.terms && typeof value.terms === 'object' && !Array.isArray(value.terms)
+  if (wasBroken || !usable) await quarantine($, dir, path, lease)
+  let imported = 0, expected = needsState ? Object.keys(data.terms).length : undefined
+  if (usable && value) {
+    const { terms, bad } = readTerms(value.terms as Record<string, unknown>)
+    if (bad) await quarantine($, dir, path, lease, bad)
+    const keys = Object.keys(terms)
+    imported = keys.length
+    if (expected !== undefined) expected += keys.filter(key => !(key in data.terms)).length
+    mergeLegacy(data, readState(value), terms)
+  }
+  const stamp = { size: current.size, mtimeMs: current.mtimeMs }
+  await saveChanges($, dir, before, serialize(data, stamp), lease, expected)
+  const action = usable ? `${needsState ? 'imported' : 'merged'} ${imported} terms${wasBroken ? ' from a salvaged JSON prefix' : ''}`
+    : 'could not recover legacy data'
+  await $.ui.log(`Beginner storage glossary.json: ${action}`)
+  return stamp
+}
+
+export function createStorage() {
+  return { cache: new Map<string, Loaded>(), pending: new Map<string, Promise<unknown>>() }
+}
+
+const storage = createStorage()
+
+export async function readGlossary($: EngineInterface, dir: string, { cache } = storage): Promise<Glossary> {
+  const files = await Promise.all(FILES.map(async file => {
+    const path = `${dir}/${file}`
+    const loaded = await load($, dir, file, cache.get(path))
+    if (loaded.decoded) cache.set(path, loaded)
+    else cache.delete(path)
+    return loaded.decoded?.data
+  }))
+  return assemble(files, true).data
+}
+
+async function writeGlossary<T>($: EngineInterface, dir: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
+  const path = `${dir}/lock`, lease = await claimLock($, path)
+  try {
+    for (const entry of await $.fs.list(dir)) {
+      if (entry.kind === 'file' && entry.name.endsWith('.tmp') && Date.now() - entry.mtimeMs > 60_000) {
+        checkLease(lease)
+        await $.fs.remove(`${dir}/${entry.name}`)
+      }
+    }
+    const files = await Promise.all(FILES.map(file => load($, dir, file)))
+    const parts = []
+    for (const [i, file] of FILES.entries()) parts.push(await repair($, dir, file, files[i]!, lease))
+    const { data, legacy } = assemble(parts, false)
+    const stamp = await refreshLegacy($, dir, data, legacy, !parts.at(-1), lease)
+    const before = serialize(data, stamp)
+    checkLease(lease)
+    const result = mutate(data)
+    if (result !== undefined) await saveChanges($, dir, before, serialize(data, stamp), lease)
+    return result
+  } finally {
+    try { await $.fs.remove(path, { ifVersion: lease.version }) } catch (error) {
+      await $.ui.log(`Beginner storage could not release lock: ${String(error)}`)
+    }
+  }
 }
 
 // Mutations are synchronous. Return undefined when there is no change to save.
-export async function updateGlossary<T>($: EngineInterface, path: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
-  // Detached extraction, rendering and key presses can write through the same host at once.
-  const write = (pending.get(path) ?? Promise.resolve()).catch(() => {}).then(() => writeGlossary($, path, mutate))
-  pending.set(path, write)
+export async function updateGlossary<T>($: EngineInterface, dir: string, mutate: (data: Glossary) => T | undefined,
+  { pending } = storage): Promise<T | undefined> {
+  const write = (pending.get(dir) ?? Promise.resolve()).catch(() => {}).then(() => writeGlossary($, dir, mutate))
+  pending.set(dir, write)
   try {
     return await write
   } finally {
-    if (pending.get(path) === write) pending.delete(path)
+    if (pending.get(dir) === write) pending.delete(dir)
   }
-}
-
-function recheck($: EngineInterface, path: string, rows: Record<string, Entry>): void {
-  setTimeout(() => {
-    updateGlossary($, path, data => {
-      const missing = Object.keys(rows).filter(key => !(key in data.terms))
-      for (const key of missing) data.terms[key] = rows[key]!
-      return missing.length ? true : undefined
-    }).catch(() => {})
-  }, RECHECK_MS)
-}
-
-async function writeGlossary<T>($: EngineInterface, path: string, mutate: (data: Glossary) => T | undefined): Promise<T | undefined> {
-  let data = await readGlossary($, path)
-  const originalKeys = new Set(Object.keys(data.terms))
-  let result = mutate(data)
-  if (result === undefined) return undefined
-  let added = Object.keys(data.terms).filter(key => !originalKeys.has(key))
-
-  for (let attempt = 0; attempt < 3; attempt++) {
-    if (added.length) {
-      // Reapply the mutation to the latest snapshot, preserving unrelated changes.
-      data = await readGlossary($, path)
-      const latestKeys = new Set(Object.keys(data.terms))
-      result = mutate(data)
-      if (result === undefined) return undefined
-      added = Object.keys(data.terms).filter(key => !latestKeys.has(key))
-    }
-
-    const written = JSON.stringify(data)
-    await $.fs.write(path, written)
-    if (!added.length) {
-      invalid.delete(path)
-      valid.set(path, { text: written, data: cloneGlossary(data) })
-      return result
-    }
-    const rows = Object.fromEntries(added.map(key => [key, data.terms[key]!]))
-    if (attempt === 0) recheck($, path, rows)
-    const saved = await readGlossary($, path)
-    if (added.every(key => key in saved.terms)) return result
-    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 20 + Math.random() * 40))
-  }
-  return result
 }

@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 from installer import setup_hook
@@ -86,11 +87,15 @@ def _write_sidecar(mod: str = "usage-dash") -> None:
     setup_hook._atomic_write_text(_install_dir(mod) / _sidecar_name(mod), _sidecar_text(mod))
 
 
+# Test files and their shared fixtures stay in the repo.
+_TEST_ONLY = ("*.test.ts", "*-fixture.ts")
+
+
 def _copy_pane(mod: str = "usage-dash") -> None:
     source = _resolve_source(mod)
     if _install_dir(mod).exists():
         shutil.rmtree(_install_dir(mod))
-    shutil.copytree(source, _install_dir(mod), ignore=shutil.ignore_patterns("*.test.ts"))
+    shutil.copytree(source, _install_dir(mod), ignore=shutil.ignore_patterns(*_TEST_ONLY))
     _write_sidecar() if mod == "usage-dash" else _write_sidecar(mod)
 
 
@@ -99,7 +104,7 @@ def _installed_is_current(mod: str = "usage-dash") -> bool:
     shipped = {
         path.relative_to(source)
         for path in source.rglob("*")
-        if path.is_file() and not path.name.endswith(".test.ts")
+        if path.is_file() and not any(fnmatch(path.name, pattern) for pattern in _TEST_ONLY)
     }
     # Claude Code writes its own type stubs under .claude-plugin/types; they are not ours.
     generated = Path(".claude-plugin", "types")

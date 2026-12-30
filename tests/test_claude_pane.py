@@ -57,6 +57,7 @@ def test_enable_preserves_paths(
         assert result["env"]["OTHER"] == "keep"
     assert pane.is_claude_pane_enabled()
     assert not list(pane.INSTALL_DIR.rglob("*.test.ts"))
+    assert not list(pane.INSTALL_DIR.rglob("*-fixture.ts"))
     assert not (pane.INSTALL_DIR / ".claude-plugin" / "types").exists()
 
 
