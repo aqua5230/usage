@@ -6,7 +6,7 @@ import { DIR, LEGACY, MemoryFiles, savedGlossary, seed, STATE_PATH, stubStorage 
 import { markQuizzed } from './register'
 
 const band: RenderPropsOf['AbovePrompt'] = {
-  isWorking: false, hasSurvey: false, maxRows: 20, bodyColumns: 100,
+  isWorking: false, hasSurvey: false, isCollapsed: false, maxRows: 20, bodyColumns: 100,
   scroll: { offset: 0, bodyRows: 20 }, view: {},
 }
 // turn.start stamps typed terms in the background; let that work finish before checking.
@@ -28,15 +28,15 @@ test('main turn stamps typed entries once and writes only changed shards', async
   await settle()
   expect(reads).toBe(1)
   expect(writes).toBe(2)
-  expect(savedGlossary(files).terms.pr.user_typed_at).toBe(123)
-  expect(savedGlossary(files).terms['分支'].user_typed_at).toBe(123)
-  expect(savedGlossary(files).terms.ci.user_typed_at).toBeUndefined()
+  expect(savedGlossary(files).terms.pr!.user_typed_at).toBe(123)
+  expect(savedGlossary(files).terms['分支']!.user_typed_at).toBe(123)
+  expect(savedGlossary(files).terms.ci!.user_typed_at).toBeUndefined()
   now = 456
   await $.turn.start({ text: 'open a PR', turnId: 'two' })
   await settle()
   expect(reads).toBe(2)
   expect(writes).toBe(2)
-  expect(savedGlossary(files).terms.pr.user_typed_at).toBe(123)
+  expect(savedGlossary(files).terms.pr!.user_typed_at).toBe(123)
   await $.turn.start({ text: 'CI', turnId: 'sub', agentId: 'agent-1' })
   await $.turn.start({ text: 'CI' + ' '.repeat(499), turnId: 'paste' })
   await $.turn.start({ text: '', turnId: 'continuation' })
@@ -124,7 +124,7 @@ test('examples, hidden bands, and pressing 9 updates glossary', async ($, on) =>
   const button = await ui.find({ key: 'all-known' })
   expect(button).toBeDefined()
   await ui.press({ key: 'all-known' })
-  expect(savedGlossary(files).terms.sqlite.known).toBe(true)
+  expect(savedGlossary(files).terms.sqlite!.known).toBe(true)
   expect(await ui.find({ key: 'all-known' })).toBeUndefined()
   expect((await $.command.run({ command: 'terms', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 100 } })).text).toBe('Term history opened.')
   const history = await $.ui.mount({
@@ -134,14 +134,14 @@ test('examples, hidden bands, and pressing 9 updates glossary', async ($, on) =>
   expect(await history.find({ text: 'data.sqlite' })).toBeDefined()
   expect((await history.find({ key: 'known-sqlite' }))?.text).toBe('Not yet understood')
   await history.press({ key: 'known-sqlite' })
-  expect(savedGlossary(files).terms.sqlite.known).toBe(false)
+  expect(savedGlossary(files).terms.sqlite!.known).toBe(false)
   // Reset only the in-memory fixture to exercise both ways of hiding tips.
   seed(files)
   await $.turn.complete({ reason: 'answer', answer: 'SQLite '.repeat(40), durationMs: 1, isAborted: false, turnId: 'two' })
   for (let i = 0; i < 30 && !(await ui.find({ key: 'example-0' })); i++) await ui.redraw()
   await ui.press({ key: 'dismiss' })
   expect(await ui.find({ key: 'example-0' })).toBeUndefined()
-  expect(savedGlossary(files).terms.sqlite.known).toBe(false)
+  expect(savedGlossary(files).terms.sqlite!.known).toBe(false)
   seed(files)
   await $.turn.complete({ reason: 'answer', answer: 'SQLite '.repeat(40), durationMs: 1, isAborted: false, turnId: 'three' })
   for (let i = 0; i < 30 && !(await ui.find({ key: 'example-0' })); i++) await ui.redraw()
@@ -205,15 +205,15 @@ test('4, 5 and 6 mark one term each and leave the other examples in place', asyn
   expect((await ui.find({ key: 'example-2' }))?.props.hotkey).toBe('3')
   expect(await ui.find({ text: 'SDK example' })).toBeDefined()
   const data = savedGlossary(files)
-  expect([data.terms.api.known, data.terms.ci.known, data.terms.sdk.known]).toEqual([false, true, false])
+  expect([data.terms.api!.known, data.terms.ci!.known, data.terms.sdk!.known]).toEqual([false, true, false])
   // Another conversation marked API as understood and already graded its first review.
-  data.terms.api = { ...data.terms.api, known: true, reviews: 1, review_at: 123456 }
+  data.terms.api = { ...data.terms.api!, known: true, reviews: 1, review_at: 123456 }
   seed(files, data)
   await ui.press({ key: 'mark-known-0' })
   expect(savedGlossary(files).terms.api).toEqual(data.terms.api)
   expect(await ui.find({ key: 'mark-known-2' })).toBeDefined()
   await ui.press({ key: 'mark-known-2' })
-  expect(savedGlossary(files).terms.sdk.known).toBe(true)
+  expect(savedGlossary(files).terms.sdk!.known).toBe(true)
   expect(await ui.find({ key: 'all-known' })).toBeUndefined()
   expect(await ui.find({ key: 'dismiss' })).toBeUndefined()
 })
@@ -358,7 +358,7 @@ test('repeated quiz presses only grade the displayed question once', async ($, o
   expect(await ui.find({ text: 'Correct! Next quiz in 21 days.' })).toBeDefined()
   expect(await ui.find({ key: right })).toBeUndefined()
   expect(grades).toBe(1)
-  expect(savedGlossary(files).terms.push.reviews).toBe(1)
+  expect(savedGlossary(files).terms.push!.reviews).toBe(1)
 })
 
 test('a single message records usage without rewriting known terms and recognizes typed aliases', async ($, on) => {
@@ -384,7 +384,7 @@ test('a single message records usage without rewriting known terms and recognize
   await settle()
   expect(reads).toBe(1)
   expect(writes).toBe(1)
-  expect(savedGlossary(files).terms.branch.user_typed_at).toBe(123)
+  expect(savedGlossary(files).terms.branch!.user_typed_at).toBe(123)
   await $.turn.complete({ reason: 'answer', answer: 'SQLite '.repeat(40), durationMs: 1, isAborted: false, turnId: 'one' })
   await settle()
   expect(reads).toBe(3)

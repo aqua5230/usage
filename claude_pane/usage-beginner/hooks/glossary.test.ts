@@ -44,7 +44,7 @@ test('readGlossary preserves valid typed timestamps and drops invalid entries', 
     seed(f.files, { version: 1, terms: { api: { ...entry('API'), user_typed_at } } })
     expect((await readGlossary(f.$, PATH)).terms.api!.user_typed_at).toBe(user_typed_at)
     await setKnown(f.$, PATH, ['api'], false)
-    expect(savedGlossary(f.files).terms.api.user_typed_at).toBeUndefined()
+    expect(savedGlossary(f.files).terms.api!.user_typed_at).toBeUndefined()
   }
   for (const user_typed_at of ['123', null, true, {}, -1]) {
     seed(f.files, { version: 1, terms: { api: { ...entry('API'), user_typed_at: user_typed_at as number } } })
@@ -103,7 +103,7 @@ test('eight candidates exclude understood and cooling terms, bring back cooled o
   const saved = savedGlossary(f.files)
   expect(saved.terms.api).toEqual({ ...term('API'), first_seen: now, last_seen: now, seen_count: 1, known: false })
   expect(saved.terms['mode=ro']).toEqual({ ...entry('mode=ro'), last_seen: now, seen_count: 2 })
-  expect(saved.terms.sqlite.known).toBe(true)
+  expect(saved.terms.sqlite!.known).toBe(true)
 })
 test('understood and cooling candidates stay hidden', async () => {
   const f = fake()
@@ -192,8 +192,8 @@ test('marking all displayed terms known preserves other records; history toggles
   await setKnown(f.$, PATH, ['sqlite', 'api'], true)
   expect(Object.values(savedGlossary(f.files).terms).map(row => (row as { known: boolean }).known)).toEqual([true, true])
   await setKnown(f.$, PATH, ['api'])
-  expect(savedGlossary(f.files).terms.api.known).toBe(false)
-  expect(savedGlossary(f.files).terms.sqlite.known).toBe(true)
+  expect(savedGlossary(f.files).terms.api!.known).toBe(false)
+  expect(savedGlossary(f.files).terms.sqlite!.known).toBe(true)
 })
 test('extraction filters and merges using changes made after the preflight read', async () => {
   const f = fake()
@@ -227,7 +227,7 @@ test('two writers apply their prepared changes to the latest glossary in sequenc
     updateGlossary(other, PATH, addCi),
   ])
   const saved = savedGlossary(f.files)
-  expect(saved.terms.api.known).toBe(true)
+  expect(saved.terms.api!.known).toBe(true)
   expect(saved.terms.ci).toEqual(ci)
 })
 test('short answers never call the model; prompt frames only the truncated answer', async () => {
@@ -424,7 +424,7 @@ test('another name of a marked idea stays hidden; an unmarked one reuses its ent
   expect(saved['分支（branch）']).toMatchObject({ term: '分支（branch）', plain: 'A simple explanation', seen_count: 2, last_seen: 2 * DAY })
   // The hint's mark button finds the entry by the term it shows.
   await setKnown(f.$, PATH, [keyOf(found[0]!.term)], true)
-  expect(savedGlossary(f.files).terms['分支（branch）'].known).toBe(true)
+  expect(savedGlossary(f.files).terms['分支（branch）']!.known).toBe(true)
   expect(await record(f.$, PATH, [term('分支')])).toEqual([])
 })
 test('typing either name of a term counts as knowing it', async () => {
@@ -440,7 +440,7 @@ test('a wrong quiz answer brings back every marked name of the idea; other names
   } })
   await grade(f.$, PATH, 'branch', false)
   const saved = savedGlossary(f.files).terms
-  expect([saved.branch.known, saved['分支（branch）'].known, saved.tag.known]).toEqual([false, false, true])
+  expect([saved.branch!.known, saved['分支（branch）']!.known, saved.tag!.known]).toEqual([false, false, true])
   const quiz = quizOf({ version: 1, terms: {
     'pr (pull request)': learned('PR (pull request)', 'Asks to merge', 1),
     'pr（pull request）': { ...entry('PR（Pull Request）'), plain: 'A merge request' },
@@ -461,11 +461,11 @@ test('learning a single name first saves composite synonyms as aliases and keeps
     expect(second).toEqual([])
     const saved = savedGlossary(f.files).terms
     expect(Object.keys(saved)).toEqual(['branch'])
-    expect(saved.branch.known).toBe(true)
-    expect(saved.branch.aliases).toEqual(['分支（branch）'])
+    expect(saved.branch!.known).toBe(true)
+    expect(saved.branch!.aliases).toEqual(['分支（branch）'])
     if (alreadyKnown) {
-      expect(saved.branch.review_at).toBe(7 * DAY)
-      expect(saved.branch.reviews).toBe(0)
+      expect(saved.branch!.review_at).toBe(7 * DAY)
+      expect(saved.branch!.reviews).toBe(0)
     }
     expect(sameIdea({ version: 1, terms: saved }, '分支')).toEqual(['branch'])
   }

@@ -11,7 +11,7 @@ const fileOf = (key: string) => DIR + '/' + shardOf(key)
 const quarantine = (files: MemoryFiles) => [...files].filter(([path]) => path.startsWith(DIR + '/quarantine/'))
 const session = (files: MemoryFiles, logs: string[] = []) => ({
   fs: { ...files.fs }, ui: { log: async (text: string) => { logs.push(text) } },
-}) as EngineInterface
+}) as unknown as EngineInterface
 
 function gate() {
   let open = () => {}

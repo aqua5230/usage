@@ -245,6 +245,7 @@ function setup($: Engine, on: On, beforeEdit?: () => Promise<void>, bashDiff?: T
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('ui.render', () => ({ type: 'Box', props: {}, children: [] }))
   const band = {
+    isCollapsed: false,
     isWorking: false, hasSurvey: false, maxRows: 20, bodyColumns: 100,
     scroll: { offset: 0, bodyRows: 20 }, view: {},
   }
@@ -343,7 +344,8 @@ test('main Edit and Write trigger one Haiku call for a short answer, and turn.st
   await h.start('old')
   await h.callEdit('/old.ts')
   await h.start('main', 'Update main.ts')
-  expect((await h.callEdit()).result?.filePath).toBe(path)
+  const editResult = (await h.callEdit()).result
+  expect(editResult && typeof editResult === 'object' && 'filePath' in editResult && editResult.filePath).toBe(path)
   await $.tool.call({ tool: 'Write', file_path: '/test/new.ts', content: 'const y = 2' })
   await h.callEdit('/denied')
   await h.callEdit('/error')
@@ -410,7 +412,7 @@ test('main Bash and edits share one call with at most ten commands from the curr
   expect(system).toContain('a file that <request> did not mention if <changes> shows a large deletion or substantial edits')
   expect(system).toContain('Skip small edits and routine commands. Do not repeat the main change or invent results or counts.')
   expect(system).not.toMatch(/"(?:before|after|actions|unrequested)"\s*:/)
-  expect(h.saved().focus_schedule.turns).toBe(1)
+  expect(h.saved().focus_schedule!.turns).toBe(1)
 })
 
 test('commands alone show a note without a toggle and keep it in history', async ($, on) => {
@@ -481,7 +483,9 @@ test('commands sent to Haiku are clipped individually and together', async ($, o
   for (let i = 0; i < 6; i++) await h.callBash(`python /test/script.py ${'x'.repeat(300)} OMIT`)
   await h.complete('main')
   await settle()
-  const commands = h.calls[0]!.prompt.split('<commands>\n')[1]!.split('\n</commands>')[0]!
+  const prompt = h.calls[0]!.prompt
+  if (typeof prompt !== 'string') throw new Error('Expected a string prompt')
+  const commands = prompt.split('<commands>\n')[1]!.split('\n</commands>')[0]!
   expect(commands).toHaveLength(1500)
   expect(commands.split('\n')[0]).toHaveLength(300)
   expect(commands.endsWith('…(truncated)')).toBe(true)
@@ -646,7 +650,7 @@ test('four unopened questions slow the cadence until pressing 7, including throu
     if (i === 16 || i === 28) {
       expect(h.saved().focus_schedule).toEqual({ turns: i, unopened: i === 16 ? 4 : 0, last_question_turn: i })
     }
-    if (i === 16) expect(h.saved().focus_history.filter((row: { kind: string }) => row.kind === 'question')).toHaveLength(4)
+    if (i === 16) expect(h.saved().focus_history!.filter((row: { kind: string }) => row.kind === 'question')).toHaveLength(4)
   }
   expect(h.saved().focus_schedule).toEqual({ turns: 32, unopened: 1, last_question_turn: 32 })
 })
@@ -680,7 +684,7 @@ test('localized risky focus appears on a question turn even without terms and hi
   expect(await ui.find({ key: 'all-known' })).toBeUndefined()
   await settle()
   expect(h.saved().focus_schedule).toEqual({ turns: 4, unopened: 0 })
-  expect(h.saved().focus_history[0].kind).toBe('note')
+  expect(h.saved().focus_history![0]!.kind).toBe('note')
 })
 
 test('a question hidden by the interface does not count as shown', async ($, on) => {
@@ -692,14 +696,14 @@ test('a question hidden by the interface does not count as shown', async ($, on)
   await h.complete('hidden')
   await settle()
   expect(h.saved().focus_history).toBeUndefined()
-  expect(h.saved().focus_schedule.unopened).toBe(0)
+  expect(h.saved().focus_schedule!.unopened).toBe(0)
   expect(await ui.find({ key: 'focus-toggle' })).toBeUndefined()
   await ui.redraw({ ...h.band, hasSurvey: true })
   expect(await ui.find({ key: 'focus-toggle' })).toBeUndefined()
   await ui.redraw(h.band)
   expect(await ui.find({ text: 'Your turn to think' })).toBeDefined()
   await settle()
-  expect(h.saved().focus_schedule.unopened).toBe(1)
+  expect(h.saved().focus_schedule!.unopened).toBe(1)
   expect(h.saved().focus_history).toHaveLength(1)
 })
 
@@ -717,7 +721,7 @@ test('opening a note restores normal cadence after four missed questions only', 
     expect((await ui.find({ key: 'focus-toggle' }))?.text).toBe('See where it changed')
     await ui.press({ key: 'focus-toggle' })
     await settle()
-    expect(h.saved().focus_schedule.unopened).toBe(unopened === 3 ? 3 : 0)
+    expect(h.saved().focus_schedule!.unopened).toBe(unopened === 3 ? 3 : 0)
   }
 })
 
@@ -726,7 +730,7 @@ test('history keeps 50 highlights newest first and usage keeps 200 calls without
   const known = { ...term, known: true, first_seen: 12, seen_count: 1 }
   const oldUsage = Array.from({ length: 200 }, (_, i) => ({ input_tokens: i, output_tokens: 0, has_changes: false }))
   const oldFocus = Array.from({ length: 50 }, (_, i) =>
-    ({ time: i, kind: 'note', file: '/old.ts', lines: '1', text: `Highlight ${i}` }))
+    ({ time: i, kind: 'note' as const, file: '/old.ts', lines: '1', text: `Highlight ${i}` }))
   seed(h.files, {
     version: 1, terms: { api: known }, haiku_usage: oldUsage, focus_history: oldFocus,
   })
