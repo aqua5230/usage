@@ -59,6 +59,7 @@ def test_picture_cache_reuses_and_repairs_scripts(
 ) -> None:
     source = tmp_path / "assets"
     shutil.copytree(ASSETS, source)
+    shutil.copytree(ASSETS.parent / "fonts", tmp_path / "fonts")
     monkeypatch.setattr(report_picture, "resolve_resource", lambda _: str(source))
     reports = tmp_path / "reports"
     uri, options = report_picture.prepare_pictures(reports)

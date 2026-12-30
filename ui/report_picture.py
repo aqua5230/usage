@@ -66,10 +66,13 @@ def prepare_pictures(reports_dir: Path) -> tuple[str | None, tuple[PictureOption
             PictureOption(id, skin["panel"], _webp(source / "thumbs" / f"{id}.webp"))
             for id, skin in skins.items()
         )
-        scripts = {
-            f"{id}.js": _registration([id, {**skin, "background": _webp(source / f"{id}.webp")}])
-            for id, skin in skins.items()
-        }
+        scripts = {}
+        for id, skin in skins.items():
+            picture = {**skin, "background": _webp(source / f"{id}.webp")}
+            if "face" in skin:
+                data = (source.parent / "fonts" / "share" / skin["face"]).read_bytes()
+                picture["face"] = "data:font/woff2;base64," + base64.b64encode(data).decode("ascii")
+            scripts[f"{id}.js"] = _registration([id, picture])
         glyphs = {
             char: _webp(source / "felt" / f"{'dot' if char == ',' else char}.webp")
             for char in (*"0123456789,", "cloth")
@@ -128,6 +131,18 @@ def render_picture_picker(
 
 
 REPORT_PICTURE_JS = r"""// Draws one share picture: a finished background, with the numbers placed on top.
+// A skin with its own lettering waits for it, so the widths measured afterwards are the real ones.
+async function loadFace(skin) {
+  if (!skin.face || !skin.faceLangs.includes(document.documentElement.lang)) return;
+  if (!document.getElementById('usage-share-face')) {
+    const style = document.createElement('style');
+    style.id = 'usage-share-face';
+    style.textContent = `@font-face{font-family:UsageShareHand;src:url(${skin.face}) format("woff2")}`;
+    document.head.append(style);
+  }
+  await document.fonts.load('40px UsageShareHand');
+}
+
 function drawSkin(skin, text, glyphs) {
   const NS = 'http://www.w3.org/2000/svg';
   const make = (tag, className, ...children) => {
@@ -142,6 +157,8 @@ function drawSkin(skin, text, glyphs) {
   };
   const card = make('article', `share-picture skin${skin.align === 'left' ? ' is-left' : ''}${skin.mono ? ' is-mono' : ''}`);
   Object.assign(card.style, {backgroundImage: `url(${skin.background})`, color: skin.ink});
+  if (skin.font) card.style.fontFamily = skin.font;
+  if (skin.sketch) card.classList.add('is-sketch');
   if (skin.shade) card.style.textShadow = `0 0 10px ${skin.shade}, 0 0 10px ${skin.shade}, 0 0 4px ${skin.shade}`;
 
   function line(name, box, color, ...children) {
@@ -255,6 +272,8 @@ function drawSkin(skin, text, glyphs) {
       : {x: x + space / 2, y: y + space / 2, width: stepX - space, height: stepY - space, rx: skin.cell};
     Object.entries(attributes).forEach(([key, value]) => cell.setAttribute(key, Number(value).toFixed(2)));
     cell.setAttribute('fill', skin.levels[level]);
+    // A hand-filled grid: every box sits a little off, the same way on every redraw.
+    if (skin.sketch) cell.setAttribute('transform', `rotate(${(index * 37) % 19 - 9} ${(x + stepX / 2).toFixed(2)} ${(y + stepY / 2).toFixed(2)})`);
     grid.append(cell);
   });
   card.append(grid);
@@ -348,4 +367,11 @@ REPORT_PICTURE_CSS = r""".share-picture.skin{position:relative;display:block;wid
 .skin-tools.is-bars>div{flex-wrap:wrap;row-gap:8px}
 .skin-tools s{flex:none;width:100%;height:26px;padding:3px;border:2px solid currentColor;border-radius:4px;text-decoration:none}
 .skin-tools u{display:block;height:100%}
+.skin.is-sketch .skin-streak{justify-content:flex-start}
+.skin.is-sketch .skin-streak>span{padding:0 16px;background:linear-gradient(transparent 58%,#f9df85 58% 96%,transparent 96%)}
+.skin.is-sketch .skin-tools.is-bars{align-content:start;row-gap:16px}
+.skin.is-sketch .skin-tools.is-bars>div{row-gap:4px}
+.skin.is-sketch .skin-tools i{width:.55em;height:.55em;border-radius:52% 46% 55% 44%}
+.skin.is-sketch .skin-tools s{height:24px;border-radius:14px 5px 12px 6px/6px 12px 5px 14px}
+.skin.is-sketch .skin-tools u{border-radius:9px 3px 10px 4px/4px 10px 3px 9px}
 """

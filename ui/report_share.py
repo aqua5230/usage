@@ -346,6 +346,7 @@ REPORT_SHARE_JS = r"""(() => {
         load(id), id.startsWith('felt_') ? load('felt') : {},
       ]);
       await Promise.all([skin.background, ...Object.values(glyphs)].map(decode));
+      await loadFace(skin);
       if (current === revision) show(drawSkin(skin, text, glyphs), id);
     } catch (error) {
       if (current !== revision) return;
@@ -453,9 +454,12 @@ REPORT_SHARE_JS = r"""(() => {
       const context = canvas.getContext('2d');
       context.scale(SCALE, SCALE);
       if (card.classList.contains('skin')) await paintPictures(card, context);
-      const words = await window.htmlToImage.toCanvas(card, {
+      const render = () => window.htmlToImage.toCanvas(card, {
         cacheBust: false, pixelRatio: SCALE, width: WIDTH, height: HEIGHT,
       });
+      // WebKit has an embedded font ready only after drawing it once; until then those words are blank.
+      if (card.style.fontFamily.includes('UsageShareHand')) await render();
+      const words = await render();
       context.drawImage(words, 0, 0, WIDTH, HEIGHT);
       const blob = await new Promise((resolve) => { canvas.toBlob(resolve, 'image/png'); });
       if (!blob) throw new Error('PNG export returned an empty blob');

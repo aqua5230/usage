@@ -15,9 +15,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The today share card is a felt meadow scene.** Today's numbers sit on a signboard and your panel's plush pal stands below it, with the per-service list in larger type underneath.
 - **The Antigravity CLI status line shows the quota pool the CLI reports for the current model.** With agy 1.6.5 or later it no longer guesses the pool from the model name; older versions keep the name-based guess.
 - **Beginner Mode stores terms in shards.** It imports the existing glossary, coordinates writes across Claude Code sessions, and repairs damaged files.
+- **The Sketchbook share picture looks hand-made.** Handwritten lettering in English, Traditional Chinese and Japanese, a highlighted streak line, a hand-coloured grid and a roomier per-service list.
 
 ### Fixed
 - **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
+- **The streak line on the Sketchbook share picture no longer sits across the taped frame.**
 
 ## [0.37.1] - 2026-12-29
 
