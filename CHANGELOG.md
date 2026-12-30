@@ -7,8 +7,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **A 13th hidden pal for Plush Pals: Nemu, a sleepy jellyfish.** It unlocks on February 23, 2027, a week after the 12th.
+
 ### Changed
 - **The today share card is a felt meadow scene.** Today's numbers sit on a signboard and your panel's plush pal stands below it, with the per-service list in larger type underneath.
+
+### Fixed
+- **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
 
 ## [0.37.1] - 2026-12-29
 

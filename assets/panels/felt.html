@@ -1075,10 +1075,10 @@ body {
 (() => {
   const NAMES = ["redpanda", "frog", "penguin", "rabbit", "raccoon", "piglet", "elephant", "bear", "puppy", "chick", "kitten", "hedgehog", "otter", "snail", "crab", "pufferfish", "cockatoo",
     "bobo", "tuanli", "starpup", "tantan", "minto", "shandou", "nibo", "boqi", "zapi",
-    "leituan", "wuqiu", "banban"];
+    "leituan", "wuqiu", "banban", "mianpao"];
   // Hidden pals stay out of the normal rotation and only rarely take a turn in line. One unlocks each week in this
   // order, from local midnight on HIDDEN_START; a pal that is not unlocked yet never appears.
-  const HIDDEN_ORDER = ["tuanli", "zapi", "bobo", "nibo", "tantan", "starpup", "shandou", "minto", "boqi", "leituan", "wuqiu", "banban"];
+  const HIDDEN_ORDER = ["tuanli", "zapi", "bobo", "nibo", "tantan", "starpup", "shandou", "minto", "boqi", "leituan", "wuqiu", "banban", "mianpao"];
   const HIDDEN = new Set(HIDDEN_ORDER);
   const unlockAt = (name) => new Date(2026, 11, 1 + HIDDEN_ORDER.indexOf(name) * 7);
   const unlocked = (name, now = new Date()) => unlockAt(name) <= now;
@@ -1490,6 +1490,16 @@ body {
     banban_run: "{{ASSET:panels/felt/pals/banban_run.webp}}",
     banban_surprised: "{{ASSET:panels/felt/pals/banban_surprised.webp}}",
     banban_signature: "{{ASSET:panels/felt/pals/banban_signature.webp}}",
+    mianpao_stand: "{{ASSET:panels/felt/pals/mianpao_stand.webp}}",
+    mianpao_jump: "{{ASSET:panels/felt/pals/mianpao_jump.webp}}",
+    mianpao_worried: "{{ASSET:panels/felt/pals/mianpao_worried.webp}}",
+    mianpao_sleep: "{{ASSET:panels/felt/pals/mianpao_sleep.webp}}",
+    mianpao_cheer: "{{ASSET:panels/felt/pals/mianpao_cheer.webp}}",
+    mianpao_wave: "{{ASSET:panels/felt/pals/mianpao_wave.webp}}",
+    mianpao_stretch: "{{ASSET:panels/felt/pals/mianpao_stretch.webp}}",
+    mianpao_run: "{{ASSET:panels/felt/pals/mianpao_run.webp}}",
+    mianpao_surprised: "{{ASSET:panels/felt/pals/mianpao_surprised.webp}}",
+    mianpao_signature: "{{ASSET:panels/felt/pals/mianpao_signature.webp}}",
     tuanli_card: "{{ASSET:panels/felt/pals/tuanli_card.webp}}",
     zapi_card: "{{ASSET:panels/felt/pals/zapi_card.webp}}",
     bobo_card: "{{ASSET:panels/felt/pals/bobo_card.webp}}",
@@ -1502,6 +1512,7 @@ body {
     leituan_card: "{{ASSET:panels/felt/pals/leituan_card.webp}}",
     wuqiu_card: "{{ASSET:panels/felt/pals/wuqiu_card.webp}}",
     banban_card: "{{ASSET:panels/felt/pals/banban_card.webp}}",
+    mianpao_card: "{{ASSET:panels/felt/pals/mianpao_card.webp}}",
   };
   const src = (name, pose) => PAL_IMG[`${name}_${pose}`]
     || (pose === "card" ? cardSharing.todayPalImages[name] : undefined);
@@ -1666,7 +1677,9 @@ body {
     const img = Object.assign(document.createElement("img"), { className: "pal-img", alt: "" });
     const hit = Object.assign(document.createElement("div"), { className: "pal-hit" });
     const badge = Object.assign(document.createElement("div"), { className: "pal-badge", textContent: "!" });
-    badge.style.bottom = `${SIZE + 2}px`;
+    // At the head's upper right, like an app badge: stacked above the head it reached into the card title.
+    badge.style.bottom = `${SIZE - 16}px`;
+    badge.style.left = "6px";
     const zs = [0, 1].map(() => Object.assign(document.createElement("div"), { className: "pal-z", textContent: "z" }));
     layer.append(shadow, wrap);
     body.append(sil, img);
@@ -1702,7 +1715,7 @@ body {
   // Hidden pals: the first time one comes onstage, a collectible card flips up and files itself into the book.
   const TONE = { tuanli: "#f2c43d", zapi: "#2bb3a8", bobo: "#f08a3c", nibo: "#8a63d9", tantan: "#16747a", starpup: "#a58be0",
     shandou: "#3b4a72", minto: "#8fd8c0", boqi: "#2ec4b6",
-    leituan: "#ffd84a", wuqiu: "#b9e86a", banban: "#9fd6f0" };
+    leituan: "#ffd84a", wuqiu: "#b9e86a", banban: "#9fd6f0", mianpao: "#f4a3b8" };
   const PAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.2" rx="5.2" ry="4.3"/><ellipse cx="5.6" cy="10.4" rx="2.1" ry="2.7"/><ellipse cx="9.6" cy="6.6" rx="2.1" ry="2.8"/><ellipse cx="14.4" cy="6.6" rx="2.1" ry="2.8"/><ellipse cx="18.4" cy="10.4" rx="2.1" ry="2.7"/></svg>';
   const loadList = (key) => {
     try {
