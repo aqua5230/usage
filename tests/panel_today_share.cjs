@@ -12,13 +12,31 @@ const i18n = require('../i18n.json').en;
 const todaySelector = '[data-footer="today"]';
 const buttonSelector = '.usage-today-share, .pal-day-share';
 const privateValue = /private-project|\$987\.65|\$123\.45|111,111/;
-const credit = 'usage · github.com/aqua5230/usage';
+const credit = 'github.com/aqua5230/usage';
 const palNames = ['bear', 'elephant', 'penguin', 'piglet', 'puppy', 'raccoon', 'redpanda',
   'cockatoo', 'crab', 'pufferfish', 'snail'];
 const digest = value => createHash('sha256').update(value).digest('hex');
-const palImages = palNames.map(name => digest(
-  'data:image/webp;base64,' + fs.readFileSync(path.join(assetDir, `felt/pals/${name}_card.webp`), 'base64'),
-));
+const dataUri = (file, mime) => `data:${mime};base64,${fs.readFileSync(file, 'base64')}`;
+const scenes = Object.fromEntries(palNames.map(name => [
+  name, dataUri(path.join(assetDir, `felt/scenes/${name}_sign.webp`), 'image/webp'),
+]));
+const fontUri = name => dataUri(path.join(assetDir, `../fonts/share/${name}-share.woff2`), 'font/woff2');
+const fonts = { huninn: fontUri('huninn'), fredoka: fontUri('fredoka') };
+
+async function stubAssets(page) {
+  await page.evaluate(() => {
+    const postMessage = window.webkit.messageHandlers.usage.postMessage;
+    window.assetRequests = [];
+    window.webkit.messageHandlers.usage.postMessage = async raw => {
+      const message = JSON.parse(raw);
+      if (message.action !== 'today_share_assets') return postMessage(raw);
+      window.assetRequests.push(message);
+      if (window.dropAssetResponse) return;
+      const assets = window.failAssets ? null : await window.readTodayAssets(message.pal);
+      window.usageTodayShareAssetsResult({ requestId: message.requestId, assets });
+    };
+  });
+}
 
 async function prepareDemoTotals(page) {
   await page.evaluate(() => {
@@ -85,7 +103,7 @@ async function checkHold(card, controls, { w, h, scale }) {
       zoom: Number(style.zoom), expectedZoom: zoom,
       transform: style.transform, scale: style.scale,
       imageTooLarge: [...element.querySelectorAll('img')].some(img =>
-        img.naturalHeight !== 360 || img.getBoundingClientRect().height > img.naturalHeight),
+        img.naturalHeight !== (h === 210 ? 1350 : 360) || img.getBoundingClientRect().height > img.naturalHeight),
     };
   }, { w, h, scale });
   for (const value of ['dx', 'dy', 'dw', 'buttonDx', 'buttonDy']) {
@@ -142,6 +160,8 @@ async function checkCard(page, scale, feltCard) {
       }
     };
   }, { scale, services });
+  await stubAssets(page);
+  assert.deepEqual(await page.evaluate(() => window.assetRequests), []);
   if (feltCard) {
     await page.evaluate(random => {
       const originalRandom = Math.random;
@@ -150,48 +170,23 @@ async function checkCard(page, scale, feltCard) {
         return random;
       };
       document.querySelector('.usage-today-share').click();
-    }, (feltCard.palIndex + 0.5) / palImages.length);
+    }, (feltCard.palIndex + 0.5) / palNames.length);
   } else {
     await page.locator(buttonSelector).click();
   }
   const card = page.locator('.pal-card.day');
   const controls = page.locator('.pal-share.on');
-  const image = card.locator('.hero img');
-  const imageSrc = await image.evaluate(async img => {
-    await img.decode();
-    return img.src;
-  });
-  const palIndex = palImages.indexOf(digest(imageSrc));
-  assert.ok(palIndex >= 0, 'Today card must use visible pal card art');
-  await checkHold(card, controls, { w: 168, h: 236, scale });
-  const text = await card.textContent();
-  assert.ok(text.includes('123,456'));
-  assert.equal(await card.locator('.usage-today-breakdown').getAttribute('aria-label'), i18n.panel_today_breakdown);
-  assert.deepEqual(await card.locator('.usage-today-row').evaluateAll(rows =>
-    rows.map(row => [...row.querySelectorAll('span')].map(span => span.textContent))),
-  services.map(([, name, , tokensText, percent]) => [name, tokensText, percent]));
-  const widths = await card.locator('.usage-today-bar i').evaluateAll(segments =>
-    segments.map(segment => parseFloat(segment.style.width)));
-  assert.deepEqual(widths, services.map(([, , tokens]) => tokens / 123456 * 100));
-  assert.ok(await card.evaluate(element => {
-    const lastRow = element.querySelector('.usage-today-row:last-child').getBoundingClientRect();
-    const credit = element.querySelector('.link').getBoundingClientRect();
-    return lastRow.bottom <= credit.top;
-  }));
-  assert.doesNotMatch(text, privateValue);
-  const date = await card.locator('.top .tag').textContent();
-  assert.ok(date.trim());
-  assert.equal(await card.locator('.link').textContent(), credit);
-  const styles = await card.evaluate(element => Object.fromEntries(
-    ['.pal-day', '.top', '.tag', '.hero', '.hero img', '.num span', '.num b',
-      '.usage-today-row', '.usage-today-bar i', '.link'].map(selector => {
-      const style = getComputedStyle(element.querySelector(selector));
-      return [selector, ['backgroundColor', 'backgroundImage', 'color', 'fontFamily', 'fontSize',
-        'fontWeight', 'letterSpacing', 'lineHeight', 'textShadow', 'textTransform', 'colorScheme',
-        'textRendering', 'webkitFontSmoothing'].map(key => style[key])];
-    }),
-  ));
-  if (feltCard) assert.deepEqual(styles, feltCard.styles);
+  const image = card.locator('img');
+  const imageSrc = await image.getAttribute('src');
+  const requests = await page.evaluate(() => window.assetRequests);
+  assert.equal(requests.length, 1);
+  const [{ action, pal, requestId: assetRequestId }] = requests;
+  assert.equal(action, 'today_share_assets');
+  assert.ok(Number.isInteger(assetRequestId));
+  const palIndex = palNames.indexOf(pal);
+  assert.ok(palIndex >= 0, 'Today card must request an allowlisted pal');
+  await checkHold(card, controls, { w: 168, h: 210, scale });
+  assert.doesNotMatch(await image.getAttribute('alt'), privateValue);
 
   const share = controls.locator('.go');
   await share.click();
@@ -221,9 +216,10 @@ async function checkCard(page, scale, feltCard) {
       assert.ok(canvasText.includes(value), `PNG missing ${value}`);
     }
   }
-  assert.ok(canvasText.includes(date));
+  assert.ok(canvasText.includes(`Nov 24 (Tue) · ${i18n.panel_today_tokens}`));
   assert.ok(canvasText.includes(credit));
-  assert.deepEqual(canvasImages.map(digest), [palImages[palIndex]]);
+  assert.deepEqual(canvasImages.map(digest), [digest(scenes[pal]), digest(scenes[pal])]);
+  assert.equal(imageSrc, `data:image/png;base64,${png}`, 'Preview uses the exact exported PNG');
   assert.doesNotMatch(canvasText.join(' '), privateValue);
   const pngHash = digest(bytes);
   if (feltCard) {
@@ -232,7 +228,7 @@ async function checkCard(page, scale, feltCard) {
   }
   await controls.locator('.keep').click();
   await card.waitFor({ state: 'detached' });
-  return { palIndex, pngHash, styles };
+  return { palIndex, pngHash };
 }
 
 async function checkOptionalBreakdown(page) {
@@ -247,15 +243,13 @@ async function checkOptionalBreakdown(page) {
       if (tokens === null) delete data.footer.today.byService;
       else data.footer.today.byService = [{ card: 'codex', tokens, tokensText: '2.0K' }];
       usageApplyState(data);
+      window.canvasText.length = 0;
     }, tokens);
     await page.locator(buttonSelector).dispatchEvent('click');
-    await checkHold(card, controls, { w: 168, h: 236, scale: 0.6 });
-    const group = card.locator('.usage-today-breakdown');
-    assert.equal(await group.count(), tokens ? 1 : 0);
-    if (tokens) {
-      assert.equal(await group.locator('.usage-today-row').textContent(), 'Codex2.0K100%');
-      assert.equal(await group.locator('.usage-today-bar i').evaluate(i => i.style.width), '100%');
-    }
+    await checkHold(card, controls, { w: 168, h: 210, scale: 0.6 });
+    const text = await page.evaluate(() => window.canvasText);
+    assert.ok(text.includes(String(tokens || 0)));
+    for (const value of ['Codex', '2.0K', '100%']) assert.equal(text.includes(value), Boolean(tokens));
     await controls.locator('.keep').click();
     await card.waitFor({ state: 'detached' });
   }
@@ -263,14 +257,15 @@ async function checkOptionalBreakdown(page) {
 
 async function checkRandomPalPool(page) {
   const card = page.locator('.pal-card.day');
-  for (const [index, expected] of palImages.entries()) {
+  for (const [index, pal] of palNames.entries()) {
     await page.evaluate(random => {
       const originalRandom = Math.random;
       Math.random = () => random;
       document.querySelector('.usage-today-share').click();
       Math.random = originalRandom;
-    }, (index + 0.5) / palImages.length);
-    assert.equal(digest(await card.locator('.hero img').getAttribute('src')), expected, palNames[index]);
+    }, (index + 0.5) / palNames.length);
+    await card.locator('img').waitFor({ state: 'visible' });
+    assert.equal(await page.evaluate(() => window.assetRequests.at(-1).pal), pal);
     await page.locator('.pal-share.on .keep').click();
     await card.waitFor({ state: 'detached' });
   }
@@ -362,9 +357,28 @@ async function checkMidnightAndShareResult(page, url) {
       if (message.action === 'share_pal_card') window.shareRequest = message;
     };
   });
+  await stubAssets(page);
+  const notice = page.locator('.usage-today-share-error');
+  for (const timeout of [false, true]) {
+    if (timeout) await page.clock.install({ time: new Date(2026, 10, 25, 0, 1) });
+    await page.evaluate(timeout => {
+      window.failAssets = !timeout;
+      window.dropAssetResponse = timeout;
+    }, timeout);
+    await button.click();
+    if (timeout) await page.clock.fastForward(10001);
+    assert.equal(await notice.textContent(), i18n.panel_card_share_error);
+    assert.equal(await card.count(), 0);
+    assert.equal(await page.locator('.pal-share').count(), 0);
+    assert.equal(await page.evaluate(() => window.shareRequest), undefined);
+    assert.equal(await button.isEnabled(), true);
+  }
+  await page.evaluate(() => { window.dropAssetResponse = false; });
   await button.click();
-  assert.equal(await card.locator('.num b').textContent(), '0');
-  assert.equal(await card.locator('.top .tag').textContent(), 'Wed, 11/25');
+  const alt = await card.locator('img').getAttribute('alt');
+  assert.ok(alt.split('\n').includes('0'));
+  assert.ok(alt.includes(`Nov 25 (Wed) · ${i18n.panel_today_tokens}`));
+  assert.equal(await notice.count(), 0);
 
   const controls = page.locator('.pal-share.on');
   const go = controls.locator('.go');
@@ -447,6 +461,10 @@ async function main() {
   try {
     const page = await browser.newPage({ reducedMotion: 'reduce' });
     await page.clock.setFixedTime(new Date(2026, 10, 24, 12));
+    await page.exposeFunction('readTodayAssets', pal => {
+      assert.ok(Object.hasOwn(scenes, pal), `Unexpected pal ${pal}`);
+      return { scene: scenes[pal], ...fonts };
+    });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.addInitScript(() => {
