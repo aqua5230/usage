@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 - **A 13th hidden pal for Plush Pals: Nemu, a sleepy jellyfish.** It unlocks on February 23, 2027, a week after the 12th.
+- **A 14th hidden pal: Tang Jiao, a pastel unicorn foal.** It unlocks on March 2, 2027.
 
 ### Changed
 - **The today share card is a felt meadow scene.** Today's numbers sit on a signboard and your panel's plush pal stands below it, with the per-service list in larger type underneath.
