@@ -160,7 +160,10 @@ async function writeGlossary<T>($: EngineInterface, path: string, mutate: (data:
     }
 
     const written = JSON.stringify(data)
-    await $.fs.write(path, written)
+    // A plain write is not atomic across sessions; two at once left a stray trailing byte.
+    const temp = `${path}.${Math.random().toString(36).slice(2)}.tmp`
+    await $.fs.write(temp, written)
+    await $.fs.rename(temp, path)
     if (!added.length) {
       invalid.delete(path)
       valid.set(path, { text: written, data: cloneGlossary(data) })

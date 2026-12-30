@@ -17,14 +17,14 @@ const entry = (name: string, known = false) => ({ ...term(name), known, seen_cou
 
 test('a concurrent overwrite of a newly added term is merged and retried', async () => {
   const f = fake()
-  const originalWrite = f.$.fs.write
+  const originalRename = f.$.fs.rename
   let writes = 0
-  f.$.fs.write = (async (path: string, text: string) => {
-    await originalWrite(path, text)
-    if (path === PATH && ++writes === 1) {
+  f.$.fs.rename = async (from: string, to: string) => {
+    await originalRename(from, to)
+    if (to === PATH && ++writes === 1) {
       f.files.set(PATH, JSON.stringify({ version: 1, terms: { branch: entry('Branch') } }))
     }
-  }) as EngineInterface['fs']['write']
+  }
 
   expect(await record(f.$, PATH, [term('Commit')])).toEqual([term('Commit')])
   expect(Object.keys((await readGlossary(f.$, PATH)).terms).sort()).toEqual(['branch', 'commit'])
@@ -89,6 +89,7 @@ function fake(status?: string) {
       exists: async (path: string) => files.has(path),
       read: async (path: string) => { if (!files.has(path)) throw new Error('Missing file'); return files.get(path)! },
       write: async (path: string, value: string) => { files.set(path, value) },
+      rename: async (from: string, to: string) => { files.set(to, files.get(from)!); files.delete(from) },
     },
     model: { complete: async (request: ModelCompleteRequest) => { calls.push(request); return response } },
     ui: { log: async (text: string) => { logs.push(text) } },

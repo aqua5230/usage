@@ -217,6 +217,14 @@ function setup($: Engine, on: On, beforeEdit?: () => Promise<void>, bashDiff?: T
   on('fs.exists', (_$, e) => ({ value: files.has(fileKey(e.path)) }))
   on('fs.read', (_$, e) => ({ value: files.get(fileKey(e.path)) ?? '{}' }))
   on('fs.write', (_$, e) => { files.set(readPath(e.path), e.text); return { value: undefined } })
+  on('fs.rename', (_$, e) => {
+    const from = readPath(e.from)
+    const text = files.get(from)
+    if (text === undefined) throw new Error(`Missing temporary file: ${from}`)
+    files.set(readPath(e.to), text)
+    files.delete(from)
+    return { value: undefined }
+  })
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_$, e) => ({ text: e.answer }))
   on('tool.call', { tool: 'Edit' }, async (_$, e) => {

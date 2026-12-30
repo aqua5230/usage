@@ -1,7 +1,20 @@
 import { expect, test } from 'claude-code/testing'
-import type { ModelCompleteRequest, RenderPropsOf } from 'claude-code'
+import type { ModelCompleteRequest, On, RenderPropsOf } from 'claude-code'
 
 const normalizePath = (path: string) => path.replaceAll('\\','/').replace(/^[A-Za-z]:/, '')
+function stubGlossaryWrites(on: On, save: (path: string, text: string) => void | Promise<void>) {
+  const temporaryFiles = new Map<string, string>()
+  on('fs.write', (_$, e) => { temporaryFiles.set(normalizePath(e.path), e.text); return { value: undefined } })
+  on('fs.rename', async (_$, e) => {
+    const from = normalizePath(e.from)
+    const text = temporaryFiles.get(from)
+    if (text === undefined) throw new Error(`Missing temporary file: ${from}`)
+    await save(normalizePath(e.to), text)
+    temporaryFiles.delete(from)
+    return { value: undefined }
+  })
+}
+
 const band: RenderPropsOf['AbovePrompt'] = {
   isWorking: false, hasSurvey: false, maxRows: 20, bodyColumns: 100,
   scroll: { offset: 0, bodyRows: 20 }, view: {},
@@ -18,7 +31,7 @@ test('main turn stamps typed entries once, reads once and writes only changes', 
   on('clock.now', () => ({ value: now }))
   on('fs.exists', () => ({ value: true }))
   on('fs.read', (_$, e) => { expect(normalizePath(e.path)).toBe(path); reads++; return { value: data } })
-  on('fs.write', (_$, e) => { expect(normalizePath(e.path)).toBe(path); writes++; data = e.text; return { value: undefined } })
+  stubGlossaryWrites(on, (target, text) => { expect(target).toBe(path); writes++; data = text })
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   await $.turn.start({ text: 'PR搞定，把分支合併 decision', turnId: 'one' })
   await settle()
@@ -53,6 +66,7 @@ test('turn start logs read and write failures and still calls next', async ($, o
     return { value: JSON.stringify({ version: 1, terms: { pr: { term: 'PR', plain: 'p', example: 'e', known: false, first_seen: 0, seen_count: 1 } } }) }
   })
   on('fs.write', () => { throw new Error('write failed') })
+  on('fs.rename', () => { throw new Error('Cannot rename after a failed write') })
   on('ui.log', (_$, e) => { logs.push(e.text); return { value: undefined } })
   on('turn.start', (_$, e) => { nextCalls++; return { turnId: e.turnId } })
   expect((await $.turn.start({ text: 'PR', turnId: 'read' })).turnId).toBe('read')
@@ -72,7 +86,7 @@ test('extraction drops current typed candidates, ignores subagents and resets on
   on('clock.now', () => ({ value: 1000000 }))
   on('fs.exists', (_$, e) => ({ value: normalizePath(e.path) === path }))
   on('fs.read', (_$, e) => ({ value: normalizePath(e.path) === path ? data : '{}' }))
-  on('fs.write', (_$, e) => { data = e.text; return { value: undefined } })
+  stubGlossaryWrites(on, (_target, text) => { data = text })
   on('model.complete', () => ({ value: { isAnswered: true, text: JSON.stringify(['PR', 'API'].map(term => ({ term, plain: 'p', example: 'e' }))), usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }))
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: 'finished' }))
@@ -101,7 +115,7 @@ test('examples, hidden bands, and pressing 9 updates glossary', async ($, on) =>
     expect(e.model).toBe('haiku')
     return { value: { isAnswered: true, text: '[{"term":"SQLite","plain":"A file database","example":"data.sqlite"}]', usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }
   })
-  on('fs.write', (_$, e) => { files.set(normalizePath(e.path), e.text); return { value: undefined } })
+  stubGlossaryWrites(on, (target, text) => { files.set(target, text) })
   on('ui.render', () => ({ type: 'Box', props: {}, children: [] }))
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('ui.open', (_$, e) => { expect(e.title).toBe('Term history'); return { value: { isPlaced: true } } })
@@ -159,9 +173,10 @@ test('turn completion returns before a slow model reply', async ($, on) => {
   const stored = new Promise<void>(resolve => { saved = resolve })
   on('env.get', () => ({ value: '/test' }))
   on('clock.now', () => ({ value: 1000000 }))
-  on('fs.exists', () => ({ value: false }))
-  on('fs.read', () => ({ value: '{}' }))
-  on('fs.write', () => { wrote = true; saved(); return { value: undefined } })
+  const files = new Map<string, string>()
+  on('fs.exists', (_$, e) => ({ value: files.has(normalizePath(e.path)) }))
+  on('fs.read', (_$, e) => ({ value: files.get(normalizePath(e.path)) ?? '{}' }))
+  stubGlossaryWrites(on, (target, text) => { files.set(target, text); wrote = true; saved() })
   on('model.complete', async () => {
     await waiting
     return { value: { isAnswered: true, text: '[{"term":"API","plain":"A program interface","example":"get()"}]', usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }
@@ -184,7 +199,7 @@ test('4, 5 and 6 mark one term each and leave the other examples in place', asyn
   on('clock.now', () => ({ value: 1000000 }))
   on('fs.exists', (_$, e) => ({ value: files.has(fileKey(e.path)) }))
   on('fs.read', (_$, e) => ({ value: files.get(fileKey(e.path)) ?? '{}' }))
-  on('fs.write', (_$, e) => { files.set(normalizePath(e.path), e.text); return { value: undefined } })
+  stubGlossaryWrites(on, (target, text) => { files.set(target, text) })
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: 'finished' }))
@@ -228,10 +243,11 @@ test('the answer is framed as data, and a reply with no array logs what Haiku sa
   const done = new Promise<void>(resolve => { logged = resolve })
   on('env.get', () => ({ value: '/test' }))
   on('clock.now', () => ({ value: 1000000 }))
-  on('fs.exists', () => ({ value: false }))
-  on('fs.read', () => ({ value: '{}' }))
+  const files = new Map<string, string>()
+  on('fs.exists', (_$, e) => ({ value: files.has(normalizePath(e.path)) }))
+  on('fs.read', (_$, e) => ({ value: files.get(normalizePath(e.path)) ?? '{}' }))
   on('ui.log', (_$, e) => { logs.push(e.text); logged(); return { value: undefined } })
-  on('fs.write', () => ({ value: undefined }))
+  stubGlossaryWrites(on, (target, text) => { files.set(target, text) })
   on('model.complete', async (_$, e) => {
     expect(e.prompt).toContain('<answer>\nWant me to rebase now? ')
     expect(e.prompt).toMatch(/<\/answer>\n\nList the terms from the answer above\. Return ONLY the JSON array\.$/)
@@ -252,7 +268,7 @@ test('a read-only Bash turn sends the exact same Haiku request as a turn with no
   on('clock.now', () => ({ value: 1_000_000 }))
   on('fs.exists', () => ({ value: true }))
   on('fs.read', (_$, e) => ({ value: normalizePath(e.path) === '/test/.usage/glossary.json' ? data : '{}' }))
-  on('fs.write', (_$, e) => { data = e.text; return { value: undefined } })
+  stubGlossaryWrites(on, (_target, text) => { data = text })
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_$, e) => ({ text: e.answer }))
   on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: '', stderr: '', interrupted: false } }))
@@ -279,8 +295,9 @@ test('commands that failed are marked so Haiku does not report them as done', as
   on('env.get', () => ({ value: '/test' }))
   on('clock.now', () => ({ value: 1_000_000 }))
   on('fs.exists', () => ({ value: true }))
-  on('fs.read', () => ({ value: '{"version":1,"terms":{}}' }))
-  on('fs.write', () => ({ value: undefined }))
+  let data = '{"version":1,"terms":{}}'
+  on('fs.read', () => ({ value: data }))
+  stubGlossaryWrites(on, (_target, text) => { data = text })
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_$, e) => ({ text: e.answer }))
   on('tool.call', { tool: 'Bash' }, (_$, e) => e.command.includes('missing')
@@ -312,7 +329,7 @@ test('a new conversation draws the day\'s quiz once and grades the answer', asyn
   on('clock.now', () => ({ value: 10 * DAY }))
   on('fs.exists', (_$, e) => ({ value: files.has(normalizePath(e.path)) }))
   on('fs.read', (_$, e) => ({ value: files.get(normalizePath(e.path)) ?? '{}' }))
-  on('fs.write', (_$, e) => { files.set(normalizePath(e.path), e.text); return { value: undefined } })
+  stubGlossaryWrites(on, (target, text) => { files.set(target, text) })
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('ui.render', () => ({ type: 'Box', props: {}, children: [] }))
@@ -344,14 +361,13 @@ test('repeated quiz presses only grade the displayed question once', async ($, o
   on('clock.now', () => ({ value: 10 * 86_400_000 }))
   on('fs.exists', (_$, e) => ({ value: normalizePath(e.path) === path }))
   on('fs.read', () => ({ value: data }))
-  on('fs.write', async (_$, e) => {
-    if (JSON.parse(e.text).terms.push.reviews !== 0) {
+  stubGlossaryWrites(on, async (_target, text) => {
+    if (JSON.parse(text).terms.push.reviews !== 0) {
       grades++
       started()
       await waiting
     }
-    data = e.text
-    return { value: undefined }
+    data = text
   })
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
@@ -385,7 +401,7 @@ test('a single message records usage without rewriting known terms and recognize
   on('clock.now', () => ({ value: 123 }))
   on('fs.exists', (_$, e) => ({ value: normalizePath(e.path) === path }))
   on('fs.read', (_$, e) => { if (normalizePath(e.path) === path) reads++; return { value: normalizePath(e.path) === path ? data : '{}' } })
-  on('fs.write', (_$, e) => { writes++; data = e.text; return { value: undefined } })
+  stubGlossaryWrites(on, (_target, text) => { writes++; data = text })
   on('model.complete', () => ({ value: { isAnswered: true, text: JSON.stringify([{ term: 'SQLite', plain: 'p', example: 'e' }]), usage: { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } }))
   on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: 'finished' }))
