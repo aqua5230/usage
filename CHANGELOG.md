@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [0.37.1] - 2026-12-29
 
 ### Added
+### Fixed
+- **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
+
 - **Basketball Night lists every game of the day.** Click the game counter above the score card, such as 1/12, to open the list and pick a game. Three other games sit below the score card.
 - **Share a dunk from Basketball Night on macOS.** Click Share and pick Threads, X, Copy Image, Save Image or More. The picture freezes on a dunk at the rim, with the score and your Claude Code and Codex quota.
 - **Every panel has a Buy me a coffee link in its credit line.** It opens Ko-fi in your browser.

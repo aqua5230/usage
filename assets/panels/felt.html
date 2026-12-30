@@ -1666,7 +1666,9 @@ body {
     const img = Object.assign(document.createElement("img"), { className: "pal-img", alt: "" });
     const hit = Object.assign(document.createElement("div"), { className: "pal-hit" });
     const badge = Object.assign(document.createElement("div"), { className: "pal-badge", textContent: "!" });
-    badge.style.bottom = `${SIZE + 2}px`;
+    // At the head's upper right, like an app badge: stacked above the head it reached into the card title.
+    badge.style.bottom = `${SIZE - 16}px`;
+    badge.style.left = "6px";
     const zs = [0, 1].map(() => Object.assign(document.createElement("div"), { className: "pal-z", textContent: "z" }));
     layer.append(shadow, wrap);
     body.append(sil, img);
