@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
+- **The Plush Pals Christmas tree and snow leave after December 25** instead of staying until the end of the month.
 
 ## [0.37.1] - 2026-12-29
 
