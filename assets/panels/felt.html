@@ -1071,7 +1071,7 @@ body {
 // Felt pals. Each service card has a rider; the rest wait in line and take turns riding.
 // Riders worry at 80%, doze at 100%, and celebrate when quota returns. Clicking a pal shows its name.
 // A shared speech queue shows one bubble at a time and pauses while the panel is hidden.
-// The line greets visitors, occasionally chats or naps, and gets a tree and snow from December 1 to 25.
+// The line greets visitors, occasionally chats or naps, and gets a tree and snow in December.
 (() => {
   const NAMES = ["redpanda", "frog", "penguin", "rabbit", "raccoon", "piglet", "elephant", "bear", "puppy", "chick", "kitten", "hedgehog", "otter", "snail", "crab", "pufferfish", "cockatoo",
     "bobo", "tuanli", "starpup", "tantan", "minto", "shandou", "nibo", "boqi", "zapi",
@@ -1568,7 +1568,7 @@ body {
   let lineY = null;
 
   function refreshChristmas(now = new Date()) {
-    const day = now.getMonth() === 11 && now.getDate() <= 25 ? dayKey(now) : "";
+    const day = now.getMonth() === 11 ? dayKey(now) : "";
     if (day === treeDay) return;
     treeDay = day;
     if (!day) {
