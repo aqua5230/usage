@@ -3047,7 +3047,9 @@ class _WindowsTrayController:
             return False
         if target is not None and auto_update:
             return wintray_update.prepare(self, target, current_version, release, manual=manual)
-        wintray_update.show_update_notification(self, release, target, current_version)
+        wintray_update.show_update_notification(
+            self, release, target, current_version, manual=manual
+        )
         return False
 
     def _run_auto_update_check(self) -> None:

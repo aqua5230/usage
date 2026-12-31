@@ -15,6 +15,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Fix the Windows update popup interrupting games or fullscreen videos.** Update reminders now use Windows system notifications.
+- **Fix “Check for Updates” giving no response when Windows notifications are off.** If a new version is available, a dialog asks whether to update or open the download page.
 
 ## [0.37.2] - 2026-12-31
 

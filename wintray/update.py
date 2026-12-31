@@ -22,6 +22,9 @@ from usage_common.i18n import _t
 
 logger = logging.getLogger(__name__)
 
+_MB_YESNO = 0x4
+_IDYES = 6
+
 
 def _later(delay: float, callback: Callable[[], None]) -> None:
     timer = threading.Timer(delay, callback)
@@ -85,17 +88,22 @@ def prepare(
 
 
 def show_update_notification(
-    controller: Any, release: ReleaseInfo, target: Path | None, current: str
+    controller: Any,
+    release: ReleaseInfo,
+    target: Path | None,
+    current: str,
+    *,
+    manual: bool = False,
 ) -> None:
     language = controller.language
+    title = _t(language, "update_alert_title", version=release.version)
     buttons = (
         ((_t(language, "update_btn_once"), "once"), (_t(language, "update_btn_auto"), "auto"))
         if target is not None
         else ((_t(language, "update_btn_download"), "download"),)
     )
 
-    def activated(event: Any) -> None:
-        action = getattr(event, "arguments", None)
+    def activate(action: str | None) -> None:
         if action in (None, "", "download"):
             webbrowser.open(release.html_url)
         elif target is not None and action in ("once", "auto"):
@@ -113,12 +121,29 @@ def show_update_notification(
                 daemon=True,
             ).start()
 
+    fallback_lock = threading.Lock()
+    fallback_started = False
+
+    def show_fallback() -> None:
+        question = "update_ask_install" if target is not None else "update_ask_download"
+        if controller._message_box(f"{title}\n{_t(language, question)}", style=_MB_YESNO) == _IDYES:
+            activate("once" if target is not None else "download")
+
+    def fallback() -> None:
+        nonlocal fallback_started
+        with fallback_lock:
+            if fallback_started:
+                return
+            fallback_started = True
+        threading.Thread(target=show_fallback, daemon=True).start()
+
     _show_toast(
         controller,
-        _t(language, "update_alert_title", version=release.version),
+        title,
         _t(language, "update_toast_body"),
         buttons,
-        activated,
+        lambda event: activate(getattr(event, "arguments", None)),
+        on_failed=fallback if manual else None,
     )
 
 
@@ -141,9 +166,13 @@ def _show_toast(
     body: str,
     buttons: tuple[tuple[str, str], ...],
     activated: Callable[[Any], None],
+    *,
+    on_failed: Callable[[], None] | None = None,
 ) -> None:
     def failed(_error: Any = None) -> None:
         logger.warning("Windows update notification could not be sent")
+        if on_failed is not None:
+            on_failed()
 
     if not controller._show_interactive_toast(
         title,

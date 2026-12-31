@@ -4804,7 +4804,9 @@ def test_ignored_windows_update_reminds_again_tomorrow(
         "check_latest_release_result",
         lambda _: update_checker.ReleaseCheckResult(release),
     )
-    monkeypatch.setattr(update, "show_update_notification", lambda *args: reminders.append(args))
+    monkeypatch.setattr(
+        update, "show_update_notification", lambda *args, manual: reminders.append(manual)
+    )
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     controller._check_update_in_background(manual=False)
     now[0] += 86399
@@ -4812,7 +4814,7 @@ def test_ignored_windows_update_reminds_again_tomorrow(
     assert len(reminders) == 1
     now[0] += 1
     controller._check_update_in_background(manual=False)
-    assert len(reminders) == 2
+    assert reminders == [False, False]
 
 
 @pytest.mark.parametrize("toast_failure_callback", [True, False])
@@ -4835,6 +4837,78 @@ def test_update_toast_failure_never_opens_a_dialog(
     )
     update.show_update_notification(controller, release, None, "1.0.0")
     assert "Windows update notification could not be sent" in caplog.text
+
+
+@pytest.mark.parametrize("toast_sent", [False, True], ids=["return-false", "failed-callback"])
+@pytest.mark.parametrize("packaged", [False, True], ids=["download", "install"])
+@pytest.mark.parametrize("answer", [6, 7], ids=["yes", "no"])
+def test_manual_update_toast_failure_offers_fallback(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, toast_sent: bool, packaged: bool, answer: int
+) -> None:
+    from wintray import update
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    release = update_checker.ReleaseInfo("99.0.0", "https://example.test/release", "")
+    target = tmp_path if packaged else None
+    callbacks: list[Callable[[Any], None]] = []
+    jobs: list[Callable[[], None]] = []
+    dialogs: list[tuple[str, int]] = []
+    prepared: list[tuple[object, Path, str, update_checker.ReleaseInfo, bool]] = []
+    opened: list[str] = []
+
+    def send_toast(*_args: Any, on_failed: Callable[[Any], None], **_kwargs: Any) -> bool:
+        callbacks.append(on_failed)
+        return toast_sent
+
+    def queue_thread(
+        *,
+        target: Callable[..., None],
+        daemon: bool,
+        args: tuple[Any, ...] = (),
+        kwargs: dict[str, Any] | None = None,
+    ) -> SimpleNamespace:
+        assert daemon
+        return SimpleNamespace(start=lambda: jobs.append(lambda: target(*args, **(kwargs or {}))))
+
+    def message_box(message: str, *, style: int) -> int:
+        dialogs.append((message, style))
+        return answer
+
+    monkeypatch.setattr(controller, "_show_interactive_toast", send_toast)
+    monkeypatch.setattr(controller, "_message_box", message_box)
+    monkeypatch.setattr(
+        update, "threading", SimpleNamespace(Lock=threading.Lock, Thread=queue_thread)
+    )
+    monkeypatch.setattr("wintray.update.webbrowser.open", opened.append)
+    monkeypatch.setattr(
+        update,
+        "prepare",
+        lambda app, path, current, latest, *, manual: prepared.append(
+            (app, path, current, latest, manual)
+        ),
+    )
+    monkeypatch.setattr(
+        "wintray.update.desktop.enable_auto_update", lambda: pytest.fail("enabled auto-update")
+    )
+
+    update.show_update_notification(controller, release, target, "1.0.0", manual=True)
+    assert len(jobs) == (0 if toast_sent else 1)
+    (on_failed,) = callbacks
+    on_failed(None)
+    on_failed(None)
+    assert not dialogs
+    assert len(jobs) == 1
+    while jobs:
+        jobs.pop(0)()
+
+    title = _t("en", "update_alert_title", version=release.version)
+    question = _t("en", "update_ask_install" if packaged else "update_ask_download")
+    assert dialogs == [(f"{title}\n{question}", 0x4)]
+    assert prepared == (
+        [(controller, target, "1.0.0", release, True)] if packaged and answer == 6 else []
+    )
+    assert opened == ([release.html_url] if not packaged and answer == 6 else [])
 
 
 def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -4902,7 +4976,7 @@ def test_manual_update_check_bypasses_gates_and_sends_a_notification_for_unbundl
         "last_update_check": {"checked_at": 2_000_000_000.0},
     }
     saved: list[dict[str, object]] = []
-    notifications: list[tuple[update_checker.ReleaseInfo, Path | None]] = []
+    notifications: list[tuple[update_checker.ReleaseInfo, Path | None, bool]] = []
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     controller.language = "en"
     monkeypatch.setattr(wintray, "_current_version", lambda: "1.0.0")
@@ -4919,7 +4993,9 @@ def test_manual_update_check_bypasses_gates_and_sends_a_notification_for_unbundl
     monkeypatch.setattr(
         update,
         "show_update_notification",
-        lambda controller, release, target, current: notifications.append((release, target)),
+        lambda controller, release, target, current, *, manual: notifications.append(
+            (release, target, manual)
+        ),
     )
 
     controller._check_update_in_background(
@@ -4932,7 +5008,7 @@ def test_manual_update_check_bypasses_gates_and_sends_a_notification_for_unbundl
         "latest_version": "99.0.0",
         "release_url": release.html_url,
     }
-    assert notifications == [(release, None)]
+    assert notifications == [(release, None, True)]
 
 
 @pytest.mark.parametrize("failed", [False, True])
