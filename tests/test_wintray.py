@@ -4837,6 +4837,28 @@ def test_update_toast_failure_never_opens_a_dialog(
     assert "Windows update notification could not be sent" in caplog.text
 
 
+def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    from wintray import update
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    delivered: list[tuple[tuple[str, str], ...]] = []
+    opened: list[str] = []
+
+    def send(title: str, body: str, *, buttons: Any, on_activated: Any, on_failed: Any) -> bool:
+        assert title == _t("en", "update_failed")
+        assert body == ""
+        delivered.append(buttons)
+        on_activated(SimpleNamespace(arguments="download"))
+        return True
+
+    monkeypatch.setattr(controller, "_show_interactive_toast", send)
+    monkeypatch.setattr("wintray.update.webbrowser.open", opened.append)
+    update._show_failure(controller, "https://example.test/release")
+    assert delivered == [((_t("en", "update_btn_download"), "download"),)]
+    assert opened == ["https://example.test/release"]
+
+
 @pytest.mark.parametrize(
     ("result", "state", "expected"),
     [(0, 2, True), (0, 3, True), (0, 4, True), (0, 1, False), (0, 5, False), (-1, 0, True)],
@@ -4868,28 +4890,6 @@ def test_automatic_update_waits_while_an_app_is_fullscreen(
     )
 
     assert update._busy(controller) is expected
-
-
-def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyPatch) -> None:
-    from wintray import update
-
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.language = "en"
-    delivered: list[tuple[tuple[str, str], ...]] = []
-    opened: list[str] = []
-
-    def send(title: str, body: str, *, buttons: Any, on_activated: Any, on_failed: Any) -> bool:
-        assert title == _t("en", "update_failed")
-        assert body == ""
-        delivered.append(buttons)
-        on_activated(SimpleNamespace(arguments="download"))
-        return True
-
-    monkeypatch.setattr(controller, "_show_interactive_toast", send)
-    monkeypatch.setattr("wintray.update.webbrowser.open", opened.append)
-    update._show_failure(controller, "https://example.test/release")
-    assert delivered == [((_t("en", "update_btn_download"), "download"),)]
-    assert opened == ["https://example.test/release"]
 
 
 def test_panel_offers_auto_update_only_to_turn_it_off(
