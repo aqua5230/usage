@@ -71,6 +71,7 @@ function load({ reduced = false } = {}) {
     face: part(".ms-face"),
     open: () => part(".brand-icon").fire("click"),
     close: () => part(".ms-close-icon").fire("click"),
+    closeButton: () => part(".ms-close").fire("click"),
     click(i, event) { press(i, { button: 0, buttons: 1, ...event }); release(i); },
     mark: (i) => part(".ms-layer").fire("contextmenu", { target: cell(i), preventDefault() {} }),
     chord(i) { press(i, { button: 2, buttons: 3 }); release(i); },
@@ -113,6 +114,14 @@ test("the folder icon opens the game and the mine icon closes it", () => {
   assert.equal(game.layer.hidden, true);
   assert.equal(game.timers.size, 0);
   assert.equal(game.card.dataset.minesweeper, undefined);
+});
+
+test("the title bar close button closes the game", () => {
+  const game = load();
+  game.open();
+  assert.equal(game.layer.hidden, false);
+  game.closeButton();
+  assert.equal(game.layer.hidden, true);
 });
 
 test("the open card has one fixed height, whatever it lists", () => {
