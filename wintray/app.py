@@ -2578,7 +2578,9 @@ class _WindowsTrayController:
             teams = self._football_requests.teams(self.language)
         entries = wintray_menu.entries_for_surface(
             wintray_menu.windows_menu_model(
-                panel_id, teams, can_auto_update=self_update.installed_bundle() is not None
+                panel_id,
+                teams,
+                auto_updating=_auto_update_enabled() and self_update.installed_bundle() is not None,
             ),
             wintray_menu.PANEL,
         )

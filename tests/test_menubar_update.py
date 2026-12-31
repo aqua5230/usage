@@ -33,10 +33,9 @@ def test_due_background_update_checks_and_saves_once(monkeypatch: pytest.MonkeyP
     assert len(saved) == 1
 
 
-@pytest.mark.parametrize("manual", [False, True])
 @pytest.mark.parametrize("enabled", [False, True])
 def test_packaged_check_routes_release(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, enabled: bool, manual: bool
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, enabled: bool
 ) -> None:
     from updates import self_update
     from usage_common import prefs
@@ -56,9 +55,9 @@ def test_packaged_check_routes_release(
     monkeypatch.setattr(update, "show_update_alert", lambda *args: calls.append(args))
     monkeypatch.setattr(update, "_prepare", lambda *args, manual: calls.append((*args, manual)))
 
-    assert not update.check_update_in_background(app, manual=manual)
+    assert not update.check_update_in_background(app)
     assert calls == (
-        [(app, tmp_path, "1.0.0", release, manual)]
+        [(app, tmp_path, "1.0.0", release, False)]
         if enabled
         else [(app, release, tmp_path, "1.0.0")]
     )

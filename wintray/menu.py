@@ -80,9 +80,10 @@ type MenuEntry = MenuCommand | MenuGroup | MenuSeparator
 
 
 def windows_menu_model(
-    panel_id: str = "", teams: Sequence[tuple[str, str]] = (), *, can_auto_update: bool = False
+    panel_id: str = "", teams: Sequence[tuple[str, str]] = (), *, auto_updating: bool = False
 ) -> tuple[MenuEntry, ...]:
     """Describe both Windows menus once; renderers select their own surface."""
+    # The update notification offers the choice; the menu only lets people take it back.
     auto_update: tuple[MenuEntry, ...] = (
         (
             MenuCommand(
@@ -92,7 +93,7 @@ def windows_menu_model(
                 keep_menu_open=True,
             ),
         )
-        if can_auto_update
+        if auto_updating
         else ()
     )
     tray_providers: tuple[MenuEntry, ...] = tuple(

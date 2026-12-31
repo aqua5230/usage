@@ -160,15 +160,15 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
         )
     )
     menu.addItem_(build_quota_notifications_menu(app))
-    menu.addItem_(build_menu_item(app.language, "check_update", "checkForUpdate:", target=app))
-    if self_update.installed_bundle() is not None:
+    # The update window offers the choice; the menu only lets people take it back.
+    if _auto_update_enabled() and self_update.installed_bundle() is not None:
         menu.addItem_(
             build_menu_item(
                 app.language,
                 "auto_update_toggle",
                 "toggleAutoUpdate:",
                 target=app,
-                state=_auto_update_enabled(),
+                state=True,
             )
         )
     menu.addItem_(

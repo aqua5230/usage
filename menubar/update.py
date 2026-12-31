@@ -91,13 +91,6 @@ def on_poll_tick(app: _UpdateApp) -> None:
         threading.Thread(target=_run_auto_check, args=(app,), daemon=True).start()
 
 
-def checkForUpdate_(app: Any, sender: Any) -> None:
-    app._mark_switch_menu_action()
-    threading.Thread(
-        target=check_update_in_background, args=(app,), kwargs={"manual": True}, daemon=True
-    ).start()
-
-
 def _schedule(delay: float, callback: Any) -> None:
     from PyObjCTools.AppHelper import callAfter, callLater
 
@@ -117,17 +110,13 @@ def _busy(app: Any) -> bool:
     )
 
 
-def check_update_in_background(app: _UpdateApp, *, manual: bool = False) -> bool:
+def check_update_in_background(app: _UpdateApp) -> bool:
     prefs = _load_preferences()
-    if not manual and not update_gate.auto_check_is_due(prefs):
+    if not update_gate.auto_check_is_due(prefs):
         return False
 
     target = self_update.installed_bundle()
-    if (
-        not manual
-        and not (target and _auto_update_enabled(prefs))
-        and update_gate.dismissed_recently(prefs)
-    ):
+    if not (target and _auto_update_enabled(prefs)) and update_gate.dismissed_recently(prefs):
         return False
 
     try:
@@ -154,12 +143,10 @@ def check_update_in_background(app: _UpdateApp, *, manual: bool = False) -> bool
             _save_preferences(prefs)
 
     if release is None:
-        if manual:
-            _schedule(0, lambda: _show_up_to_date(app.language))
         return False
 
     if target is not None and auto_update:
-        return _prepare(app, target, current_version, release, manual=manual)
+        return _prepare(app, target, current_version, release, manual=False)
     _schedule(0, lambda: show_update_alert(app, release, target, current_version))
     return False
 
@@ -232,12 +219,6 @@ def show_update_alert(
         cancel=notice_panel.FIRST_BUTTON - 1,
     )
     app_state._open_update_notice = (release.version, panel)
-
-
-def _show_up_to_date(language: str) -> None:
-    from menubar import notice_panel
-
-    notice_panel.present(_t(language, "update_no_new_version"), "", [_t(language, "whats_new_ok")])
 
 
 def _show_failure(language: str, url: str) -> None:

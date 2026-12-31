@@ -761,7 +761,7 @@ def test_macos_language_choice_refreshes_terse_sidecar(
 
 @pytest.mark.parametrize("quota_enabled", [True, False])
 @pytest.mark.parametrize("update_enabled", [None, True])
-def test_switch_panel_menu_contains_update_items(
+def test_switch_panel_menu_offers_auto_update_only_to_turn_it_off(
     monkeypatch: pytest.MonkeyPatch, quota_enabled: bool, update_enabled: bool | None
 ) -> None:
     monkeypatch.delenv("USAGE_LANG", raising=False)
@@ -840,8 +840,7 @@ def test_switch_panel_menu_contains_update_items(
     assert [item.title for item in settings] == [
         _t("en", "launch_at_login"),
         _t("en", "quota_notifications_menu"),
-        _t("en", "check_update"),
-        _t("en", "auto_update_toggle"),
+        *([_t("en", "auto_update_toggle")] if update_enabled else []),
         _t("en", "window_keeper_menu"),
         "---",
         _t("en", "project_butler"),
@@ -853,20 +852,17 @@ def test_switch_panel_menu_contains_update_items(
     ]
     assert settings[1].submenu is notification_submenu
     assert settings[1].state == 1
-    assert settings[3].state == (1 if update_enabled is True else 0)
-    assert settings[2].action == "checkForUpdate:"
-    assert settings[3].action == "toggleAutoUpdate:"
-    assert settings[9].submenu is claude_submenu
-    assert settings[11].action == "reportIssue:"
+    assert settings[-3].submenu is claude_submenu
+    assert settings[-1].action == "reportIssue:"
 
-    saved: list[dict[str, Any]] = []
-    monkeypatch.setattr(
-        menubar_update, "_load_preferences", lambda: {"auto_update": update_enabled}
-    )
-    monkeypatch.setattr(menubar_update, "_save_preferences", saved.append)
-    delegate.performSelector_withObject_(settings[3].action, settings[3])
-    assert saved == [{"auto_update": update_enabled is not True}]
-    assert settings[3].state == (1 if update_enabled is not True else 0)
+    if update_enabled:
+        saved: list[dict[str, Any]] = []
+        monkeypatch.setattr(menubar_update, "_load_preferences", lambda: {"auto_update": True})
+        monkeypatch.setattr(menubar_update, "_save_preferences", saved.append)
+        assert settings[2].state == 1
+        delegate.performSelector_withObject_(settings[2].action, settings[2])
+        assert saved == [{"auto_update": False}]
+        assert settings[2].state == 0
     assert [item.title for item in claude_submenu.items] == [
         "Sync quota via status line",
         "Side pane",

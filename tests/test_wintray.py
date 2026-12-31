@@ -4842,26 +4842,28 @@ def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyP
     assert opened == ["https://example.test/release"]
 
 
-def test_panel_update_notification_toggle_reflects_saved_state(
+def test_panel_offers_auto_update_only_to_turn_it_off(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
 
-    def update_row() -> dict[str, object]:
-        menu = controller._panel_menu_data()
-        index = next(i for i, row in enumerate(menu) if row.get("action") == "check_update")
-        return menu[index + 1]
+    def update_rows() -> list[dict[str, object]]:
+        return [
+            row
+            for row in controller._panel_menu_data()
+            if row.get("i18nKey") == "auto_update_toggle"
+        ]
 
-    assert all(row.get("action") != "toggle_auto_update" for row in controller._panel_menu_data())
+    prefs._save_preferences({"auto_update": True})
+    assert not update_rows()
     monkeypatch.setattr("wintray.app.self_update.installed_bundle", lambda: tmp_path)
-    for checked in (False, True, False):
-        row = update_row()
-        assert row["i18nKey"] == "auto_update_toggle"
-        assert row["checked"] is checked
-        assert row["keepOpen"] is True
-        controller.handle_panel_message(json.dumps({"action": row["action"]}))
+    (row,) = update_rows()
+    assert row["checked"] is True
+    controller.handle_panel_message(json.dumps({"action": row["action"]}))
+    assert prefs._load_preferences()["auto_update"] is False
+    assert not update_rows()
 
 
 def test_manual_update_check_bypasses_gates_and_sends_a_notification_for_unbundled_install(
