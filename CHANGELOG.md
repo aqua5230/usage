@@ -7,8 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.37.3] - 2027-01-01
+
 ### Added
-- **usage can update itself.** When a new version is available, choose “Update This Time” or “Update Automatically”. usage downloads and installs the update, then reopens. If you chose automatic updates, you can turn them off under “General” in the settings menu.
+- **usage can update itself.** When a new version is available, choose “Update This Time” or “Update Automatically”. usage downloads and installs the update, then reopens. On Windows, automatic updates wait until you leave a fullscreen game or video. If you chose automatic updates, you can turn them off under “General” in the settings menu.
 
 ### Changed
 - **The settings menu is shorter.** Switches are now grouped under “Alerts & Timers”, “AI Assist” and “General”.
@@ -16,7 +18,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 - **Fix the Windows update popup interrupting games or fullscreen videos.** Update reminders now use Windows system notifications.
-- **Fix “Check for Updates” giving no response when Windows notifications are off.** If a new version is available, a dialog asks whether to update or open the download page.
 
 ## [0.37.2] - 2026-12-31
 
