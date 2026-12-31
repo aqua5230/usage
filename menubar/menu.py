@@ -177,6 +177,8 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
     menu.addItem_(build_menu_item(app.language, "panel_blog", "openBlog:", target=app))
     menu.addItem_(build_menu_item(app.language, "report_issue", "reportIssue:", target=app))
     app._switch_menu_action_taken = False
+    # Open at the panel's left edge, not at the button: the panel picker opens on that side,
+    # so the pointer barely moves after “Switch Panel…”.
     menu.popUpMenuPositioningItem_atLocation_inView_(None, NSMakePoint(0, 0), sender)
     # Dismissing the menu without picking anything used to close the panel:
     # a transient popover was already gone by then, so closing it was just
