@@ -169,7 +169,13 @@ def startup(
         ready_icon.visible = True
         if state.job is not None:
             desktop.interface_ready(
-                state.job, _later, lambda: ready_icon.visible and not controller.stopping.is_set()
+                state.job,
+                _later,
+                lambda: (
+                    ready_icon.visible
+                    and controller._native_ready
+                    and not controller.stopping.is_set()
+                ),
             )
         if state.failure_url is not None:
             _show_failure(controller, state.failure_url)

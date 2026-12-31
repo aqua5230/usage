@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -189,8 +190,13 @@ def interface_ready(
     schedule: Schedule,
     ready: Callable[[], bool],
 ) -> None:
+    deadline = time.monotonic() + self_update.HEALTH_TIMEOUT
+
     def confirm() -> None:
-        if ready() and self_update.report_healthy(job):
+        if not ready():
+            if time.monotonic() < deadline:
+                schedule(1, confirm)
+        elif self_update.report_healthy(job):
             _forget_interactive_update(job.token)
 
     schedule(10, confirm)

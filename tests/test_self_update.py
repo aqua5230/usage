@@ -266,7 +266,8 @@ def staged_job(tmp_path: Path) -> self_update.Update:
 
 
 @pytest.mark.parametrize(
-    "scenario", ["success", "renamed", "half_copy", "unhealthy", "old_still_running"]
+    "scenario",
+    ["success", "copy_failed", "half_copy", "swap_failed", "unhealthy", "old_still_running"],
 )
 def test_apply_replaces_or_restores_real_directories(
     staged_job: self_update.Update, monkeypatch: pytest.MonkeyPatch, scenario: str
@@ -299,17 +300,27 @@ def test_apply_replaces_or_restores_real_directories(
         )
 
     monkeypatch.setattr(self_update, "_launch", launch)
-    if scenario in ("renamed", "half_copy"):
+    if scenario in ("copy_failed", "half_copy"):
 
         def fail_during_copy(source: Path, target: Path, platform: str) -> None:
-            assert not target.exists()
-            assert _contents(job.backup) == old
+            # The working installation stays put until the replacement is complete.
+            assert _contents(job.install) == old
+            assert not job.backup.exists()
             if scenario == "half_copy":
                 target.mkdir()
                 shutil.copy2(source / "usage.exe", target / "usage.exe")
             raise OSError("Injected copy failure")
 
         monkeypatch.setattr(self_update, "_copy_bundle", fail_during_copy)
+    if scenario == "swap_failed":
+
+        def fail_swap(ready: Path, target: Path) -> None:
+            assert _contents(ready) == new
+            assert _contents(job.backup) == old
+            assert not target.exists()
+            raise PermissionError("Injected swap failure")
+
+        monkeypatch.setattr(self_update, "_move_into_place", fail_swap)
 
     assert self_update.apply_update(job.token, job.version) is (scenario == "success")
     if scenario == "success":
@@ -558,6 +569,62 @@ def test_requested_update_bypasses_open_panel_and_reports_failures(
     else:
         assert scheduled == [0]
         assert calls[1:] == ["handoff", "failure" if failure else "quit"]
+
+
+def test_moving_into_place_retries_while_a_scanner_holds_the_copy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ready = tmp_path / "ready"
+    ready.mkdir()
+    rename = Path.rename
+    attempts: list[Path] = []
+
+    def flaky(self: Path, target: Path) -> Path:
+        attempts.append(self)
+        if len(attempts) == 1:
+            raise PermissionError("in use")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", flaky)
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+    self_update._move_into_place(ready, tmp_path / "usage")
+    assert len(attempts) == 2 and (tmp_path / "usage").is_dir()
+
+
+def test_windows_update_is_healthy_only_after_the_panel_loads(
+    staged_job: self_update.Update, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from wintray import update as wintray_update
+
+    job = staged_job
+    scheduled: list[Callable[[], None]] = []
+    reported: list[self_update.Update] = []
+
+    def report(update: self_update.Update) -> bool:
+        reported.append(update)
+        return False
+
+    monkeypatch.setattr(desktop, "start", lambda *_: desktop.Startup(job=job))
+    monkeypatch.setattr(wintray_update, "_later", lambda _, callback: scheduled.append(callback))
+    monkeypatch.setattr(self_update, "report_healthy", report)
+    controller = SimpleNamespace(
+        language="en", _native_ready=False, stopping=SimpleNamespace(is_set=lambda: False)
+    )
+    setup = wintray_update.startup(controller, job.version, {})
+    assert setup is not None
+    setup(SimpleNamespace(visible=False))
+    scheduled.pop()()
+    assert not reported
+    controller._native_ready = True
+    scheduled.pop()()
+    assert reported == [job] and not scheduled
+
+    # A panel that never loads stops being checked, so the helper rolls back.
+    controller._native_ready = False
+    monkeypatch.setattr(self_update, "HEALTH_TIMEOUT", 0)
+    setup(SimpleNamespace(visible=False))
+    scheduled.pop()()
+    assert reported == [job] and not scheduled
 
 
 @pytest.mark.parametrize("status", ["applying", "rolling_back", "rollback_failed"])

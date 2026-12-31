@@ -584,6 +584,19 @@ def _copy_bundle(source: Path, target: Path, platform: str) -> None:
         shutil.copytree(source, target)
 
 
+def _move_into_place(ready: Path, target: Path) -> None:
+    # Windows refuses the rename while a virus scanner still holds a fresh copy open.
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            ready.rename(target)
+            return
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.25)
+
+
 def _launch(target: Path, platform: str, token: str | None = None) -> subprocess.Popen[bytes]:
     args = [str(executable(target, platform))]
     if platform == "darwin":
@@ -667,13 +680,16 @@ def _replace(job: Update, platform: str, state: dict[str, Any]) -> bool:
         _wait_for_exit(job.old_pid)
         if backup.exists() or _is_link(backup):
             raise InvalidUpdate("Backup location already exists")
+        # Finish the slow copy first, so an interruption leaves the installation missing
+        # only if it lands between the two renames.
+        ready = job.stage / "ready"
+        _copy_bundle(job.source(platform), ready, platform)
         state["status"] = "applying"
+        _trash_names(state, target).append(backup.name)
         _write_state(state)
         target.rename(backup)
         moved = True
-        _trash_names(state, target).append(backup.name)
-        _write_state(state)
-        _copy_bundle(job.source(platform), target, platform)
+        _move_into_place(ready, target)
         deadline = time.monotonic() + HEALTH_TIMEOUT
         state["health_deadline"] = deadline
         _write_state(state)
