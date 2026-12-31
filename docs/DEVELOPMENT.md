@@ -132,7 +132,7 @@ python3 main.py
   </p>
 
   Your choice is persisted via `NSUserDefaults`, so the last selected panel survives restarts.
-- **Update check (v0.11.0+)**: On launch, usage pings GitHub Releases for a newer version (rate-limited to once per 24h so you're not nagged every time you open the app). When a newer version is found, an alert shows the version + release notes with three buttons: **Download / Later / Skip this version**. The "⚙ Settings" menu has **Automatically Check for Updates** (toggleable) and **Check for Updates Now** entries.
+- **Update check (v0.11.0+)**: usage checks GitHub Releases for a newer version at most once every 24 hours. Since v0.37.3, an installed app can update itself: the notice shows what changed and offers **Update This Time** or **Update Automatically**. Closing it brings the notice back the next day. Once chosen, **Update automatically** appears under "General" in the settings menu, where it can be turned off. Installs from uvx or source get a download link instead.
 - **Permissions:** on first launch, macOS may ask whether to allow background execution. Click Allow.
 
 ### Terminal TUI mode
