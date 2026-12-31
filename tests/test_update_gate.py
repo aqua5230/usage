@@ -94,21 +94,6 @@ def test_build_check_cache_entry_without_release(monkeypatch: pytest.MonkeyPatch
 
 
 @pytest.mark.parametrize(
-    ("result_code", "expected"),
-    [
-        (1000, ("open", {})),
-        (1002, ("skip", {"update_skipped_version": "0.12.0"})),
-        (999, ("dismiss", {})),
-    ],
-)
-def test_resolve_alert_choice(
-    result_code: int,
-    expected: tuple[str, dict[str, str]],
-) -> None:
-    assert update_gate.resolve_alert_choice(result_code, "0.12.0") == expected
-
-
-@pytest.mark.parametrize(
     "failures,delay", [(0, 3600), (1, 3600), (2, 7200), (3, 14400), (4, 21600), (10, 21600)]
 )
 def test_schedule_backoff_and_reset(failures: int, delay: int) -> None:

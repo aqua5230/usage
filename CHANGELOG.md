@@ -5,6 +5,14 @@
 All notable changes to usage are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+- **usage can update itself.** When a new version is available, choose “Update This Time” or “Update Automatically”. usage downloads and installs the update, then reopens. To turn off automatic updates, uncheck “Update automatically” in the settings menu.
+
+### Fixed
+- **Fix the Windows update popup interrupting games or fullscreen videos.** Update reminders now use Windows system notifications.
+
 ## [0.37.2] - 2026-12-31
 
 ### Added

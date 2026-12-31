@@ -26,6 +26,7 @@ type CheckKey = Literal[
     "hide_muse",
     "launch_at_login",
     "quota_notifications",
+    "auto_update",
     "window_keeper",
     "session_resume",
     "terse_mode",
@@ -79,9 +80,21 @@ type MenuEntry = MenuCommand | MenuGroup | MenuSeparator
 
 
 def windows_menu_model(
-    panel_id: str = "", teams: Sequence[tuple[str, str]] = ()
+    panel_id: str = "", teams: Sequence[tuple[str, str]] = (), *, can_auto_update: bool = False
 ) -> tuple[MenuEntry, ...]:
     """Describe both Windows menus once; renderers select their own surface."""
+    auto_update: tuple[MenuEntry, ...] = (
+        (
+            MenuCommand(
+                "auto_update_toggle",
+                "toggle_auto_update",
+                checked_by="auto_update",
+                keep_menu_open=True,
+            ),
+        )
+        if can_auto_update
+        else ()
+    )
     tray_providers: tuple[MenuEntry, ...] = tuple(
         MenuCommand(
             f"{provider}_name",
@@ -313,6 +326,7 @@ def windows_menu_model(
         ),
         MenuSeparator(_PANEL_ONLY),
         MenuCommand("check_update", "check_update"),
+        *auto_update,
         MenuCommand("report_issue", "report_issue", surfaces=_BOTH),
         MenuCommand(
             "reset_panel_position",

@@ -134,6 +134,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help=argparse.SUPPRESS,
     )
+    parser.add_argument("--update-restart", help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.interval = max(30, args.interval)
     return args
@@ -208,6 +209,18 @@ async def run_tui(mock: bool, interval: int, force_group: int | None = None) -> 
 
 
 def main() -> None:
+    if sys.argv[1:2] in (["--version"], ["apply-update"]):
+        from usage_common.app_version import current_version
+
+        version = current_version()
+        if sys.argv[1] == "--version":
+            if sys.stdout is not None:
+                print(f"usage {version}")
+            raise SystemExit(int(sys.argv[2:] not in ([], [version])))
+        from updates.self_update import apply_update
+
+        _setup_logging()
+        raise SystemExit(0 if len(sys.argv) == 3 and apply_update(sys.argv[2], version) else 1)
     if sys.argv[1:2] == ["report"]:
         from usage_app import report as usage_report
 
@@ -223,6 +236,13 @@ def main() -> None:
         return
     _setup_logging()
     args = parse_args()
+    auto_restart = sys.argv[1:2] == ["--update-restart"]
+    if auto_restart:
+        from updates.desktop import restart_job
+        from usage_common.app_version import current_version
+
+        if restart_job(current_version()) is None:
+            raise SystemExit(1)
     if args.doctor:
         from usage_app import doctor
 
@@ -262,7 +282,8 @@ def main() -> None:
             )
     elif sys.platform == "darwin":
         menubar = _import_module_with_oserror_retry("menubar.app")
-        menubar.show_forwarder_mode_prompt_if_needed()
+        if not auto_restart:
+            menubar.show_forwarder_mode_prompt_if_needed()
         menubar.run_app(
             mock=args.mock, interval=args.interval, preferences_snapshot=preferences_snapshot
         )

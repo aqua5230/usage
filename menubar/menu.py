@@ -16,6 +16,7 @@ from menubar import notify
 from menubar.new_badge import apply_badge
 from menubar.prefs import (
     QUOTA_THRESHOLD_PRESETS,
+    _auto_update_enabled,
     _hide_agy_enabled,
     _hide_claude_enabled,
     _hide_codex_enabled,
@@ -27,6 +28,7 @@ from menubar.prefs import (
     toggle_quota_threshold,
 )
 from panels.picker_state import PickerState
+from updates import self_update
 from usage_common.i18n import _t
 
 
@@ -158,6 +160,17 @@ def build_switch_menu(app: _SwitchMenuApp, sender: Any) -> None:
         )
     )
     menu.addItem_(build_quota_notifications_menu(app))
+    menu.addItem_(build_menu_item(app.language, "check_update", "checkForUpdate:", target=app))
+    if self_update.installed_bundle() is not None:
+        menu.addItem_(
+            build_menu_item(
+                app.language,
+                "auto_update_toggle",
+                "toggleAutoUpdate:",
+                target=app,
+                state=_auto_update_enabled(),
+            )
+        )
     menu.addItem_(
         build_menu_item(
             app.language,

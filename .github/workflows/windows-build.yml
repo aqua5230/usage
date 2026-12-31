@@ -15,6 +15,9 @@ on:
       - '.github/workflows/windows-build.yml'
       - 'pyproject.toml'
       - 'uv.lock'
+      - 'updates/**'
+      - 'wintray/update.py'
+      - 'scripts/check_self_update.py'
   workflow_dispatch:
 
 permissions:
@@ -55,3 +58,7 @@ jobs:
             throw "usage.exe exited within 15 seconds (exit code $($app.ExitCode))"
           }
           Stop-Process -Id $app.Id -Force
+
+      # Replaces a copy of the bundle with itself, once cut short and once to the end.
+      - name: Update the bundle in place
+        run: uv run --no-sync python scripts/check_self_update.py dist/usage-windows

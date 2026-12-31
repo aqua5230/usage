@@ -139,6 +139,11 @@ def _quota_notifications_enabled(prefs: Mapping[str, object] | None = None) -> b
     return data.get("quota_notifications") is not False
 
 
+def _auto_update_enabled(prefs: Mapping[str, object] | None = None) -> bool:
+    data = _resolved_preferences(prefs)
+    return data.get("auto_update") is True
+
+
 def _window_keeper_enabled(prefs: Mapping[str, object] | None = None) -> bool:
     # Defaults OFF (opt-in) — opposite polarity from quota_notifications, which
     # is why this is `is True` rather than `is not False`.

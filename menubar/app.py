@@ -67,7 +67,7 @@ from loaders.history_loader import (
 from menubar import actions as menubar_actions
 from menubar import agy as menubar_agy
 from menubar import language as menubar_language
-from menubar import manual_refresh, panel_picker, whats_new
+from menubar import manual_refresh, panel_picker
 from menubar import menu as menubar_menu
 from menubar import notify as menubar_notify
 from menubar import refresh as menubar_refresh
@@ -93,6 +93,7 @@ from menubar.popover import (
     _invalidate_restored_content_height as _invalidate_restored_content_height,
 )
 from menubar.prefs import (
+    _auto_update_enabled,
     _hide_agy_enabled,
     _hide_claude_enabled,
     _hide_codex_enabled,
@@ -163,9 +164,7 @@ from panels.picker_state import PickerState
 from quota.burn_rate import BurnRateTracker
 from quota.notifications import NotificationEvent, QuotaNotifier, should_send_quota_event
 from quota.usage_rate import UsageRateTracker
-from updates import checker as update_checker
 from updates import gate as update_gate
-from usage_common.app_version import current_version as _current_version
 from usage_common.i18n import _t
 from usage_common.prefs import _load_preferences, _save_preferences
 from usage_common.pricing import warm_up_pricing
@@ -195,6 +194,7 @@ __all__ = [
     "_quota_card_order",
     "_quota_notification_thresholds",
     "_quota_notifications_enabled",
+    "_auto_update_enabled",
     "_window_keeper_enabled",
 ]
 
@@ -238,6 +238,8 @@ class AppDelegate(NSObject):
     mock = objc.ivar()
     interval = objc.ivar()
     tracker = objc.ivar()
+    toggleAutoUpdate_ = menubar_update.toggleAutoUpdate_
+    checkForUpdate_ = menubar_update.checkForUpdate_
     latest_state = objc.ivar()
     active_panel = objc.ivar()
     picker_state = objc.ivar()
@@ -326,14 +328,15 @@ class AppDelegate(NSObject):
         self.popover.setRoundedContentView_(self.popover_controller.view())
         self.popover.setDelegate_(self)
 
-        self._request_notification_authorization()
+        menubar_update.interface_ready(self)
         self._refresh()
         self._reschedule_poll_timer(menubar_title.menubar_poll_interval(self, self.latest_state))
         self._fs_stream = setup_fsevents(self)
         self._history_source_tracker.set_incremental_enabled(self._fs_stream is not None)
         warm_up_pricing(self._refresh_after_pricing_warm_up)
-        thread = threading.Thread(target=self._maybe_check_update_in_background, daemon=True)
-        thread.start()
+        threading.Thread(
+            target=menubar_update.maybe_check_update_in_background, args=(self,), daemon=True
+        ).start()
 
     def panelContentHeight_forView_(self, value: object, view: Any) -> None:
         apply_panel_content_height(self, value, view, _popover_size)
@@ -378,6 +381,7 @@ class AppDelegate(NSObject):
     def _panel_window_did_show(self) -> None:
         self.popover_controller.startActivityPolling()
         self.refreshNow_(None)
+        menubar_update.panel_opened(self)
 
     def _panel_window_did_hide(self) -> None:
         panel_window_hidden(self)
@@ -593,14 +597,8 @@ class AppDelegate(NSObject):
     def _clear_stale_update_cache(self) -> None:
         menubar_update.clear_stale_update_cache()
 
-    def _maybe_check_update_in_background(self) -> None:
-        menubar_update.maybe_check_update_in_background(self)
-
     def _check_update_in_background(self) -> bool:
         return menubar_update.check_update_in_background(self)
-
-    def _showUpdateAlert_(self, release: update_checker.ReleaseInfo) -> None:
-        menubar_update.show_update_alert(self, release)
 
     def _set_active_panel_id(self, panel_id: str) -> None:
         panel = panels.get_panel(panel_id)
@@ -969,7 +967,7 @@ def run_app(
     app = NSApplication.sharedApplication()
     _APP_DELEGATE = AppDelegate.alloc().initWithMock_interval_(mock, interval)
     app.setDelegate_(_APP_DELEGATE)
-    whats_new.start(_current_version(), snapshot, _APP_DELEGATE.language)
+    menubar_update.startup(_APP_DELEGATE, snapshot)
     app.run()
 
 

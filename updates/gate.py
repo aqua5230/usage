@@ -84,11 +84,3 @@ def build_check_cache_entry(
         "latest_version": release.version if release else current_version,
         "release_url": release.html_url if release else None,
     }
-
-
-def resolve_alert_choice(result_code: int, release_version: str) -> tuple[str, dict[str, str]]:
-    if result_code == 1000:
-        return ("open", {})
-    if result_code == 1002:
-        return ("skip", {"update_skipped_version": release_version})
-    return ("dismiss", {})

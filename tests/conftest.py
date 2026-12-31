@@ -103,11 +103,13 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     from loaders import cache_quarantine, claude_scratchpads, codex_reset_credits, history_loader
     from menubar import reset_notifications
     from quota import early_reset, model_registry, quota_snapshot
+    from updates import self_update
     from usage_app import maintenance
     from usage_common import prefs, pricing, project_resolver, service_status
     from usage_hooks import usage_quota_aware, usage_session_resume
 
     state_dir = tmp_path / "user-state"
+    monkeypatch.setattr(self_update, "STATE_PATH", state_dir / "update_state.json")
     monkeypatch.setattr(subscription, "CODEX_AUTH", state_dir / "codex" / "auth.json")
     monkeypatch.setattr(
         history_loader, "HISTORY_CACHE_PATH", state_dir / "history_jsonl_cache.json"
