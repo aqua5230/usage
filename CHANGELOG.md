@@ -5,34 +5,31 @@
 All notable changes to usage are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.37.2] - 2026-12-31
 
 ### Added
-- **A 13th hidden pal for Plush Pals: Nemu, a sleepy jellyfish.** It unlocks on February 23, 2027, a week after the 12th.
-- **A 14th hidden pal: Tang Jiao, a pastel unicorn foal.** It unlocks on March 2, 2027.
-- **The Windows 95 panel hides a small game.** Try clicking around the Project Usage title bar. Your quota stays in view.
+- **The Windows 95 panel hides a small game.** Try clicking around the Project Usage title bar. Your quota stays in view while you play.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-minesweeper.en.webp" alt="Minesweeper in the Windows 95 panel, with the quota still in view above it" width="360">
+- **Plush Pals gets two more hidden pals: Nemu and Tang Jiao.** They unlock on February 23 and March 2, 2027. You will see what they look like then.
 
 ### Changed
-- **The today share card is a felt meadow scene.** Today's numbers sit on a signboard and your panel's plush pal stands below it, with the per-service list in larger type underneath.
-- **The Antigravity CLI status line shows the quota pool the CLI reports for the current model.** With agy 1.6.5 or later it no longer guesses the pool from the model name; older versions keep the name-based guess.
-- **Beginner Mode stores terms in shards.** It imports the existing glossary, coordinates writes across Claude Code sessions, and repairs damaged files.
-- **The Sketchbook share picture looks hand-made.** Handwritten lettering in English, Traditional Chinese and Japanese, a highlighted streak line, a hand-coloured grid and a roomier per-service list.
+- **The "Share today's usage" picture is now a felt meadow.** Today's numbers sit on a signboard with a plush pal below it, and the per-service list is larger.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-today.en.webp" alt="Two examples of the today picture, with a bear and a raccoon below the signboard" width="560">
+- **The Sketchbook share picture in the HTML report looks hand-made.** It has handwritten lettering in English, Traditional Chinese and Japanese and a hand-coloured grid, and the streak line stays clear of the taped frame.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-sketchbook.en.webp" alt="The Sketchbook share picture, with handwritten lettering and a hand-coloured grid" width="360">
+- **The Antigravity CLI status line now uses the CLI's own data to tell which quota the current model draws from.** It used to guess from the model name. This needs Antigravity CLI 1.6.5 or later; with older versions usage still guesses.
 
 ### Fixed
-- **Saved usage history is no longer lost.** A file that could not be read for a moment, or a report opened during a background save, could wipe older sessions.
-- **Older Gemini Flash usage keeps its original price.** Google doubles Flash prices on January 1, 2027; usage before that date is still counted at the old rates.
-- **Antigravity no longer shows 100% left when it reports no quota.** usage asks the desktop app or Google instead.
-- **`usage status` no longer shows another Claude account's quota after you switch accounts**, and Muse and Antigravity drop to 0% used once their window has reset.
-- **The usage diagnosis includes today before 8 a.m. in Taiwan**, and in every other time zone ahead of UTC.
-- **Two Claude Code windows no longer trigger each other's red /clear warning.**
-- **The session handoff speaks the language chosen in the menu.**
-- **`usage --doctor` still reports when `settings.json` is damaged.** `usage setup` also returns an error code when it fails.
-- **Windows: hiding one card no longer brings up empty cards for tools you do not have**, and quota refreshes right after the computer wakes.
-- **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
-- **The streak line on the Sketchbook share picture no longer sits across the taped frame.**
-- **The Traditional Chinese today share card uses its rounded font again.** The Sketchbook share picture also has its handwritten 万, 其他 and その他.
-- **Score panels load right away when you reopen them after switching leagues.** They used to wait up to 45 seconds.
-- **Clearing the end date in the HTML report goes back to the latest day**, instead of shrinking the report to one day.
+- **Fix past Gemini Flash costs going up after the price increase.** Google doubles the price on January 1, 2027. Usage before that date is still counted at the old price.
+- **Fix older conversations sometimes disappearing from the HTML report.** This could happen if you opened the report while usage was saving in the background.
+- **Fix the red /clear warning appearing too early when two Claude Code windows are open.**
+- **Fix `usage status` still showing the previous account's quota after you switch Claude accounts.** This is the terminal command for checking your quota.
+- **Fix the wrong language in the progress loaded into a new Claude Code conversation.** It now uses the language you chose in the usage menu.
+- **Fix Beginner Mode's term history sometimes breaking when several Claude Code conversations are open.** Your existing terms move over automatically.
+- **Fix a wait of up to 45 seconds for scores after you switch leagues in Basketball Night or Soccer Night.** It happened if you closed the panel right away and opened it again.
+- **Fix empty cards appearing on Windows after you hide a card.** They were for tools you do not have, such as Grok or Muse.
+
+Small fixes:
+- Fix the HTML report shrinking to one day when you clear the end date.
+- Fix the red ! on a worried Plush Pal covering the card title.
+- Fix `usage status` still showing the old number after a Muse or Antigravity quota resets.
 
 ## [0.37.1] - 2026-12-29
 
