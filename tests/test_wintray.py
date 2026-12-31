@@ -4837,6 +4837,39 @@ def test_update_toast_failure_never_opens_a_dialog(
     assert "Windows update notification could not be sent" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("result", "state", "expected"),
+    [(0, 2, True), (0, 3, True), (0, 4, True), (0, 1, False), (0, 5, False), (-1, 0, True)],
+    ids=["fullscreen", "exclusive-game", "presentation", "locked", "normal", "query-failed"],
+)
+def test_automatic_update_waits_while_an_app_is_fullscreen(
+    monkeypatch: pytest.MonkeyPatch, result: int, state: int, expected: bool
+) -> None:
+    from wintray import update
+
+    def query(pointer: Any) -> int:
+        pointer._obj.value = state
+        return result
+
+    monkeypatch.setattr("wintray.update.sys.platform", "win32")
+    monkeypatch.setattr(
+        "wintray.update.ctypes.WinDLL",
+        lambda _name: SimpleNamespace(SHQueryUserNotificationState=query),
+        raising=False,
+    )
+    monkeypatch.setattr(update, "_has_windows", lambda _overlay: False)
+    controller = SimpleNamespace(
+        stopping=threading.Event(),
+        _native_ready=True,
+        visible=False,
+        panel_picker=SimpleNamespace(is_open=False),
+        _refresh_thread=None,
+        quota_label=None,
+    )
+
+    assert update._busy(controller) is expected
+
+
 def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyPatch) -> None:
     from wintray import update
 
