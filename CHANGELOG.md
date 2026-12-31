@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 - **The settings menu is shorter.** Switches are now grouped under “Alerts & Timers”, “AI Assist” and “General”.
+- **Maple Dusk's villains show up far more often.** One arrives about 20 seconds after you open the panel, then another every minute and a half to three minutes. Before, you could wait most of an hour.
 
 ### Fixed
 - **Fix the Windows update popup interrupting games or fullscreen videos.** Update reminders now use Windows system notifications.
