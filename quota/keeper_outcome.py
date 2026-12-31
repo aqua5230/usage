@@ -28,22 +28,29 @@ def numeric_value(state: dict[str, Any], key: str) -> float | None:
     return float(value) if math.isfinite(value) else None
 
 
-def read_state(path: Path) -> dict[str, Any]:
+def read_state(path: Path, *, strict: bool = False) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, ValueError):
+    except (FileNotFoundError, UnicodeError, ValueError):
+        return {}
+    except OSError:
+        if strict:
+            raise
         return {}
     return data if isinstance(data, dict) else {}
 
 
 def update_state(
     path: Path, updates: dict[str, Any] | Callable[[dict[str, Any]], dict[str, Any]]
-) -> None:
+) -> bool:
     with _lock:
-        data = read_state(path)
+        try:
+            data = read_state(path, strict=True)
+        except OSError:
+            return False
         fields = updates(data) if callable(updates) else updates
         if not fields:
-            return
+            return True
         data.update(fields)
         tmp_path: str | None = None
         try:
@@ -54,9 +61,11 @@ def update_state(
             os.replace(tmp_path, path)
         except OSError:
             logger.warning("keeper state write failed: %s", path, exc_info=True)
+            return False
         finally:
             if tmp_path and os.path.exists(tmp_path):
                 os.unlink(tmp_path)
+        return True
 
 
 def record_result(path: Path, fields: dict[str, Any]) -> None:

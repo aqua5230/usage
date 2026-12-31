@@ -1906,18 +1906,18 @@ class _WindowsTrayController:
     def _poll_loop(self) -> None:
         current_thread = threading.current_thread()
         self._poll_thread = current_thread
-        waited = 0.0
+        last_refresh = time.time()
         fast = self._poll_fast()
         try:
             # Wake every interval even while hidden, so a countdown or panel that
             # appears mid-wait refreshes promptly instead of after the slow interval.
             # A countdown that just ended still gets one refresh to clear its label.
             while not self.stopping.wait(self.interval):
-                waited += self.interval
+                now = time.time()
                 was_fast, fast = fast, self._poll_fast()
-                if not (fast or was_fast) and waited < SLOW_POLL_INTERVAL_S:
+                if not (fast or was_fast) and 0 <= now - last_refresh < SLOW_POLL_INTERVAL_S:
                     continue
-                waited = 0.0
+                last_refresh = now
                 self.refresh()
                 self._clear_stale_update_cache()
                 if self._auto_check_schedule.try_begin(time.time()):
@@ -2592,13 +2592,16 @@ class _WindowsTrayController:
     def toggle_hide_section(self, preference_key: str) -> None:
         with PREFERENCES_LOCK:
             preferences = _load_preferences()
-            preferences[preference_key] = preferences.get(preference_key) is not True
+            hidden = preferences.get(preference_key) is not True
+            preferences[preference_key] = hidden
             _save_preferences(preferences)
-        self.latest_state.hide_claude = _hide_claude_enabled()
-        self.latest_state.hide_codex = _hide_codex_enabled()
-        self.latest_state.hide_agy = _hide_agy_enabled()
-        self.latest_state.hide_grok = _hide_grok_enabled()
-        self.latest_state.hide_muse = _hide_muse_enabled()
+        field = preference_key.removesuffix("_section")
+        if not hidden and field in {"hide_agy", "hide_grok", "hide_muse"}:
+            self._update_tray()
+            self.refresh()
+            return
+        setattr(self.latest_state, field, hidden)
+        self._update_tray()
         if self.visible:
             self.inject_state()
 
@@ -2615,9 +2618,10 @@ class _WindowsTrayController:
             return
         save_lang(None if choice == "auto" else str(choice))
         self.language = detect_lang()
-        from installer.session_hooks import refresh_terse_sidecar
+        from installer.session_hooks import refresh_resume_sidecar, refresh_terse_sidecar
 
         refresh_terse_sidecar()
+        refresh_resume_sidecar()
         self.latest_state.language = self.language
         if self.panel_picker.is_open:
             self._dispatch_window_mutation(self.panel_picker.update)

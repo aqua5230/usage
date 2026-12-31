@@ -15,7 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -1375,10 +1375,11 @@ def test_render_clear_nudge_triggers_early_when_context_burn_is_fast(
     monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(burn_file))
     now = datetime(2026, 1, 1, 12, 1, tzinfo=UTC)
     burn_file.write_text(
-        json.dumps({"percent": 50.0, "ts": now.timestamp() - 60.0}),
+        json.dumps({"sessions": {"s": {"percent": 50.0, "ts": now.timestamp() - 60.0}}}),
         encoding="utf-8",
     )
     payload = {
+        "session_id": "s",
         "rate_limits": {"seven_day": {"used_percentage": 33}},
         "context_window": {"used_percentage": 58, "context_window_size": 200000},
     }
@@ -1401,10 +1402,11 @@ def test_render_clear_nudge_keeps_default_threshold_when_context_burn_is_slow(
     monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(burn_file))
     now = datetime(2026, 1, 1, 12, 1, tzinfo=UTC)
     burn_file.write_text(
-        json.dumps({"percent": 64.0, "ts": now.timestamp() - 60.0}),
+        json.dumps({"sessions": {"s": {"percent": 64.0, "ts": now.timestamp() - 60.0}}}),
         encoding="utf-8",
     )
     payload = {
+        "session_id": "s",
         "rate_limits": {"seven_day": {"used_percentage": 33}},
         "context_window": {"used_percentage": 65, "context_window_size": 200000},
     }
@@ -1441,10 +1443,11 @@ def test_render_clear_nudge_resets_to_default_threshold_after_large_context_drop
     monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(burn_file))
     now = datetime(2026, 1, 1, 12, 1, tzinfo=UTC)
     burn_file.write_text(
-        json.dumps({"percent": 80.0, "ts": now.timestamp() - 60.0}),
+        json.dumps({"sessions": {"s": {"percent": 80.0, "ts": now.timestamp() - 60.0}}}),
         encoding="utf-8",
     )
     payload = {
+        "session_id": "s",
         "rate_limits": {"seven_day": {"used_percentage": 33}},
         "context_window": {"used_percentage": 65, "context_window_size": 200000},
     }
@@ -1453,7 +1456,7 @@ def test_render_clear_nudge_resets_to_default_threshold_after_large_context_drop
 
     assert "⚠" not in output
     assert "/clear" not in output
-    assert json.loads(burn_file.read_text(encoding="utf-8"))["percent"] == 65
+    assert json.loads(burn_file.read_text(encoding="utf-8"))["sessions"]["s"]["percent"] == 65
 
 
 def test_render_clear_nudge_ignores_malformed_context_burn_file(
@@ -1730,19 +1733,46 @@ def test_reminder_timing_on_a_1m_window(
     # A fast fill lowers the threshold on small windows only.
     burn_file = tmp_path / "usage-context-burn.json"
     monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(burn_file))
-    burn_file.write_text(json.dumps({"percent": 40.0, "ts": now.timestamp() - 60.0}))
+    burn_file.write_text(
+        json.dumps({"sessions": {"s": {"percent": 40.0, "ts": now.timestamp() - 60.0}}})
+    )
     context = {
         "context_window_size": 1_000_000,
         "used_percentage": used_percentage,
         "current_usage": {"input_tokens": tokens},
     }
 
-    output = usage_statusline.render({"context_window": context}, now)
+    output = usage_statusline.render({"session_id": "s", "context_window": context}, now)
 
     if expected is None:
         assert "⚠" not in output
     else:
         assert f"⚠ {expected}" in output.splitlines()[-1]
+
+
+def test_context_burn_is_measured_per_session(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("USAGE_LANG", "en")
+    monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
+    burn_file = tmp_path / "usage-context-burn.json"
+    monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(burn_file))
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def show(session: str | None, percent: int, seconds: int) -> str:
+        context = {"used_percentage": percent, "context_window_size": 200_000}
+        payload = {"session_id": session, "context_window": context}
+        return usage_statusline.render(payload, now + timedelta(seconds=seconds))
+
+    assert "⚠" not in show("long", 56, 0)
+    assert "⚠" not in show("new", 10, 5)
+    assert "⚠" not in show("long", 56, 10)
+    assert "⚠" not in show(None, 56, 12)
+    assert "⚠" in show("new", 58, 15)
+    for i in range(30):
+        show(f"s{i}", 10, 20 + i)
+    sessions = json.loads(burn_file.read_text(encoding="utf-8"))["sessions"]
+    assert len(sessions) == 20 and "s29" in sessions
 
 
 def _mix_record(*blocks: dict[str, Any], **fields: Any) -> bytes:
@@ -2043,7 +2073,7 @@ def test_render_uses_upstream_context_when_current_usage_has_no_tokens(
 ) -> None:
     monkeypatch.setenv("USAGE_LANG", "en")
     monkeypatch.setattr(usage_statusline, "get_width", lambda: 116)
-    monkeypatch.setattr(usage_statusline, "_write_context_burn_sample", lambda *_: None)
+    monkeypatch.setattr(usage_statusline, "_write_context_burn_samples", lambda *_: None)
     monkeypatch.setattr(usage_statusline, "CONTEXT_BURN_FILE", str(tmp_path / "burn.json"))
     now = datetime(2026, 1, 1, tzinfo=UTC)
     context = {"context_window_size": 200_000, "used_percentage": 85}

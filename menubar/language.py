@@ -19,9 +19,10 @@ def apply_choice(app: Any, choice: str) -> None:
         return
     save_lang(None if choice == "auto" else choice)
     app.language = detect_lang()
-    from installer.session_hooks import refresh_terse_sidecar
+    from installer.session_hooks import refresh_resume_sidecar, refresh_terse_sidecar
 
     refresh_terse_sidecar()
+    refresh_resume_sidecar()
     app.latest_state.language = app.language
     app._inject_web_language(app.language)
     from menubar.football import refresh_basketball_scores

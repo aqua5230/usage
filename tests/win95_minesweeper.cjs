@@ -53,7 +53,7 @@ function load({ reduced = false } = {}) {
   let nextId = 1;
   const math = Object.create(Math, { random: { value: () => 0 } });
   for (const key of ["floor", "round", "max", "min", "abs"]) math[key] = Math[key];
-  const window = { matchMedia: () => ({ matches: reduced }), devicePixelRatio: 1 };
+  const window = Object.assign(new FakeElement(), { matchMedia: () => ({ matches: reduced }), devicePixelRatio: 1 });
   vm.runInNewContext(script, {
     window, document, Math: math, Element: FakeElement, Path2D: class {},
     setInterval: (callback) => { timers.set(nextId, callback); return nextId++; },
@@ -66,13 +66,15 @@ function load({ reduced = false } = {}) {
   const press = (i, event) => board.fire("mousedown", { target: cell(i), ...event });
   const release = (i) => document.fire("mouseup", { target: cell(i) });
   return {
-    card, board, cascade, timers, frames, cell, press, release,
+    window, document, card, board, cascade, timers, frames, cell, press, release,
     layer: part(".ms-layer"),
     face: part(".ms-face"),
     open: () => part(".brand-icon").fire("click"),
     close: () => part(".ms-close-icon").fire("click"),
+    closeButton: () => part(".ms-close").fire("click"),
     click(i, event) { press(i, { button: 0, buttons: 1, ...event }); release(i); },
-    mark: (i) => part(".ms-layer").fire("contextmenu", { target: cell(i), preventDefault() {} }),
+    contextMenu: (i) => part(".ms-layer").fire("contextmenu", { target: cell(i), preventDefault() {} }),
+    mark(i) { press(i, { button: 2, buttons: 2 }); this.contextMenu(i); },
     chord(i) { press(i, { button: 2, buttons: 3 }); release(i); },
     count: (name) => digits[`[data-ms-${name}] .ms-seg`].map((digit) => digit.dataset.digit).join(""),
     runFrames() {
@@ -113,6 +115,47 @@ test("the folder icon opens the game and the mine icon closes it", () => {
   assert.equal(game.layer.hidden, true);
   assert.equal(game.timers.size, 0);
   assert.equal(game.card.dataset.minesweeper, undefined);
+});
+
+test("letting go outside the panel does not leave a square held down", () => {
+  for (const comeBack of [
+    (game) => game.window.fire("blur"),
+    (game) => game.board.fire("mouseover", { target: game.cell(6), buttons: 0 }),
+  ]) {
+    const game = load();
+    game.open();
+    game.press(5, { button: 0, buttons: 1 });
+    assert.equal(game.face.dataset.face, "o");
+    comeBack(game);
+    assert.equal(game.face.dataset.face, "idle");
+    assert.equal(game.cell(6).dataset.pressed, undefined);
+  }
+});
+
+test("releasing the right button never opens the square under it", () => {
+  const game = load();
+  game.open();
+  game.press(5, { button: 0, buttons: 1 });
+  game.document.fire("mouseup", { target: game.cell(5), button: 2 });
+  assert.equal(game.cell(5).dataset.state, "closed");
+});
+
+test("the menu event Windows sends after a chord does not plant a flag", () => {
+  const game = load();
+  game.open();
+  game.chord(10);
+  game.contextMenu(10);
+  assert.equal(game.cell(10).dataset.mark, undefined);
+  game.mark(10);
+  assert.equal(game.cell(10).dataset.mark, "flag");
+});
+
+test("the title bar close button closes the game", () => {
+  const game = load();
+  game.open();
+  assert.equal(game.layer.hidden, false);
+  game.closeButton();
+  assert.equal(game.layer.hidden, true);
 });
 
 test("the open card has one fixed height, whatever it lists", () => {

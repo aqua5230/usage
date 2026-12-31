@@ -181,8 +181,11 @@ def maybe_ping(result: AgyRefreshResult, mock: bool) -> None:
     if weekly is not None and weekly.remaining_percent <= 0:
         return
     now = time.time()
-    last_ping_at = _load_last_ping()
-    state = keeper_outcome.read_state(AGY_WINDOW_KEEPER_STATE_PATH)
+    try:
+        state = keeper_outcome.read_state(AGY_WINDOW_KEEPER_STATE_PATH, strict=True)
+    except OSError:
+        return
+    last_ping_at = keeper_outcome.numeric_value(state, "last_ping_at")
 
     def gate(previous: float | None) -> bool:
         return should_ping(
@@ -211,14 +214,16 @@ def maybe_ping(result: AgyRefreshResult, mock: bool) -> None:
         return
     if not _try_acquire():
         return
-    keeper_outcome.update_state(
+    if not keeper_outcome.update_state(
         AGY_WINDOW_KEEPER_STATE_PATH,
         {
             "last_pinged_reset_at": None,
             "last_ping_at": now,
             "retry_used": retry,
         },
-    )
+    ):
+        _release()
+        return
     threading.Thread(target=_ping_worker, args=(now,), daemon=True).start()
 
 

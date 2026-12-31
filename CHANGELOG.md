@@ -19,8 +19,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The Sketchbook share picture looks hand-made.** Handwritten lettering in English, Traditional Chinese and Japanese, a highlighted streak line, a hand-coloured grid and a roomier per-service list.
 
 ### Fixed
+- **Saved usage history is no longer lost.** A file that could not be read for a moment, or a report opened during a background save, could wipe older sessions.
+- **Older Gemini Flash usage keeps its original price.** Google doubles Flash prices on January 1, 2027; usage before that date is still counted at the old rates.
+- **Antigravity no longer shows 100% left when it reports no quota.** usage asks the desktop app or Google instead.
+- **`usage status` no longer shows another Claude account's quota after you switch accounts**, and Muse and Antigravity drop to 0% used once their window has reset.
+- **The usage diagnosis includes today before 8 a.m. in Taiwan**, and in every other time zone ahead of UTC.
+- **Two Claude Code windows no longer trigger each other's red /clear warning.**
+- **The session handoff speaks the language chosen in the menu.**
+- **`usage --doctor` still reports when `settings.json` is damaged.** `usage setup` also returns an error code when it fails.
+- **Windows: hiding one card no longer brings up empty cards for tools you do not have**, and quota refreshes right after the computer wakes.
 - **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
 - **The streak line on the Sketchbook share picture no longer sits across the taped frame.**
+- **The Traditional Chinese today share card uses its rounded font again.** The Sketchbook share picture also has its handwritten 万, 其他 and その他.
+- **Score panels load right away when you reopen them after switching leagues.** They used to wait up to 45 seconds.
+- **Clearing the end date in the HTML report goes back to the latest day**, instead of shrinking the report to one day.
 
 ## [0.37.1] - 2026-12-29
 

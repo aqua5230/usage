@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.21"
+__version__ = "1.22"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -1364,14 +1364,26 @@ def _windows_system_lang() -> str:
 
 
 def _detect_lang() -> str:
-    # Windows 上的 LANG 多半是 Git Bash / MSYS 帶進來的，不代表使用者的系統語言。
-    keys = (
-        ("USAGE_LANG", "TT_LANG") if sys.platform == "win32" else ("USAGE_LANG", "TT_LANG", "LANG")
-    )
-    for key in keys:
+    for key in ("USAGE_LANG", "TT_LANG"):
         value = os.environ.get(key, "").strip()
         if value:
             return _normalize_lang(value)
+    try:
+        raw = json.loads(PROMPT_SIDECAR.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        raw = None
+    if isinstance(raw, dict):
+        lang = raw.get("lang")
+        if isinstance(lang, str) and lang:
+            return _normalize_lang(lang)
+    # Windows 上的 LANG 多半是 Git Bash / MSYS 帶進來的，不代表使用者的系統語言。
+    value = "" if sys.platform == "win32" else os.environ.get("LANG", "").strip()
+    if value and value.split(".")[0].upper() not in {"C", "POSIX"}:
+        return _normalize_lang(value)
+    if isinstance(raw, dict):
+        system_lang = raw.get("system_lang")
+        if isinstance(system_lang, str) and system_lang:
+            return _normalize_lang(system_lang)
     return _normalize_lang(_windows_system_lang())
 
 

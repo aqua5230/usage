@@ -55,12 +55,13 @@ HAND_KEYS = (
     "report_image_join",
     "report_image_peak",
     "report_image_hour",
+    "report_chart_other",
 )
 
 
 def hand_characters(language: str) -> set[str]:
     translations = json.loads((ROOT / "i18n.json").read_text(encoding="utf-8"))[language]
-    return set(ASCII_PRINTABLE + "億萬" + "".join(translations[key] for key in HAND_KEYS))
+    return set(ASCII_PRINTABLE + "億萬万" + "".join(translations[key] for key in HAND_KEYS))
 
 
 def main() -> None:

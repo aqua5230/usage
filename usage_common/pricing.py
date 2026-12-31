@@ -17,6 +17,7 @@ import threading
 import time
 import urllib.request
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -58,6 +59,19 @@ BEDROCK_VERSION_SUFFIX_RE = re.compile(r"-v\d+:\d+$")
 # Model IDs whose LiteLLM key uses a different name; tried only when no direct key exists.
 MODEL_KEY_ALIASES = {"gemini-4-helium": "gemini/gemini-helium"}
 
+# Introductory Flash rates per token (input, output, cache read) and when they ended.
+# https://cloud.google.com/model-garden/pricing
+_FLASH_HISTORICAL_PRICES = {
+    f"{prefix}gemini-{version}-flash": (
+        datetime(2027, 1, 1, tzinfo=UTC),
+        0.75e-6,
+        3.75e-6,
+        0.075e-6,
+    )
+    for prefix in ("", "gemini/", "vertex_ai/")
+    for version in ("3.6", "3.7", "3.8")
+}
+
 PricingTable = dict[str, dict[str, float]]
 PricingSource = Literal["cache", "stale", "fetched", "fallback"]
 
@@ -95,13 +109,17 @@ def calculate_cost(entry: _CostEntry) -> float:
     model_pricing = pricing[model_key]
     input_cost = model_pricing.get("input_cost_per_token", 0.0)
     output_cost = model_pricing.get("output_cost_per_token", 0.0)
-    cache_creation_cost = model_pricing.get(
-        "cache_creation_input_token_cost",
-        input_cost * CACHE_WRITE_COST_MULTIPLIER,
-    )
     cache_read_cost = model_pricing.get(
         "cache_read_input_token_cost",
         input_cost * CACHE_READ_COST_MULTIPLIER,
+    )
+    historical = _FLASH_HISTORICAL_PRICES.get(model_key)
+    timestamp = getattr(entry, "timestamp", None)
+    if historical is not None and timestamp is not None and timestamp.astimezone() < historical[0]:
+        _, input_cost, output_cost, cache_read_cost = historical
+    cache_creation_cost = model_pricing.get(
+        "cache_creation_input_token_cost",
+        input_cost * CACHE_WRITE_COST_MULTIPLIER,
     )
     # A record that Claude Code copies after auto-compact zeroes the totals but can keep
     # the 1h split, so the split never exceeds the total.

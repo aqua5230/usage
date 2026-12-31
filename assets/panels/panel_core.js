@@ -553,7 +553,7 @@
       }
 
       function todayData(state) {
-        const today = state.footer.today, language = root.lang || "en";
+        const today = state.footer.today, language = currentLanguage;
         const services = (today.byService || []).filter(({ card, tokens }) =>
           QUOTA_CARD_IDS.includes(card) && Number.isFinite(tokens) && tokens > 0);
         const total = services.reduce((sum, row) => sum + row.tokens, 0);

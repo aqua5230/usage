@@ -44,14 +44,29 @@ def _load_codex_rate_limits() -> RateLimits | None:
     )
 
 
+def _used_percent_after_reset(
+    used_percent: float | None, resets_at: float | None, now: float
+) -> float | None:
+    return (
+        0.0
+        if used_percent is not None and resets_at is not None and resets_at < now
+        else used_percent
+    )
+
+
 def _load_muse_rate_limits() -> RateLimits | None:
     quota = muse_quota_probe.read_cache()
     if quota is None:
         return None
+    now = datetime.now(UTC).timestamp()
     return RateLimits(
-        five_hour_pct=quota["window"]["used_percent"],
+        five_hour_pct=_used_percent_after_reset(
+            quota["window"]["used_percent"], quota["window"]["resets_at"], now
+        ),
         five_hour_resets_at=int(quota["window"]["resets_at"]),
-        seven_day_pct=quota["weekly"]["used_percent"],
+        seven_day_pct=_used_percent_after_reset(
+            quota["weekly"]["used_percent"], quota["weekly"]["resets_at"], now
+        ),
         seven_day_resets_at=int(quota["weekly"]["resets_at"]),
         updated_at=datetime.fromtimestamp(quota["observed_at"], UTC)
         .isoformat()
@@ -128,29 +143,32 @@ def _status_antigravity(now: int) -> dict[str, Any]:
 
     fetched_timestamp = fetched_at.timestamp()
 
-    def window_status(window: agy_quota_probe.AgyQuotaWindow | None) -> dict[str, Any]:
-        if window is None:
+    def window_status(
+        window: agy_quota_probe.AgyQuotaWindow | None, absolute_reset: str | None = None
+    ) -> dict[str, Any]:
+        if window is None and absolute_reset is None:
             return _status_window(None, None, now)
-        resets_at = parse_optional_iso8601_utc(window.resets_at)
+        resets_at = parse_optional_iso8601_utc(absolute_reset)
+        if resets_at is None and window is not None:
+            resets_at = parse_optional_iso8601_utc(window.resets_at)
+        reset_timestamp = None
+        if resets_at is not None:
+            reset_timestamp = resets_at.timestamp()
+        elif window is not None and window.resets_in_minutes is not None:
+            reset_timestamp = fetched_timestamp + window.resets_in_minutes * 60
+        used_percent = None if window is None else round(100 - window.remaining_percent, 1)
         return {
-            "used_percent": round(100 - window.remaining_percent, 1),
+            "used_percent": _used_percent_after_reset(used_percent, reset_timestamp, now),
             "resets_in_seconds": (
-                int(max(0, resets_at.timestamp() - now))
-                if resets_at is not None
-                else None
-                if window.resets_in_minutes is None
-                else int(max(0, fetched_timestamp + window.resets_in_minutes * 60 - now))
+                None if reset_timestamp is None else int(max(0, reset_timestamp - now))
             ),
         }
 
     def weekly_status(group: agy_quota_probe.AgyQuotaGroup) -> dict[str, Any]:
-        window = window_status(group.weekly)
+        window = window_status(group.weekly, group.weekly_resets_at)
         if group.weekly_fetched_at is not None:
             window["updated_at"] = group.weekly_fetched_at
             window["age_seconds"] = _age_seconds(group.weekly_fetched_at, now)
-        resets_at = parse_optional_iso8601_utc(group.weekly_resets_at)
-        if resets_at is not None:
-            window["resets_in_seconds"] = int(max(0, resets_at.timestamp() - now))
         return window
 
     return {
@@ -198,10 +216,18 @@ def _status_muse(now: int) -> dict[str, Any]:
         return {
             "available": True,
             "five_hour": _status_window(
-                quota["window"]["used_percent"], int(quota["window"]["resets_at"]), now
+                _used_percent_after_reset(
+                    quota["window"]["used_percent"], quota["window"]["resets_at"], now
+                ),
+                int(quota["window"]["resets_at"]),
+                now,
             ),
             "seven_day": _status_window(
-                quota["weekly"]["used_percent"], int(quota["weekly"]["resets_at"]), now
+                _used_percent_after_reset(
+                    quota["weekly"]["used_percent"], quota["weekly"]["resets_at"], now
+                ),
+                int(quota["weekly"]["resets_at"]),
+                now,
             ),
             "updated_at": updated_at,
             "age_seconds": _age_seconds(updated_at, now),

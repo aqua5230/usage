@@ -108,11 +108,17 @@ def observe(
     return WeeklyWindow(resets_at, event, recorded_account)
 
 
+class _UnreadableWindows(dict[str, WeeklyWindow]):
+    """Keep observations usable in memory after a failed state read."""
+
+
 def load_windows() -> dict[str, WeeklyWindow]:
     try:
         data = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
+    except (FileNotFoundError, ValueError, RecursionError):
         return {}
+    except OSError:
+        return _UnreadableWindows()
     if not isinstance(data, dict):
         return {}
     version = data.get("schema_version")
@@ -166,6 +172,8 @@ def _epoch(value: object) -> float | None:
 
 
 def save_windows(windows: dict[str, WeeklyWindow]) -> bool:
+    if isinstance(windows, _UnreadableWindows):
+        return False
     return write_atomic_json(
         STATE_PATH,
         {

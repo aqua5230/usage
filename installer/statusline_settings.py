@@ -26,7 +26,7 @@ def _load_claude_settings() -> dict[str, Any]:
     settings_path = _claude_settings_path()
     if not settings_path.exists():
         return {}
-    with settings_path.open(encoding="utf-8") as file:
+    with settings_path.open(encoding="utf-8-sig") as file:
         settings = json.load(file)
     if not isinstance(settings, dict):
         raise ValueError(f"{settings_path} must be a JSON object")
@@ -186,6 +186,11 @@ def _enable_statusline_settings() -> int:
             if not usage_settings:
                 del settings["usage"]
             _save_claude_settings(settings)
+            return install()
+        if stash_key == setup_hook.PREV_SL_KEY and not (
+            setup_hook._is_usage_hook(previous) or setup_hook._is_legacy_tt_hook(previous)
+        ):
+            # The user's own status line from before usage; unsetup still needs this backup.
             return install()
         settings["statusLine"] = previous
         del usage_settings[stash_key]

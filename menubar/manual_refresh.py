@@ -61,7 +61,7 @@ def start_mac(app: Any) -> None:
 
 def fail_mac(app: Any) -> None:
     state = getattr(app, "latest_state", None)
-    queued = state is not None and state.refresh_queued
+    queued = bool(app._refresh_queued)
     if state is not None:
         finish(state, state, queued=queued)
     app._refresh_in_flight = False

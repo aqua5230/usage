@@ -218,8 +218,12 @@ def maybe_ping(mock: bool) -> None:
     current_percent = rate_limits.five_hour_pct
     has_five_hour_window = rate_limits.five_hour_window_minutes is not None
     now = time.time()
-    last_pinged_reset_at, last_ping_at = _load_ping_state()
-    state = keeper_outcome.read_state(CODEX_WINDOW_KEEPER_STATE_PATH)
+    try:
+        state = keeper_outcome.read_state(CODEX_WINDOW_KEEPER_STATE_PATH, strict=True)
+    except OSError:
+        return
+    last_pinged_reset_at = keeper_outcome.numeric_value(state, "last_pinged_reset_at")
+    last_ping_at = keeper_outcome.numeric_value(state, "last_ping_at")
     idle = should_ping(
         now, current_reset_at, enabled, None, None, current_percent, has_five_hour_window
     )
@@ -237,14 +241,16 @@ def maybe_ping(mock: bool) -> None:
         return
     if not _try_acquire():
         return
-    keeper_outcome.update_state(
+    if not keeper_outcome.update_state(
         CODEX_WINDOW_KEEPER_STATE_PATH,
         {
             "last_pinged_reset_at": current_reset_at,
             "last_ping_at": now,
             "retry_used": retry,
         },
-    )
+    ):
+        _release()
+        return
     worker = threading.Thread(target=_ping_worker, args=(now,), daemon=True)
     worker.start()
 

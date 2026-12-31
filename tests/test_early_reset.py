@@ -1105,3 +1105,21 @@ def test_agy_rebases_unknown_account_or_suppresses_duplicate_restored(
         assert len(notices.ready()) == 1
         assert base.agy_weekly.reset_note == "Reset early"
         assert base.agy_weekly.suppress_restored
+
+
+def test_unreadable_weekly_state_survives_even_if_read_recovers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert early_reset.save_windows({"claude": PREVIOUS})
+    original = early_reset.STATE_PATH.read_bytes()
+    with monkeypatch.context() as patch:
+
+        def denied(*args: object, **kwargs: object) -> str:
+            raise PermissionError("busy")
+
+        patch.setattr(Path, "read_text", denied)
+        windows = early_reset.load_windows()
+
+    windows["codex"] = PREVIOUS
+    assert not early_reset.save_windows(windows)
+    assert early_reset.STATE_PATH.read_bytes() == original

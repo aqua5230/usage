@@ -718,6 +718,17 @@ test("the league capsule switches in both directions even without a game", () =>
   }
 });
 
+test("reopening the panel asks again for a league that was still loading", () => {
+  const p = load({ bridge: true });
+  p.global.usageBasketballScores({ league: "national-basketball-association", cards: [] });
+  p.click({ "[data-league]": p.gameBox.querySelector("[data-league]") });
+  const sent = p.messages.length;
+  p.visible(false);
+  p.visible(true);
+  assert.equal(p.messages.length, sent + 1);
+  assert.equal(p.messages.at(-1).action, "basketball_scores");
+});
+
 test("the league chip flips at once and ignores a reply still in flight for the old league", () => {
   const p = load({ bridge: true });
   const control = p.gameBox.querySelector("[data-league]");

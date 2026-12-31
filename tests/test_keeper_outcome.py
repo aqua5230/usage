@@ -485,3 +485,50 @@ def test_warning_across_windows(
     assert outcome.failure_tooltip("en") == ""
     notify()
     assert len(sent) == 1
+
+
+@pytest.mark.parametrize(("fail_on", "remembered"), [(1, False), (2, False), (2, True)])
+def test_unreadable_keeper_state_skips_ping(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fail_on: int, remembered: bool
+) -> None:
+    path = tmp_path / "keeper.json"
+    original = b'{"last_seen_reset_at": 1999}' if remembered else b'{"warning": true}'
+    path.write_bytes(original)
+    monkeypatch.setattr(window_keeper, "WINDOW_KEEPER_STATE_PATH", path)
+    monkeypatch.setattr(window_keeper, "_window_keeper_enabled", lambda: True)
+    monkeypatch.setattr(window_keeper, "_ping_in_flight", False)
+    monkeypatch.setattr(time, "time", lambda: 2000.0)
+    read_text = Path.read_text
+    reads = 0
+
+    def denied(self: Path, *args: Any, **kwargs: Any) -> str:
+        nonlocal reads
+        if self == path:
+            reads += 1
+            if reads == fail_on:
+                raise PermissionError("busy")
+        return read_text(self, *args, **kwargs)
+
+    def unexpected_thread(**kwargs: object) -> None:
+        pytest.fail("unreadable keeper state allowed a ping")
+
+    monkeypatch.setattr(Path, "read_text", denied)
+    monkeypatch.setattr(threading, "Thread", unexpected_thread)
+    window_keeper.maybe_ping(1999, 0.0, "hook", mock=False)
+    assert path.read_bytes() == original
+    assert not window_keeper._ping_in_flight
+
+
+def test_unreadable_keeper_state_is_not_overwritten(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    path = tmp_path / "keeper.json"
+    path.write_text('{"warning": true}', encoding="utf-8")
+
+    def denied(*args: object, **kwargs: object) -> str:
+        raise PermissionError("busy")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", denied)
+        outcome.update_state(path, {"last_ping_at": 2000})
+    assert path.read_bytes() == b'{"warning": true}'

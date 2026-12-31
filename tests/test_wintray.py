@@ -4987,6 +4987,9 @@ def test_windows_language_choice_refreshes_terse_sidecar(
     monkeypatch.delenv("USAGE_LANG", raising=False)
     monkeypatch.delenv("TT_LANG", raising=False)
     monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+    resume = tmp_path / "usage-resume-prompt.json"
+    resume.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(session_hooks, "RESUME_PROMPT_SIDECAR", resume)
     calls: list[str] = []
     monkeypatch.setattr(session_hooks, "refresh_terse_sidecar", lambda: calls.append("refresh"))
     controller = wintray._WindowsTrayController(mock=True, interval=60)
@@ -4996,6 +4999,8 @@ def test_windows_language_choice_refreshes_terse_sidecar(
     controller.set_language("ja")
 
     assert calls == ["refresh"]
+    sidecar = json.loads(resume.read_text(encoding="utf-8"))
+    assert sidecar["lang"] == sidecar["system_lang"] == "ja"
     assert controller.language == "ja"
 
 
@@ -5884,7 +5889,7 @@ def test_hidden_poll_interval_with_quota_countdown(
     monkeypatch.setattr(controller, "refresh", refresh)
     monkeypatch.setattr(controller, "_clear_stale_update_cache", lambda: None)
     monkeypatch.setattr(controller._auto_check_schedule, "try_begin", lambda _now: False)
-    monkeypatch.setattr("wintray.app.time.time", lambda: 1000.0)
+    monkeypatch.setattr("wintray.app.time.time", lambda: 1000.0 + sum(waits))
     controller._poll_loop()
 
     assert sum(waits) == expected_wait
@@ -6601,3 +6606,59 @@ def test_windows_score_actions_validate_game_and_reply_after_saving_favorite(
     controller.handle_panel_message('{"action":"basketball_scores","game":"/g/|time"}')
     controller.handle_panel_message('{"action":"basketball_scores"}')
     assert games == [("ko", "/g/|time"), ("ko", None)]
+
+
+def test_hide_section_preserves_other_providers_and_refreshes_tray(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.latest_state.hide_agy = True
+    controller.latest_state.hide_grok = True
+    controller.latest_state.hide_muse = True
+    preferences = {"hide_agy_section": True}
+    calls: list[str] = []
+    monkeypatch.setattr(wintray, "_load_preferences", lambda: preferences)
+    monkeypatch.setattr(wintray, "_save_preferences", lambda _: None)
+    monkeypatch.setattr(controller, "refresh", lambda: calls.append("refresh"))
+    monkeypatch.setattr(controller, "_update_tray", lambda: calls.append("tray"))
+    monkeypatch.setattr(controller, "inject_state", lambda: None)
+
+    controller.toggle_hide_section("hide_claude_section")
+    assert controller.latest_state.hide_claude is True
+    assert controller.latest_state.hide_agy is True
+    assert controller.latest_state.hide_grok is True
+    assert controller.latest_state.hide_muse is True
+    assert calls == ["tray"]
+
+    controller.toggle_hide_section("hide_agy_section")
+    assert preferences["hide_agy_section"] is False
+    assert controller.latest_state.hide_agy is True
+    assert calls == ["tray", "tray", "refresh"]
+
+
+def test_hidden_poll_refreshes_after_sleep_and_clock_rollback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.visible = controller.quota_label_enabled = False
+    now = 1000.0
+    ticks = iter([22600.0, 100.0, 160.0, 400.0])
+    refreshes: list[float] = []
+
+    def wait(_interval: float) -> bool:
+        nonlocal now
+        tick = next(ticks, None)
+        if tick is None:
+            return True
+        now = tick
+        return False
+
+    monkeypatch.setattr(controller.stopping, "wait", wait)
+    monkeypatch.setattr("wintray.app.time.time", lambda: now)
+    monkeypatch.setattr(controller, "refresh", lambda: refreshes.append(now))
+    monkeypatch.setattr(controller, "_clear_stale_update_cache", lambda: None)
+    monkeypatch.setattr(controller._auto_check_schedule, "try_begin", lambda _: False)
+
+    controller._poll_loop()
+
+    assert refreshes == [22600.0, 100.0, 400.0]

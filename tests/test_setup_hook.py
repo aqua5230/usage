@@ -165,6 +165,27 @@ def test_statusline_switch_keeps_pre_install_backup_through_unsetup(
     assert "usage" not in data
 
 
+def test_statusline_switch_installs_usage_when_only_the_backup_is_left(
+    monkeypatch: pytest.MonkeyPatch, setup_paths: SetupHookPaths
+) -> None:
+    from installer import statusline_settings
+
+    original = {"type": "command", "command": "echo original"}
+    setup_paths.settings.write_text(json.dumps({"statusLine": original}), encoding="utf-8")
+    monkeypatch.setattr(statusline_settings, "_claude_settings_path", lambda: setup_paths.settings)
+    monkeypatch.setattr("installer.setup_hook.is_agy_setup", lambda: False)
+    assert setup_hook.setup() == 0
+    data = json.loads(setup_paths.settings.read_text(encoding="utf-8"))
+    del data["statusLine"]
+    setup_paths.settings.write_text(json.dumps(data), encoding="utf-8")
+
+    assert statusline_settings._enable_statusline_settings() == 0
+
+    data = json.loads(setup_paths.settings.read_text(encoding="utf-8"))
+    assert setup_hook._is_usage_hook(data["statusLine"])
+    assert data["usage"]["previousStatusLine"] == original
+
+
 def test_unsetup_without_install_is_safe_and_is_usage_hook_detects_commands(
     setup_paths: SetupHookPaths,
 ) -> None:
@@ -1700,3 +1721,17 @@ def test_statusline_switch_succeeds_with_only_grok(
     monkeypatch.setattr("installer.setup_hook.is_grok_setup", lambda: grok)
 
     assert statusline_settings._enable_statusline_settings() == expected
+
+
+def test_statusline_settings_reads_utf8_bom(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from installer import statusline_settings
+
+    settings = tmp_path / "settings.json"
+    settings.write_text(
+        '{"statusLine": {"type": "command", "command": "echo hi"}}', encoding="utf-8-sig"
+    )
+    monkeypatch.setattr(statusline_settings, "_claude_settings_path", lambda: settings)
+
+    assert statusline_settings._load_claude_settings()["statusLine"]["command"] == "echo hi"

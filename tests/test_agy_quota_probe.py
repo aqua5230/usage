@@ -990,8 +990,14 @@ def test_load_quota_writes_carried_group_to_cache(
 
 
 @pytest.mark.parametrize("minutes, weekly", [(300, False), (305, False), (306, True)])
+@pytest.mark.parametrize(
+    "gemini_buckets", [None, [], [_bucket(remaining=None)], [_bucket(remaining=0.9, disabled=True)]]
+)
 def test_probe_models_fallback_selects_lowest_gemini(
-    monkeypatch: pytest.MonkeyPatch, minutes: int, weekly: bool
+    monkeypatch: pytest.MonkeyPatch,
+    minutes: int,
+    weekly: bool,
+    gemini_buckets: list[dict[str, object]] | None,
 ) -> None:
     reset = (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat()
     models = {
@@ -1002,14 +1008,15 @@ def test_probe_models_fallback_selects_lowest_gemini(
         "chat_test": {"quotaInfo": {"remainingFraction": 1}},
         "tab_test": {"quotaInfo": {"remainingFraction": 1}},
     }
-    summary = _groups_payload(
-        [
-            {
-                "displayName": "Claude and GPT models",
-                "buckets": [_bucket(remaining=0.7, bucket_id="weekly")],
-            }
-        ]
-    )
+    groups: list[dict[str, object]] = [
+        {
+            "displayName": "Claude and GPT models",
+            "buckets": [_bucket(remaining=0.7, bucket_id="weekly")],
+        }
+    ]
+    if gemini_buckets is not None:
+        groups.insert(0, _gemini_group(gemini_buckets))
+    summary = _groups_payload(groups)
     calls = []
 
     def post(url: str, token: str, body: dict[str, object], timeout: float) -> object:
@@ -1058,7 +1065,9 @@ def test_models_fallback_keeps_weekly_reset_near_expiry(monkeypatch: pytest.Monk
 def test_probe_models_unavailable_keeps_summary(
     monkeypatch: pytest.MonkeyPatch, models: object
 ) -> None:
-    summary = _groups_payload([{"displayName": "Claude and GPT models", "buckets": []}])
+    summary = _groups_payload(
+        [{"displayName": "Claude and GPT models", "buckets": [_bucket(remaining=0.5)]}]
+    )
     monkeypatch.setattr(agy_quota_probe, "_resolve_access_token", lambda timeout: ("token", None))
     monkeypatch.setattr(
         agy_quota_probe, "_post_json", lambda url, *args: summary if url == _QUOTA_URL else models
@@ -1069,7 +1078,7 @@ def test_probe_models_unavailable_keeps_summary(
 
 
 def test_probe_summary_gemini_does_not_fetch_models(monkeypatch: pytest.MonkeyPatch) -> None:
-    summary = _groups_payload([_gemini_group([])])
+    summary = _groups_payload([_gemini_group([_bucket(remaining=0.5)])])
     urlopen, visited = _build_urlopen({_QUOTA_URL: summary})
     monkeypatch.setattr(agy_quota_probe, "_resolve_access_token", lambda timeout: ("token", None))
     monkeypatch.setattr(agy_quota_probe, "urlopen", urlopen)
@@ -1225,7 +1234,7 @@ def test_cli_launch_error_starts_cooldown(
 def test_cli_unbuildable_result_starts_cooldown(monkeypatch: pytest.MonkeyPatch) -> None:
     _fake_cli(monkeypatch, _usage_command_output(datetime.now(UTC)))
     monkeypatch.setattr(time, "monotonic", lambda: 100.0)
-    monkeypatch.setattr(agy_quota_probe, "_build_result", lambda groups: None)
+    monkeypatch.setattr(agy_quota_probe, "_build_result", lambda groups, **kwargs: None)
 
     assert _real_probe_via_cli(15) is None
     assert agy_quota_probe._cli_retry_after_monotonic == 1900.0
@@ -2106,3 +2115,59 @@ def test_gemini_fallback_ignores_argon_models() -> None:
 
     assert group is not None and group.weekly is not None
     assert group.weekly.remaining_percent == pytest.approx(80.0)
+
+
+def test_empty_and_disabled_groups_are_not_reported() -> None:
+    empty = _gemini_group([])
+    disabled = _gemini_group([_bucket(remaining=0.1, bucket_id="weekly", disabled=True)])
+    assert agy_quota_probe._build_result([empty]) is None
+    assert agy_quota_probe._build_result([disabled]) is None
+    normal: dict[str, object] = {
+        "displayName": "Claude and GPT Models",
+        "buckets": [_bucket(remaining=0.2, bucket_id="session", window="5h")],
+    }
+    result = agy_quota_probe._build_result([disabled, normal])
+    assert result is not None
+    assert len(result.groups) == 1
+    assert result.groups[0].name == "CLAUDE AND GPT MODELS"
+
+
+@pytest.mark.parametrize(
+    "bucket",
+    [
+        {"id": "gemini-weekly", "window": "weekly"},
+        {"id": "gemini-weekly", "window": "weekly", "disabled": True, "remaining_fraction": 1},
+    ],
+)
+def test_cli_without_usable_quota_falls_back_to_the_desktop_app(
+    monkeypatch: pytest.MonkeyPatch, bucket: dict[str, object]
+) -> None:
+    group = {"name": "Gemini Models", "buckets": [bucket]}
+    _fake_cli(monkeypatch, json.dumps({"command": {"data": {"groups": [group]}}}).encode())
+    monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", _real_probe_via_cli)
+    monkeypatch.setattr(
+        "loaders.agy_quota_probe.agy_desktop_quota.iter_quota_responses",
+        lambda timeout: iter([_groups_payload([_gemini_group([_bucket(remaining=0.4)])])]),
+    )
+
+    result = agy_quota_probe.probe_quota()
+
+    assert result is not None
+    weekly = result.groups[0].weekly
+    assert weekly is not None and weekly.remaining_percent == pytest.approx(40.0)
+
+
+def test_group_without_any_number_does_not_invent_a_full_window() -> None:
+    unreadable = _gemini_group([_bucket(remaining=None, bucket_id="weekly")])
+    normal: dict[str, object] = {
+        "displayName": "Claude and GPT Models",
+        "buckets": [_bucket(remaining=0.2, bucket_id="session", window="5h")],
+    }
+
+    result = agy_quota_probe._build_result([unreadable, normal])
+
+    assert result is not None
+    gemini, claude = result.groups
+    assert gemini.weekly is None and gemini.five_hour is None
+    assert gemini.unknown_periods == {"weekly", "session"}
+    assert claude.weekly == AgyQuotaWindow(100.0, None, None)

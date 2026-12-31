@@ -231,3 +231,34 @@ def test_concurrent_calls_are_thread_safe(claude_dir: Path, tmp_path: Path) -> N
         )
 
     assert results == ["concurrent-proj"] * 16
+
+
+@pytest.mark.parametrize("fail_on", [1, 2])
+def test_unreadable_scratchpad_cache_keeps_disk_and_resolves_project(
+    claude_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fail_on: int
+) -> None:
+    project = tmp_path / "new-project"
+    project.mkdir()
+    scratchpad = tmp_path / "scratchpad"
+    log = claude_dir / "projects" / _encode(project) / "session.jsonl"
+    log.parent.mkdir(parents=True)
+    log.write_text(json.dumps({"cwd": str(project), "scratchpadDirectory": str(scratchpad)}))
+    cache = claude_scratchpads.SCRATCHPAD_CACHE_PATH
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    original = b'{"schema_version": 1, "projects": {"old": "old-project"}}'
+    cache.write_bytes(original)
+    read_bytes = Path.read_bytes
+    reads = 0
+
+    def denied(path: Path) -> bytes:
+        nonlocal reads
+        if path == cache:
+            reads += 1
+            if reads == fail_on:
+                raise PermissionError("busy")
+        return read_bytes(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", denied)
+        assert claude_scratchpads.resolve_scratchpad_project(scratchpad) == "new-project"
+    assert cache.read_bytes() == original

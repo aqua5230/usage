@@ -88,3 +88,42 @@ def test_agy_exact_reset_keeps_last_35_seconds_active(monkeypatch: pytest.Monkey
             "resets_in_seconds": 35,
         }
     )
+
+
+@pytest.mark.parametrize("via_loader", [False, True])
+def test_expired_muse_windows_clear_used_percent(
+    monkeypatch: pytest.MonkeyPatch, via_loader: bool
+) -> None:
+    from loaders import muse_quota_probe
+
+    now = int(datetime.now(UTC).timestamp())
+    reading = {
+        "window": {"used_percent": 88.0, "resets_at": now - 1},
+        "weekly": {"used_percent": 95.0, "resets_at": now - 1},
+        "observed_at": now - 60,
+    }
+    monkeypatch.setattr(muse_quota_probe, "read_cache", lambda: reading)
+    if via_loader:
+        limits = status_payload._load_muse_rate_limits()
+        assert limits is not None
+        assert limits.five_hour_pct == limits.seven_day_pct == 0.0
+    else:
+        payload = status_payload._status_muse(now)
+        assert payload["five_hour"]["used_percent"] == payload["seven_day"]["used_percent"] == 0.0
+
+
+@pytest.mark.parametrize("reset_known", [True, False])
+def test_expired_agy_windows_clear_used_percent(
+    monkeypatch: pytest.MonkeyPatch, reset_known: bool
+) -> None:
+    now = datetime.now(UTC)
+    reset = (now - timedelta(hours=2)).isoformat() if reset_known else None
+    window = probe.AgyQuotaWindow(10, None, None, reset)
+    quota = probe.AgyQuotaResult(
+        [probe.AgyQuotaGroup("GEMINI MODELS", [], window, window)],
+        (now - timedelta(hours=4)).isoformat(),
+    )
+    monkeypatch.setattr(probe, "_read_cache", lambda: quota)
+    group = status_payload._status_antigravity(int(now.timestamp()))["groups"][0]
+    expected = 0.0 if reset_known else 90.0
+    assert group["five_hour"]["used_percent"] == group["seven_day"]["used_percent"] == expected

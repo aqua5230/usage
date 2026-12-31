@@ -732,3 +732,47 @@ def test_replayed_day_takes_project_names_from_live_sessions(snapshot_path: Path
         "gone": "deleted-log",
     }
     assert usage_snapshot.period_totals(saved, day, day).total_tokens == 8000
+
+
+def test_unreadable_snapshot_is_not_overwritten(
+    snapshot_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = _entry(when=datetime(2026, 9, 1), session_id="old")
+    usage_snapshot.record_entries([old])
+    original = snapshot_path.read_bytes()
+    read_bytes = Path.read_bytes
+    with monkeypatch.context() as patch:
+
+        def denied(path: Path) -> bytes:
+            if path == snapshot_path:
+                raise PermissionError("denied")
+            return read_bytes(path)
+
+        patch.setattr(Path, "read_bytes", denied)
+        result = usage_snapshot.record_entries(
+            [_entry(when=datetime(2026, 9, 2), session_id="new")]
+        )
+    assert [row["session_id"] for row in result["rows"]] == ["new"]
+    assert snapshot_path.read_bytes() == original
+    assert not (snapshot_path.parent / "quarantine").exists()
+    assert usage_snapshot.read_snapshot()["rows"][0]["session_id"] == "old"
+
+
+def test_snapshot_lock_timeout_preserves_history(
+    snapshot_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from usage_common import file_lock
+
+    usage_snapshot.record_entries([_entry(when=datetime(2026, 9, 1), session_id="old")])
+    original = snapshot_path.read_bytes()
+
+    def timeout(fd: int, timeout_s: float) -> bool:
+        raise file_lock.LockTimeout("busy")
+
+    monkeypatch.setattr(file_lock, "_acquire_posix_lock", timeout)
+    monkeypatch.setattr(file_lock, "_acquire_msvcrt_lock", timeout)
+    result = usage_snapshot.record_entries([_entry(when=datetime(2026, 9, 2), session_id="new")])
+    assert [row["session_id"] for row in result["rows"]] == ["new"]
+    assert snapshot_path.read_bytes() == original
+    assert sum(record.levelname == "WARNING" for record in caplog.records) == 1
+    assert usage_snapshot.read_snapshot()["rows"][0]["session_id"] == "old"

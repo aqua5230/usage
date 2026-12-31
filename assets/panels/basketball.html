@@ -3605,7 +3605,8 @@ const Human = (gl, M, S) => {
         if (cards.length) window.usageApplyGame(cards[0], { cached: true });
       }
       lastVisibleAt = now;
-      if (askedAt === null || now - askedAt > 60000 || (pollDue !== null && now >= pollDue)) requestScores();
+      // Closing the panel cancels a league switch that is still loading, so ask again.
+      if (pendingLeague !== null || askedAt === null || now - askedAt > 60000 || (pollDue !== null && now >= pollDue)) requestScores();
       else schedulePoll(pollDue);
     });
 

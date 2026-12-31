@@ -448,7 +448,14 @@
     }
 
     .action.primary {
+      display: block;
+      text-align: center;
       color: #000080;
+    }
+
+    /* The refresh arrow sits below the middle of the text beside it. */
+    .action.primary::first-letter {
+      vertical-align: 1.5px;
     }
 
     .action.primary:hover {
@@ -697,6 +704,29 @@
       width: 20px;
       height: 20px;
       display: block;
+    }
+
+    .ms-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 20px;
+      height: 18px;
+      padding: 0;
+      background: #c0c0c0;
+      border: 2px solid;
+      border-color: #ffffff #404040 #404040 #ffffff;
+      border-radius: 0;
+    }
+
+    .ms-close:active {
+      border-color: #404040 #ffffff #ffffff #404040;
+    }
+
+    .ms-close svg {
+      width: 8px;
+      height: 7px;
     }
 
     .ms-title {
@@ -1009,6 +1039,7 @@
         <div class="ms-titlebar">
           <div class="ms-close-icon"><svg viewBox="0 0 20 20" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect width="20" height="20" fill="#c0c0c0"/><rect x="9" y="2" width="2" height="16" fill="#000"/><rect x="2" y="9" width="16" height="2" fill="#000"/><rect x="4" y="4" width="2" height="2" fill="#000"/><rect x="14" y="4" width="2" height="2" fill="#000"/><rect x="4" y="14" width="2" height="2" fill="#000"/><rect x="14" y="14" width="2" height="2" fill="#000"/><rect x="6" y="5" width="8" height="10" fill="#000"/><rect x="5" y="6" width="10" height="8" fill="#000"/><rect x="7" y="7" width="2" height="2" fill="#fff"/></svg></div>
           <span class="ms-title" data-i18n="win95_minesweeper_title">Minesweeper</span>
+          <button type="button" class="ms-close"><svg viewBox="0 0 8 7" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M0 0h2v1H0zM6 0h2v1H6zM1 1h2v1H1zM5 1h2v1H5zM2 2h4v1H2zM3 3h2v1H3zM2 4h4v1H2zM1 5h2v1H1zM5 5h2v1H5zM0 6h2v1H0zM6 6h2v1H6z" fill="#000"/></svg></button>
         </div>
         <div class="ms-body">
           <div class="ms-spacer"></div>
@@ -1133,12 +1164,13 @@
       const folderIcon = card.querySelector(".brand-icon");
       const msLayer = card.querySelector(".ms-layer");
       const closeIcon = card.querySelector(".ms-close-icon");
+      const closeBtn = card.querySelector(".ms-close");
       const boardEl = card.querySelector(".ms-board");
       const faceBtn = card.querySelector(".ms-face");
       const cascadeEl = card.querySelector(".ms-cascade");
       const mineDigits = [...card.querySelectorAll("[data-ms-mines] .ms-seg")];
       const timerDigits = [...card.querySelectorAll("[data-ms-timer] .ms-seg")];
-      if (!folderIcon || !msLayer || !closeIcon || !boardEl || !faceBtn || !cascadeEl) return;
+      if (!folderIcon || !msLayer || !closeIcon || !closeBtn || !boardEl || !faceBtn || !cascadeEl) return;
 
       let isOpen = false;
       let mineCount = 0;
@@ -1155,6 +1187,7 @@
       let isHolding = false;
       let cascadeFrame = 0;
       let isChording = false;
+      let justChorded = false;
       let pressedCells = [];
 
       function createSvgEl(tag, attrs) {
@@ -1529,6 +1562,7 @@
 
       folderIcon.addEventListener("click", openGame);
       closeIcon.addEventListener("click", closeGame);
+      closeBtn.addEventListener("click", closeGame);
       faceBtn.addEventListener("click", () => {
         if (isOpen) resetRound();
       });
@@ -1536,10 +1570,12 @@
       msLayer.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         const cell = event.target.closest(".ms-cell");
-        if (cell && !isChording) cycleMark(Number(cell.dataset.index));
+        // Windows sends this after the button is released, when the chord is already over.
+        if (cell && !isChording && !justChorded) cycleMark(Number(cell.dataset.index));
       });
 
       boardEl.addEventListener("mousedown", (event) => {
+        justChorded = false;
         if (!isPlayable()) return;
         const bothButtons = (event.buttons & 3) === 3;
         // Control-click is a right click on macOS.
@@ -1551,7 +1587,10 @@
       });
 
       boardEl.addEventListener("mouseover", (event) => {
-        if (isHolding) setPressed(event.target.closest(".ms-cell"));
+        if (!isHolding) return;
+        // The button was let go outside the panel, where no mouseup arrives.
+        if (event.buttons === 0) release();
+        else setPressed(event.target.closest(".ms-cell"));
       });
 
       boardEl.addEventListener("mouseleave", () => {
@@ -1560,13 +1599,15 @@
 
       // Squares open on release, wherever the pointer ended up, as in the original.
       document.addEventListener("mouseup", (event) => {
-        if (!isHolding) return;
-        const wasChording = isChording;
+        if (!isHolding || (event.button === 2 && !isChording)) return;
+        const wasChording = justChorded = isChording;
         const cell = event.target instanceof Element ? event.target.closest(".ms-cell") : null;
         release();
         if (!cell) return;
         (wasChording ? chord : revealCell)(Number(cell.dataset.index));
       });
+
+      window.addEventListener("blur", release);
 
       cascadeEl.addEventListener("click", stopCascade);
 

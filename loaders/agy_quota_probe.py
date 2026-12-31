@@ -311,7 +311,7 @@ def probe_quota(timeout_seconds: float = 15) -> AgyQuotaResult | None:
         _record_login_status(timeout_seconds)
         return None
     models_raw = None
-    if not any(_group_id(group) == "gemini" for group in groups_raw):
+    if not _has_usable_gemini_bucket(groups_raw):
         models_raw = _post_json(_MODELS_URL, access_token, {}, timeout_seconds)
     result = _build_result(groups_raw, models_raw)
     if result is not None:
@@ -447,7 +447,7 @@ def _run_usage_command(
     )
     if not groups_raw:
         return None
-    return _build_result(groups_raw)
+    return _build_result(groups_raw, require_reported_quota=True)
 
 
 def find_agy() -> str | None:
@@ -955,6 +955,22 @@ def _extract_groups(raw: object) -> list[dict[str, object]] | None:
     return None
 
 
+def _has_usable_gemini_bucket(groups: list[dict[str, object]]) -> bool:
+    for group in groups:
+        buckets = group.get("buckets")
+        if _group_id(group) != "gemini" or not isinstance(buckets, list):
+            continue
+        if any(
+            isinstance(bucket, dict)
+            and not _bucket_disabled(bucket)
+            and _bucket_period(_bucket_label(bucket)) is not None
+            and _bucket_to_window(bucket) is not None
+            for bucket in buckets
+        ):
+            return True
+    return False
+
+
 def _build_result(
     groups_raw: list[dict[str, object]],
     models_raw: object = None,
@@ -999,11 +1015,15 @@ def _build_result(
         for period, window in slot.items()
     ):
         return None
+    windows = {group_id: slot for group_id, slot in windows.items() if slot}
     result_groups = _assemble_groups(windows, group_models)
-    if not any(_group_id(group) == "gemini" for group in groups_raw):
+    if not _has_usable_gemini_bucket(groups_raw):
         gemini = _gemini_group_from_models(models_raw)
         if gemini is not None:
-            result_groups.insert(0, gemini)
+            result_groups = [
+                gemini,
+                *(group for group in result_groups if group.name != gemini.name),
+            ]
     if not result_groups:
         return None
     return AgyQuotaResult(groups=result_groups, fetched_at=datetime.now(UTC).isoformat())
@@ -1069,6 +1089,11 @@ def _assemble_groups(
         slot = windows.get(group_id)
         if slot is None:
             continue
+        # A missing window counts as unused only next to one with a real reading.
+        unreadable = bool(slot) and all(window is None for window in slot.values())
+        periods = ("weekly",) if group_id == "argon" else ("weekly", "session")
+        missing = [period for period in periods if period not in slot] if unreadable else []
+        default = None if unreadable else full
         groups.append(
             AgyQuotaGroup(
                 name=name,
@@ -1076,10 +1101,10 @@ def _assemble_groups(
                 # a session's model id, and "Claude Sonnet 5.5" or "Orchestrator (Carbon)"
                 # never match "claude-sonnet-5-5" or "gemini-pro-orchestrator".
                 models=list(dict.fromkeys([*group_models.get(group_id, []), *models])),
-                weekly=slot.get("weekly", full),
-                five_hour=None if group_id == "argon" else slot.get("session", full),
+                weekly=slot.get("weekly", default),
+                five_hour=None if group_id == "argon" else slot.get("session", default),
                 unknown_periods=frozenset(
-                    period for period, window in slot.items() if window is None
+                    [*missing, *(period for period, window in slot.items() if window is None)]
                 ),
             )
         )
