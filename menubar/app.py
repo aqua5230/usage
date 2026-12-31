@@ -239,7 +239,6 @@ class AppDelegate(NSObject):
     interval = objc.ivar()
     tracker = objc.ivar()
     toggleAutoUpdate_ = menubar_update.toggleAutoUpdate_
-    checkForUpdate_ = menubar_update.checkForUpdate_
     latest_state = objc.ivar()
     active_panel = objc.ivar()
     picker_state = objc.ivar()

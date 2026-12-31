@@ -2578,7 +2578,9 @@ class _WindowsTrayController:
             teams = self._football_requests.teams(self.language)
         entries = wintray_menu.entries_for_surface(
             wintray_menu.windows_menu_model(
-                panel_id, teams, can_auto_update=self_update.installed_bundle() is not None
+                panel_id,
+                teams,
+                auto_updating=_auto_update_enabled() and self_update.installed_bundle() is not None,
             ),
             wintray_menu.PANEL,
         )
@@ -3520,7 +3522,11 @@ def _panel_menu_entry(
             data["tooltip"] = _t(controller.language, f"terse_codex_hook_{trust}")
     if isinstance(entry, wintray_menu.MenuGroup):
         data["action"] = ""
-        data["children"] = [_panel_menu_entry(controller, child) for child in entry.children]
+        children = [_panel_menu_entry(controller, child) for child in entry.children]
+        data["children"] = children
+        # A warning inside a closed group would otherwise go unseen.
+        if any(str(child.get("label")).endswith(" ⚠") for child in children):
+            data["label"] = f"{data['label']} ⚠"
         if entry.enabled_by is not None and not _menu_check_value(controller, entry.enabled_by):
             data["disabled"] = True
         if entry.i18n_key == "language_menu" and language_override() is not None:

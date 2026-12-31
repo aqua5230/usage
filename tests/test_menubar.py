@@ -761,7 +761,7 @@ def test_macos_language_choice_refreshes_terse_sidecar(
 
 @pytest.mark.parametrize("quota_enabled", [True, False])
 @pytest.mark.parametrize("update_enabled", [None, True])
-def test_switch_panel_menu_contains_update_items(
+def test_switch_panel_menu_offers_auto_update_only_to_turn_it_off(
     monkeypatch: pytest.MonkeyPatch, quota_enabled: bool, update_enabled: bool | None
 ) -> None:
     monkeypatch.delenv("USAGE_LANG", raising=False)
@@ -790,16 +790,16 @@ def test_switch_panel_menu_contains_update_items(
     (
         main_menu,
         hide_submenu,
+        reminders_submenu,
+        ai_submenu,
+        general_submenu,
         language_submenu,
-        notification_submenu,
-        claude_submenu,
     ) = _FakeMenu.instances
     main_titles = [item.title for item in main_menu.items]
 
     assert "Automatically Check for Updates" not in main_titles
-    assert "Usage Alert Notifications" in main_titles
     assert "AI Update Daily" not in main_titles
-    blog_item = main_menu.items[0]
+    blog_item = main_menu.items[-2]
     assert blog_item.title == "Blog"
     assert blog_item.action == "openBlog:"
 
@@ -836,44 +836,40 @@ def test_switch_panel_menu_contains_update_items(
     assert muse_item.action == "toggleHideMuse:"
     assert muse_item.state == 0
 
-    settings = main_menu.items[main_titles.index(_t("en", "launch_at_login")) :]
-    assert [item.title for item in settings] == [
-        _t("en", "launch_at_login"),
-        _t("en", "quota_notifications_menu"),
-        _t("en", "check_update"),
-        _t("en", "auto_update_toggle"),
-        _t("en", "window_keeper_menu"),
+    assert main_titles[main_titles.index("---") :] == [
         "---",
-        _t("en", "project_butler"),
-        _t("en", "terse_mode_menu"),
+        "Alerts & Timers",
+        "AI Assist",
+        "General",
         "---",
-        "Claude Code",
-        "---",
+        "Blog",
         _t("en", "report_issue"),
     ]
-    assert settings[1].submenu is notification_submenu
-    assert settings[1].state == 1
-    assert settings[3].state == (1 if update_enabled is True else 0)
-    assert settings[2].action == "checkForUpdate:"
-    assert settings[3].action == "toggleAutoUpdate:"
-    assert settings[9].submenu is claude_submenu
-    assert settings[11].action == "reportIssue:"
-
-    saved: list[dict[str, Any]] = []
-    monkeypatch.setattr(
-        menubar_update, "_load_preferences", lambda: {"auto_update": update_enabled}
-    )
-    monkeypatch.setattr(menubar_update, "_save_preferences", saved.append)
-    delegate.performSelector_withObject_(settings[3].action, settings[3])
-    assert saved == [{"auto_update": update_enabled is not True}]
-    assert settings[3].state == (1 if update_enabled is not True else 0)
-    assert [item.title for item in claude_submenu.items] == [
+    assert main_menu.items[-1].action == "reportIssue:"
+    assert reminders_submenu.items[2].title == "Usage Alert Notifications"
+    assert reminders_submenu.items[2].state == 1
+    settings = general_submenu.items
+    assert settings[0].submenu is language_submenu
+    assert [item.title for item in settings[1:]] == [
+        _t("en", "launch_at_login"),
+        *([_t("en", "auto_update_toggle")] if update_enabled else []),
+    ]
+    if update_enabled:
+        saved: list[dict[str, Any]] = []
+        monkeypatch.setattr(menubar_update, "_load_preferences", lambda: {"auto_update": True})
+        monkeypatch.setattr(menubar_update, "_save_preferences", saved.append)
+        assert settings[2].state == 1
+        delegate.performSelector_withObject_(settings[2].action, settings[2])
+        assert saved == [{"auto_update": False}]
+        assert settings[2].state == 0
+    assert [item.title for item in ai_submenu.items[2:4]] == ["---", "Claude Code Only"]
+    assert [item.title for item in ai_submenu.items[4:]] == [
         "Sync quota via status line",
         "Side pane",
         "Beginner Mode",
         "Quota-Aware Mode",
     ]
-    statusline, pane, beginner, quota = claude_submenu.items
+    statusline, pane, beginner, quota = ai_submenu.items[4:]
     assert statusline.action == "toggleStatusline:"
     assert statusline.tooltip == _t("en", "statusline_sync_tooltip")
     assert pane.title == _t("en", "claude_pane_section_menu")
@@ -881,11 +877,11 @@ def test_switch_panel_menu_contains_update_items(
     assert pane.tooltip == _t("en", "claude_pane_tooltip")
 
     # Resume Last Session keeps its action and tooltip.
-    butler = next(item for item in main_menu.items if item.action == "toggleSessionResume:")
+    butler = next(item for item in ai_submenu.items if item.action == "toggleSessionResume:")
     assert butler.title == "Resume Last Session"
     assert butler.indentation == 0
     assert butler.tooltip
-    terse = next(item for item in main_menu.items if item.action == "toggleTerseMode:")
+    terse = next(item for item in ai_submenu.items if item.action == "toggleTerseMode:")
     assert terse.title == "Clear Replies"
     assert terse.tooltip
     assert beginner.action == "toggleClaudeBeginner:"
@@ -961,7 +957,7 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
 def test_claude_code_section_translations(
     language: str, pane: str, beginner: str, original_pane: str
 ) -> None:
-    assert _t(language, "claude_code_section") == "Claude Code"
+    assert "AI" in _t(language, "ai_tools_menu")
     assert _t(language, "claude_pane_section_menu") == pane
     assert _t(language, "claude_beginner_menu") == beginner
     assert _t(language, "claude_pane_menu") == original_pane

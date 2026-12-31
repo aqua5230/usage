@@ -159,23 +159,15 @@ def test_windows_panel_top_level_menu_order() -> None:
         "separator" if isinstance(entry, winmenu.MenuSeparator) else entry.i18n_key
         for entry in panel_entries
     ] == [
-        "panel_blog",
-        "separator",
         "switch_panel",
         "hide_sections_menu",
         "tray_taskbar_menu",
         "separator",
-        "language_menu",
-        "launch_at_login",
-        "quota_notifications_menu",
-        "window_keeper_menu",
+        "reminders_menu",
+        "ai_tools_menu",
+        "general_menu",
         "separator",
-        "project_butler",
-        "terse_mode_menu",
-        "separator",
-        "claude_code_section",
-        "separator",
-        "check_update",
+        "panel_blog",
         "report_issue",
     ]
 
@@ -195,23 +187,19 @@ def test_windows_panel_threshold_submenu(
     controller.language = "zh-TW"
 
     menu = controller._panel_menu_data()
-    group = next(item for item in menu if item.get("i18nKey") == "quota_notifications_menu")
+    group = next(item for item in menu if item.get("i18nKey") == "reminders_menu")
     children = cast(list[dict[str, Any]], group["children"])
-    toggle, separator, header, *items = children
+    keeper, separator, toggle, *items = children
+    assert keeper["i18nKey"] == "window_keeper_menu"
 
     assert toggle == {
-        "i18nKey": "quota_notifications_toggle",
-        "label": "開啟通知",
+        "i18nKey": "quota_notifications_menu",
+        "label": "用量提醒通知",
         "action": "toggle_quota_notifications",
         "keepOpen": True,
         "checked": enabled,
     }
     assert separator == {"type": "separator"}
-    assert header == {
-        "i18nKey": "quota_threshold_header",
-        "label": "提醒門檻",
-        "hint": True,
-    }
     assert len(items) == 5
     for item, percent in zip(items, (50, 70, 80, 90, 95), strict=True):
         assert item["i18nKey"] == "quota_threshold_item"
@@ -264,17 +252,15 @@ def test_macos_threshold_submenu_and_selector(
         _quota_notifier=notifier,
         _mark_switch_menu_action=lambda: marks.append(True),
     )
-    parent = menu.build_quota_notifications_menu(app)
-    assert parent.state == int(enabled)
+    parent = menu.build_reminders_menu(app)
     submenu = parent.submenu
     assert submenu.autoenables is False
-    toggle, separator, header, *items = submenu.items
-    assert toggle.title == "開啟通知"
+    keeper, separator, toggle, *items = submenu.items
+    assert keeper.action == "toggleWindowKeeper:"
+    assert toggle.title == "用量提醒通知"
     assert toggle.action == "toggleQuotaNotifications:"
     assert toggle.state == int(enabled)
     assert separator.title == "---"
-    assert header.title == "提醒門檻"
-    assert header.enabled is False
     assert [item.title for item in items] == [
         f"用到 {percent}%" for percent in (50, 70, 80, 90, 95)
     ]

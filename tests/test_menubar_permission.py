@@ -39,11 +39,11 @@ def test_permission_menu_uses_cached_status(
     monkeypatch.setattr(menu, "NSMenu", _FakeMenu)
     monkeypatch.setattr(menu, "NSMenuItem", _FakeMenuItem)
     app = SimpleNamespace(language="zh-TW", _notification_authorization_status=status, mock=False)
-    parent = menu.build_quota_notifications_menu(app)
+    parent = menu.build_reminders_menu(app)
     warning = [item for item in parent.submenu.items if item.action == "openNotificationSettings:"]
     assert bool(warning) is (enabled and status == 1)
     if warning:
-        assert parent.submenu.items[1] is warning[0]
+        assert parent.submenu.items[3] is warning[0]
         assert warning[0].title == "系統已關閉 usage 的通知 — 打開系統設定…"
         assert warning[0].enabled is True
         assert warning[0].target is app
@@ -61,14 +61,14 @@ def test_permission_refresh_updates_next_menu(
     monkeypatch.setattr(menu, "NSMenu", _FakeMenu)
     monkeypatch.setattr(menu, "NSMenuItem", _FakeMenuItem)
     app = SimpleNamespace(language="en", mock=False)
-    first = menu.build_quota_notifications_menu(app)
+    first = menu.build_reminders_menu(app)
     assert all(item.action != "openNotificationSettings:" for item in first.submenu.items)
     settings_callbacks[0](SimpleNamespace(authorizationStatus=lambda: 1))
     assert app._notification_authorization_status == 1
-    second = menu.build_quota_notifications_menu(app)
-    assert second.submenu.items[1].action == "openNotificationSettings:"
+    second = menu.build_reminders_menu(app)
+    assert second.submenu.items[3].action == "openNotificationSettings:"
     settings_callbacks[1](SimpleNamespace(authorizationStatus=lambda: 2))
-    third = menu.build_quota_notifications_menu(app)
+    third = menu.build_reminders_menu(app)
     assert all(item.action != "openNotificationSettings:" for item in third.submenu.items)
     assert len(settings_callbacks) == 3
 
