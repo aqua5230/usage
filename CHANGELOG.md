@@ -11,7 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **usage can update itself.** When a new version is available, choose “Update This Time” or “Update Automatically”. usage downloads and installs the update, then reopens. If you chose automatic updates, you can turn them off under “General” in the settings menu.
 
 ### Changed
-- **The settings menu is shorter.** Switches are now grouped under “Alerts & Timers”, “Claude Code & Codex” and “General”.
+- **The settings menu is shorter.** Switches are now grouped under “Alerts & Timers”, “AI Assist” and “General”.
 
 ### Fixed
 - **Fix the Windows update popup interrupting games or fullscreen videos.** Update reminders now use Windows system notifications.

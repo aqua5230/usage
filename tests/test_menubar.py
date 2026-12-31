@@ -839,7 +839,7 @@ def test_switch_panel_menu_offers_auto_update_only_to_turn_it_off(
     assert main_titles[main_titles.index("---") :] == [
         "---",
         "Alerts & Timers",
-        "Claude Code & Codex",
+        "AI Assist",
         "General",
         "---",
         "Blog",
@@ -957,7 +957,7 @@ def test_world_cup_menu_selects_and_refreshes_current_view(
 def test_claude_code_section_translations(
     language: str, pane: str, beginner: str, original_pane: str
 ) -> None:
-    assert "Codex" in _t(language, "ai_tools_menu")
+    assert "AI" in _t(language, "ai_tools_menu")
     assert _t(language, "claude_pane_section_menu") == pane
     assert _t(language, "claude_beginner_menu") == beginner
     assert _t(language, "claude_pane_menu") == original_pane
