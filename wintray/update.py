@@ -55,6 +55,15 @@ def _has_windows(overlay: int | None) -> bool:
     return visible or not completed
 
 
+def _is_fullscreen() -> bool:
+    if sys.platform != "win32":
+        return False
+    state = ctypes.c_int()
+    result = ctypes.WinDLL("shell32").SHQueryUserNotificationState(ctypes.byref(state))
+    # QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
+    return result != 0 or state.value in (2, 3, 4)
+
+
 def _busy(controller: Any) -> bool:
     return (
         controller.stopping.is_set()
@@ -62,6 +71,8 @@ def _busy(controller: Any) -> bool:
         or controller.visible
         or controller.panel_picker.is_open
         or controller._refresh_thread is not None
+        # Reopening after an update takes focus, which would interrupt a game or video.
+        or _is_fullscreen()
         or _has_windows(controller.quota_label.hwnd if controller.quota_label is not None else None)
     )
 
