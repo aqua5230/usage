@@ -7,7 +7,7 @@
 ## [0.37.2] - 2026-12-31
 
 ### 新增
-- **視窗 95 面板藏了一個小遊戲。** 在「專案用量」的標題列上點點看。玩的時候，額度還是看得到。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-minesweeper.webp" alt="視窗 95 面板裡的踩地雷，上面仍看得到額度" width="360">
+- **視窗 95 面板藏了踩地雷。** 點「專案用量」左邊的資料夾圖示就會打開，按右上角的 ✕ 關掉。玩的時候，額度還是看得到。<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-minesweeper.webp" alt="第一步點專案用量左邊的資料夾，第二步打開踩地雷" width="560">
 - **毛氈夥伴多了兩隻隱藏角色：「眠泡」和「糖角」。** 分別在 2027 年 2 月 23 日和 3 月 2 日解鎖，樣子到時候才揭曉。
 
 ### 變更

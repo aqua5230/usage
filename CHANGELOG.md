@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 ## [0.37.2] - 2026-12-31
 
 ### Added
-- **The Windows 95 panel hides a small game.** Try clicking around the Project Usage title bar. Your quota stays in view while you play.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-minesweeper.en.webp" alt="Minesweeper in the Windows 95 panel, with the quota still in view above it" width="360">
+- **The Windows 95 panel hides a game of Minesweeper.** Click the folder icon to the left of Project Usage to open it, and ✕ at the top right to close it. Your quota stays in view while you play.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.2/docs/changelog/v0.37.2-minesweeper.en.webp" alt="Step 1: click the folder next to Project Usage. Step 2: Minesweeper opens" width="560">
 - **Plush Pals gets two more hidden pals: Nemu and Tang Jiao.** They unlock on February 23 and March 2, 2027. You will see what they look like then.
 
 ### Changed
