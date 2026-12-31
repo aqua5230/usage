@@ -88,7 +88,14 @@ def record_entries(
     """Merge this load into the on-disk snapshot and return the result."""
     new_rows, new_headers, new_day_versions = _aggregate_entries(entries, entry_dates)
     with _snapshot_lock:
-        merged = _merge_snapshot(_read_snapshot(), new_rows, new_headers, new_day_versions)
+        try:
+            snapshot = _read_snapshot(strict=True)
+        except OSError:
+            logger.warning(
+                "failed to read usage snapshot %s; not writing", SNAPSHOT_PATH, exc_info=True
+            )
+            return _merge_snapshot(_empty_snapshot(), new_rows, new_headers, new_day_versions)
+        merged = _merge_snapshot(snapshot, new_rows, new_headers, new_day_versions)
         _write_snapshot(merged)
         return merged
 
@@ -649,14 +656,16 @@ def _lead_with_header_project(
     return result
 
 
-def _read_snapshot() -> UsageSnapshot:
+def _read_snapshot(*, strict: bool = False) -> UsageSnapshot:
     raw = None
     try:
         raw = SNAPSHOT_PATH.read_bytes()
         payload = json.loads(raw.decode("utf-8"))
     except FileNotFoundError:
         return _empty_snapshot()
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        if strict and isinstance(exc, OSError):
+            raise
         if os.environ.get("USAGE_DEBUG") == "1":
             logger.warning(
                 "failed to read usage snapshot %s",

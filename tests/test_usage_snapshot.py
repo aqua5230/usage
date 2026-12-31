@@ -732,3 +732,27 @@ def test_replayed_day_takes_project_names_from_live_sessions(snapshot_path: Path
         "gone": "deleted-log",
     }
     assert usage_snapshot.period_totals(saved, day, day).total_tokens == 8000
+
+
+def test_unreadable_snapshot_is_not_overwritten(
+    snapshot_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = _entry(when=datetime(2026, 9, 1), session_id="old")
+    usage_snapshot.record_entries([old])
+    original = snapshot_path.read_bytes()
+    read_bytes = Path.read_bytes
+    with monkeypatch.context() as patch:
+
+        def denied(path: Path) -> bytes:
+            if path == snapshot_path:
+                raise PermissionError("denied")
+            return read_bytes(path)
+
+        patch.setattr(Path, "read_bytes", denied)
+        result = usage_snapshot.record_entries(
+            [_entry(when=datetime(2026, 9, 2), session_id="new")]
+        )
+    assert [row["session_id"] for row in result["rows"]] == ["new"]
+    assert snapshot_path.read_bytes() == original
+    assert not (snapshot_path.parent / "quarantine").exists()
+    assert usage_snapshot.read_snapshot()["rows"][0]["session_id"] == "old"

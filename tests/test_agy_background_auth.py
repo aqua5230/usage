@@ -45,7 +45,8 @@ def isolate_background(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Itera
 
 
 def _success(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-    payload = {"command": {"data": {"groups": [{"name": "Gemini Models", "buckets": []}]}}}
+    buckets = [{"id": "weekly", "window": "weekly", "remaining_fraction": 0.5}]
+    payload = {"command": {"data": {"groups": [{"name": "Gemini Models", "buckets": buckets}]}}}
     return subprocess.CompletedProcess(command, 0, json.dumps(payload).encode(), b"")
 
 
@@ -245,7 +246,8 @@ def test_weekly_survives_failed_or_skipped_cli_and_stays_stale(
 
     def post(url: str, *args: object) -> object:
         if url == probe._QUOTA_URL:
-            return {"groups": [{"name": "Claude and GPT models", "buckets": []}]}
+            buckets = [{"id": "weekly", "window": "weekly", "remaining_fraction": 0.5}]
+            return {"groups": [{"name": "Claude and GPT models", "buckets": buckets}]}
         assert url == probe._MODELS_URL
         return {
             "models": {
@@ -544,7 +546,8 @@ def test_f2_transient_keychain_reads_reopen_unchanged_credential(
 
 def _write_fallback_api_mocks(monkeypatch: pytest.MonkeyPatch, *, succeed: bool = True) -> None:
     monkeypatch.setattr(probe, "_resolve_access_token", lambda timeout: ("valid-token", None))
-    summary = {"groups": [{"displayName": "Claude and GPT models", "buckets": []}]}
+    buckets = [{"id": "weekly", "window": "weekly", "remaining_fraction": 0.5}]
+    summary = {"groups": [{"displayName": "Claude and GPT models", "buckets": buckets}]}
     models = {
         "models": {
             "gemini-flash": {

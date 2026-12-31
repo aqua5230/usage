@@ -1388,3 +1388,47 @@ def test_invalid_model_price_falls_back_without_discarding_free_model(
     )
     assert pricing.is_model_priced("free")
     assert pricing.calculate_cost(_entry(model="free", input_tokens=1_000_000)) == 0
+
+
+def test_flash_historical_prices(monkeypatch: pytest.MonkeyPatch) -> None:
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    rates = {
+        "input_cost_per_token": 1.5e-6,
+        "output_cost_per_token": 7.5e-6,
+        "cache_read_input_token_cost": 0.15e-6,
+    }
+    table = {
+        key: rates
+        for key in (
+            "gemini-3.6-flash",
+            "gemini/gemini-3.7-flash",
+            "vertex_ai/gemini-3.8-flash",
+            "other",
+        )
+    }
+    monkeypatch.setattr(pricing, "get_pricing", lambda: table)
+    for model in table:
+        entry = _entry(
+            model=model,
+            input_tokens=1_000_000,
+            output_tokens=1_000_000,
+            cache_read_tokens=1_000_000,
+        )
+        expected = 9.15 if model == "other" else 4.575
+        assert pricing.calculate_cost(
+            replace(entry, timestamp=datetime(2026, 12, 31, tzinfo=UTC))
+        ) == pytest.approx(expected)
+        assert pricing.calculate_cost(
+            replace(entry, timestamp=datetime(2027, 1, 1, tzinfo=UTC))
+        ) == pytest.approx(9.15)
+    no_timestamp = SimpleNamespace(
+        model="gemini-3.6-flash",
+        input_tokens=1_000_000,
+        output_tokens=1_000_000,
+        cache_read_tokens=1_000_000,
+        cache_creation_tokens=0,
+        cost_usd=None,
+    )
+    assert pricing.calculate_cost(no_timestamp) == pytest.approx(9.15)

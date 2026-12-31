@@ -447,7 +447,7 @@ def _run_usage_command(
     )
     if not groups_raw:
         return None
-    return _build_result(groups_raw)
+    return _build_result(groups_raw, require_reported_quota=True)
 
 
 def find_agy() -> str | None:
@@ -999,6 +999,7 @@ def _build_result(
         for period, window in slot.items()
     ):
         return None
+    windows = {group_id: slot for group_id, slot in windows.items() if slot}
     result_groups = _assemble_groups(windows, group_models)
     if not any(_group_id(group) == "gemini" for group in groups_raw):
         gemini = _gemini_group_from_models(models_raw)

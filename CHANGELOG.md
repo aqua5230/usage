@@ -19,6 +19,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **The Sketchbook share picture looks hand-made.** Handwritten lettering in English, Traditional Chinese and Japanese, a highlighted streak line, a hand-coloured grid and a roomier per-service list.
 
 ### Fixed
+- **Unreadable usage snapshots are preserved.** Reports still load without overwriting saved history.
+- **Older Gemini Flash usage keeps its original price.** Usage before 2027 uses the earlier rates.
+- **Unavailable Antigravity quota no longer appears as 100%.** Other quota sources are tried when the CLI reports no numbers.
 - **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
 - **The streak line on the Sketchbook share picture no longer sits across the taped frame.**
 

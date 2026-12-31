@@ -502,3 +502,23 @@ def test_ledger_keeps_other_agents_model_names() -> None:
 
     assert parsed is not None
     assert parsed["model_tokens"] == {"mistral-medium": 5}
+
+
+def test_unreadable_snapshot_does_not_mark_success(monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    usage_snapshot.record_entries([_entry(session="old")])
+    original = usage_snapshot.SNAPSHOT_PATH.read_bytes()
+    monkeypatch.setattr(reporter, "_load_agent_entries", lambda *_args: [_entry()])
+    read_bytes = Path.read_bytes
+
+    def denied(path: Path) -> bytes:
+        if path == usage_snapshot.SNAPSHOT_PATH:
+            raise PermissionError("denied")
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", denied)
+    with pytest.raises(OSError):
+        history_persist.refresh_history(NOW)
+    assert not history_persist.STATE_PATH.exists()
+    assert read_bytes(usage_snapshot.SNAPSHOT_PATH) == original
