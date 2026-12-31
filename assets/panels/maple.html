@@ -2304,9 +2304,9 @@
         }
       }
       // ---- once in a while somebody wants the princess. Five short plays: one in the sky, one at the station, one on the boats and two on the deck. She always comes to no harm. ----
-      // Counted by the clock on the wall, since the panel is only looked at for moments: due every quarter hour or so, and then only one time in three.
+      // Counted by the clock on the wall, since the panel is only looked at for moments: soon after it opens, then every minute and a half to three.
       const FOES = ["demoness", "tengu", "general", "ogre", "rival"], LONG = { demoness: 10.6, tengu: 11, general: 11.9, ogre: 10, rival: 10.6 };
-      let play = null, due = 0, lastFoe = "";
+      let play = null, due = 0, seen = 0, lastFoe = "";
       // Where each is played, or null when this arrangement of cards has no such place. The sky needs a second branch, with open air to its left.
       const stage = (kind) => {
         if (kind === "general") return quay === null ? null : "jetty";
@@ -2317,10 +2317,12 @@
       function curtain(kind) { const at = stage(kind); if (!at) return; hero.at = at; hero.to = ""; hero.dir = at === "boat" || at === "deck" ? -1 : 1; [hero.x, hero.y] = perch(at); play = { kind, at, t: 0, done: new Set(), quake: 0 }; root.classList.toggle("scene-play", at === "deck"); }
       function close() { play = null; root.classList.remove("scene-play"); hero.since = 9; hero.rest = 5; hero.scene = false; }
       function stepPlay(dt) {
-        const now = Date.now(); if (!due) due = now + 120000;
+        const now = Date.now(); if (!due) due = now + 20000;
+        if (now - seen > 5000) due = Math.max(due, now + 15000); // just opened again: let the numbers be read first
+        seen = now;
         if (!play) {
           if (!dt || now < due || hero.to || hero.at === "boat" || hero.at === "away") return false;
-          due = now + (12 + chance() * 8) * 60000; if (chance() > 0.36) return false;
+          due = now + (1.5 + chance() * 1.5) * 60000;
           const free = FOES.filter((kind) => kind !== lastFoe && stage(kind)); lastFoe = free[Math.floor(chance() * free.length)]; // never the same one twice running
           if (hero.at === stage(lastFoe)) curtain(lastFoe); else { hero.next = lastFoe; hero.rest = 0; }
           return false;
