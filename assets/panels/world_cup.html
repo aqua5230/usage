@@ -2974,7 +2974,8 @@
         selectScore(0);
       }
       lastVisibleAt = now;
-      if (footballRequestedAt === null || now - footballRequestedAt > 60000 || (footballDue !== null && now >= footballDue)) {
+      // Closing the panel cancels a league switch that is still loading, so ask again.
+      if (pendingFootballLeague !== null || footballRequestedAt === null || now - footballRequestedAt > 60000 || (footballDue !== null && now >= footballDue)) {
         requestFootballScores();
       } else {
         scheduleFootballPoll(footballDue);

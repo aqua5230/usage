@@ -658,6 +658,9 @@ assert.deepEqual(
   dateEnv.shortcutButtons.map((button) => button.getAttribute('aria-pressed')),
   ['false', 'false', 'false', 'false', 'false']
 );
+dateEnv.toInput.value = '';
+dateEnv.toInput.fire('change');
+assert.deepEqual([dateEnv.fromInput.value, dateEnv.toInput.value], ['2026-09-02', '2026-09-05']);
 console.log('range: 50 tokens, $5, 2 sessions; empty/reversed/clamped/no-previous safe');
 
 function sectionBody(section) {

@@ -1187,6 +1187,7 @@
       let isHolding = false;
       let cascadeFrame = 0;
       let isChording = false;
+      let justChorded = false;
       let pressedCells = [];
 
       function createSvgEl(tag, attrs) {
@@ -1569,10 +1570,12 @@
       msLayer.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         const cell = event.target.closest(".ms-cell");
-        if (cell && !isChording) cycleMark(Number(cell.dataset.index));
+        // Windows sends this after the button is released, when the chord is already over.
+        if (cell && !isChording && !justChorded) cycleMark(Number(cell.dataset.index));
       });
 
       boardEl.addEventListener("mousedown", (event) => {
+        justChorded = false;
         if (!isPlayable()) return;
         const bothButtons = (event.buttons & 3) === 3;
         // Control-click is a right click on macOS.
@@ -1584,7 +1587,10 @@
       });
 
       boardEl.addEventListener("mouseover", (event) => {
-        if (isHolding) setPressed(event.target.closest(".ms-cell"));
+        if (!isHolding) return;
+        // The button was let go outside the panel, where no mouseup arrives.
+        if (event.buttons === 0) release();
+        else setPressed(event.target.closest(".ms-cell"));
       });
 
       boardEl.addEventListener("mouseleave", () => {
@@ -1593,13 +1599,15 @@
 
       // Squares open on release, wherever the pointer ended up, as in the original.
       document.addEventListener("mouseup", (event) => {
-        if (!isHolding) return;
-        const wasChording = isChording;
+        if (!isHolding || (event.button === 2 && !isChording)) return;
+        const wasChording = justChorded = isChording;
         const cell = event.target instanceof Element ? event.target.closest(".ms-cell") : null;
         release();
         if (!cell) return;
         (wasChording ? chord : revealCell)(Number(cell.dataset.index));
       });
+
+      window.addEventListener("blur", release);
 
       cascadeEl.addEventListener("click", stopCascade);
 

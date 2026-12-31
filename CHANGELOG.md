@@ -30,6 +30,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Windows: hiding one card no longer brings up empty cards for tools you do not have**, and quota refreshes right after the computer wakes.
 - **A worried Plush Pal's red ! no longer covers the card title.** It now sits at the top right of the pal's head.
 - **The streak line on the Sketchbook share picture no longer sits across the taped frame.**
+- **The Traditional Chinese today share card uses its rounded font again.** The Sketchbook share picture also has its handwritten 万, 其他 and その他.
+- **Score panels load right away when you reopen them after switching leagues.** They used to wait up to 45 seconds.
+- **Clearing the end date in the HTML report goes back to the latest day**, instead of shrinking the report to one day.
 
 ## [0.37.1] - 2026-12-29
 

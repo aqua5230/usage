@@ -78,3 +78,20 @@ def test_huninn_subset_covers_the_card_languages() -> None:
             if not missing:
                 supported.add(lang)
         assert enabled == supported
+
+
+def test_today_share_picks_its_font_by_the_language_the_panel_uses() -> None:
+    # The page's own lang attribute says zh-Hant, which no font list knows.
+    core = (ROOT / "assets/panels/panel_core.js").read_text(encoding="utf-8")
+    body = core[core.index("function todayData(") : core.index("function buildDayCard(")]
+    assert "language = currentLanguage;" in body
+
+
+def test_hand_subset_covers_the_report_picture() -> None:
+    script = importlib.import_module("scripts.subset_share_fonts")
+    ttlib = pytest.importorskip("fontTools.ttLib")
+    pytest.importorskip("brotli")
+    with ttlib.TTFont(ROOT / "assets/fonts/share/iansui-share.woff2") as font:
+        cmap = font.getBestCmap()
+        for lang in script.HAND_LANGUAGES:
+            assert not {char for char in script.hand_characters(lang) if ord(char) not in cmap}

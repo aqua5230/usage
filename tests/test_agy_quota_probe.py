@@ -2159,7 +2159,7 @@ def test_cli_without_usable_quota_falls_back_to_the_desktop_app(
 
 def test_group_without_any_number_does_not_invent_a_full_window() -> None:
     unreadable = _gemini_group([_bucket(remaining=None, bucket_id="weekly")])
-    normal = {
+    normal: dict[str, object] = {
         "displayName": "Claude and GPT Models",
         "buckets": [_bucket(remaining=0.2, bucket_id="session", window="5h")],
     }

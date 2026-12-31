@@ -1558,7 +1558,7 @@ REPORT_FILTER_JS = (
     shortcutButtons.forEach((button) => button.setAttribute('aria-pressed', 'false'));
     let bounds = normalizeBounds(fromInput.value, toInput.value);
     if (!bounds) return;
-    if (fromInput.value > toInput.value) {
+    if (toInput.value && fromInput.value > toInput.value) {
       if (event && event.target === fromInput) bounds = {from: bounds.to, to: bounds.to};
       else bounds = {from: bounds.from, to: bounds.from};
     }
