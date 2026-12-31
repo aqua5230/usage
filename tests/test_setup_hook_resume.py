@@ -60,7 +60,8 @@ def test_enable_registers_hook_and_writes_sidecar(
     assert "{tokens}" in bundle["en"]["resume_cost"]
     assert "diagnosis_reminder" in bundle["en"]
     assert "polluter_dirs" in bundle["en"]["diagnosis_causes"]
-    for template in bundle.values():
+    for lang in session_hooks.RESUME_LANGS:
+        template = bundle[lang]
         for key in ("summary", "last_reply"):
             assert [part[1] for part in Formatter().parse(template[key]) if part[1]] == ["text"]
         assert {part[1] for part in Formatter().parse(template["uncommitted"]) if part[1]} == {
@@ -186,8 +187,8 @@ def test_self_heal_upgrade_to_117_rewrites_existing_sidecar(
 
     session_hooks._self_heal_resume()
 
-    assert session_hooks.RESUME_HOOK_VERSION == usage_session_resume.__version__ == "1.21"
-    assert session_hooks._installed_resume_version() == "1.21"
+    assert session_hooks.RESUME_HOOK_VERSION == usage_session_resume.__version__ == "1.22"
+    assert session_hooks._installed_resume_version() == "1.22"
     bundle = json.loads(paths.sidecar.read_text(encoding="utf-8"))
     assert bundle["en"]["lead"] != "old version"
     assert bundle["en"]["summary"] == "Summary at the end of the last session: {text}"

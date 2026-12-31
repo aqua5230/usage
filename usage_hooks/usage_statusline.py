@@ -69,7 +69,7 @@ else:
 fcntl = _fcntl
 msvcrt = _msvcrt
 
-__version__ = "1.30"
+__version__ = "1.31"
 
 STATUS_FILE = os.path.expanduser("~/.claude/usage-status.json")
 LOCK_FILE = os.path.expanduser("~/.claude/usage-status.lock")
@@ -107,6 +107,7 @@ LARGE_CONTEXT_HEAVY_TOKENS = 500_000
 COMPACT_SOON_PERCENT = 80.0
 CONTEXT_BURN_RESET_DROP_PERCENT = 5.0
 CONTEXT_BURN_STALE_SECONDS = 4 * 60 * 60
+CONTEXT_BURN_MAX_SESSIONS = 20
 CONTEXT_BURN_FAST_PERCENT_PER_MIN = 2.0
 CONTEXT_BURN_VERY_FAST_PERCENT_PER_MIN = 4.0
 CONTEXT_BURN_FAST_THRESHOLD_PERCENT = 60.0
@@ -955,31 +956,38 @@ def _as_float(value: Any) -> Optional[float]:
         return None
 
 
-def _read_context_burn_sample(now_ts: float) -> Optional[Tuple[float, float]]:
+def _read_context_burn_samples(now_ts: float) -> Dict[str, Tuple[float, float]]:
+    """Return each session's last (percent, timestamp), without the stale ones."""
     try:
         with open(CONTEXT_BURN_FILE, encoding="utf-8") as f:
-            sample = json.load(f)
+            data = json.load(f)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError):
-        return None
-    if not isinstance(sample, dict):
-        return None
-    percent = _as_float(sample.get("percent"))
-    ts = _as_float(sample.get("ts"))
-    if percent is None or ts is None:
-        return None
-    if now_ts - ts > CONTEXT_BURN_STALE_SECONDS:
-        return None
-    return percent, ts
+        return {}
+    sessions = data.get("sessions") if isinstance(data, dict) else None
+    if not isinstance(sessions, dict):
+        return {}
+    samples = {}
+    for session_id, sample in sessions.items():
+        if not isinstance(sample, dict):
+            continue
+        percent = _as_float(sample.get("percent"))
+        ts = _as_float(sample.get("ts"))
+        if percent is None or ts is None or now_ts - ts > CONTEXT_BURN_STALE_SECONDS:
+            continue
+        samples[session_id] = (percent, ts)
+    return samples
 
 
-def _write_context_burn_sample(percent: float, now_ts: float) -> None:
+def _write_context_burn_samples(samples: Dict[str, Tuple[float, float]]) -> None:
+    newest = sorted(samples.items(), key=lambda item: item[1][1])[-CONTEXT_BURN_MAX_SESSIONS:]
+    sessions = {key: {"percent": percent, "ts": ts} for key, (percent, ts) in newest}
     target_dir = os.path.dirname(CONTEXT_BURN_FILE)
     tmp_path: Optional[str] = None
     try:
         os.makedirs(target_dir, exist_ok=True)
         fd, tmp_path = tempfile.mkstemp(dir=target_dir, suffix=".tmp")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"percent": percent, "ts": now_ts}, f, ensure_ascii=False)
+            json.dump({"sessions": sessions}, f, ensure_ascii=False)
         os.replace(tmp_path, CONTEXT_BURN_FILE)
         tmp_path = None
     except OSError:
@@ -992,9 +1000,14 @@ def _write_context_burn_sample(percent: float, now_ts: float) -> None:
                 pass
 
 
-def _context_burn_threshold(percent: float, now_ts: float) -> float:
-    previous = _read_context_burn_sample(now_ts)
-    _write_context_burn_sample(percent, now_ts)
+def _context_burn_threshold(percent: float, now_ts: float, session_id: Any) -> float:
+    # Another window's fill level says nothing about how fast this one is filling.
+    if not isinstance(session_id, str) or not session_id:
+        return HEAVY_CONTEXT_PERCENT
+    samples = _read_context_burn_samples(now_ts)
+    previous = samples.get(session_id)
+    samples[session_id] = (percent, now_ts)
+    _write_context_burn_samples(samples)
     if previous is None:
         return HEAVY_CONTEXT_PERCENT
 
@@ -1027,6 +1040,7 @@ def _heavy_warning(
     tokens: Optional[float] = None,
     window_size: Optional[float] = None,
     compacts_early: bool = False,
+    session_id: Any = None,
 ) -> Optional[str]:
     """A /clear or /compact nudge once the context window gets heavy enough
     that quality starts to slip (see HEAVY_CONTEXT_PERCENT), or just before
@@ -1043,7 +1057,7 @@ def _heavy_warning(
     if tokens is not None and window_size is not None and window_size >= LARGE_CONTEXT_WINDOW:
         if tokens < LARGE_CONTEXT_HEAVY_TOKENS:
             return None
-    elif compacts_early or pct < _context_burn_threshold(pct, now_ts):
+    elif compacts_early or pct < _context_burn_threshold(pct, now_ts, session_id):
         return None
     detail = f"{_t('context')} {window_pct:.0f}%"
     return f"\033[38;5;160m⚠ {detail} · {_t('warn_clear')}{C['reset']}"
@@ -1405,6 +1419,7 @@ def _render_core(data: Dict[str, Any], now: datetime) -> str:
             tokens=tokens,
             window_size=window_size,
             compacts_early=compacts_early,
+            session_id=data.get("session_id"),
         )
         if warning:
             output.append(warning)

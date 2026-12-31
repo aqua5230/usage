@@ -1245,3 +1245,47 @@ def test_piped_output_on_windows_can_print_a_check_mark(monkeypatch: pytest.Monk
 
     piped.flush()
     assert raw.getvalue().decode("utf-8").rstrip().endswith("Codex ✓")
+
+
+def test_setup_failure_sets_exit_code_after_migrating(monkeypatch: pytest.MonkeyPatch) -> None:
+    from installer import session_hooks
+
+    calls: list[str] = []
+
+    def fail_setup() -> int:
+        calls.append("setup")
+        return 1
+
+    monkeypatch.setattr(sys, "argv", ["usage", "setup"])
+    monkeypatch.setattr(usage_cli, "setup", fail_setup)
+    monkeypatch.setattr(
+        session_hooks, "_migrate_bundled_python_commands_if_needed", lambda: calls.append("migrate")
+    )
+    with pytest.raises(SystemExit) as exc:
+        usage_cli.main()
+    assert exc.value.code == 1
+    assert calls == ["setup", "migrate"]
+
+
+@pytest.mark.parametrize("args", [["--out", ""], ["--out="]])
+def test_export_rejects_empty_out_path(args: list[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        usage_cli._parse_export_args(args)
+    assert exc.value.code == 1
+
+
+@pytest.mark.parametrize("limit", ["-1", "0", "2.5", "abc", ""])
+def test_sessions_rejects_invalid_limit(limit: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "argv", ["usage", "sessions", limit])
+    monkeypatch.setattr(
+        usage_cli,
+        "detect_agents",
+        lambda: [AgentInfo(id="codex", name="Codex", data_dir="", installed=True)],
+    )
+    monkeypatch.setattr(usage_cli, "is_setup", lambda: True)
+    monkeypatch.setattr(usage_cli, "_aggregate_per_agent", lambda *_: [])
+    monkeypatch.setattr(usage_cli, "render_sessions", lambda *_: None)
+
+    with pytest.raises(SystemExit) as exc:
+        usage_cli.main()
+    assert exc.value.code == 1

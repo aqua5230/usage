@@ -278,14 +278,18 @@ def _parse_out_and_help(args: list[str], command: str) -> tuple[str | None, bool
         arg = args[i]
         if arg in {"-h", "--help"}:
             show_help = True
-        elif arg.startswith("--out="):
-            out_path = arg[6:]
-        elif arg == "--out":
-            if i + 1 >= len(args) or args[i + 1].startswith("--"):
-                console.print("[red]Error:[/red] --out requires a path")
+        elif _is_out_arg(arg):
+            if arg == "--out":
+                if i + 1 >= len(args) or args[i + 1].startswith("--"):
+                    console.print("[red]Error:[/red] --out requires a path")
+                    sys.exit(1)
+                i += 1
+                out_path = args[i]
+            else:
+                out_path = arg[6:]
+            if command == "export" and not out_path:
+                console.print(f"[red]{t('cli_out_requires_path')}[/red]")
                 sys.exit(1)
-            out_path = args[i + 1]
-            i += 1
         elif arg.startswith("-") and arg not in _REPORT_EXPORT_OPTIONS[command]:
             _exit_unknown_option(command, arg)
         i += 1
@@ -737,10 +741,14 @@ def main() -> None:
         _run_status(args[1:])
         return
     if command == "setup":
-        setup()
         from installer import session_hooks
 
-        session_hooks._migrate_bundled_python_commands_if_needed()
+        try:
+            exit_code = setup()
+        finally:
+            session_hooks._migrate_bundled_python_commands_if_needed()
+        if exit_code != 0:
+            sys.exit(1)
         return
     if command == "unsetup":
         disable_session_resume()
@@ -750,6 +758,20 @@ def main() -> None:
         disable_claude_beginner()
         unsetup()
         return
+
+    rest_args, sort_key, sort_desc = _parse_sort_args(args[1:])
+    limit = 20
+    if command == "sessions" and rest_args:
+        try:
+            limit = int(rest_args[0])
+        except ValueError:
+            limit = 0
+        if len(rest_args) != 1 or limit <= 0:
+            console.print(f"[red]{t('cli_sessions_positive_limit')}[/red]")
+            sys.exit(1)
+
+    if command == "export":
+        export_type, out_path, _ = _parse_export_args(args[1:])
 
     agents = detect_agents()
     if not agents:
@@ -796,8 +818,6 @@ def main() -> None:
 
     # 其他命令使用合并数据
     agent_names = [a.name for a in agents]
-    rest_args, sort_key, sort_desc = _parse_sort_args(args[1:])
-
     if command == "report":
         period, out_path, show_help = _parse_report_args(args[1:])
         if show_help:
@@ -810,10 +830,6 @@ def main() -> None:
         saved = save_and_open(data, out_path)
         console.print(f"[green]✓[/green] Report saved: {saved}")
     elif command == "export":
-        export_type, out_path, show_help = _parse_export_args(args[1:])
-        if show_help:
-            console.print(EXPORT_HELP)
-            return
         if export_type == "daily":
             stats = _aggregate_per_agent(agents, aggregate_daily)
             stats.sort(key=lambda s: s.date, reverse=True)
@@ -846,13 +862,6 @@ def main() -> None:
         _apply_sort(stats, sort_key, sort_desc, default_attr, default_reverse=False)
         render_monthly(stats, agents=agent_names)
     elif command == "sessions":
-        limit = 20
-        for a in rest_args:
-            try:
-                limit = int(a)
-                break
-            except ValueError:
-                pass
         stats = _aggregate_per_agent(agents, aggregate_sessions)
         default_attr = "start_time"
         _apply_sort(stats, sort_key, sort_desc, default_attr, default_reverse=True)

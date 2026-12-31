@@ -415,3 +415,31 @@ def test_exit_code_is_zero_without_errors_and_one_with_errors() -> None:
 
     assert doctor.exit_code(healthy) == 0
     assert doctor.exit_code(unhealthy) == 1
+
+
+@pytest.mark.parametrize("as_json", [False, True])
+def test_corrupt_settings_doctor_output(
+    as_json: bool, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import main
+
+    settings = setup_hook._claude_settings_path()
+    settings.parent.mkdir()
+    settings.write_text("{corrupt json", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["usage", "--doctor", *(["--json"] if as_json else [])])
+
+    with pytest.raises(SystemExit) as exc:
+        main.main()
+
+    assert exc.value.code == 1
+    output = capsys.readouterr().out
+    if as_json:
+        report = json.loads(output)
+        assert any(
+            check["code"] == doctor.HOOK_STATE and check["status"] == "error"
+            for check in report["checks"]
+        )
+        assert "error:" in report["self_heal_log"][0]
+    else:
+        assert "hook state:" in output
+        assert "error:" in output.split("self-heal log (last 5):")[1]

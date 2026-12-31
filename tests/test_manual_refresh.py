@@ -50,6 +50,7 @@ def test_mac_manual_refresh_pushes_status_and_failure_restores_it() -> None:
     app = SimpleNamespace(
         latest_state=state,
         _refresh_in_flight=False,
+        _refresh_queued=False,
         _refresh=lambda *, queue_if_busy: calls.append(queue_if_busy),
         _panel_window_is_visible=lambda: True,
         popover_controller=SimpleNamespace(
@@ -88,6 +89,7 @@ def test_mac_basketball_publishes_background_refresh_and_clears_it_on_failure() 
         active_panel=SimpleNamespace(id="basketball"),
         latest_state=state,
         _refresh_in_flight=True,
+        _refresh_queued=False,
         _panel_window_is_visible=lambda: True,
         popover_controller=SimpleNamespace(
             setState_=lambda current: pushed.append(
@@ -102,3 +104,21 @@ def test_mac_basketball_publishes_background_refresh_and_clears_it_on_failure() 
     assert [footer["refreshing"] for footer in pushed] == [True, False]
     assert pushed[-1]["statusSynced"] is False
     assert state.status_text == "Status: ✓ Synced"
+
+
+def test_mac_failure_runs_queued_background_refresh_once() -> None:
+    started: list[bool] = []
+    app = SimpleNamespace(
+        latest_state=_empty_state(),
+        _refresh_in_flight=True,
+        _refresh_queued=True,
+        _refresh=lambda: started.append(True),
+        _panel_window_is_visible=lambda: False,
+    )
+
+    manual_refresh.fail_mac(app)
+    manual_refresh.fail_mac(app)
+
+    assert started == [True]
+    assert app._refresh_queued is False
+    assert app.latest_state.refresh_phase == "failed"

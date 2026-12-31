@@ -740,6 +740,9 @@ def test_macos_language_choice_refreshes_terse_sidecar(
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", tmp_path / "usage-preferences.json")
     monkeypatch.delenv("USAGE_LANG", raising=False)
     monkeypatch.delenv("TT_LANG", raising=False)
+    resume = tmp_path / "usage-resume-prompt.json"
+    resume.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(session_hooks, "RESUME_PROMPT_SIDECAR", resume)
     calls: list[str] = []
     monkeypatch.setattr(session_hooks, "refresh_terse_sidecar", lambda: calls.append("refresh"))
     app = SimpleNamespace(
@@ -752,6 +755,8 @@ def test_macos_language_choice_refreshes_terse_sidecar(
     menubar_language.apply_choice(app, "ja")
 
     assert calls == ["refresh"]
+    sidecar = json.loads(resume.read_text(encoding="utf-8"))
+    assert sidecar["lang"] == sidecar["system_lang"] == "ja"
 
 
 @pytest.mark.parametrize("quota_enabled", [True, False])

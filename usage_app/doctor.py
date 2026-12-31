@@ -152,7 +152,7 @@ def exit_code(report: DoctorReport) -> int:
 def _field(code: str, func: Callable[[], CheckResult]) -> CheckResult:
     try:
         return func()
-    except Exception as exc:
+    except (Exception, SystemExit) as exc:
         return CheckResult(code=code, status="error", detail=f"error: {exc}")
 
 
@@ -287,7 +287,7 @@ def _self_heal_log_lines() -> list[str]:
             detail = str(item.get("detail", ""))
             lines.append(f"  {timestamp}  {action:<22} {detail}".rstrip())
         return lines or ["  none"]
-    except Exception as exc:
+    except (Exception, SystemExit) as exc:
         return [f"  error: {exc}"]
 
 

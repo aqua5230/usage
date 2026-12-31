@@ -60,7 +60,7 @@ CODEX_CONFIG = setup_hook.CODEX_CONFIG
 # session. Off by default: enabled only via the menu toggle, never by self_heal.
 RESUME_HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-session-resume.py"))
 RESUME_PROMPT_SIDECAR = Path(os.path.expanduser("~/.claude/usage-resume-prompt.json"))
-RESUME_HOOK_VERSION = "1.21"
+RESUME_HOOK_VERSION = "1.22"
 RESUME_MATCHER = "startup|clear|resume"
 RESUME_LANGS = ("zh-TW", "zh-CN", "en", "ja", "ko")
 _RESUME_MARKER = "usage-session-resume"
@@ -296,7 +296,10 @@ def _write_resume_sidecar() -> None:
         return
     en_raw = bundle.get("en")
     en: dict[str, Any] = en_raw if isinstance(en_raw, dict) else {}
-    out: dict[str, dict[str, Any]] = {}
+    out: dict[str, str | dict[str, Any]] = {"system_lang": detect_lang()}
+    chosen = saved_lang()
+    if chosen is not None:
+        out["lang"] = chosen
     for lang in RESUME_LANGS:
         table_raw = bundle.get(lang)
         table: dict[str, Any] = table_raw if isinstance(table_raw, dict) else {}
@@ -394,6 +397,17 @@ def refresh_terse_sidecar() -> None:
     except OSError:
         logging.getLogger(__name__).warning(
             "could not refresh %s", TERSE_PROMPT_SIDECAR, exc_info=True
+        )
+
+
+def refresh_resume_sidecar() -> None:
+    if not RESUME_PROMPT_SIDECAR.exists():
+        return
+    try:
+        _write_resume_sidecar()
+    except OSError:
+        logging.getLogger(__name__).warning(
+            "could not refresh %s", RESUME_PROMPT_SIDECAR, exc_info=True
         )
 
 

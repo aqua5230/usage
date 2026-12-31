@@ -1845,3 +1845,34 @@ def test_clean_request_keeps_user_tagged_prompt() -> None:
     value = "<Task>split the settings panel</Task> <Constraints>keep the old API</Constraints>"
 
     assert mod._clean_request(value) == value
+
+
+@pytest.mark.parametrize(
+    ("platform", "override", "lang", "sidecar", "expected"),
+    [
+        ("darwin", "ko", "en_US.UTF-8", {"lang": "ja", "system_lang": "zh-TW"}, "ko"),
+        ("darwin", "", "en_US.UTF-8", {"lang": "ja", "system_lang": "zh-TW"}, "ja"),
+        ("darwin", "", "ja_JP.UTF-8", {"system_lang": "zh-TW"}, "ja"),
+        ("darwin", "", "C.UTF-8", {"system_lang": "zh-TW"}, "zh-TW"),
+        ("win32", "", "ja_JP.UTF-8", {"system_lang": "ko"}, "ko"),
+        ("darwin", "", "ja_JP.UTF-8", {"en": {"prompt": "previous format"}}, "ja"),
+    ],
+)
+def test_resume_sidecar_language_priority(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    platform: str,
+    override: str,
+    lang: str,
+    sidecar: dict[str, object],
+    expected: str,
+) -> None:
+    path = tmp_path / "usage-resume-prompt.json"
+    path.write_text(json.dumps(sidecar), encoding="utf-8")
+    monkeypatch.setattr(mod, "PROMPT_SIDECAR", path)
+    monkeypatch.setattr(sys, "platform", platform)
+    monkeypatch.delenv("USAGE_LANG", raising=False)
+    monkeypatch.setenv("TT_LANG", override)
+    monkeypatch.setenv("LANG", lang)
+
+    assert mod._detect_lang() == expected
