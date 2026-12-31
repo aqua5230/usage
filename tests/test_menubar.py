@@ -760,8 +760,9 @@ def test_macos_language_choice_refreshes_terse_sidecar(
 
 
 @pytest.mark.parametrize("quota_enabled", [True, False])
+@pytest.mark.parametrize("update_enabled", [None, True])
 def test_switch_panel_menu_contains_update_items(
-    monkeypatch: pytest.MonkeyPatch, quota_enabled: bool
+    monkeypatch: pytest.MonkeyPatch, quota_enabled: bool, update_enabled: bool | None
 ) -> None:
     monkeypatch.delenv("USAGE_LANG", raising=False)
     monkeypatch.delenv("TT_LANG", raising=False)
@@ -770,13 +771,16 @@ def test_switch_panel_menu_contains_update_items(
     delegate = menubar.AppDelegate.alloc().initWithMock_interval_(True, 60)
     delegate.language = "en"
 
+    monkeypatch.setattr(
+        "menubar.menu.self_update.installed_bundle", lambda: Path("/fake/usage.app")
+    )
     monkeypatch.setattr(menubar_menu, "NSMenu", _FakeMenu)
     monkeypatch.setattr(menubar_menu, "NSMenuItem", _FakeMenuItem)
     monkeypatch.setattr("menubar.menu.login_item.is_enabled", lambda: False)
     monkeypatch.setattr(
         menubar_prefs,
         "_load_preferences",
-        lambda: {"hide_codex_section": True},
+        lambda: {"hide_codex_section": True, "auto_update": update_enabled},
     )
 
     monkeypatch.setattr(session_hooks, "is_quota_aware_enabled", lambda: quota_enabled)
@@ -792,7 +796,6 @@ def test_switch_panel_menu_contains_update_items(
     ) = _FakeMenu.instances
     main_titles = [item.title for item in main_menu.items]
 
-    # The auto-update row is gone — update checks just stay on by default.
     assert "Automatically Check for Updates" not in main_titles
     assert "Usage Alert Notifications" in main_titles
     assert "AI Update Daily" not in main_titles
@@ -837,6 +840,8 @@ def test_switch_panel_menu_contains_update_items(
     assert [item.title for item in settings] == [
         _t("en", "launch_at_login"),
         _t("en", "quota_notifications_menu"),
+        _t("en", "check_update"),
+        _t("en", "auto_update_toggle"),
         _t("en", "window_keeper_menu"),
         "---",
         _t("en", "project_butler"),
@@ -848,8 +853,20 @@ def test_switch_panel_menu_contains_update_items(
     ]
     assert settings[1].submenu is notification_submenu
     assert settings[1].state == 1
-    assert settings[7].submenu is claude_submenu
-    assert settings[9].action == "reportIssue:"
+    assert settings[3].state == (1 if update_enabled is True else 0)
+    assert settings[2].action == "checkForUpdate:"
+    assert settings[3].action == "toggleAutoUpdate:"
+    assert settings[9].submenu is claude_submenu
+    assert settings[11].action == "reportIssue:"
+
+    saved: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        menubar_update, "_load_preferences", lambda: {"auto_update": update_enabled}
+    )
+    monkeypatch.setattr(menubar_update, "_save_preferences", saved.append)
+    delegate.performSelector_withObject_(settings[3].action, settings[3])
+    assert saved == [{"auto_update": update_enabled is not True}]
+    assert settings[3].state == (1 if update_enabled is not True else 0)
     assert [item.title for item in claude_submenu.items] == [
         "Sync quota via status line",
         "Side pane",
@@ -1040,7 +1057,7 @@ def test_update_check_keeps_preferences_saved_during_network_check(
     monkeypatch.setattr(menubar_update, "_load_preferences", lambda: dict(stored))
     monkeypatch.setattr(menubar_update, "_save_preferences", save)
     monkeypatch.setattr(
-        "menubar.app.update_checker.check_latest_release_result",
+        "menubar.update.update_checker.check_latest_release_result",
         check_while_user_hides_claude,
     )
 
@@ -1068,7 +1085,7 @@ def test_fresh_auto_update_check_skips_network_request(monkeypatch: pytest.Monke
     )
     monkeypatch.setattr("menubar.app.update_gate.auto_check_is_due", lambda prefs: False)
     monkeypatch.setattr(
-        "menubar.app.update_checker.check_latest_release_result",
+        "menubar.update.update_checker.check_latest_release_result",
         fake_check_latest_release_result,
     )
 
@@ -1097,7 +1114,7 @@ def test_background_daily_maintenance_schedules_diagnosis_snapshot(
         _auto_check_schedule=AutoCheckSchedule(),
     )
 
-    menubar.AppDelegate._maybe_check_update_in_background(cast(Any, fake_self))
+    menubar_update.maybe_check_update_in_background(cast(Any, fake_self))
 
     assert calls == [
         "snapshot",
@@ -1107,6 +1124,7 @@ def test_background_daily_maintenance_schedules_diagnosis_snapshot(
 
 
 def test_check_update_writes_cache_when_release_found(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(menubar_update, "_schedule", lambda *_: None)
     saved: list[dict[str, Any]] = []
     monkeypatch.setattr(menubar_update, "_load_preferences", lambda: {})
     monkeypatch.setattr(menubar_update, "_save_preferences", lambda d: saved.append(dict(d)))
@@ -1160,7 +1178,7 @@ def test_check_update_skips_cache_on_failure(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(menubar_update, "_save_preferences", lambda d: saved.append(dict(d)))
     monkeypatch.setattr(menubar_update, "_current_version", lambda: "0.11.3")
     monkeypatch.setattr(
-        "menubar.app.update_checker.check_latest_release_result",
+        "menubar.update.update_checker.check_latest_release_result",
         lambda v: SimpleNamespace(failed=True, release=None),
     )
 
@@ -1216,56 +1234,55 @@ def test_clear_stale_update_cache_keeps_pending_update(
     assert saved == []
 
 
-@pytest.mark.parametrize("code", [1000, 1001, 1002])
-def test_update_alert_choices(monkeypatch: pytest.MonkeyPatch, code: int) -> None:
-    recorded: list[tuple[str, str, list[str], Any, int | None]] = []
+@pytest.mark.parametrize("code", [1000, 1001, 999])
+@pytest.mark.parametrize("packaged", [True, False])
+def test_update_alert_choices(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: int, packaged: bool
+) -> None:
+    from usage_common import prefs
+
+    recorded: list[tuple[list[str], Any, int | None]] = []
 
     def fake_present(
-        title: str,
-        body: str,
-        buttons: Any,
-        on_choice: Any = None,
-        cancel: int | None = None,
+        title: str, body: str, buttons: list[str], on_choice: Any, cancel: int | None
     ) -> None:
-        recorded.append((title, body, list(buttons), on_choice, cancel))
-
-    prefs: dict[str, Any] = {}
-    save_calls = 0
-
-    def save(data: dict[str, Any]) -> None:
-        nonlocal save_calls
-        save_calls += 1
-        prefs.clear()
-        prefs.update(data)
+        assert body == "Notes"
+        recorded.append((buttons, on_choice, cancel))
 
     opened: list[str] = []
+    updates: list[tuple[object, bool, object]] = []
     monkeypatch.setattr("menubar.notice_panel.present", fake_present)
-    monkeypatch.setattr(menubar_update, "_load_preferences", lambda: dict(prefs))
-    monkeypatch.setattr(menubar_update, "_save_preferences", save)
     monkeypatch.setattr("menubar.update.webbrowser.open", opened.append)
+    monkeypatch.setattr(
+        "menubar.update.threading.Thread",
+        lambda *, target, args, kwargs, daemon: SimpleNamespace(
+            start=lambda: target(*args, **kwargs)
+        ),
+    )
+    monkeypatch.setattr(
+        menubar_update,
+        "_prepare",
+        lambda app, target, current, release, *, manual: updates.append(
+            (release, manual, prefs._load_preferences().get("auto_update"))
+        ),
+    )
 
     release = ReleaseInfo("0.99.0", "https://example.test/releases/v0.99.0", "Notes")
     app = cast(Any, SimpleNamespace(language="en"))
-    menubar_update.show_update_alert(app, release)
+    menubar_update.show_update_alert(app, release, tmp_path if packaged else None, "0.1.0")
 
-    assert len(recorded) == 1
-    _title, _body, buttons, on_choice, cancel = recorded[0]
-    assert len(buttons) == 3
-    assert cancel == 1001
+    ((buttons, on_choice, cancel),) = recorded
+    assert buttons == (["Update Automatically", "Update This Time"] if packaged else ["Download"])
+    assert cancel == 999
+    if code == 1001 and not packaged:
+        return
 
     on_choice(code)
-    if code == 1000:
-        assert opened == [release.html_url]
-        assert save_calls == 0
-        assert prefs == {}
-    elif code == 1001:
-        assert opened == []
-        assert save_calls == 1
-        assert isinstance(prefs.get("update_dismissed_at"), float)
-    else:
-        assert opened == []
-        assert save_calls == 1
-        assert prefs.get("update_skipped_version") == release.version
+    assert opened == ([release.html_url] if not packaged and code == 1000 else [])
+    assert updates == (
+        [(release, True, True if code == 1000 else None)] if packaged and code != cancel else []
+    )
+    assert ("update_dismissed_at" in prefs._load_preferences()) is (code == cancel)
 
 
 def test_update_alert_never_stacks_windows(
@@ -1312,28 +1329,27 @@ def test_update_alert_never_stacks_windows(
     v99 = ReleaseInfo("99.0.0", "https://example.test/releases/v99.0.0", "Current")
     v100 = ReleaseInfo("100.0.0", "https://example.test/releases/v100.0.0", "Newer")
 
-    menubar_update.show_update_alert(app, v99)
+    menubar_update.show_update_alert(app, v99, None, "1.0.0")
     assert len(shown) == 1
     first = shown[0][1]
 
     # A later check for the same version must not open a second window.
-    menubar_update.show_update_alert(app, v99)
+    menubar_update.show_update_alert(app, v99, None, "1.0.0")
     assert len(shown) == 1
 
     # Newer version closes the old panel without writing update_dismissed_at, then opens a new one.
-    menubar_update.show_update_alert(app, v100)
+    menubar_update.show_update_alert(app, v100, None, "1.0.0")
     assert len(shown) == 2
     assert first.panel.closed is True
     assert "update_dismissed_at" not in prefs
     second = shown[1][1]
     assert second.panel.closed is False
 
-    # Closing via Skip persists the skipped version and clears the open-notice record.
-    second.on_choice(1002)
-    assert prefs.get("update_skipped_version") == "100.0.0"
+    second.on_choice(999)
+    assert "update_dismissed_at" in prefs
 
     # Once closed, a later alert for the same version can open again.
-    menubar_update.show_update_alert(app, v100)
+    menubar_update.show_update_alert(app, v100, None, "1.0.0")
     assert len(shown) == 3
 
 

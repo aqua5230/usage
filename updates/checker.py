@@ -24,6 +24,7 @@ class ReleaseInfo:
     version: str
     html_url: str
     body: str
+    published_at: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,4 +150,10 @@ def _release_from_payload(payload: Any) -> ReleaseInfo | None:
     version = tag_name.removeprefix("v")
     if _parse_version(version) is None:
         return None
-    return ReleaseInfo(version=version, html_url=html_url, body=body)
+    published_at = payload.get("published_at")
+    return ReleaseInfo(
+        version=version,
+        html_url=html_url,
+        body=body,
+        published_at=published_at if isinstance(published_at, str) else None,
+    )

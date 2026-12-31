@@ -139,7 +139,7 @@ Once set up, the bottom of the Claude Code window will show a status line like t
 - **Panel:** It stays put when another app takes focus; a second click on the menu bar icon, or Escape, closes it. Card order is shared across every theme with quota cards (all except Soccer Night and Basketball Night) and survives restarts.
 - **HTML reports:** See which conversations used the most of each weekly quota, listed by the names Claude Code gave them. Masking covers those titles too.
 - **AI tool release notes:** Unreviewed items show the original source text. The full history is kept.
-- **Release notes:** The first launch after an update shows what changed in that version, once, in your UI language. Fresh installs skip it.
+- **Updates:** When a new version is out, usage shows what changed and can update itself, just this once or automatically from then on. Automatic updates stay off until you choose them, and a new version that fails to open is swapped back for the old one. Installs from uvx or source get a download link instead.
 
 </details>
 
@@ -245,7 +245,7 @@ The system-tray icon shows the remaining session quota percentage for Claude or 
 
 Enable **Show Taskbar Quota** in either menu for a transparent `Codex: 92% left` label inside the taskbar, immediately left of the notification area. It follows taskbar position, scaling, and light/dark theme, and hides during fullscreen use or taskbar auto-hide. Click the label to open the panel. If buttons leave insufficient space, it moves just outside the taskbar. The normal app icon remains as a menu entry point; the label follows the selected source and quota window. Right-click the label to open the same menu as the tray icon. **Taskbar Services** shows up to four services at once, and **Tray Number** switches between quota left and quota used. When the quota is used up, the label counts down to its recovery.
 
-The panel opens at the bottom-right of the working area rather than next to the tray icon, and update prompts use a system Yes/No dialog.
+The panel opens at the bottom-right of the working area rather than next to the tray icon, and update reminders are system notifications.
 
 Windows PowerShell 5.1 garbles non-ASCII text when you save command output with `>`. Run `[Console]::OutputEncoding = [Text.Encoding]::UTF8` in that window first.
 

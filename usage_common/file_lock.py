@@ -90,16 +90,21 @@ def _acquire_msvcrt_lock(lock_fd: int, timeout_s: float) -> bool:
 def exclusive_file_lock(
     lock_path: Path,
     timeout_s: float = _LOCK_TIMEOUT_S,
+    *,
+    required: bool = False,
 ) -> Iterator[None]:
     """Acquire an exclusive cross-process lock on ``lock_path``.
 
     Raises LockTimeout if contention lasts until the deadline. Yields without a
-    lock if native locking is unavailable or the lock file cannot be prepared.
+    lock if native locking is unavailable or the lock file cannot be prepared,
+    unless ``required`` is set.
     """
     try:
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
     except OSError:
+        if required:
+            raise
         yield
         return
     locked_posix = False
@@ -109,6 +114,8 @@ def exclusive_file_lock(
             locked_posix = _acquire_posix_lock(lock_fd, timeout_s)
         elif msvcrt is not None:
             locked_msvcrt = _acquire_msvcrt_lock(lock_fd, timeout_s)
+        if required and not (locked_posix or locked_msvcrt):
+            raise OSError(f"Native locking is unavailable for {lock_path}")
         yield
     finally:
         if locked_posix and fcntl is not None:

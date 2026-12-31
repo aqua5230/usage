@@ -3367,7 +3367,7 @@ def test_attach_schedules_startup_maintenance_after_tray_is_visible(
         "clear-update-cache",
         (
             "update",
-            {"manual": False, "ignore_cooldown": False, "ignore_skipped": False},
+            {"manual": False},
         ),
     ]
 
@@ -4657,8 +4657,6 @@ def test_automatic_update_check_honors_cache_and_cooldown(
 
     controller._check_update_in_background(
         manual=False,
-        ignore_cooldown=False,
-        ignore_skipped=False,
     )
 
 
@@ -4686,75 +4684,204 @@ def test_automatic_update_check_keeps_preferences_saved_during_network_check(
 
     controller._check_update_in_background(
         manual=False,
-        ignore_cooldown=False,
-        ignore_skipped=False,
     )
 
     assert stored["hide_claude_section"] is True
     assert "last_update_check" in stored
 
 
-def test_automatic_update_check_persists_cache_and_honors_skipped_version(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("packaged", "argument"),
+    [
+        (False, "download"),
+        (True, ""),
+        (True, "once"),
+        (True, "auto"),
+    ],
+)
+def test_automatic_update_sends_interactive_notification(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, packaged: bool, argument: str
 ) -> None:
-    release = update_checker.ReleaseInfo(
-        version="99.0.0",
-        html_url="https://github.com/aqua5230/usage/releases/tag/v99.0.0",
-        body="release notes",
+    from wintray import update
+
+    class FakeToast:
+        def __init__(self, *, text_fields: list[str]) -> None:
+            self.text_fields = text_fields
+            self.actions: list[SimpleNamespace] = []
+            self.on_activated: Callable[[Any], None]
+
+        def AddAction(self, action: SimpleNamespace) -> None:  # noqa: N802 - library contract
+            self.actions.append(action)
+
+    release = update_checker.ReleaseInfo("99.0.0", "https://example.test/release", "Notes")
+    prefs._save_preferences({"update_skipped_version": release.version})
+    shown: list[FakeToast] = []
+    opened: list[str] = []
+    prepared: list[tuple[object, bool, object]] = []
+    monkeypatch.setitem(
+        sys.modules, "windows_toasts", SimpleNamespace(Toast=FakeToast, ToastButton=SimpleNamespace)
     )
-    preferences: dict[str, object] = {"update_skipped_version": release.version}
-    saved: list[dict[str, object]] = []
-    controller = wintray._WindowsTrayController(mock=True, interval=60)
-    monkeypatch.setattr(wintray, "_current_version", lambda: "1.0.0")
-    monkeypatch.setattr(wintray, "_load_preferences", lambda: preferences.copy())
-    monkeypatch.setattr(wintray, "_save_preferences", lambda data: saved.append(dict(data)))
-    monkeypatch.setattr("wintray.app.update_gate.time.time", lambda: 2_000_000_000.0)
+    monkeypatch.setattr(
+        wintray, "_create_toast_backend", lambda: SimpleNamespace(show_toast=shown.append)
+    )
+    monkeypatch.setattr("wintray.update.webbrowser.open", opened.append)
     monkeypatch.setattr(
         update_checker,
         "check_latest_release_result",
-        lambda version: update_checker.ReleaseCheckResult(release),
+        lambda _: update_checker.ReleaseCheckResult(release),
     )
     monkeypatch.setattr(
-        controller,
-        "_show_update_alert",
-        lambda value: pytest.fail("a skipped release must not show an automatic dialog"),
+        "wintray.app.self_update.installed_bundle", lambda: tmp_path if packaged else None
+    )
+    monkeypatch.setattr(
+        "wintray.update.threading.Thread",
+        lambda *, target, args, kwargs, daemon: SimpleNamespace(
+            start=lambda: target(*args, **kwargs)
+        ),
+    )
+    monkeypatch.setattr(
+        update,
+        "prepare",
+        lambda app, target, current, release, *, manual: prepared.append(
+            (release, manual, prefs._load_preferences().get("auto_update"))
+        ),
+    )
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    monkeypatch.setattr(
+        controller, "_message_box", lambda *_: pytest.fail("automatic check used a dialog")
     )
 
-    controller._check_update_in_background(
-        manual=False,
-        ignore_cooldown=False,
-        ignore_skipped=False,
-    )
-
-    assert saved == [
-        {
-            "update_skipped_version": "99.0.0",
-            "last_update_check": {
-                "checked_at": 2_000_000_000.0,
-                "current_version": "1.0.0",
-                "latest_version": "99.0.0",
-                "release_url": release.html_url,
-            },
-        }
+    assert not controller._check_update_in_background(manual=False)
+    (toast,) = shown
+    assert toast.text_fields == [
+        _t("en", "update_alert_title", version=release.version),
+        _t("en", "update_toast_body"),
     ]
+    expected = ["once", "auto"] if packaged else ["download"]
+    assert [button.content for button in toast.actions] == [
+        _t("en", "update_btn_" + action) for action in expected
+    ]
+    assert [button.arguments for button in toast.actions] == expected
+    toast.on_activated(SimpleNamespace(arguments=argument))
+    assert opened == ([release.html_url] if argument in {"", "download"} else [])
+    assert prepared == (
+        [(release, True, True if argument == "auto" else None)]
+        if argument in {"once", "auto"}
+        else []
+    )
 
 
-def test_manual_update_check_bypasses_gates_and_keeps_windows_yes_no_prompt(
+def test_ignored_windows_update_reminds_again_tomorrow(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from wintray import update
+
+    release = update_checker.ReleaseInfo("99.0.0", "https://example.test/release", "Notes")
+    now = [2_000_000_000.0]
+    reminders: list[object] = []
+    monkeypatch.setattr("wintray.app.time.time", lambda: now[0])
+    monkeypatch.setattr("wintray.app.self_update.installed_bundle", lambda: tmp_path)
+    monkeypatch.setattr(
+        update_checker,
+        "check_latest_release_result",
+        lambda _: update_checker.ReleaseCheckResult(release),
+    )
+    monkeypatch.setattr(update, "show_update_notification", lambda *args: reminders.append(args))
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller._check_update_in_background(manual=False)
+    now[0] += 86399
+    controller._check_update_in_background(manual=False)
+    assert len(reminders) == 1
+    now[0] += 1
+    controller._check_update_in_background(manual=False)
+    assert len(reminders) == 2
+
+
+@pytest.mark.parametrize("toast_failure_callback", [True, False])
+def test_update_toast_failure_never_opens_a_dialog(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, toast_failure_callback: bool
+) -> None:
+    from wintray import update
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    release = update_checker.ReleaseInfo("99.0.0", "https://example.test/release", "")
+
+    def send_toast(*_args: Any, on_failed: Callable[[Any], None], **_kwargs: Any) -> bool:
+        if toast_failure_callback:
+            on_failed(None)
+        return toast_failure_callback
+
+    monkeypatch.setattr(controller, "_show_interactive_toast", send_toast)
+    monkeypatch.setattr(
+        controller, "_message_box", lambda *_: pytest.fail("fallback used a dialog")
+    )
+    update.show_update_notification(controller, release, None, "1.0.0")
+    assert "Windows update notification could not be sent" in caplog.text
+
+
+def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyPatch) -> None:
+    from wintray import update
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    delivered: list[tuple[tuple[str, str], ...]] = []
+    opened: list[str] = []
+
+    def send(title: str, body: str, *, buttons: Any, on_activated: Any, on_failed: Any) -> bool:
+        assert title == _t("en", "update_failed")
+        assert body == ""
+        delivered.append(buttons)
+        on_activated(SimpleNamespace(arguments="download"))
+        return True
+
+    monkeypatch.setattr(controller, "_show_interactive_toast", send)
+    monkeypatch.setattr("wintray.update.webbrowser.open", opened.append)
+    update._show_failure(controller, "https://example.test/release")
+    assert delivered == [((_t("en", "update_btn_download"), "download"),)]
+    assert opened == ["https://example.test/release"]
+
+
+def test_panel_update_notification_toggle_reflects_saved_state(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(win_login_item, "is_enabled", lambda: False)
+
+    def update_row() -> dict[str, object]:
+        menu = controller._panel_menu_data()
+        index = next(i for i, row in enumerate(menu) if row.get("action") == "check_update")
+        return menu[index + 1]
+
+    assert all(row.get("action") != "toggle_auto_update" for row in controller._panel_menu_data())
+    monkeypatch.setattr("wintray.app.self_update.installed_bundle", lambda: tmp_path)
+    for checked in (False, True, False):
+        row = update_row()
+        assert row["i18nKey"] == "auto_update_toggle"
+        assert row["checked"] is checked
+        assert row["keepOpen"] is True
+        controller.handle_panel_message(json.dumps({"action": row["action"]}))
+
+
+def test_manual_update_check_bypasses_gates_and_sends_a_notification_for_unbundled_install(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from wintray import update
+
     release = update_checker.ReleaseInfo(
         version="99.0.0",
         html_url="https://github.com/aqua5230/usage/releases/tag/v99.0.0",
         body="release notes",
     )
     preferences: dict[str, object] = {
+        "auto_update": False,
         "update_skipped_version": release.version,
         "update_dismissed_at": 2_000_000_000.0,
         "last_update_check": {"checked_at": 2_000_000_000.0},
     }
     saved: list[dict[str, object]] = []
-    messages: list[tuple[str, int]] = []
-    opened: list[str] = []
+    notifications: list[tuple[update_checker.ReleaseInfo, Path | None]] = []
     controller = wintray._WindowsTrayController(mock=True, interval=60)
     controller.language = "en"
     monkeypatch.setattr(wintray, "_current_version", lambda: "1.0.0")
@@ -4767,17 +4894,15 @@ def test_manual_update_check_bypasses_gates_and_keeps_windows_yes_no_prompt(
         lambda version: update_checker.ReleaseCheckResult(release),
     )
 
-    def message_box(text: str, *, style: int = 0x40) -> int:
-        messages.append((text, style))
-        return 6
-
-    monkeypatch.setattr(controller, "_message_box", message_box)
-    monkeypatch.setattr("wintray.app.webbrowser.open", lambda url: opened.append(url))
+    monkeypatch.setattr(controller, "_message_box", lambda *_: pytest.fail("unexpected dialog"))
+    monkeypatch.setattr(
+        update,
+        "show_update_notification",
+        lambda controller, release, target, current: notifications.append((release, target)),
+    )
 
     controller._check_update_in_background(
         manual=True,
-        ignore_cooldown=True,
-        ignore_skipped=True,
     )
 
     assert saved[-1]["last_update_check"] == {
@@ -4786,35 +4911,42 @@ def test_manual_update_check_bypasses_gates_and_keeps_windows_yes_no_prompt(
         "latest_version": "99.0.0",
         "release_url": release.html_url,
     }
-    assert messages == [("New Version 99.0.0 Available\n\nrelease notes", 0x44)]
-    assert opened == [release.html_url]
+    assert notifications == [(release, None)]
 
 
-def test_update_alert_strips_markdown_from_release_notes(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize("failed", [False, True])
+@pytest.mark.parametrize("manual", [False, True])
+def test_packaged_windows_opt_in_routes_release_or_logs_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, failed: bool, manual: bool
 ) -> None:
-    release = update_checker.ReleaseInfo(
-        version="99.0.0",
-        html_url="https://github.com/aqua5230/usage/releases/tag/v99.0.0",
-        body="### Added\n- **Faster** startup via `usage status`.",
-    )
-    messages: list[tuple[str, int]] = []
+    from updates import self_update
+    from wintray import update
+
     controller = wintray._WindowsTrayController(mock=True, interval=60)
-    controller.language = "en"
+    release = update_checker.ReleaseInfo("2.0.0", "https://example.test", "")
+    monkeypatch.setattr(self_update, "installed_bundle", lambda: tmp_path)
+    monkeypatch.setattr(wintray, "_current_version", lambda: "1.0.0")
+    monkeypatch.setattr(wintray, "_load_preferences", lambda: {"auto_update": True})
+    monkeypatch.setattr(
+        update_checker,
+        "check_latest_release_result",
+        lambda _: update_checker.ReleaseCheckResult(
+            None if failed else release, failed, "offline" if failed else None
+        ),
+    )
+    monkeypatch.setattr(controller, "_message_box", lambda *_: pytest.fail("unexpected dialog"))
+    monkeypatch.setattr(
+        update, "show_update_notification", lambda *_: pytest.fail("unexpected reminder")
+    )
+    prepared: list[object] = []
 
-    def message_box(text: str, *, style: int = 0x40) -> int:
-        messages.append((text, style))
-        return 6
+    def prepare(_: Any, target: Path, current: str, latest: Any, *, manual: bool) -> bool:
+        prepared.append((target, current, latest, manual))
+        return False
 
-    monkeypatch.setattr(controller, "_message_box", message_box)
-    monkeypatch.setattr("wintray.app.update_gate.resolve_alert_choice", lambda *a: ("dismiss", {}))
-
-    controller._show_update_alert(release)
-
-    assert messages == [
-        ("New Version 99.0.0 Available\n\nAdded\n\n• Faster startup via usage status.", 0x44)
-    ]
-    assert not any(marker in messages[0][0] for marker in ("#", "**", "`"))
+    monkeypatch.setattr(update, "prepare", prepare)
+    assert controller._check_update_in_background(manual=manual) is failed
+    assert prepared == ([] if failed else [(tmp_path, "1.0.0", release, manual)])
 
 
 def test_session_hook_toggles_run_in_background_helpers(
@@ -5117,9 +5249,7 @@ def test_windows_update_failure_retries(
         "check_latest_release_result",
         lambda version: update_checker.ReleaseCheckResult(None, True, reason),
     )
-    assert controller._check_update_in_background(
-        manual=True, ignore_cooldown=True, ignore_skipped=True
-    )
+    assert controller._check_update_in_background(manual=True)
     expected = _t("en", "update_check_failed")
     if reason is not None:
         expected += "\n" + _t("en", "update_check_failed_" + reason)
@@ -5142,7 +5272,7 @@ def test_windows_auto_check_schedule_finishes(
     monkeypatch.setattr("wintray.app.time.time", lambda: 100.0)
     assert controller._auto_check_schedule.try_begin(100)
     controller._run_auto_update_check()
-    assert calls == [{"manual": False, "ignore_cooldown": False, "ignore_skipped": False}]
+    assert calls == [{"manual": False}]
     assert controller._auto_check_schedule._failures == int(failed)
     assert not controller._auto_check_schedule.try_begin(3699)
     assert controller._auto_check_schedule.try_begin(3700)
@@ -5178,7 +5308,7 @@ def test_windows_poll_loop_rechecks_each_hour(monkeypatch: pytest.MonkeyPatch) -
     )
     controller._poll_loop()
     assert refreshes == clears == [100, 3699, 3700]
-    assert checks == [{"manual": False, "ignore_cooldown": False, "ignore_skipped": False}] * 2
+    assert checks == [{"manual": False}] * 2
     assert controller._poll_thread is None
 
 

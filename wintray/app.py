@@ -40,6 +40,7 @@ from menubar import refresh as menubar_refresh
 from menubar import state as menubar_state
 from menubar.prefs import (
     QUOTA_THRESHOLD_PRESETS,
+    _auto_update_enabled,
     _hide_agy_enabled,
     _hide_claude_enabled,
     _hide_codex_enabled,
@@ -75,7 +76,8 @@ from quota.notifications import (
 from quota.usage_rate import UsageRateTracker
 from updates import checker as update_checker
 from updates import gate as update_gate
-from updates.release_notes import alert_release_notes
+from updates import self_update
+from usage_app import maintenance
 from usage_common import service_status
 from usage_common.app_version import current_version as _current_version
 from usage_common.basketball_scores import (
@@ -103,6 +105,7 @@ from usage_common.usage_lang import (
 )
 from wintray import login_item as win_login_item
 from wintray import menu as wintray_menu
+from wintray import update as wintray_update
 from wintray.label_providers import (
     load_label_providers,
     provider_countdown,
@@ -1200,7 +1203,9 @@ class _WindowsTrayController:
         from installer import claude_pane
 
         try:
-            claude_pane.refresh_claude_pane()
+            with maintenance.background_write() as allowed:
+                if allowed:
+                    claude_pane.refresh_claude_pane()
         except (OSError, SystemExit):
             logger.warning("Claude Code pane refresh failed", exc_info=True)
         diagnosis_snapshot.maybe_schedule_refresh()
@@ -2464,6 +2469,7 @@ class _WindowsTrayController:
         if self.visible and not self.stopping.is_set() and self.window is not None:
             self._sync_webview2_visibility()
             self.window.show()
+            wintray_update.panel_opened(self)
             if not self.mock:
                 self._panel_activity.start()
 
@@ -2571,7 +2577,10 @@ class _WindowsTrayController:
         elif panel_id == "world_cup":
             teams = self._football_requests.teams(self.language)
         entries = wintray_menu.entries_for_surface(
-            wintray_menu.windows_menu_model(panel_id, teams), wintray_menu.PANEL
+            wintray_menu.windows_menu_model(
+                panel_id, teams, can_auto_update=self_update.installed_bundle() is not None
+            ),
+            wintray_menu.PANEL,
         )
         return [_panel_menu_entry(self, entry) for entry in entries]
 
@@ -2662,6 +2671,12 @@ class _WindowsTrayController:
             _save_preferences(preferences)
         if self.icon is not None:
             self.icon.update_menu()
+
+    def toggle_auto_update(self) -> None:
+        with PREFERENCES_LOCK:
+            preferences = _load_preferences()
+            preferences["auto_update"] = not _auto_update_enabled(preferences)
+            _save_preferences(preferences)
 
     def toggle_window_keeper(self, _icon: Any = None, _item: Any = None) -> None:
         with PREFERENCES_LOCK:
@@ -2918,7 +2933,13 @@ class _WindowsTrayController:
         return self._toast_backend
 
     def _show_interactive_toast(
-        self, title: str, message: str, *, on_failed: Callable[[Any], None] | None = None
+        self,
+        title: str,
+        message: str,
+        *,
+        buttons: tuple[tuple[str, str], ...] | None = None,
+        on_activated: Callable[[Any], None] | None = None,
+        on_failed: Callable[[Any], None] | None = None,
     ) -> bool:
         toaster = self._toast_toaster()
         if toaster is None:
@@ -2926,14 +2947,12 @@ class _WindowsTrayController:
         try:
             from windows_toasts import Toast, ToastButton
 
-            toast = Toast(text_fields=[title, message])
-            toast.AddAction(
-                ToastButton(
-                    content=_t(self.language, "usage_title"),
-                    arguments=_TOAST_OPEN_PANEL_ACTION,
-                )
-            )
-            toast.on_activated = self._on_toast_activated
+            toast = Toast(text_fields=[title, message] if message else [title])
+            if buttons is None:
+                buttons = ((_t(self.language, "usage_title"), _TOAST_OPEN_PANEL_ACTION),)
+            for label, arguments in buttons:
+                toast.AddAction(ToastButton(content=label, arguments=arguments))
+            toast.on_activated = on_activated or self._on_toast_activated
             if on_failed is not None:
                 toast.on_failed = on_failed
             return toaster.show_toast(toast) is not False
@@ -2966,11 +2985,7 @@ class _WindowsTrayController:
     def check_update(self, _icon: Any = None, _item: Any = None) -> None:
         threading.Thread(
             target=self._check_update_in_background,
-            kwargs={
-                "manual": True,
-                "ignore_cooldown": True,
-                "ignore_skipped": True,
-            },
+            kwargs={"manual": True},
             daemon=True,
         ).start()
 
@@ -2987,63 +3002,56 @@ class _WindowsTrayController:
             if os.environ.get("USAGE_DEBUG") == "1":
                 logger.warning("Windows stale update cache reset failed", exc_info=True)
 
-    def _check_update_in_background(
-        self,
-        *,
-        manual: bool,
-        ignore_cooldown: bool,
-        ignore_skipped: bool,
-    ) -> bool:
+    def _check_update_in_background(self, *, manual: bool) -> bool:
         preferences = _load_preferences()
         if not manual and not update_gate.auto_check_is_due(preferences):
             return False
-        if not ignore_cooldown and update_gate.dismissed_recently(preferences):
+        target = self_update.installed_bundle()
+        if (
+            not manual
+            and not (target and _auto_update_enabled(preferences))
+            and update_gate.dismissed_recently(preferences)
+        ):
             return False
 
         try:
             current_version = _current_version()
             result = update_checker.check_latest_release_result(current_version)
         except Exception:
-            if os.environ.get("USAGE_DEBUG") == "1":
-                logger.warning("Windows update check failed", exc_info=True)
-            if manual:
+            logger.warning("Windows update check failed", exc_info=True)
+            if manual and target is None:
                 self._show_update_check_failed(None)
             return True
 
         if result.failed:
-            if manual:
+            logger.warning("Windows update check failed: %s", result.failure_reason)
+            if manual and target is None:
                 self._show_update_check_failed(result.failure_reason)
             return True
 
         release = result.release
-        # Re-read: the network check can take seconds, and a toggle saved meanwhile must survive.
         with PREFERENCES_LOCK:
             preferences = _load_preferences()
-            preferences["last_update_check"] = update_gate.build_check_cache_entry(
-                current_version, release
-            )
-            _save_preferences(preferences)
+            auto_update = target is not None and _auto_update_enabled(preferences)
+            if not auto_update or release is None:
+                preferences["last_update_check"] = update_gate.build_check_cache_entry(
+                    current_version, release
+                )
+                _save_preferences(preferences)
 
         if release is None:
             if manual:
                 self._message_box(_t(self.language, "update_no_new_version"))
             return False
-        if not ignore_skipped and preferences.get("update_skipped_version") == release.version:
-            return False
-        self._show_update_alert(release)
-
+        if target is not None and auto_update:
+            return wintray_update.prepare(self, target, current_version, release, manual=manual)
+        wintray_update.show_update_notification(self, release, target, current_version)
         return False
 
     def _run_auto_update_check(self) -> None:
         failed = True
         try:
-            failed = bool(
-                self._check_update_in_background(
-                    manual=False,
-                    ignore_cooldown=False,
-                    ignore_skipped=False,
-                )
-            )
+            failed = self._check_update_in_background(manual=False)
         finally:
             self._auto_check_schedule.finish(time.time(), failed=failed)
 
@@ -3053,25 +3061,6 @@ class _WindowsTrayController:
             text += "\n" + _t(self.language, "update_check_failed_" + reason)
         if self._message_box(text, style=0x5 | 0x30) == 4:
             self.check_update()
-
-    def _show_update_alert(self, release: update_checker.ReleaseInfo) -> None:
-        title = _t(self.language, "update_alert_title", version=release.version)
-        body = alert_release_notes(release.body, self.language, UPDATE_ALERT_BODY_LIMIT)
-        result = self._message_box(f"{title}\n\n{body}", style=0x44)
-        action, preference_updates = update_gate.resolve_alert_choice(
-            1000 if result == 6 else 1001,
-            release.version,
-        )
-        if action == "open":
-            webbrowser.open(release.html_url)
-            return
-
-        with PREFERENCES_LOCK:
-            preferences = _load_preferences()
-            preferences.update(preference_updates)
-            if action == "dismiss":
-                preferences["update_dismissed_at"] = time.time()
-            _save_preferences(preferences)
 
     def _notify(self, text: str) -> None:
         def show() -> None:
@@ -3290,6 +3279,8 @@ class _WindowsTrayController:
                 self._toggle_statusline()
             elif action == "check_update":
                 self.check_update()
+            elif action == "toggle_auto_update":
+                self.toggle_auto_update()
             elif action == "report_issue":
                 self.report_issue()
             elif action == "quit":
@@ -3476,6 +3467,7 @@ def _menu_check_value(
         "hide_muse": _hide_muse_enabled,
         "launch_at_login": win_login_item.is_enabled,
         "quota_notifications": _quota_notifications_enabled,
+        "auto_update": _auto_update_enabled,
         "window_keeper": _window_keeper_enabled,
         "session_resume": _session_resume_enabled,
         "terse_mode": _terse_mode_enabled,
@@ -3721,10 +3713,11 @@ def run_app(
     icon = _tray_icon_class()("usage", icon_image, "usage", _menu(controller))
     install_tray_menu(icon)
     controller.attach(icon, window)
-    icon.run_detached()
-    from wintray.whats_new import start
-
-    start(_current_version(), snapshot, controller.language)
+    setup = wintray_update.startup(controller, _current_version(), snapshot)
+    if setup is None:
+        icon.run_detached()
+    else:
+        icon.run_detached(setup=setup)
     try:
         webview.start(
             gui="edgechromium",

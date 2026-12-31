@@ -14,27 +14,67 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, cast
 
 from usage_app.self_command import self_command_argv
 from usage_common.subprocess_utils import hidden_console_kwargs
 
 _TIMEOUT_SECONDS = 1800
+_writers = 0
+_paused_for_update = False
+_write_lock = threading.Lock()
+
+
+@contextmanager
+def background_write() -> Iterator[bool]:
+    global _writers
+    with _write_lock:
+        allowed = not _paused_for_update
+        if allowed:
+            _writers += 1
+    try:
+        yield allowed
+    finally:
+        if allowed:
+            with _write_lock:
+                _writers -= 1
+
+
+def pause_for_update() -> bool:
+    """Prevent new maintenance writes once existing workers have finished."""
+    global _paused_for_update
+    with _write_lock:
+        if _writers or _paused_for_update:
+            return False
+        _paused_for_update = True
+        return True
+
+
+def resume_after_update() -> None:
+    global _paused_for_update
+    with _write_lock:
+        _paused_for_update = False
 
 
 def run_in_child(task: str) -> None:
-    completed = subprocess.run(
-        self_command_argv("maintenance", [task]),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=_TIMEOUT_SECONDS,
-        **(hidden_console_kwargs() if getattr(sys, "frozen", False) else {}),
-    )
-    if completed.returncode:
-        lines = completed.stderr.strip().splitlines()
-        raise RuntimeError(lines[-1] if lines else f"{task} exited with {completed.returncode}")
+    with background_write() as allowed:
+        if not allowed:
+            return
+        completed = subprocess.run(
+            self_command_argv("maintenance", [task]),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_TIMEOUT_SECONDS,
+            **(hidden_console_kwargs() if getattr(sys, "frozen", False) else {}),
+        )
+        if completed.returncode:
+            lines = completed.stderr.strip().splitlines()
+            raise RuntimeError(lines[-1] if lines else f"{task} exited with {completed.returncode}")
 
 
 def run_task(task: str) -> None:
