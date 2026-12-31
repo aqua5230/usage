@@ -1063,8 +1063,14 @@ def test_status_payload_antigravity_cache(monkeypatch: pytest.MonkeyPatch, age: 
         "groups": [
             {
                 "name": name,
-                "five_hour": {"used_percent": 23.7, "resets_in_seconds": max(0, 5100 - age)},
-                "seven_day": {"used_percent": 53.9, "resets_in_seconds": max(0, 222300 - age)},
+                "five_hour": {
+                    "used_percent": 23.7 if age < 5100 else 0.0,
+                    "resets_in_seconds": max(0, 5100 - age),
+                },
+                "seven_day": {
+                    "used_percent": 53.9 if age < 222300 else 0.0,
+                    "resets_in_seconds": max(0, 222300 - age),
+                },
             }
             for name in ("GEMINI MODELS", "CLAUDE AND GPT MODELS")
         ],

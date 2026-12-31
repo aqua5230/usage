@@ -74,21 +74,25 @@ def _decode_json_string(raw_inner: bytes) -> str:
     return value if isinstance(value, str) else ""
 
 
-def _ensure_loaded_locked() -> None:
+def _ensure_loaded_locked() -> bool:
     global _loaded_path
 
     if _loaded_path == SCRATCHPAD_CACHE_PATH:
-        return
+        return True
     _projects.clear()
     _scanned_files.clear()
     _loaded_path = SCRATCHPAD_CACHE_PATH
-    _projects.update(_read_projects(SCRATCHPAD_CACHE_PATH))
+    try:
+        _projects.update(_read_projects(SCRATCHPAD_CACHE_PATH))
+    except OSError:
+        return False
+    return True
 
 
 def _read_projects(cache_path: Path) -> dict[str, str]:
     try:
         raw = cache_path.read_bytes()
-    except OSError:
+    except FileNotFoundError:
         return {}
 
     try:
@@ -190,7 +194,7 @@ def resolve_scratchpad_project(scratchpad_root: str | Path) -> str:
 
     key = _normalize_scratchpad_root(scratchpad_root)
     with _lock:
-        _ensure_loaded_locked()
+        loaded = _ensure_loaded_locked()
         cached = _projects.get(key)
         if cached:
             return cached
@@ -201,9 +205,13 @@ def resolve_scratchpad_project(scratchpad_root: str | Path) -> str:
             return ""
         _last_scan_at = now
 
-        if _scan_unseen_logs_locked():
+        if _scan_unseen_logs_locked() and loaded:
             # The app and a report run at the same time; keep what the other one saved.
-            for saved_key, saved_project in _read_projects(SCRATCHPAD_CACHE_PATH).items():
+            try:
+                saved = _read_projects(SCRATCHPAD_CACHE_PATH)
+            except OSError:
+                return _projects.get(key, "")
+            for saved_key, saved_project in saved.items():
                 _projects.setdefault(saved_key, saved_project)
             write_atomic_json(
                 SCRATCHPAD_CACHE_PATH,

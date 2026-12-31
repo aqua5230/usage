@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import json
 import sys
+from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import Any
 
@@ -69,7 +70,13 @@ def test_status_muse_error(monkeypatch: pytest.MonkeyPatch, failure: type[Except
     assert status_payload._status_muse(100)["reason"] == "error"
 
 
-def test_dashboard_muse_quota(muse_cache: dict[str, Any]) -> None:
+def test_dashboard_muse_quota(muse_cache: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> None:
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz: tzinfo | None = None) -> FrozenDatetime:
+            return cls.fromtimestamp(1_000_000, tz)
+
+    monkeypatch.setattr(status_payload, "datetime", FrozenDatetime)
     limits = status_payload.RATE_LIMIT_LOADERS["muse"]()
     assert limits is not None
     assert limits.five_hour_pct == 82.5

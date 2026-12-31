@@ -60,7 +60,7 @@ def refresh_snapshot(now: datetime | None = None) -> bool:
     if not _needs_refresh(existing, now=current_time):
         return False
 
-    date_to = current_time.date()
+    date_to = current_time.astimezone().date()
     date_from = date_to - timedelta(days=_LOOKBACK_DAYS - 1)
     tool_calls, sessions = diagnoser._load_records(date_from, date_to)
     diagnosis = diagnoser.analyze_loaded_records(

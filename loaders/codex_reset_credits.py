@@ -306,11 +306,15 @@ def _decode_cache(data: dict[str, object]) -> _CreditCache:
     )
 
 
-def _read_cache(*, quarantine_invalid: bool = True) -> _CreditCache | None:
+def _read_cache(*, quarantine_invalid: bool = True, strict: bool = False) -> _CreditCache | None:
     try:
         raw = CACHE_PATH.read_bytes()
         data = json.loads(raw.decode("utf-8"))
+    except FileNotFoundError:
+        return None
     except OSError:
+        if strict:
+            raise
         return None
     except (ValueError, RecursionError):
         if quarantine_invalid:
@@ -370,7 +374,12 @@ def _serialize_list(items: tuple[ResetCredit, ...] | None) -> list[dict[str, obj
 
 
 def _refresh_cache() -> CreditReading:
-    cached = _read_cache()
+    writable = True
+    try:
+        cached = _read_cache(strict=True)
+    except OSError:
+        cached = None
+        writable = False
     current = probe()
     if current is None:
         return _cached_reading(cached)
@@ -387,7 +396,8 @@ def _refresh_cache() -> CreditReading:
         payload["weekly_resets"] = current.weekly_resets
     if current.live_limits is not None:
         payload["live_limits"] = current.live_limits
-    write_atomic_json(CACHE_PATH, payload)
+    if writable:
+        write_atomic_json(CACHE_PATH, payload)
     return CreditReading(
         updated.reading,
         fresh=current.credits is not None,

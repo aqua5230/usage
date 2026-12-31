@@ -352,3 +352,27 @@ def test_incomplete_lookup_keeps_the_last_successful_credit_list(
 
 def test_source_has_no_credit_spending_method() -> None:
     assert "consume" not in Path(credits.__file__).read_text(encoding="utf-8")
+
+
+def test_unreadable_credit_cache_keeps_disk_and_returns_fresh_credits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cache = credits.CACHE_PATH
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    original = b'{"schema_version": 2, "fetched_at": 1800000000, "credits": []}'
+    cache.write_bytes(original)
+    current = credits.ResetCredits(fetched_at=NOW + 60, credits=(), account_id="account")
+    monkeypatch.setattr(credits, "probe", lambda: current)
+    read_bytes = Path.read_bytes
+
+    def denied(path: Path) -> bytes:
+        if path == cache:
+            raise PermissionError("busy")
+        return read_bytes(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_bytes", denied)
+        reading = credits._refresh_cache()
+    assert reading.current == current
+    assert reading.fresh
+    assert cache.read_bytes() == original

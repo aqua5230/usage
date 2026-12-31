@@ -147,3 +147,20 @@ def test_non_object_status_uses_legacy_file(
 
     assert result is not None
     assert result.seven_day_pct == 42
+
+
+@pytest.mark.parametrize("snapshot_account", [None, "old", "current"])
+def test_account_mismatch_uses_only_verified_cache(
+    monkeypatch: pytest.MonkeyPatch, snapshot_account: str | None
+) -> None:
+    snapshot = claude_usage.UsageSnapshot(88, None, 92, None, "", 1_800_000_000)
+    config = claude_usage._ClaudeJson(
+        account="current", snapshot=snapshot, snapshot_account=snapshot_account
+    )
+    monkeypatch.setattr(claude_usage, "_read_claude_json", lambda: config)
+    monkeypatch.setattr(rate_limits, "_read_status", lambda: {"_rate_limits_account_uuid": "old"})
+    result = rate_limits.load_rate_limits()
+    if snapshot_account == "current":
+        assert result is not None and result.five_hour_pct == 88
+    else:
+        assert result is None

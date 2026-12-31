@@ -109,10 +109,6 @@ def calculate_cost(entry: _CostEntry) -> float:
     model_pricing = pricing[model_key]
     input_cost = model_pricing.get("input_cost_per_token", 0.0)
     output_cost = model_pricing.get("output_cost_per_token", 0.0)
-    cache_creation_cost = model_pricing.get(
-        "cache_creation_input_token_cost",
-        input_cost * CACHE_WRITE_COST_MULTIPLIER,
-    )
     cache_read_cost = model_pricing.get(
         "cache_read_input_token_cost",
         input_cost * CACHE_READ_COST_MULTIPLIER,
@@ -121,6 +117,10 @@ def calculate_cost(entry: _CostEntry) -> float:
     timestamp = getattr(entry, "timestamp", None)
     if historical is not None and timestamp is not None and timestamp.astimezone() < historical[0]:
         _, input_cost, output_cost, cache_read_cost = historical
+    cache_creation_cost = model_pricing.get(
+        "cache_creation_input_token_cost",
+        input_cost * CACHE_WRITE_COST_MULTIPLIER,
+    )
     # A record that Claude Code copies after auto-compact zeroes the totals but can keep
     # the 1h split, so the split never exceeds the total.
     cache_creation_1h_tokens = min(

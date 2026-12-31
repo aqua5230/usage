@@ -990,8 +990,14 @@ def test_load_quota_writes_carried_group_to_cache(
 
 
 @pytest.mark.parametrize("minutes, weekly", [(300, False), (305, False), (306, True)])
+@pytest.mark.parametrize(
+    "gemini_buckets", [None, [], [_bucket(remaining=None)], [_bucket(remaining=0.9, disabled=True)]]
+)
 def test_probe_models_fallback_selects_lowest_gemini(
-    monkeypatch: pytest.MonkeyPatch, minutes: int, weekly: bool
+    monkeypatch: pytest.MonkeyPatch,
+    minutes: int,
+    weekly: bool,
+    gemini_buckets: list[dict[str, object]] | None,
 ) -> None:
     reset = (datetime.now(UTC) + timedelta(minutes=minutes)).isoformat()
     models = {
@@ -1002,14 +1008,15 @@ def test_probe_models_fallback_selects_lowest_gemini(
         "chat_test": {"quotaInfo": {"remainingFraction": 1}},
         "tab_test": {"quotaInfo": {"remainingFraction": 1}},
     }
-    summary = _groups_payload(
-        [
-            {
-                "displayName": "Claude and GPT models",
-                "buckets": [_bucket(remaining=0.7, bucket_id="weekly")],
-            }
-        ]
-    )
+    groups: list[dict[str, object]] = [
+        {
+            "displayName": "Claude and GPT models",
+            "buckets": [_bucket(remaining=0.7, bucket_id="weekly")],
+        }
+    ]
+    if gemini_buckets is not None:
+        groups.insert(0, _gemini_group(gemini_buckets))
+    summary = _groups_payload(groups)
     calls = []
 
     def post(url: str, token: str, body: dict[str, object], timeout: float) -> object:
@@ -2148,3 +2155,19 @@ def test_cli_without_usable_quota_falls_back_to_the_desktop_app(
     assert result is not None
     weekly = result.groups[0].weekly
     assert weekly is not None and weekly.remaining_percent == pytest.approx(40.0)
+
+
+def test_group_without_any_number_does_not_invent_a_full_window() -> None:
+    unreadable = _gemini_group([_bucket(remaining=None, bucket_id="weekly")])
+    normal = {
+        "displayName": "Claude and GPT Models",
+        "buckets": [_bucket(remaining=0.2, bucket_id="session", window="5h")],
+    }
+
+    result = agy_quota_probe._build_result([unreadable, normal])
+
+    assert result is not None
+    gemini, claude = result.groups
+    assert gemini.weekly is None and gemini.five_hour is None
+    assert gemini.unknown_periods == {"weekly", "session"}
+    assert claude.weekly == AgyQuotaWindow(100.0, None, None)

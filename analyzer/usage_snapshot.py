@@ -29,6 +29,7 @@ from typing import NotRequired, TypeGuard, TypedDict
 from adapters import agy
 from adapters.types import UsageEntry
 from loaders import agy_loader, cache_quarantine
+from usage_common.file_lock import LockTimeout, exclusive_file_lock
 from usage_common.pricing import calculate_cost
 
 logger = logging.getLogger(__name__)
@@ -88,16 +89,20 @@ def record_entries(
     """Merge this load into the on-disk snapshot and return the result."""
     new_rows, new_headers, new_day_versions = _aggregate_entries(entries, entry_dates)
     with _snapshot_lock:
+        lock_path = SNAPSHOT_PATH.with_name(f"{SNAPSHOT_PATH.name}.lock")
         try:
-            snapshot = _read_snapshot(strict=True)
+            with exclusive_file_lock(lock_path):
+                snapshot = _read_snapshot(strict=True)
+                merged = _merge_snapshot(snapshot, new_rows, new_headers, new_day_versions)
+                _write_snapshot(merged)
+                return merged
+        except LockTimeout:
+            logger.warning("timed out locking usage snapshot %s; not writing", SNAPSHOT_PATH)
         except OSError:
             logger.warning(
                 "failed to read usage snapshot %s; not writing", SNAPSHOT_PATH, exc_info=True
             )
-            return _merge_snapshot(_empty_snapshot(), new_rows, new_headers, new_day_versions)
-        merged = _merge_snapshot(snapshot, new_rows, new_headers, new_day_versions)
-        _write_snapshot(merged)
-        return merged
+        return _merge_snapshot(_empty_snapshot(), new_rows, new_headers, new_day_versions)
 
 
 def read_snapshot() -> UsageSnapshot:

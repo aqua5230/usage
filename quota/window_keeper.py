@@ -267,10 +267,10 @@ def _recall_expired_window(
         return (current_reset_at, None) if remembered is None else (remembered, 0.0)
     if current_reset_at is None or not math.isfinite(current_reset_at):
         return None, current_percent
-    if current_reset_at is not None and current_reset_at != remembered:
-        keeper_outcome.update_state(
-            WINDOW_KEEPER_STATE_PATH, {"last_seen_reset_at": current_reset_at}
-        )
+    if current_reset_at != remembered and not keeper_outcome.update_state(
+        WINDOW_KEEPER_STATE_PATH, {"last_seen_reset_at": current_reset_at}
+    ):
+        return None, None
     return current_reset_at, current_percent
 
 
@@ -293,8 +293,12 @@ def maybe_ping(
         # Switch off → zero side effects: don't read or write state, don't spawn.
         return
     now = time.time()
-    last_pinged_reset_at, last_ping_at = _load_ping_state()
-    state = keeper_outcome.read_state(WINDOW_KEEPER_STATE_PATH)
+    try:
+        state = keeper_outcome.read_state(WINDOW_KEEPER_STATE_PATH, strict=True)
+    except OSError:
+        return
+    last_pinged_reset_at = keeper_outcome.numeric_value(state, "last_pinged_reset_at")
+    last_ping_at = keeper_outcome.numeric_value(state, "last_ping_at")
     current_reset_at, current_percent = _recall_expired_window(
         state, current_reset_at, current_percent, data_source
     )
@@ -314,14 +318,16 @@ def maybe_ping(
     if not _try_acquire():
         return
     assert current_reset_at is not None  # guaranteed by should_ping
-    keeper_outcome.update_state(
+    if not keeper_outcome.update_state(
         WINDOW_KEEPER_STATE_PATH,
         {
             "last_pinged_reset_at": current_reset_at,
             "last_ping_at": now,
             "retry_used": retry,
         },
-    )
+    ):
+        _release()
+        return
     worker = threading.Thread(target=_ping_worker, args=(now,), daemon=True)
     worker.start()
 

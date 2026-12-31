@@ -78,3 +78,26 @@ def test_refresh_snapshot_skips_when_snapshot_is_younger_than_one_day(
     monkeypatch.setattr(diagnoser, "_load_records", fail)
 
     assert mod.refresh_snapshot(now=datetime(2026, 6, 11, 12, 0, tzinfo=UTC)) is False
+
+
+def test_refresh_snapshot_uses_local_date(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import time
+    from datetime import date
+
+    tzset = getattr(time, "tzset", None)
+    if tzset is None:
+        pytest.skip("requires time.tzset")
+    monkeypatch.setattr(mod, "SNAPSHOT_PATH", tmp_path / "diagnosis.json")
+
+    def load_records(date_from: date, date_to: date) -> tuple[list[object], list[object]]:
+        assert date_to == date(2027, 1, 1)
+        return [], []
+
+    monkeypatch.setattr(diagnoser, "_load_records", load_records)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "Asia/Taipei")
+            tzset()
+            assert mod.refresh_snapshot(now=datetime(2026, 12, 31, 22, tzinfo=UTC))
+    finally:
+        tzset()

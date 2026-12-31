@@ -52,7 +52,8 @@ def load_rate_limits() -> RateLimits | None:
 
     config = usage_client._read_claude_json()
     if usage_client._hook_account_mismatch(data, config.account):
-        return _snapshot_rate_limits(config.snapshot) if config.snapshot is not None else None
+        snapshot = config.snapshot if config.snapshot_account == config.account else None
+        return _snapshot_rate_limits(snapshot) if snapshot is not None else None
 
     now_ts = time.time()
     if not usage_client._has_rate_limits(data):

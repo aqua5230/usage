@@ -1432,3 +1432,14 @@ def test_flash_historical_prices(monkeypatch: pytest.MonkeyPatch) -> None:
         cost_usd=None,
     )
     assert pricing.calculate_cost(no_timestamp) == pytest.approx(9.15)
+
+
+def test_flash_historical_default_cache_write_price(monkeypatch: pytest.MonkeyPatch) -> None:
+    from dataclasses import replace
+
+    model = "gemini-3.8-flash"
+    monkeypatch.setattr(pricing, "get_pricing", lambda: {model: {"input_cost_per_token": 1.5e-6}})
+    entry = _entry(model=model, cache_creation_tokens=1_000_000)
+    assert pricing.calculate_cost(
+        replace(entry, timestamp=datetime(2026, 12, 31, tzinfo=UTC))
+    ) == pytest.approx(0.9375)
