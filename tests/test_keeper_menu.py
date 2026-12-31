@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -81,3 +82,20 @@ def test_menu_warnings(monkeypatch: pytest.MonkeyPatch, trust: str) -> None:
         keeper_outcome.classify(subprocess.CompletedProcess([], 0)),
     )
     assert not str(menu(True).title()).endswith(" ⚠")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="menu APIs require PyObjC")
+def test_closed_group_shows_the_warning_of_a_switch_inside(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from menubar import menu
+    from tests.test_menubar import _FakeMenu, _FakeMenuItem
+
+    monkeypatch.setattr(menu, "NSMenu", _FakeMenu)
+    monkeypatch.setattr(menu, "NSMenuItem", _FakeMenuItem)
+    monkeypatch.setattr("menubar.notify.refresh_notification_permission", lambda _app: None)
+    monkeypatch.setattr("quota.keeper_outcome.failure_tooltip", lambda _language: "Claude failed")
+    app = SimpleNamespace(language="en")
+    for enabled, title in ((True, "Alerts & Timers ⚠"), (False, "Alerts & Timers")):
+        monkeypatch.setattr(menu, "_window_keeper_enabled", lambda value=enabled: value)
+        assert menu.build_reminders_menu(app).title == title

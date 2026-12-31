@@ -2138,8 +2138,9 @@ def test_settings_menu_commands_keep_menu_open() -> None:
     walk(wintray_menu.windows_menu_model())
     assert sum(command.action == "toggle_label_provider" for command in commands) == 5
     assert sum(command.action == "toggle_hide_section" for command in commands) == 5
-    assert sum(command.action == "toggle_quota_notifications" for command in commands) == 1
-    assert sum(command.action == "select_quota_threshold" for command in commands) == 5
+    # Once in the panel menu, once in the tray menu.
+    assert sum(command.action == "toggle_quota_notifications" for command in commands) == 2
+    assert sum(command.action == "select_quota_threshold" for command in commands) == 10
     stay_open = [
         command
         for command in commands
@@ -2344,6 +2345,16 @@ def test_football_menu_and_actions_follow_current_windows_document(
     assert not guards[-1]()
 
 
+def _panel_menu_row(controller: wintray._WindowsTrayController, key: str) -> dict[str, object]:
+    pending = list(controller._panel_menu_data())
+    while pending:
+        row = pending.pop(0)
+        if row.get("i18nKey") == key:
+            return row
+        pending.extend(cast(list[dict[str, object]], row.get("children", [])))
+    raise AssertionError(f"{key} is not in the panel menu")
+
+
 def test_panel_menu_data_is_localized_and_reads_current_checks(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -2366,43 +2377,49 @@ def test_panel_menu_data_is_localized_and_reads_current_checks(
 
     menu = controller._panel_menu_data()
 
-    assert menu[0] == {"i18nKey": "panel_blog", "label": "Blog", "action": "open_blog"}
+    assert menu[-2] == {"i18nKey": "panel_blog", "label": "Blog", "action": "open_blog"}
     assert [entry.get("i18nKey", entry.get("type")) for entry in menu] == [
-        "panel_blog",
-        "separator",
         "switch_panel",
         "hide_sections_menu",
         "tray_taskbar_menu",
         "separator",
-        "language_menu",
-        "launch_at_login",
-        "quota_notifications_menu",
-        "window_keeper_menu",
+        "reminders_menu",
+        "ai_tools_menu",
+        "general_menu",
         "separator",
-        "project_butler",
-        "terse_mode_menu",
-        "separator",
-        "claude_code_section",
-        "separator",
-        "check_update",
+        "panel_blog",
         "report_issue",
     ]
-    assert menu[2] == {
+    assert menu[0] == {
         "i18nKey": "switch_panel",
         "label": "Switch Panel…  6 new",
         "action": "open_panel_picker",
     }
-    hidden_sections = cast(list[dict[str, object]], menu[3]["children"])
+    hidden_sections = cast(list[dict[str, object]], menu[1]["children"])
     assert [item["checked"] for item in hidden_sections] == [True, False, True, False, True]
-    tray_taskbar = cast(list[dict[str, object]], menu[4]["children"])
+    tray_taskbar = cast(list[dict[str, object]], menu[2]["children"])
     assert tray_taskbar[3]["checked"] is False
-    assert menu[7]["checked"] is True
-    quota_notifications = cast(list[dict[str, object]], menu[8]["children"])
-    assert quota_notifications[0]["checked"] is False
-    assert menu[9]["checked"] is True
-    assert menu[11]["checked"] is True
-    assert menu[12]["checked"] is False
-    claude_code = cast(list[dict[str, object]], menu[14]["children"])
+    reminders = cast(list[dict[str, object]], menu[4]["children"])
+    assert [item.get("i18nKey", item.get("type")) for item in reminders[:3]] == [
+        "window_keeper_menu",
+        "separator",
+        "quota_notifications_menu",
+    ]
+    assert reminders[0]["checked"] is True
+    assert reminders[2]["checked"] is False
+    general = cast(list[dict[str, object]], menu[6]["children"])
+    assert [item["i18nKey"] for item in general] == [
+        "language_menu",
+        "launch_at_login",
+        "check_update",
+    ]
+    assert general[1]["checked"] is True
+    ai_tools = cast(list[dict[str, object]], menu[5]["children"])
+    assert ai_tools[0]["checked"] is True
+    assert ai_tools[1]["checked"] is False
+    assert ai_tools[2] == {"type": "separator"}
+    assert ai_tools[3]["hint"] is True
+    claude_code = ai_tools[4:]
     assert [item.get("i18nKey", item.get("type")) for item in claude_code] == [
         "statusline_sync_menu",
         "claude_pane_section_menu",
@@ -4852,7 +4869,9 @@ def test_panel_offers_auto_update_only_to_turn_it_off(
     def update_rows() -> list[dict[str, object]]:
         return [
             row
-            for row in controller._panel_menu_data()
+            for row in cast(
+                list[dict[str, object]], _panel_menu_row(controller, "general_menu")["children"]
+            )
             if row.get("i18nKey") == "auto_update_toggle"
         ]
 
@@ -5096,9 +5115,7 @@ def test_language_override_disables_windows_language_menu(
     monkeypatch.setattr(controller, "inject_state", lambda **_kwargs: None)
     monkeypatch.setattr(controller, "refresh", lambda: None)
 
-    panel_item = next(
-        item for item in controller._panel_menu_data() if item.get("i18nKey") == "language_menu"
-    )
+    panel_item = _panel_menu_row(controller, "language_menu")
     assert panel_item.get("disabled") is True
     language_group = next(
         entry
@@ -5335,9 +5352,13 @@ def test_keeper_and_terse_menu_warnings(monkeypatch: pytest.MonkeyPatch, trust: 
             "last_result_at": 1000,
         },
     )
-    model = controller._panel_menu_data()
-    keeper = next(row for row in model if row.get("i18nKey") == "window_keeper_menu")
-    terse = next(row for row in model if row.get("i18nKey") == "terse_mode_menu")
+    keeper = _panel_menu_row(controller, "window_keeper_menu")
+    terse = _panel_menu_row(controller, "terse_mode_menu")
+    # The warning also shows on the closed group.
+    assert _panel_menu_row(controller, "reminders_menu")["label"] == "Alerts & Timers ⚠"
+    assert str(_panel_menu_row(controller, "ai_tools_menu")["label"]).endswith(" ⚠") is (
+        trust in ("untrusted", "disabled")
+    )
     assert str(keeper["label"]).endswith(" ⚠")
     assert "Claude" in str(keeper["tooltip"])
     assert str(terse["label"]).endswith(" ⚠") is (trust in ("untrusted", "disabled"))
@@ -5347,10 +5368,9 @@ def test_keeper_and_terse_menu_warnings(monkeypatch: pytest.MonkeyPatch, trust: 
         window_keeper.WINDOW_KEEPER_STATE_PATH,
         keeper_outcome.classify(subprocess.CompletedProcess([], 0)),
     )
-    keeper = next(
-        row for row in controller._panel_menu_data() if row.get("i18nKey") == "window_keeper_menu"
-    )
+    keeper = _panel_menu_row(controller, "window_keeper_menu")
     assert not str(keeper["label"]).endswith(" ⚠")
+    assert _panel_menu_row(controller, "reminders_menu")["label"] == "Alerts & Timers"
 
 
 _NATIVE_ICON_METHODS = (

@@ -192,6 +192,16 @@ def windows_menu_model(
         )
         for code in ("auto", *LANGUAGE_CHOICES)
     )
+    thresholds: tuple[MenuEntry, ...] = tuple(
+        MenuCommand(
+            "quota_threshold_item",
+            "select_quota_threshold",
+            surfaces=_BOTH,
+            threshold=percent,
+            keep_menu_open=True,
+        )
+        for percent in QUOTA_THRESHOLD_PRESETS
+    )
     score_menu: tuple[MenuEntry, ...] = ()
     if panel_id in ("world_cup", "basketball") and teams:
         basketball = panel_id == "basketball"
@@ -211,8 +221,6 @@ def windows_menu_model(
         )
         score_menu = (MenuGroup(f"{sport}_favorites_menu", rows),)
     return (
-        MenuCommand("panel_blog", "open_blog"),
-        MenuSeparator(_PANEL_ONLY),
         MenuCommand("switch_panel", "open_panel_picker", surfaces=_BOTH),
         MenuGroup("hide_sections_menu", hidden_sections),
         *score_menu,
@@ -239,66 +247,43 @@ def windows_menu_model(
             surfaces=_BOTH,
         ),
         MenuSeparator(_PANEL_ONLY),
-        # Three groups (App settings / shared switches / Claude Code) match macOS c8f51beb.
-        MenuGroup("language_menu", language_choices, surfaces=_BOTH),
-        MenuCommand(
-            "launch_at_login", "toggle_login", checked_by="launch_at_login", keep_menu_open=True
-        ),
+        # The panel groups its switches like macOS; the tray menu keeps the two it always had.
         MenuGroup(
-            "quota_notifications_menu",
+            "reminders_menu",
             (
                 MenuCommand(
-                    "quota_notifications_toggle",
+                    "window_keeper_menu",
+                    "toggle_window_keeper",
+                    checked_by="window_keeper",
+                    keep_menu_open=True,
+                ),
+                MenuSeparator(_PANEL_ONLY),
+                MenuCommand(
+                    "quota_notifications_menu",
                     "toggle_quota_notifications",
-                    surfaces=_BOTH,
                     checked_by="quota_notifications",
                     keep_menu_open=True,
                 ),
-                MenuSeparator(_BOTH),
-                MenuCommand(
-                    "quota_threshold_header",
-                    "",
-                    surfaces=_BOTH,
-                    enabled=False,
-                    hint=True,
-                ),
-                *(
-                    MenuCommand(
-                        "quota_threshold_item",
-                        "select_quota_threshold",
-                        surfaces=_BOTH,
-                        threshold=percent,
-                        keep_menu_open=True,
-                    )
-                    for percent in QUOTA_THRESHOLD_PRESETS
-                ),
+                *thresholds,
             ),
-            surfaces=_BOTH,
-            checked_by="quota_notifications",
         ),
-        MenuCommand(
-            "window_keeper_menu",
-            "toggle_window_keeper",
-            checked_by="window_keeper",
-            keep_menu_open=True,
-        ),
-        MenuSeparator(_PANEL_ONLY),
-        MenuCommand(
-            "project_butler",
-            "toggle_session_resume",
-            checked_by="session_resume",
-            keep_menu_open=True,
-        ),
-        MenuCommand(
-            "terse_mode_menu",
-            "toggle_terse_mode",
-            checked_by="terse_mode",
-            keep_menu_open=True,
-        ),
-        MenuSeparator(_PANEL_ONLY),
         MenuGroup(
-            "claude_code_section",
+            "ai_tools_menu",
             (
+                MenuCommand(
+                    "project_butler",
+                    "toggle_session_resume",
+                    checked_by="session_resume",
+                    keep_menu_open=True,
+                ),
+                MenuCommand(
+                    "terse_mode_menu",
+                    "toggle_terse_mode",
+                    checked_by="terse_mode",
+                    keep_menu_open=True,
+                ),
+                MenuSeparator(_PANEL_ONLY),
+                MenuCommand("claude_code_only_header", "", enabled=False, hint=True),
                 MenuCommand(
                     "statusline_sync_menu",
                     "toggle_statusline",
@@ -325,9 +310,46 @@ def windows_menu_model(
                 ),
             ),
         ),
+        MenuGroup(
+            "general_menu",
+            (
+                MenuGroup("language_menu", language_choices),
+                MenuCommand(
+                    "launch_at_login",
+                    "toggle_login",
+                    checked_by="launch_at_login",
+                    keep_menu_open=True,
+                ),
+                MenuCommand("check_update", "check_update"),
+                *auto_update,
+            ),
+        ),
+        MenuGroup("language_menu", language_choices, surfaces=_TRAY_ONLY),
+        MenuGroup(
+            "quota_notifications_menu",
+            (
+                MenuCommand(
+                    "quota_notifications_toggle",
+                    "toggle_quota_notifications",
+                    surfaces=_BOTH,
+                    checked_by="quota_notifications",
+                    keep_menu_open=True,
+                ),
+                MenuSeparator(_BOTH),
+                MenuCommand(
+                    "quota_threshold_header",
+                    "",
+                    surfaces=_BOTH,
+                    enabled=False,
+                    hint=True,
+                ),
+                *thresholds,
+            ),
+            surfaces=_TRAY_ONLY,
+            checked_by="quota_notifications",
+        ),
         MenuSeparator(_PANEL_ONLY),
-        MenuCommand("check_update", "check_update"),
-        *auto_update,
+        MenuCommand("panel_blog", "open_blog"),
         MenuCommand("report_issue", "report_issue", surfaces=_BOTH),
         MenuCommand(
             "reset_panel_position",
