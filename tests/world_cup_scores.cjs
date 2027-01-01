@@ -20,10 +20,11 @@ for (const [language, [add, remove]] of Object.entries(favoriteStrings)) {
   Object.assign(i18n[language], { score_favorite_add: add, score_favorite_remove: remove });
 }
 assert.match(html, /<div class="rm-body" hidden>/);
-assert.match(html, /<a href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
+assert.match(html, /<a class="rm-source" href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
 assert.doesNotMatch(html, /\bfetch\s*\(|\blocalStorage\b|<script[^>]*\bsrc=|<link[^>]*\bhref=/);
-assert.match(html, /\.rm-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
-assert.match(html, /\.rm-state \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
+assert.match(html, /\.rm-row, \.rm-match-info, \.rm-stat \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--match-center\) minmax\(0, 1fr\)/);
+assert.match(html, /\.rm-leagues \{[^}]*height: calc\(var\(--match-body-height\) - var\(--match-strip-height\) - var\(--match-info-height\)\)/);
+assert.doesNotMatch(html, /\.score-used[^{}]*\{[^}]*display:\s*none/);
 const check = spawnSync(process.execPath, ["--check"], { input: script, encoding: "utf8" });
 assert.equal(check.status, 0, check.stderr);
 assert.equal((script.match(/innerHTML/g) || []).length, 0);
@@ -120,7 +121,8 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     const children = new Map();
     const attributes = new Map();
     return {
-      listeners: new Map(), hidden: false, style: { setProperty() {} }, textContent: "", dataset: {}, contents: [],
+      listeners: new Map(), hidden: false, style: { setProperty(key, value) { this[key] = value; } },
+      textContent: "", dataset: {}, contents: [],
       querySelectorAll(key) { return key === "[data-league]" ? this.contents : [node(), node()]; },
       focus() { document.activeElement = this; },
       querySelector(key) { if (!children.has(key)) children.set(key, node()); return children.get(key); },
@@ -144,7 +146,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     getElementById(key) { return this.querySelector("#" + key); },
   };
   const matchCard = document.querySelector(".real-match");
-  const favorite = (side) => matchCard.querySelector(`.rm-${side}`).querySelector("[data-favorite]");
+  const favorite = (side) => matchCard.querySelector(`.rm-${side}-info`).querySelector("[data-favorite]");
   matchCard.querySelector(".rm-body").hidden = true;
   matchCard.querySelector(".rm-leagues").hidden = true;
   document.querySelector(".score-waiting").hidden = true;
@@ -174,11 +176,10 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     let currentLanguage = "zh-TW", width = 480, height = 500, pitchTopY = 250, pitchBottomY = 430;
     const drawPitch = () => {};
     let latestState = null, projectRange = "1d";
-    const root = { style: { setProperty() {} } };
+    const root = document.documentElement;
     const FALLBACK_LANGUAGE = "en";
     const applyStaticText = () => {};
-    const updateScoreboard = () => {};
-    const getComputedStyle = () => ({ getPropertyValue: (name) => name });
+    const getComputedStyle = () => ({ getPropertyValue: (name) => root.style[name] || name });
     const renderProjects = () => {}, applyFooter = () => {};
     let seed = 521;
     Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -188,7 +189,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     + extract("    const ball = {", "    function drawGroundShadow(")
       .replace("{{WORLD_CUP_FOLDED}}", folded ?? "{{WORLD_CUP_FOLDED}}")
     + extract("    function resetBall(", "    function syncPitchLayoutIfNeeded(")
-    + extract("    window.usageSetLanguage =", "    function renderBigScore(")
+    + extract("    window.usageSetLanguage =", "    function renderResetLine(")
     + extract("    window.usageApplyState =", '    document.addEventListener("click"')
     + script.slice(script.lastIndexOf("    requestFootballScores();"))
     + `
@@ -916,6 +917,7 @@ test("the soccer league list opens, picks a league and closes with Escape or out
   assert.equal(list.hidden, true);
   click(button);
   assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(button.textContent, i18n["zh-TW"].football_leagues + " ▴");
   assert.equal(list.contents.length, 6);
   assert.equal(p.document.activeElement, list.contents[0]);
   assert.equal(list.contents[0].getAttribute("aria-pressed"), "true");
@@ -1147,4 +1149,93 @@ test("1% has a full-width tip on both bars, 0% has none and the figures stay exa
     assert.equal(fill.style.minWidth, percent ? "var(--duel-height)" : "0");
     assert.equal(p.document.getElementById(`${team}-${key}-percent`).contents[0], String(percent));
   }
+});
+
+function contrast(rgb, ink) {
+  const linear = rgb.map((byte) => {
+    const value = byte / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  assert.ok(["#000", "#fff"].includes(ink));
+  return ink === "#000" ? (luminance + 0.05) / 0.05 : 1.05 / (luminance + 0.05);
+}
+
+test("the broadcast tiles have readable text even when the shirts clash", () => {
+  const p = panel();
+  for (const [home, away] of [["ffffff", "ffffff"], ["26262c", "26262c"], ["aa131a", "a9131a"]]) {
+    p.run(`{
+      for (const [club, color] of [["arsenal", "${home}"], ["chelsea", "${away}"]]) {
+        CLUBS[club] = [...CLUBS[club].slice(0, 5), ...Array(3).fill(color + " - - " + color + " " + color + " " + color)];
+      }
+      put(fixture("${home}", 1));
+    }`);
+    const style = p.run("realMatch.style");
+    const tiles = ["home", "away"].map((side) => {
+      const rgb = style[`--${side}-tile`].match(/\d+/g).map(Number);
+      assert.ok(contrast(rgb, style[`--${side}-ink`]) >= 4.5);
+      return rgb;
+    });
+    assert.ok(Math.hypot(...tiles[0].map((value, i) => value - tiles[1][i])) >= 68);
+  }
+});
+
+test("quota tiles follow the lineup and keep the used label in both windows in every language", () => {
+  const p = quotaPanel();
+  for (const language of Object.keys(i18n)) {
+    const used = i18n[language].percent_used.replace("{value}", "99.9");
+    p.run(`{
+      const row = { ...quota(99.9), percentText: ${JSON.stringify(used)}, timePercent: 40 };
+      useQuota(quotas(row, row), quotas(row, row), { language: "${language}" });
+    }`);
+    for (const id of ["score-claude", "score-codex", "claude-weekly-percent", "codex-weekly-percent"]) {
+      const [value, unit, note] = p.document.getElementById(id).contents;
+      assert.equal(value, "99.9");
+      assert.equal(unit.textContent, "%");
+      assert.equal(note.className, "score-used");
+      assert.equal(note.textContent, used.split("%")[1].trim());
+    }
+    for (const id of ["claude-session-time", "codex-session-time", "claude-weekly-time", "codex-weekly-time"]) {
+      const mark = p.document.getElementById(id);
+      assert.equal(mark.hidden, false);
+      assert.equal(mark.style["--time-offset"], "40%");
+    }
+  }
+  const root = p.document.documentElement;
+  for (const [tool, side, color] of [["agy", "claude", "#bd9bff"], ["grok", "codex", "#e9e9ee"], ["muse", "claude", "#ff9ec4"]]) {
+    p.run(`useQuota(undefined, undefined, { hideClaude: ${side === "claude"},
+      hideCodex: ${side === "codex"}, ${tool}: quotas(undefined, quota(15)) });`);
+    assert.equal(p.document.querySelector(`.team-name.${side}`).dataset.i18n, tool + "_name");
+    assert.equal(p.document.getElementById(`score-${side}`).textContent, "--");
+    assert.equal(root.style[`--${side}`], color);
+    const rgb = color.slice(1).match(/../g).map((byte) => parseInt(byte, 16));
+    assert.ok(contrast(rgb, root.style[`--${side}-ink`]) >= 4.5);
+  }
+  p.run("useQuota(undefined, undefined, { hideClaude: true })");
+  assert.ok(root.classList.contains("hide-claude"));
+  assert.equal(root.classList.contains("hide-codex"), false);
+  assert.equal(root.style["--codex"], "#4fc3f7");
+});
+
+test("rank, scorers, red cards and venue have their own rows during a live match", () => {
+  const p = panel();
+  p.run(`usageSetLanguage("en"); const game = fixture("a", 1, 2, 0,
+    [event("home", 14), event("home", 20, "red"), event("home", 25)]);
+    game.home.rank = { pos: 2, pts: 38 };
+    game.venue = "Emirates Stadium";
+    game.stats = { ball: [50, 50], shots: [3, 1] };
+    put(game, fixture("b", 1));`);
+  const el = (selector) => p.run(`scoreElement(${JSON.stringify(selector)})`);
+  assert.equal(el(".rm-home-info").querySelector(".rm-place").textContent, "No. 2 · 38 pts");
+  assert.equal(el(".rm-detail").hidden, false);
+  assert.equal(el(".rm-home-list").contents.length, 3);
+  assert.equal(el(".rm-home-list").contents[1].contents[0].className, "rm-red");
+  assert.equal(el(".rm-venue").textContent, "Emirates Stadium · Round 7");
+  assert.equal(el(".rm-venue").hidden, false);
+  assert.equal(el(".rm-next").hidden, false);
+  assert.equal(el(".rm-next").getAttribute("aria-label"), "Next match");
+  p.click({ ".rm-next": el(".rm-next") });
+  assert.equal(p.run("scoreCurrent().id"), "b");
+  assert.equal(el(".rm-detail").hidden, true);
+  assert.equal(el(".rm-home-info").querySelector(".rm-place").hidden, true);
 });

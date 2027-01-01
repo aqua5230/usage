@@ -11,7 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Soccer Night kicks off again when your quota refills.** The referee blows the whistle and the crowd calls out which quota came back. During a live match, the crowd announces it while play continues.
 - **Soccer Night counts down to kick-off in the final hour.** The match card shows how many minutes are left and updates on its own.
 - **Soccer Night shows how both teams are doing before kick-off.** You see the last five results, wins, draws and losses, and goals for and against. The newest result is on the right.
-- **Soccer Night's league list takes up less room.** It now fits on one or two rows, so the pitch is bigger while the list is open.
+- **Soccer Night's cards look like a TV broadcast.** Each team gets its own block of color, the score sits in the middle, and there's more room for the pitch.
+- **Soccer Night's league list takes up less room.** It fits on one or two rows inside the match card when a game is shown.
 - **Soccer Night's quota bars have no lines across them.** The lighter part of a bar shows how much time has passed. If the color reaches past it, you are using quota faster than time is passing.
 
 ### Fixed

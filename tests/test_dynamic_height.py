@@ -82,7 +82,13 @@ def test_world_cup_pitch_has_a_fixed_minimum_height() -> None:
     # panel kept the taller window. A fixed minimum keeps the pitch without it.
     html = (PANEL_ASSETS / "world_cup.html").read_text(encoding="utf-8")
 
-    assert '<div style="flex:1;min-height:266px"></div>' in html
+    assert ".pitch-space { flex: 1; min-height: 333px; }" in html
+    # Only a phone-width page may let it go: a height rule would collapse the pitch
+    # whenever the app measures this panel in a window left short by another one.
+    assert '<div class="pitch-space"></div>' in html
+    for rule in html.split("@media ")[1:]:
+        if ".pitch-space" in rule.split("\n    }\n", 1)[0]:
+            assert rule.startswith("(max-width: 340px) {")
     assert "data-usage-height-floor" not in html
     assert "data-usage-height-floor" not in CONTENT_HEIGHT_SCRIPT
 
