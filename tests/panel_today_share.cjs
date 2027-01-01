@@ -418,9 +418,9 @@ async function checkMissedUnlocks(page, url) {
   });
   await page.reload();
   const book = page.locator('.pal-book span');
-  await page.waitForFunction(() => document.querySelector('.pal-book span').textContent === '3/12');
+  await page.waitForFunction(() => document.querySelector('.pal-book span').textContent === '3/14');
   await page.reload();
-  assert.equal(await book.textContent(), '3/12');
+  assert.equal(await book.textContent(), '3/14');
 }
 
 async function checkFileStorage(directory) {
