@@ -132,6 +132,21 @@ def _display_name(value: object, lang: str) -> str:
     return _t(lang, "unknown") if text == "unknown" else text
 
 
+def _model_name(model: str) -> str:
+    """Return ``Claude Opus 5.5`` for ``claude-opus-5-5``; other makers' ids stay as they are."""
+    match = re.fullmatch(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?", model)
+    if not match:
+        return model
+    family, major, minor = match.groups()
+    return f"Claude {family.title()} {major}" + (f".{minor}" if minor else "")
+
+
+def _spoken_tokens(tokens: int, lang: str) -> str:
+    """Return the count in the reader's own units, such as ``542 億``."""
+    separator = " " if lang in {"zh-TW", "zh-CN"} else ""
+    return separator.join(_picture_tokens(tokens, lang)).rstrip()
+
+
 def _section(
     title: str,
     body: str,
@@ -1218,7 +1233,9 @@ def _render_appendix(data: Mapping[str, Any], lang: str) -> str:
     )
 
 
-def _render_contribution_section(data: Mapping[str, Any], lang: str) -> tuple[str, str]:
+def _render_contribution_section(
+    data: Mapping[str, Any], lang: str, *, heading: bool = True
+) -> tuple[str, str]:
     contribution = data.get("contribution")
     if not isinstance(contribution, dict) or int(contribution.get("active_days", 0)) <= 0:
         return "", ""
@@ -1253,12 +1270,10 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> tuple[st
             )
 
     busiest_day = contribution.get("busiest_day")
-    busiest_value = "—"
+    busiest_value, busiest_date = "—", ""
     if isinstance(busiest_day, dict):
-        busiest_value = (
-            f"{_escape(busiest_day.get('date', ''))} · "
-            f"{_escape(_fmt_tokens(int(busiest_day.get('tokens', 0))))}"
-        )
+        busiest_value = _escape(_spoken_tokens(int(busiest_day.get("tokens", 0)), lang))
+        busiest_date = f"<small>{_escape(busiest_day.get('date', ''))}</small>"
 
     days_unit = _escape(_t(lang, "contribution_days_unit"))
     current_days = int(contribution.get("current_streak", 0))
@@ -1284,10 +1299,13 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> tuple[st
             _escape(_fmt_int(int(contribution.get("active_days", 0)))),
         )
     )
-    stats.append((_t(lang, "contribution_busiest_day"), busiest_value))
     stats_html = "".join(
         f'<div class="year-fact"><span>{_escape(label)}</span><b>{value}</b></div>'
         for label, value in stats
+    )
+    stats_html += (
+        f'<div class="year-fact"><span>{_escape(_t(lang, "contribution_busiest_day"))}</span>'
+        f"<b>{busiest_value}</b>{busiest_date}</div>"
     )
     month_html = "".join(f"<span>{_escape(label)}</span>" for label in month_labels)
     legend_cells = "".join(
@@ -1299,8 +1317,9 @@ def _render_contribution_section(data: Mapping[str, Any], lang: str) -> tuple[st
         if current_days >= 7
         else _t(lang, "contribution_section", weeks=len(weeks))
     )
+    title_html = f'<h3 class="prompt">{_escape(title)}</h3>' if heading else ""
     heatmap = (
-        f'<div class="year-heatmap"><h3 class="prompt">{_escape(title)}</h3>'
+        f'<div class="year-heatmap">{title_html}'
         f'<div class="contribution-heatmap" style="--weeks:{len(weeks)}">'
         f'<div class="contribution-months">{month_html}</div>'
         '<div class="contribution-board">'
@@ -1354,6 +1373,7 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> tuple[str, st
     for key in ("top_model", "top_project"):
         if name := wrapped.get(key):
             mask = ' data-mask="project"' if key == "top_project" else ""
+            name = _model_name(str(name)) if key == "top_model" else name
             facts.append(
                 f'<div class="year-fact"><span>{_escape(_t(lang, f"wrapped_{key}"))}</span>'
                 f"<b{mask}>{_escape(_display_name(name, lang))}</b></div>"
@@ -1365,7 +1385,8 @@ def _render_wrapped_section(data: Mapping[str, Any], lang: str) -> tuple[str, st
     )
     hero = (
         f'<div class="year-hero">{art}<div class="wrapped-copy">{crown}'
-        f'<div class="wrapped-total">{_escape(_fmt_int(total))}</div>'
+        f'<div class="wrapped-total" title="{_escape(_fmt_int(total))}">'
+        f"{_escape(_spoken_tokens(total, lang))}</div>"
         f'<p class="wrapped-total-label">{_escape(_t(lang, "wrapped_total_tokens"))}</p>'
         f'<p class="wrapped-hint">{_escape(_t(lang, "wrapped_books_hint"))}</p>'
         "</div></div>"
@@ -1381,6 +1402,8 @@ def _render_chapter(title: str, note: str = "") -> str:
 def _render_year_card(data: Mapping[str, Any], lang: str, *, has_cube: bool) -> str:
     heatmap, stats = _render_contribution_section(data, lang)
     hero, metrics = _render_wrapped_section(data, lang)
+    if hero:
+        heatmap = ""  # The banner at the top already shows it.
     hours = _render_persona_section(data, lang)
     if not (heatmap or hero or hours):
         return ""
@@ -1400,8 +1423,8 @@ def _render_year_banner(
     contribution = data.get("contribution") or {}
     streak = int(contribution.get("current_streak", 0))
     active = int(contribution.get("active_days", wrapped.get("active_days", 0)))
-    separator = " " if lang in {"zh-TW", "zh-CN"} else ""
-    tokens = separator.join(_picture_tokens(total, lang)).rstrip()
+    tokens = _spoken_tokens(total, lang)
+    heatmap, _ = _render_contribution_section(data, lang, heading=False)
     key = "year_banner_streak" if streak >= 7 else "year_banner_active"
     line = _escape(_t(lang, key, tokens="{tokens}", days="{days}"))
     line = line.replace("{tokens}", f"<b>{_escape(tokens)}</b>").replace(
@@ -1422,7 +1445,7 @@ def _render_year_banner(
     return (
         f'  <div class="year-banner"><p>{line}</p>{thumbs}'
         f'<button class="year-cta" type="button" data-share-open>'
-        f"{_escape(_t(lang, 'year_share'))}</button></div>\n"
+        f"{_escape(_t(lang, 'year_share'))}</button>{heatmap}</div>\n"
     )
 
 

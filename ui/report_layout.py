@@ -122,6 +122,8 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .year-cta{padding:12px 20px;border:0;border-radius:9px;background:var(--brand);color:var(--on-brand);font:inherit;font-weight:600;cursor:pointer}
 .year-banner p:only-child{grid-column:1/-1}
 .year-cta:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
+.year-banner .year-heatmap{grid-column:1/-1;min-width:0}
+.year-banner:has(.year-heatmap) p{cursor:pointer;user-select:none}
 .chapter{margin:56px 0 16px}
 .chapter h2{margin:0;font-size:var(--fs-7);font-weight:600;line-height:1.25;letter-spacing:-.01em}
 .chapter p{margin:4px 0 0;color:var(--muted);font-size:var(--fs-2)}
