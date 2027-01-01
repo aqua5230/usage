@@ -7,6 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **The percentage in Cloud Observation stops being red after a quota refills.** Once it had passed 80%, older versions left it red.
+
 ## [0.37.3] - 2027-01-01
 
 ### Added
