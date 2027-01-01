@@ -904,6 +904,7 @@
 
   <script>
     window.PanelHooks = {
+      percentColor() { return "var(--text)"; },
       applyFillVisual(fillEl, { available, percent, color }) {
         fillEl.style.width = available ? `${Math.max(0, Math.min(100, percent))}%` : "0%";
         fillEl.style.background = color;

@@ -241,6 +241,19 @@ def test_shared_core_exposes_optional_system_accent_as_css_variable() -> None:
     assert 'root.style.removeProperty("--usage-system-accent")' in core_script
 
 
+def test_gradient_accent_panels_set_their_own_percent_color() -> None:
+    # A gradient is not a valid text color, so the browser would keep the red from 80%.
+    panels_dir = Path(__file__).resolve().parent.parent / "assets" / "panels"
+    gradient_accent = re.compile(r"--(?:claude|codex|agy|grok|muse|accent):\s*[\w-]*gradient\(")
+    missing = []
+    for path in sorted(panels_dir.glob("*.html")):
+        html = path.read_text(encoding="utf-8")
+        if gradient_accent.search(html) and "percentColor(" not in html:
+            missing.append(path.name)
+
+    assert missing == []
+
+
 def test_shared_core_cycles_through_yesterday_and_updates_footer() -> None:
     core_path = Path(__file__).resolve().parent.parent / "assets" / "panels" / "panel_core.js"
     core_script = core_path.read_text(encoding="utf-8")
