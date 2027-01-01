@@ -329,8 +329,9 @@
     }
 
     .duel-half {
+      --duel-height: 12px;
       position: relative;
-      height: 12px;
+      height: var(--duel-height);
       min-width: 0;
     }
 
@@ -441,7 +442,7 @@
     .duel-line .duel-pct.right { grid-column: 3; }
     .duel-line .duel-label { grid-column: 2; grid-row: 1; padding-bottom: 2px; }
     .scoreboard .duel { gap: 7px; }
-    .scoreboard .duel-half { height: 8px; }
+    .scoreboard .duel-half { --duel-height: 8px; }
     .duel[data-duel="session"] { padding-top: 0; border-top: 0; }
     .duel[data-duel="session"] .duel-pct { display: none; }
     .duel[data-duel="weekly"] { margin-top: 11px; padding-top: 12px; border-top-color: rgba(255, 255, 255, 0.065); }
@@ -985,6 +986,8 @@
           reset_placeholder: "重置 --",
           rate_text: "速率：{value}",
           status_text: "狀態：{value}",
+          football_quota_restored: "{name} 額度恢復",
+          football_kickoff_in: "還有 {m} 分鐘",
         },
         en: {
           claude_name: "Claude Code",
@@ -1001,6 +1004,8 @@
           reset_placeholder: "Resets in --",
           rate_text: "Rate: {value}",
           status_text: "Status: {value}",
+          football_quota_restored: "{name} quota restored",
+          football_kickoff_in: "In {m} min",
         },
       };
       const node = document.getElementById("i18n-data");
@@ -1178,6 +1183,8 @@
       const codexColor = colorFor(safeCodex, codexAccent);
       claudeFill.style.width = `${claudeActive ? safeClaude : 0}%`;
       codexFill.style.width = `${codexActive ? safeCodex : 0}%`;
+      claudeFill.style.minWidth = claudeActive && safeClaude > 0 ? "var(--duel-height)" : "0";
+      codexFill.style.minWidth = codexActive && safeCodex > 0 ? "var(--duel-height)" : "0";
       claudeFill.style.background = claudeColor;
       codexFill.style.background = codexColor;
       updateDuelTimeMark(`claude-${key}-time`, claude.timePercent, claudeActive);
@@ -1304,7 +1311,38 @@
       };
     }
 
+    function didQuotaReset(before, after, now) {
+      return isMeasured(before) && isMeasured(after)
+        && Number.isFinite(before.percent) && Number.isFinite(after.percent)
+        && before.percent >= 20 && after.percent <= 5
+        && Number.isFinite(before.resetsAt)
+        && (before.resetsAt <= now || (Number.isFinite(after.resetsAt) && after.resetsAt !== before.resetsAt));
+    }
+
+    function queueQuotaResets(state, previousLineup) {
+      const now = Date.now() / 1000;
+      for (const [team, tool] of Object.entries(lineup)) {
+        if (!tool || tool !== previousLineup[team] || weekSpent(state[tool]?.weekly)) {
+          quotaPending.delete(team);
+          continue;
+        }
+        const windows = quotaPending.get(team) || new Map();
+        for (const key of ["session", "weekly"]) {
+          const row = state[tool]?.[key];
+          const resetWhileHidden = windows.get(key);
+          if (didQuotaReset(latestState?.[tool]?.[key], row, now)) {
+            windows.set(key, document.hidden && resetWhileHidden !== false);
+          } else if (resetWhileHidden && (!isMeasured(row) || !Number.isFinite(row.percent) || row.percent >= 20)) {
+            windows.delete(key);
+          }
+        }
+        if (windows.size) quotaPending.set(team, windows);
+        else quotaPending.delete(team);
+      }
+    }
+
     window.usageApplyState = function usageApplyState(state) {
+      const previousLineup = { ...lineup };
       const lineupChanged = pickLineup(state);
       currentLanguage = I18N[state.language] ? state.language : currentLanguage;
       applyStaticText();
@@ -1330,6 +1368,7 @@
       updateDuel("weekly", claudeRows.weekly, codexRows.weekly);
       if (lineupChanged) changeHouseKits();
 
+      queueQuotaResets(state, previousLineup);
       latestState = state;
       renderProjects(
         projectRange === "7d" ? state.projects7d
@@ -1339,6 +1378,7 @@
       );
       applyFooter(state.footer || {});
       paintScoreLanguage();
+      if (!document.hidden && quotaPending.size) pumpScoreNews();
     };
 
     document.addEventListener("click", (event) => {
@@ -1834,6 +1874,9 @@
     const spent = { claude: false, codex: false };
     let codexSessionPercent = 0;
     const flashes = [];
+    const quotaPending = new Map();
+    let quotaShow = null;
+    let crowdTopY = 0;
     // One coach per team on the near touchline. They follow the match, and one whose
     // 5-hour quota is nearly used up paces and keeps checking the time.
     const coaches = [
@@ -1861,6 +1904,7 @@
       const toCanvasY = (y) => (y - frame.top) * (height / frame.height);
       const standingsBottom = toCanvasY(standingsEl.getBoundingClientRect().bottom);
       const footerTop = toCanvasY(footerEl.getBoundingClientRect().top);
+      crowdTopY = standingsBottom;
       const top = Math.round(clamp(standingsBottom + 62, height * 0.50, height * 0.70));
       const bottom = Math.round(clamp(footerTop - 6, top + 120, height - 48));
       pitchTopY = top;
@@ -2022,8 +2066,7 @@
       player.timer = frames;
     }
 
-    function movePlayerToward(player, tu, tv, speed, stepScale) {
-      const bounds = playerBounds(player.team, player.keeper);
+    function movePlayerToward(player, tu, tv, speed, stepScale, bounds = playerBounds(player.team, player.keeper)) {
       const du = tu - player.u;
       const dv = tv - player.v;
       const distance = Math.hypot(du, dv * 0.75);
@@ -2037,8 +2080,8 @@
         moved = step / Math.max(0.0001, stepScale);
         if (Math.abs(du) > 0.005) player.facing = du > 0 ? 1 : -1;
       }
-      if (player.v <= bounds.maxY) player.entering = false;
-      if (!player.entering && !player.leaving) {
+      if (bounds && player.v <= bounds.maxY) player.entering = false;
+      if (bounds && !player.entering && !player.leaving) {
         // Falling usage pulls the limits in, so walk back inside them rather than jump.
         const limit = 0.004 * stepScale;
         player.u += clamp(clamp(player.u, bounds.minX, bounds.maxX) - player.u, -limit, limit);
@@ -2467,14 +2510,16 @@
       return club ? club[Math.max(0, ["zh-TW", "zh-CN", "en", "ja", "ko"].indexOf(currentLanguage))] : side.name;
     }
 
-    function realStateText(m) {
+    function realStateText(m, now = Date.now()) {
       if (m.state === "live") return m.minute ? t("football_minute", { m: m.minute }) : t("football_live");
       if ((m.state === "pens" || m.state === "done") && m.home.pens != null && m.away.pens != null) {
         return `${t("football_pens")} ${m.home.pens}–${m.away.pens}`;
       }
       if (m.state !== "next") return t(`football_${m.state}`);
       const date = new Date(m.kickoff);
-      const today = new Date();
+      const remaining = +date - now;
+      if (remaining > 0 && remaining <= 3600000) return t("football_kickoff_in", { m: Math.ceil(remaining / 60000) });
+      const today = new Date(now);
       const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
       date.setHours(0, 0, 0, 0);
       today.setHours(0, 0, 0, 0);
@@ -2523,6 +2568,11 @@
     // Club crests are trademarks, so each side is marked by the shirt its players wear on the pitch.
     let shirtSerial = 0;
     function drawShirtIcon({ main, second, pattern, sleeve }) {
+      const visibleCloth = (hex) => {
+        const [r, g, b] = hexRgb(hex);
+        const lift = Math.ceil(56 - (0.2126 * r + 0.7152 * g + 0.0722 * b));
+        return lift > 0 ? `rgb(${Math.min(255, r + lift)}, ${Math.min(255, g + lift)}, ${Math.min(255, b + lift)})` : hex;
+      };
       const make = (tag, attrs, parent) => {
         const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
         for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -2533,10 +2583,10 @@
       const id = `shirt-${++shirtSerial}`;
       const svg = make("svg", { viewBox: "0 0 56 52", "aria-hidden": "true" });
       make("path", { d: body }, make("clipPath", { id }, svg));
-      make("path", { d: sleeves, fill: sleeve }, svg);
+      make("path", { d: sleeves, fill: visibleCloth(sleeve) }, svg);
       const art = make("g", { "clip-path": `url(#${id})` }, svg);
       const bar = (x, y, width, height, fill = second) => make("rect", { x, y, width, height, fill }, art);
-      bar(0, 0, 56, 52, main);
+      bar(0, 0, 56, 52, visibleCloth(main));
       if (pattern === "s") [17.5, 25.5, 33.5].forEach((x) => bar(x, 0, 4.5, 52));
       else if (pattern === "h") [14, 27, 40].forEach((y) => bar(0, y, 56, 6.5));
       else if (pattern === "b") bar(0, 18, 56, 10);
@@ -2647,17 +2697,32 @@
       }
     }
 
+    let kickoffTimer, scoreFootTimer;
+
+    function paintRealState() {
+      clearTimeout(kickoffTimer);
+      const m = scoreCurrent();
+      if (!m || document.hidden) return;
+      const now = Date.now();
+      const state = scoreElement(".rm-state");
+      const label = realStateText(m, now);
+      scoreText(state, label);
+      if (state.title !== label) state.title = label;
+      const remaining = m.state === "next" ? Date.parse(m.kickoff) - now : 0;
+      if (remaining > 0) {
+        const boundary = Math.min(60, Math.ceil(remaining / 60000) - 1) * 60000;
+        kickoffTimer = setTimeout(paintRealState, Math.min(remaining - boundary, 2147483647));
+      }
+    }
+
     function paintRealFoot() {
       const m = scoreCurrent();
       if (!m) return;
+      paintRealState();
       const others = real.list.filter((other) => other.id !== m.id);
       const other = real.foot % 2 && others[(real.foot >> 1) % others.length];
       const summary = other && (other.state === "next" ? scoreTime(other)
         : ["off", "void"].includes(other.state) ? t(`football_${other.state}`) : scoreNumbers(other));
-      const state = scoreElement(".rm-state");
-      const label = realStateText(m);
-      scoreText(state, label);
-      if (state.title !== label) state.title = label;
       scoreText(scoreElement(".rm-round"), other ? `${clubName(other.home)} · ${summary} · ${clubName(other.away)}`
         : m.round ? t("football_round", { n: m.round }) : "");
       const page = scoreElement(".rm-page");
@@ -2665,11 +2730,14 @@
       if (page.hidden !== hidden) page.hidden = hidden;
       scoreText(page, real.list.length > 1 ? `${real.index + 1}/${real.list.length}` : "");
     }
-    setInterval(() => {
-      real.foot = real.list.length > 1 ? real.foot + 1 : 0;
-      paintRealFoot();
-      pumpScoreNews();
-    }, 6000);
+    function startScoreFooter() {
+      scoreFootTimer = setInterval(() => {
+        real.foot = real.list.length > 1 ? real.foot + 1 : 0;
+        paintRealFoot();
+        pumpScoreNews();
+      }, 6000);
+    }
+    if (!document.hidden) startScoreFooter();
 
     function clearScoreTimer() {
       clearTimeout(real.timer);
@@ -2714,6 +2782,7 @@
     }
 
     function scoreCall(kind, m, side, now) {
+      pauseQuotaShow();
       real.call = { kind, matchId: m.id, side, until: now + (kind === "goal" ? 7000 : 2800) };
       if (!document.hidden) window.usageRunFrames?.(real.call.until - now);
     }
@@ -2747,7 +2816,7 @@
       while (real.queue.length) {
         const held = real.holdUntil > now;
         const position = held ? real.queue.findIndex((entry) => entry.matchId === scoreCurrent()?.id || entry.kind === "ruledOut") : 0;
-        if (position < 0) return;
+        if (position < 0) break;
         const [item] = real.queue.splice(position, 1);
         const index = real.list.findIndex((m) => m.id === item.matchId);
         if (index < 0) continue;
@@ -2772,6 +2841,7 @@
         queueScoreRotation();
         return;
       }
+      pumpQuotaShow(now);
     }
 
     window.usageApplyScores = function usageApplyScores(matches, waiting = false) {
@@ -2798,6 +2868,7 @@
       scoreElement(".rm-caption").hidden = hidden;
       scoreWaiting.hidden = waitingHidden;
       if (hidden) {
+        clearTimeout(kickoffTimer);
         real.queue = [];
         real.call = real.celebration = real.celebrationNews = null;
         flashes.length = 0;
@@ -2992,9 +3063,13 @@
       if (document.hidden) {
         lastVisibleAt = now;
         clearTimeout(footballTimer);
+        clearTimeout(kickoffTimer);
+        clearInterval(scoreFootTimer);
         clearScoreTimer();
+        pauseQuotaShow();
         return;
       }
+      startScoreFooter();
       if (lastVisibleAt !== null && now - lastVisibleAt > 60000 && real.list.length) {
         real.holdUntil = 0;
         real.queue = [];
@@ -3148,6 +3223,7 @@
       const changed = id !== stage.id;
       const phaseChanged = m?.state !== stage.m?.state;
       if (changed || phaseChanged) {
+        if (m && quotaShow) quotaShow.referee = null;
         stopScoreScene();
         if (m && m.state !== "live") ball.vu = ball.vv = 0;
       }
@@ -3211,6 +3287,7 @@
     }
 
     function startScoreScene(item, now) {
+      pauseQuotaShow();
       const team = item.team || SIDE_TEAM[item.side];
       const act = { ...item, team, age: 0, fired: false, deadline: now + 10000 };
       if (item.kind === "red") {
@@ -3400,9 +3477,101 @@
       while (flashes.length && flashes[0].life <= 0) flashes.shift();
     }
 
+    const QUOTA_CALL_MS = 2500;
+    const QUOTA_KICKOFF_MS = 2800;
+    const QUOTA_RESTART_MS = 5000;
+    const REFEREE_KIT = { main: "#f5db42", shorts: "#151619", socks: "#151619" };
+
+    function pauseQuotaShow() {
+      if (quotaShow) quotaShow.lastAt = null;
+    }
+
+    function pumpQuotaShow(now) {
+      if (quotaShow) {
+        const { elapsed, duration, lastAt } = quotaShow;
+        if (lastAt === null) window.usageRunFrames?.(duration - elapsed + 50);
+        else quotaShow.elapsed += now - lastAt;
+        quotaShow.lastAt = now;
+        if (quotaShow.elapsed < duration) return;
+        quotaShow = null;
+      }
+      if (!quotaPending.size) return;
+      const teams = [...quotaPending.keys()];
+      const tools = teams.map((team) => lineup[team]);
+      quotaPending.clear();
+      const restart = !stage.m && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const duration = restart ? QUOTA_RESTART_MS : QUOTA_CALL_MS * tools.length;
+      quotaShow = { tools, duration, elapsed: 0, lastAt: now, referee: null, taker: null, kicked: false };
+      if (restart) startQuotaRestart(teams);
+      window.usageRunFrames?.(duration + 50);
+    }
+
+    function startQuotaRestart(teams) {
+      syncPlayers();
+      resetBall();
+      ball.vu = ball.vv = 0;
+      const team = teams[0];
+      const [taker] = nearestPlayers(team);
+      const sign = attackSign(team);
+      const u = sign * 0.13;
+      const v = 1.16;
+      quotaShow.referee = {
+        kit: REFEREE_KIT, u, v, ...projectPitch(u, v), facing: -sign,
+        skin: SKIN_TONES[1], hair: HAIR_TONES[1], kick: 0, dive: 0,
+        across: 0.5, stridePhase: 0, moveIntensity: 0, raisedHand: false,
+      };
+      quotaShow.taker = taker;
+      match.kicker = null;
+      for (const p of players) {
+        const side = attackSign(p.team);
+        p.kick = p.dive = 0;
+        p.tu = p === taker ? -side * 0.024 : (p.bxr - 0.5) * 0.84 - side * 0.055;
+        p.tv = p === taker ? 0.5 : p.hv;
+      }
+    }
+
+    function updateQuotaRestart(stepScale) {
+      const { referee, elapsed, taker } = quotaShow;
+      const leaving = elapsed >= QUOTA_KICKOFF_MS;
+      referee.raisedHand = elapsed >= 2100 && !leaving;
+      movePlayerToward(referee, referee.u, leaving ? 1.16 : 0.53, 0.0048, stepScale, null);
+      if (quotaShow.kicked) return false;
+      for (const p of players) {
+        if (p.leaving) movePlayerToward(p, p.u, 1.2, 0.0026 * p.pace, stepScale);
+        else movePlayerToward(p, p.tu, p.tv, 0.009, stepScale);
+      }
+      if (leaving) {
+        quotaShow.kicked = true;
+        if (taker && !spent[taker.team]) kickBall(taker, attackSign(taker.team) * 0.18, 0.39);
+        for (const p of players) p.timer = 0;
+      }
+      return true;
+    }
+
+    function drawQuotaCall() {
+      const { tools, duration, elapsed } = quotaShow;
+      const tool = tools[Math.min(tools.length - 1, Math.floor(elapsed / (duration / tools.length)))];
+      const size = Math.min(18, pitchTopY - crowdTopY - 8);
+      if (size < 10) return;
+      const y = Math.max(pitchTopY - 25, crowdTopY + (size + 8) / 2);
+      const call = t("football_quota_restored", { name: t(`${tool}_name`) });
+      ballCtx.save();
+      ballCtx.font = `700 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ballCtx.textAlign = "center";
+      ballCtx.textBaseline = "middle";
+      ballCtx.lineJoin = "round";
+      ballCtx.lineWidth = 5;
+      ballCtx.strokeStyle = "rgba(6, 10, 16, 0.88)";
+      ballCtx.fillStyle = TOOLS[tool].call;
+      ballCtx.strokeText(call, width / 2, y, width * 0.82);
+      ballCtx.fillText(call, width / 2, y, width * 0.82);
+      ballCtx.restore();
+    }
+
     // Called out over the stands, clear of the cards and their numbers.
     function drawGoalCall(stepScale) {
       const isReal = Boolean(real.call && real.call.matchId === scoreCurrent()?.id);
+      if (!real.call && !stage.act && quotaShow && quotaShow.lastAt !== null) return drawQuotaCall();
       if (!isReal && (!match.scorer || !matchBody.hidden)) return drawScoreCrowd();
       if (match.scorer) match.goalAge += stepScale;
       const grow = isReal ? Math.min(1, ((real.call.kind === "goal" ? 7000 : 2800) - (real.call.until - Date.now())) / 230) : Math.min(1, match.goalAge / 14);
@@ -3427,6 +3596,7 @@
     }
 
     function updatePlayers(stepScale) {
+      if (quotaShow?.referee && updateQuotaRestart(stepScale)) return;
       syncPlayers();
       directStage(stepScale);
       applyFormationPush();
@@ -3545,7 +3715,7 @@
     function drawPlayer(player) {
       const s = player.scale;
       const look = teamLook(player.team);
-      const kit = player.keeper ? (stage.keepers || houseKeepers)[player.team] : stage.id != null ? stage.kits[player.team] : null;
+      const kit = player.kit || (player.keeper ? (stage.keepers || houseKeepers)[player.team] : stage.id != null ? stage.kits[player.team] : null);
       const jerseyMain = kit ? kit.main : look.main;
       const jerseyShade = kit ? darker(kit.main) : look.shade;
       const shortsColor = kit?.shorts || look.shorts;
@@ -3645,7 +3815,7 @@
 
       // Front arm + short sleeve
       const sleeveColor = kit?.sleeve || kit?.trim || jerseyMain;
-      if (armsUp) {
+      if (armsUp || player.raisedHand) {
         strokeLimb(dir * 2.6, -12.3, dir * 4.4, -18.6, player.skin, 1.3);
         strokeLimb(dir * 2.6, -12.7, dir * 3.3, -14.8, sleeveColor, 2);
       } else {
@@ -3781,6 +3951,8 @@
       drawFlashes(stepScale);
 
       const drawables = players.map((p) => ({ kind: "player", y: p.y, item: p }));
+      const referee = quotaShow?.referee;
+      if (referee) drawables.push({ kind: "player", y: referee.y, item: referee });
       drawables.push({ kind: "ball", y: ball.y, item: ball });
       for (const coach of coaches) {
         updateCoach(coach, stepScale);
@@ -4702,6 +4874,7 @@
 
     function updateBall(stepScale = 1) {
       const [fromU, fromV] = [ball.u, ball.v];
+      if (quotaShow?.referee && !quotaShow.kicked) return;
       if (stage.m && stage.m.state !== "live") return;
       if (match.restartIn > 0) {
         match.restartIn -= stepScale;

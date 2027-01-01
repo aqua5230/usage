@@ -141,6 +141,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     hidden, documentElement: node(), body: node(), createElement: node, createElementNS: node,
     addEventListener(name, cb) { listeners.set(name, cb); },
     querySelector(key) { if (!elements.has(key)) elements.set(key, node()); return elements.get(key); },
+    getElementById(key) { return this.querySelector("#" + key); },
   };
   const matchCard = document.querySelector(".real-match");
   const favorite = (side) => matchCard.querySelector(`.rm-${side}`).querySelector("[data-favorite]");
@@ -162,6 +163,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     setTimeout(cb, delay) { timers.set(++next, { cb, at: ctx.now + delay }); return next; },
     clearTimeout(id) { timers.delete(id); },
     setInterval(cb) { listeners.set("footer", cb); },
+    clearInterval() { listeners.delete("footer"); },
     usageRunFrames(ms) { requests.push(ms); },
     ballCtx: new Proxy({}, { get: (obj, key) => obj[key] || ((name) => { if (key === "fillText") lettering.push(name); }) }),
     matchMedia: () => ({ matches: reduced }),
@@ -175,11 +177,13 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     const root = { style: { setProperty() {} } };
     const FALLBACK_LANGUAGE = "en";
     const applyStaticText = () => {};
-    const updateScoreboard = () => {}, updateDuel = () => {};
+    const updateScoreboard = () => {};
+    const getComputedStyle = () => ({ getPropertyValue: (name) => name });
     const renderProjects = () => {}, applyFooter = () => {};
     let seed = 521;
     Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  ` + extract("    function languageTable(", "    function cssVar(")
+  ` + extract("    function languageTable(", "    function projectRangeLabel(")
+    + extract("    function renderResetLine(", "    function projectMarkup(")
     + extract("    const TOOLS = {", "    window.usageApplyState =")
     + extract("    const ball = {", "    function drawGroundShadow(")
       .replace("{{WORLD_CUP_FOLDED}}", folded ?? "{{WORLD_CUP_FOLDED}}")
@@ -941,4 +945,206 @@ test("the soccer league list opens, picks a league and closes with Escape or out
   assert.equal(button.textContent, bundesliga);
   reply(p, 60000, "[]", "bundesliga");
   assert.equal(button.textContent, bundesliga);
+});
+
+function quotaPanel(options) {
+  const p = panel(options);
+  p.run(`
+    const quota = (percent, resetsAt = 1000, available = true) => ({
+      percent, percentText: percent + "%", resetsAt, available,
+    });
+    const quotas = (session, weekly) => ({ session, weekly });
+    const useQuota = (claude, codex, extra) => usageApplyState({ claude, codex, ...extra });
+  `);
+  return p;
+}
+
+test("a reset requires two measured readings, a large drop and evidence of a reset time", () => {
+  const p = quotaPanel();
+  const cases = [
+    ["quota(20)", "quota(5, 2000)", true],
+    ["quota(20, 100)", "quota(0, 100)", true],
+    ["quota(20, 99)", "quota(0, null)", true],
+    ["quota(20)", "quota(5)", false],
+    ["quota(20)", "quota(5, null)", false],
+    ["quota(20, null)", "quota(5, 2000)", false],
+    ["quota(19)", "quota(0, 2000)", false],
+    ["quota(25)", "quota(6, 2000)", false],
+    ["undefined", "quota(0, 2000)", false],
+    ["quota(20)", "undefined", false],
+    ["quota(20, 1000, false)", "quota(0, 2000)", false],
+    ["quota(20)", "quota(0, 2000, false)", false],
+    ["quota(NaN)", "quota(0, 2000)", false],
+    ["quota(20)", "quota(null, 2000)", false],
+  ];
+  for (const [before, after, expected] of cases) {
+    assert.equal(p.run(`didQuotaReset(${before}, ${after}, now / 1000)`), expected, `${before} → ${after}`);
+  }
+});
+
+test("opening, a new lineup, and a missing reading cannot trigger a restart", () => {
+  const p = quotaPanel();
+  p.run(`useQuota(quotas(quota(1))); useQuota(quotas(quota(50)));
+    useQuota(quotas(quota(50)), undefined, { hideClaude: true, agy: quotas(quota(2, 2000)) });`);
+  assert.equal(p.run("quotaShow"), null);
+  p.run(`useQuota(null, undefined, { hideClaude: true, agy: quotas(quota(60)) });
+    useQuota(null, undefined, { hideClaude: true, agy: quotas(undefined, quota(20)) });
+    useQuota(null, undefined, { hideClaude: true, agy: quotas(quota(1, 2000), quota(20)) });`);
+  assert.equal(p.run("quotaShow"), null);
+});
+
+test("a spent week blocks a session reset until the weekly quota itself resets", () => {
+  const p = quotaPanel();
+  p.run(`useQuota(quotas(quota(50), quota(100)));
+    useQuota(quotas(quota(0, 2000), quota(100)));`);
+  assert.deepEqual(plain(p.run("[quotaShow, spent.claude]")), [null, true]);
+  p.run("useQuota(quotas(quota(0, 2000), quota(5, 2000)))");
+  assert.deepEqual(plain(p.run("[quotaShow.tools, spent.claude]")), [["claude"], false]);
+});
+
+test("hidden resets play once on return unless the window reached 20% or the lineup changed", () => {
+  const p = quotaPanel({ hidden: true });
+  p.run(`useQuota(quotas(quota(50)), quotas(quota(50)));
+    useQuota(quotas(quota(1, 2000)), quotas(quota(1, 2000)));`);
+  assert.deepEqual(plain(p.run("[quotaShow, quotaPending.size]")), [null, 2]);
+  assert.equal(p.requests.length, 0);
+  p.run("useQuota(quotas(quota(20, 2000)), quotas(quota(19, 2000)))");
+  p.visible(true);
+  assert.deepEqual(plain(p.run("[quotaShow.tools, quotaPending.size]")), [["codex"], 0]);
+  p.frames(310);
+  p.visible(false);
+  p.visible(true);
+  assert.equal(p.run("quotaShow"), null);
+
+  const changed = quotaPanel({ hidden: true });
+  changed.run(`useQuota(quotas(quota(50))); useQuota(quotas(quota(0, 2000)));
+    useQuota(null, null, { hideClaude: true, agy: quotas(quota(3, 2000)) });`);
+  changed.visible(true);
+  assert.equal(changed.run("quotaShow"), null);
+});
+
+test("simultaneous resets share a five-second restart and show each team once", () => {
+  const p = quotaPanel();
+  p.run(`useQuota(quotas(quota(70), quota(40)), quotas(quota(60)));
+    useQuota(quotas(quota(1, 2000), quota(2, 2000)), quotas(quota(0, 2000)));
+    drawGoalCall(1);`);
+  assert.deepEqual(plain(p.run("[quotaShow.tools, quotaShow.duration, quotaShow.referee.kit.main]")),
+    [["claude", "codex"], 5000, "#f5db42"]);
+  assert.deepEqual(p.lettering, ["Claude Code 額度恢復"]);
+  assert.ok(p.requests.some((ms) => ms >= 5000));
+
+  p.frames(138);
+  assert.ok(p.run("players.filter(p => !p.leaving).every(p => p.u * attackSign(p.team) < 0)"));
+  assert.deepEqual(plain(p.run("[ball.u, ball.v, ball.vu, ball.vv, quotaShow.referee.raisedHand]")),
+    [0, 0.5, 0, 0, true]);
+
+  p.frames(20);
+  p.run("drawGoalCall(1)");
+  assert.deepEqual(p.lettering, ["Claude Code 額度恢復", "Codex 額度恢復"]);
+  p.frames(20);
+  assert.ok(p.run("quotaShow.kicked && ball.u !== 0 && !quotaShow.referee.raisedHand"));
+  const v = p.run("quotaShow.referee.v");
+  p.frames(90);
+  assert.ok(p.run("quotaShow.referee.v") > v);
+  p.frames(42);
+  assert.equal(p.run("quotaShow"), null);
+});
+
+test("a live goal takes priority over the quota announcement without moving the live players", () => {
+  const p = quotaPanel();
+  p.run(`put(fixture("live", 1));
+    syncPlayers(); const player = players[1]; const u = player.u;
+    scoreCall("goal", scoreCurrent(), "home", now);
+    useQuota(quotas(quota(50)));
+    useQuota(quotas(quota(1, 2000)));
+    now += 300; drawGoalCall(1);`);
+  assert.deepEqual(p.lettering, ["進球! 兵工廠"]);
+  assert.deepEqual(plain(p.run("[quotaShow, quotaPending.size, player.u === u]")), [null, 1, true]);
+  p.run("useQuota(quotas(quota(20, 2000)))");
+  p.advance(7000);
+  p.run("pumpScoreNews(); drawGoalCall(1)");
+  assert.deepEqual(plain(p.run("[quotaShow.referee, player.u === u, quotaPending.size]")), [null, true, 0]);
+  assert.equal(p.lettering.at(-1), "Claude Code 額度恢復");
+
+  p.run('scoreCall("goal", scoreCurrent(), "away", now); now += 300; drawGoalCall(1)');
+  assert.equal(p.lettering.at(-1), "進球! 切爾西");
+  p.advance(7000);
+  p.run("pumpScoreNews(); drawGoalCall(1)");
+  assert.equal(p.lettering.at(-1), "Claude Code 額度恢復");
+});
+
+test("reduced motion announces an Antigravity reset without a restart", () => {
+  const p = quotaPanel({ reduced: true });
+  p.run(`usageSetLanguage("en");
+    useQuota(null, null, { hideClaude: true, agy: quotas(undefined, quota(50)) });
+    useQuota(null, null, { hideClaude: true, agy: quotas(undefined, quota(2, 2000)) });
+    drawGoalCall(1);`);
+  assert.equal(p.run("quotaShow.referee"), null);
+  assert.deepEqual(p.lettering, ["Antigravity quota restored"]);
+});
+
+test("kickoff counts down at 60 and 1, with date text at 61 and 0", () => {
+  const p = panel();
+  p.run(`now = Date.parse("2027-01-01T15:00:00Z");
+    const game = { ...fixture("kickoff", 1, null, null, [], "next"), kickoff: new Date(now + 61 * 60000).toISOString() };
+    put(game);`);
+  const label = () => p.run('scoreElement(".rm-state").textContent');
+  assert.equal(label(), "明天");
+  p.advance(60000);
+  assert.equal(label(), "還有 60 分鐘");
+  p.advance(58 * 60000 + 59999);
+  assert.equal(label(), "還有 2 分鐘");
+  p.advance(1);
+  assert.equal(label(), "還有 1 分鐘");
+  p.advance(60000);
+  assert.equal(label(), "今天");
+});
+
+test("kickoff timer stops when hidden and updates immediately when shown", () => {
+  const p = panel();
+  p.run(`const game = { ...fixture("kickoff", 1, null, null, [], "next"), kickoff: new Date(now + 61000).toISOString() };
+    put(game);`);
+  const label = () => p.run('scoreElement(".rm-state").textContent');
+  assert.equal(label(), "還有 2 分鐘");
+  assert.equal(p.timers.size, 1);
+  p.visible(false);
+  assert.equal(p.timers.size, 0);
+  assert.equal(p.listeners.has("footer"), false);
+  p.advance(60000);
+  assert.equal(label(), "還有 2 分鐘");
+  p.visible(true);
+  assert.equal(label(), "還有 1 分鐘");
+  assert.equal(p.timers.size, 1);
+  p.advance(1000);
+  assert.equal(label(), "今天");
+  assert.equal(p.timers.size, 0);
+});
+
+test("the shirt icon lifts dark cloth and leaves normal kit components as supplied", () => {
+  const p = panel();
+  const icon = (kit) => plain(p.run(`(() => {
+    const kit = ${kit};
+    const svg = drawShirtIcon(kit);
+    return [kit.main, kit.sleeve, svg.contents[2].contents[0].getAttribute("fill"),
+      svg.contents[1].getAttribute("fill"), svg.contents[3].getAttribute("stroke")];
+  })()`));
+  assert.deepEqual(icon('readKit(CLUBS["atletico-madrid"][6])'),
+    ["#26262c", "#26262c", "rgb(56, 56, 62)", "rgb(56, 56, 62)", "rgba(255, 255, 255, 0.8)"]);
+  assert.deepEqual(icon('readKit(CLUBS["atletico-madrid"][5])'),
+    ["#ffffff", "#d81e26", "#ffffff", "#d81e26", "rgba(255, 255, 255, 0.8)"]);
+});
+
+test("1% has a full-width tip on both bars, 0% has none and the figures stay exact", () => {
+  const p = quotaPanel();
+  assert.match(html, /\.duel-half \{[^}]*height: var\(--duel-height\);/);
+  p.run("useQuota(quotas(quota(1), quota(0)), quotas(quota(0), quota(1)))");
+  for (const [team, key, percent] of [
+    ["claude", "session", 1], ["claude", "weekly", 0],
+    ["codex", "session", 0], ["codex", "weekly", 1],
+  ]) {
+    const fill = p.document.getElementById(`${team}-${key}-fill`);
+    assert.equal(fill.style.width, `${percent}%`);
+    assert.equal(fill.style.minWidth, percent ? "var(--duel-height)" : "0");
+    assert.equal(p.document.getElementById(`${team}-${key}-percent`).contents[0], String(percent));
+  }
 });
