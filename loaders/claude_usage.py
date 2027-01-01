@@ -700,9 +700,8 @@ class ClaudeUsageClient:
         else:
             message = _hook_broken_message(now, snapshot.polled_at)
             if snapshot.is_stale:
-                source_tag = "tt-status" if snapshot.data_source == "tt-fallback" else "usage"
-                mins = int((now - snapshot.polled_at) / 60)
-                message = message or f"⚠ {source_tag} stale {mins}m"
+                hours = int((now - snapshot.polled_at) / 3600)
+                message = message or _t(detect_lang(), "claude_hook_stale", hours=hours)
 
         outcome = PollOutcome(
             state=PollState.SUCCESS,
