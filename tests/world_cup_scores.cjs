@@ -20,10 +20,11 @@ for (const [language, [add, remove]] of Object.entries(favoriteStrings)) {
   Object.assign(i18n[language], { score_favorite_add: add, score_favorite_remove: remove });
 }
 assert.match(html, /<div class="rm-body" hidden>/);
-assert.match(html, /<a href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
+assert.match(html, /<a class="rm-source" href="https:\/\/sportscore\.com\/"[^>]*>Powered by SportScore<\/a>/);
 assert.doesNotMatch(html, /\bfetch\s*\(|\blocalStorage\b|<script[^>]*\bsrc=|<link[^>]*\bhref=/);
-assert.match(html, /\.rm-row \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto minmax\(0, 1fr\)/);
-assert.match(html, /\.rm-state \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
+assert.match(html, /\.rm-row, \.rm-match-info, \.rm-stat \{[^}]*grid-template-columns: minmax\(0, 1fr\) var\(--match-center\) minmax\(0, 1fr\)/);
+assert.match(html, /\.rm-leagues \{[^}]*height: calc\(var\(--match-body-height\) - var\(--match-strip-height\) - var\(--match-info-height\)\)/);
+assert.doesNotMatch(html, /\.score-used[^{}]*\{[^}]*display:\s*none/);
 const check = spawnSync(process.execPath, ["--check"], { input: script, encoding: "utf8" });
 assert.equal(check.status, 0, check.stderr);
 assert.equal((script.match(/innerHTML/g) || []).length, 0);
@@ -120,7 +121,8 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     const children = new Map();
     const attributes = new Map();
     return {
-      listeners: new Map(), hidden: false, style: { setProperty() {} }, textContent: "", dataset: {}, contents: [],
+      listeners: new Map(), hidden: false, style: { setProperty(key, value) { this[key] = value; } },
+      textContent: "", dataset: {}, contents: [],
       querySelectorAll(key) { return key === "[data-league]" ? this.contents : [node(), node()]; },
       focus() { document.activeElement = this; },
       querySelector(key) { if (!children.has(key)) children.set(key, node()); return children.get(key); },
@@ -141,9 +143,10 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     hidden, documentElement: node(), body: node(), createElement: node, createElementNS: node,
     addEventListener(name, cb) { listeners.set(name, cb); },
     querySelector(key) { if (!elements.has(key)) elements.set(key, node()); return elements.get(key); },
+    getElementById(key) { return this.querySelector("#" + key); },
   };
   const matchCard = document.querySelector(".real-match");
-  const favorite = (side) => matchCard.querySelector(`.rm-${side}`).querySelector("[data-favorite]");
+  const favorite = (side) => matchCard.querySelector(`.rm-${side}-info`).querySelector("[data-favorite]");
   matchCard.querySelector(".rm-body").hidden = true;
   matchCard.querySelector(".rm-leagues").hidden = true;
   document.querySelector(".score-waiting").hidden = true;
@@ -162,6 +165,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     setTimeout(cb, delay) { timers.set(++next, { cb, at: ctx.now + delay }); return next; },
     clearTimeout(id) { timers.delete(id); },
     setInterval(cb) { listeners.set("footer", cb); },
+    clearInterval() { listeners.delete("footer"); },
     usageRunFrames(ms) { requests.push(ms); },
     ballCtx: new Proxy({}, { get: (obj, key) => obj[key] || ((name) => { if (key === "fillText") lettering.push(name); }) }),
     matchMedia: () => ({ matches: reduced }),
@@ -172,19 +176,20 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     let currentLanguage = "zh-TW", width = 480, height = 500, pitchTopY = 250, pitchBottomY = 430;
     const drawPitch = () => {};
     let latestState = null, projectRange = "1d";
-    const root = { style: { setProperty() {} } };
+    const root = document.documentElement;
     const FALLBACK_LANGUAGE = "en";
     const applyStaticText = () => {};
-    const updateScoreboard = () => {}, updateDuel = () => {};
+    const getComputedStyle = () => ({ getPropertyValue: (name) => root.style[name] || name });
     const renderProjects = () => {}, applyFooter = () => {};
     let seed = 521;
     Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  ` + extract("    function languageTable(", "    function cssVar(")
+  ` + extract("    function languageTable(", "    function projectRangeLabel(")
+    + extract("    function renderResetLine(", "    function projectMarkup(")
     + extract("    const TOOLS = {", "    window.usageApplyState =")
     + extract("    const ball = {", "    function drawGroundShadow(")
       .replace("{{WORLD_CUP_FOLDED}}", folded ?? "{{WORLD_CUP_FOLDED}}")
     + extract("    function resetBall(", "    function syncPitchLayoutIfNeeded(")
-    + extract("    window.usageSetLanguage =", "    function renderBigScore(")
+    + extract("    window.usageSetLanguage =", "    function renderResetLine(")
     + extract("    window.usageApplyState =", '    document.addEventListener("click"')
     + script.slice(script.lastIndexOf("    requestFootballScores();"))
     + `
@@ -912,6 +917,7 @@ test("the soccer league list opens, picks a league and closes with Escape or out
   assert.equal(list.hidden, true);
   click(button);
   assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(button.textContent, i18n["zh-TW"].football_leagues + " ▴");
   assert.equal(list.contents.length, 6);
   assert.equal(p.document.activeElement, list.contents[0]);
   assert.equal(list.contents[0].getAttribute("aria-pressed"), "true");
@@ -941,4 +947,295 @@ test("the soccer league list opens, picks a league and closes with Escape or out
   assert.equal(button.textContent, bundesliga);
   reply(p, 60000, "[]", "bundesliga");
   assert.equal(button.textContent, bundesliga);
+});
+
+function quotaPanel(options) {
+  const p = panel(options);
+  p.run(`
+    const quota = (percent, resetsAt = 1000, available = true) => ({
+      percent, percentText: percent + "%", resetsAt, available,
+    });
+    const quotas = (session, weekly) => ({ session, weekly });
+    const useQuota = (claude, codex, extra) => usageApplyState({ claude, codex, ...extra });
+  `);
+  return p;
+}
+
+test("a reset requires two measured readings, a large drop and evidence of a reset time", () => {
+  const p = quotaPanel();
+  const cases = [
+    ["quota(20)", "quota(5, 2000)", true],
+    ["quota(20, 100)", "quota(0, 100)", true],
+    ["quota(20, 99)", "quota(0, null)", true],
+    ["quota(20)", "quota(5)", false],
+    ["quota(20)", "quota(5, null)", false],
+    ["quota(20, null)", "quota(5, 2000)", false],
+    ["quota(19)", "quota(0, 2000)", false],
+    ["quota(25)", "quota(6, 2000)", false],
+    ["undefined", "quota(0, 2000)", false],
+    ["quota(20)", "undefined", false],
+    ["quota(20, 1000, false)", "quota(0, 2000)", false],
+    ["quota(20)", "quota(0, 2000, false)", false],
+    ["quota(NaN)", "quota(0, 2000)", false],
+    ["quota(20)", "quota(null, 2000)", false],
+  ];
+  for (const [before, after, expected] of cases) {
+    assert.equal(p.run(`didQuotaReset(${before}, ${after}, now / 1000)`), expected, `${before} → ${after}`);
+  }
+});
+
+test("opening, a new lineup, and a missing reading cannot trigger a restart", () => {
+  const p = quotaPanel();
+  p.run(`useQuota(quotas(quota(1))); useQuota(quotas(quota(50)));
+    useQuota(quotas(quota(50)), undefined, { hideClaude: true, agy: quotas(quota(2, 2000)) });`);
+  assert.equal(p.run("quotaShow"), null);
+  p.run(`useQuota(null, undefined, { hideClaude: true, agy: quotas(quota(60)) });
+    useQuota(null, undefined, { hideClaude: true, agy: quotas(undefined, quota(20)) });
+    useQuota(null, undefined, { hideClaude: true, agy: quotas(quota(1, 2000), quota(20)) });`);
+  assert.equal(p.run("quotaShow"), null);
+});
+
+test("a spent week blocks a session reset until the weekly quota itself resets", () => {
+  const p = quotaPanel();
+  p.run(`useQuota(quotas(quota(50), quota(100)));
+    useQuota(quotas(quota(0, 2000), quota(100)));`);
+  assert.deepEqual(plain(p.run("[quotaShow, spent.claude]")), [null, true]);
+  p.run("useQuota(quotas(quota(0, 2000), quota(5, 2000)))");
+  assert.deepEqual(plain(p.run("[quotaShow.tools, spent.claude]")), [["claude"], false]);
+});
+
+test("hidden resets play once on return unless the window reached 20% or the lineup changed", () => {
+  const p = quotaPanel({ hidden: true });
+  p.run(`useQuota(quotas(quota(50)), quotas(quota(50)));
+    useQuota(quotas(quota(1, 2000)), quotas(quota(1, 2000)));`);
+  assert.deepEqual(plain(p.run("[quotaShow, quotaPending.size]")), [null, 2]);
+  assert.equal(p.requests.length, 0);
+  p.run("useQuota(quotas(quota(20, 2000)), quotas(quota(19, 2000)))");
+  p.visible(true);
+  assert.deepEqual(plain(p.run("[quotaShow.tools, quotaPending.size]")), [["codex"], 0]);
+  p.frames(310);
+  p.visible(false);
+  p.visible(true);
+  assert.equal(p.run("quotaShow"), null);
+
+  const changed = quotaPanel({ hidden: true });
+  changed.run(`useQuota(quotas(quota(50))); useQuota(quotas(quota(0, 2000)));
+    useQuota(null, null, { hideClaude: true, agy: quotas(quota(3, 2000)) });`);
+  changed.visible(true);
+  assert.equal(changed.run("quotaShow"), null);
+});
+
+test("simultaneous resets share a five-second restart and show each team once", () => {
+  const p = quotaPanel();
+  p.run(`useQuota(quotas(quota(70), quota(40)), quotas(quota(60)));
+    useQuota(quotas(quota(1, 2000), quota(2, 2000)), quotas(quota(0, 2000)));
+    drawGoalCall(1);`);
+  assert.deepEqual(plain(p.run("[quotaShow.tools, quotaShow.duration, quotaShow.referee.kit.main]")),
+    [["claude", "codex"], 5000, "#f5db42"]);
+  assert.deepEqual(p.lettering, ["Claude Code 額度恢復"]);
+  assert.ok(p.requests.some((ms) => ms >= 5000));
+
+  p.frames(138);
+  assert.ok(p.run("players.filter(p => !p.leaving).every(p => p.u * attackSign(p.team) < 0)"));
+  assert.deepEqual(plain(p.run("[ball.u, ball.v, ball.vu, ball.vv, quotaShow.referee.raisedHand]")),
+    [0, 0.5, 0, 0, true]);
+
+  p.frames(20);
+  p.run("drawGoalCall(1)");
+  assert.deepEqual(p.lettering, ["Claude Code 額度恢復", "Codex 額度恢復"]);
+  p.frames(20);
+  assert.ok(p.run("quotaShow.kicked && ball.u !== 0 && !quotaShow.referee.raisedHand"));
+  const v = p.run("quotaShow.referee.v");
+  p.frames(90);
+  assert.ok(p.run("quotaShow.referee.v") > v);
+  p.frames(42);
+  assert.equal(p.run("quotaShow"), null);
+});
+
+test("a live goal takes priority over the quota announcement without moving the live players", () => {
+  const p = quotaPanel();
+  p.run(`put(fixture("live", 1));
+    syncPlayers(); const player = players[1]; const u = player.u;
+    scoreCall("goal", scoreCurrent(), "home", now);
+    useQuota(quotas(quota(50)));
+    useQuota(quotas(quota(1, 2000)));
+    now += 300; drawGoalCall(1);`);
+  assert.deepEqual(p.lettering, ["進球! 兵工廠"]);
+  assert.deepEqual(plain(p.run("[quotaShow, quotaPending.size, player.u === u]")), [null, 1, true]);
+  p.run("useQuota(quotas(quota(20, 2000)))");
+  p.advance(7000);
+  p.run("pumpScoreNews(); drawGoalCall(1)");
+  assert.deepEqual(plain(p.run("[quotaShow.referee, player.u === u, quotaPending.size]")), [null, true, 0]);
+  assert.equal(p.lettering.at(-1), "Claude Code 額度恢復");
+
+  p.run('scoreCall("goal", scoreCurrent(), "away", now); now += 300; drawGoalCall(1)');
+  assert.equal(p.lettering.at(-1), "進球! 切爾西");
+  p.advance(7000);
+  p.run("pumpScoreNews(); drawGoalCall(1)");
+  assert.equal(p.lettering.at(-1), "Claude Code 額度恢復");
+});
+
+test("reduced motion announces an Antigravity reset without a restart", () => {
+  const p = quotaPanel({ reduced: true });
+  p.run(`usageSetLanguage("en");
+    useQuota(null, null, { hideClaude: true, agy: quotas(undefined, quota(50)) });
+    useQuota(null, null, { hideClaude: true, agy: quotas(undefined, quota(2, 2000)) });
+    drawGoalCall(1);`);
+  assert.equal(p.run("quotaShow.referee"), null);
+  assert.deepEqual(p.lettering, ["Antigravity quota restored"]);
+});
+
+test("kickoff counts down at 60 and 1, with date text at 61 and 0", () => {
+  const p = panel();
+  p.run(`now = Date.parse("2027-01-01T15:00:00Z");
+    const game = { ...fixture("kickoff", 1, null, null, [], "next"), kickoff: new Date(now + 61 * 60000).toISOString() };
+    put(game);`);
+  const label = () => p.run('scoreElement(".rm-state").textContent');
+  assert.equal(label(), "明天");
+  p.advance(60000);
+  assert.equal(label(), "還有 60 分鐘");
+  p.advance(58 * 60000 + 59999);
+  assert.equal(label(), "還有 2 分鐘");
+  p.advance(1);
+  assert.equal(label(), "還有 1 分鐘");
+  p.advance(60000);
+  assert.equal(label(), "今天");
+});
+
+test("kickoff timer stops when hidden and updates immediately when shown", () => {
+  const p = panel();
+  p.run(`const game = { ...fixture("kickoff", 1, null, null, [], "next"), kickoff: new Date(now + 61000).toISOString() };
+    put(game);`);
+  const label = () => p.run('scoreElement(".rm-state").textContent');
+  assert.equal(label(), "還有 2 分鐘");
+  assert.equal(p.timers.size, 1);
+  p.visible(false);
+  assert.equal(p.timers.size, 0);
+  assert.equal(p.listeners.has("footer"), false);
+  p.advance(60000);
+  assert.equal(label(), "還有 2 分鐘");
+  p.visible(true);
+  assert.equal(label(), "還有 1 分鐘");
+  assert.equal(p.timers.size, 1);
+  p.advance(1000);
+  assert.equal(label(), "今天");
+  assert.equal(p.timers.size, 0);
+});
+
+test("the shirt icon lifts dark cloth and leaves normal kit components as supplied", () => {
+  const p = panel();
+  const icon = (kit) => plain(p.run(`(() => {
+    const kit = ${kit};
+    const svg = drawShirtIcon(kit);
+    return [kit.main, kit.sleeve, svg.contents[2].contents[0].getAttribute("fill"),
+      svg.contents[1].getAttribute("fill"), svg.contents[3].getAttribute("stroke")];
+  })()`));
+  assert.deepEqual(icon('readKit(CLUBS["atletico-madrid"][6])'),
+    ["#26262c", "#26262c", "rgb(56, 56, 62)", "rgb(56, 56, 62)", "rgba(255, 255, 255, 0.8)"]);
+  assert.deepEqual(icon('readKit(CLUBS["atletico-madrid"][5])'),
+    ["#ffffff", "#d81e26", "#ffffff", "#d81e26", "rgba(255, 255, 255, 0.8)"]);
+});
+
+test("1% has a full-width tip on both bars, 0% has none and the figures stay exact", () => {
+  const p = quotaPanel();
+  assert.match(html, /\.duel-half \{[^}]*height: var\(--duel-height\);/);
+  p.run("useQuota(quotas(quota(1), quota(0)), quotas(quota(0), quota(1)))");
+  for (const [team, key, percent] of [
+    ["claude", "session", 1], ["claude", "weekly", 0],
+    ["codex", "session", 0], ["codex", "weekly", 1],
+  ]) {
+    const fill = p.document.getElementById(`${team}-${key}-fill`);
+    assert.equal(fill.style.width, `${percent}%`);
+    assert.equal(fill.style.minWidth, percent ? "var(--duel-height)" : "0");
+    assert.equal(p.document.getElementById(`${team}-${key}-percent`).contents[0], String(percent));
+  }
+});
+
+function contrast(rgb, ink) {
+  const linear = rgb.map((byte) => {
+    const value = byte / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
+  assert.ok(["#000", "#fff"].includes(ink));
+  return ink === "#000" ? (luminance + 0.05) / 0.05 : 1.05 / (luminance + 0.05);
+}
+
+test("the broadcast tiles have readable text even when the shirts clash", () => {
+  const p = panel();
+  for (const [home, away] of [["ffffff", "ffffff"], ["26262c", "26262c"], ["aa131a", "a9131a"]]) {
+    p.run(`{
+      for (const [club, color] of [["arsenal", "${home}"], ["chelsea", "${away}"]]) {
+        CLUBS[club] = [...CLUBS[club].slice(0, 5), ...Array(3).fill(color + " - - " + color + " " + color + " " + color)];
+      }
+      put(fixture("${home}", 1));
+    }`);
+    const style = p.run("realMatch.style");
+    const tiles = ["home", "away"].map((side) => {
+      const rgb = style[`--${side}-tile`].match(/\d+/g).map(Number);
+      assert.ok(contrast(rgb, style[`--${side}-ink`]) >= 4.5);
+      return rgb;
+    });
+    assert.ok(Math.hypot(...tiles[0].map((value, i) => value - tiles[1][i])) >= 68);
+  }
+});
+
+test("quota tiles follow the lineup and keep the used label in both windows in every language", () => {
+  const p = quotaPanel();
+  for (const language of Object.keys(i18n)) {
+    const used = i18n[language].percent_used.replace("{value}", "99.9");
+    p.run(`{
+      const row = { ...quota(99.9), percentText: ${JSON.stringify(used)}, timePercent: 40 };
+      useQuota(quotas(row, row), quotas(row, row), { language: "${language}" });
+    }`);
+    for (const id of ["score-claude", "score-codex", "claude-weekly-percent", "codex-weekly-percent"]) {
+      const [value, unit, note] = p.document.getElementById(id).contents;
+      assert.equal(value, "99.9");
+      assert.equal(unit.textContent, "%");
+      assert.equal(note.className, "score-used");
+      assert.equal(note.textContent, used.split("%")[1].trim());
+    }
+    for (const id of ["claude-session-time", "codex-session-time", "claude-weekly-time", "codex-weekly-time"]) {
+      const mark = p.document.getElementById(id);
+      assert.equal(mark.hidden, false);
+      assert.equal(mark.style["--time-offset"], "40%");
+    }
+  }
+  const root = p.document.documentElement;
+  for (const [tool, side, color] of [["agy", "claude", "#bd9bff"], ["grok", "codex", "#e9e9ee"], ["muse", "claude", "#ff9ec4"]]) {
+    p.run(`useQuota(undefined, undefined, { hideClaude: ${side === "claude"},
+      hideCodex: ${side === "codex"}, ${tool}: quotas(undefined, quota(15)) });`);
+    assert.equal(p.document.querySelector(`.team-name.${side}`).dataset.i18n, tool + "_name");
+    assert.equal(p.document.getElementById(`score-${side}`).textContent, "--");
+    assert.equal(root.style[`--${side}`], color);
+    const rgb = color.slice(1).match(/../g).map((byte) => parseInt(byte, 16));
+    assert.ok(contrast(rgb, root.style[`--${side}-ink`]) >= 4.5);
+  }
+  p.run("useQuota(undefined, undefined, { hideClaude: true })");
+  assert.ok(root.classList.contains("hide-claude"));
+  assert.equal(root.classList.contains("hide-codex"), false);
+  assert.equal(root.style["--codex"], "#4fc3f7");
+});
+
+test("rank, scorers, red cards and venue have their own rows during a live match", () => {
+  const p = panel();
+  p.run(`usageSetLanguage("en"); const game = fixture("a", 1, 2, 0,
+    [event("home", 14), event("home", 20, "red"), event("home", 25)]);
+    game.home.rank = { pos: 2, pts: 38 };
+    game.venue = "Emirates Stadium";
+    game.stats = { ball: [50, 50], shots: [3, 1] };
+    put(game, fixture("b", 1));`);
+  const el = (selector) => p.run(`scoreElement(${JSON.stringify(selector)})`);
+  assert.equal(el(".rm-home-info").querySelector(".rm-place").textContent, "No. 2 · 38 pts");
+  assert.equal(el(".rm-detail").hidden, false);
+  assert.equal(el(".rm-home-list").contents.length, 3);
+  assert.equal(el(".rm-home-list").contents[1].contents[0].className, "rm-red");
+  assert.equal(el(".rm-venue").textContent, "Emirates Stadium · Round 7");
+  assert.equal(el(".rm-venue").hidden, false);
+  assert.equal(el(".rm-next").hidden, false);
+  assert.equal(el(".rm-next").getAttribute("aria-label"), "Next match");
+  p.click({ ".rm-next": el(".rm-next") });
+  assert.equal(p.run("scoreCurrent().id"), "b");
+  assert.equal(el(".rm-detail").hidden, true);
+  assert.equal(el(".rm-home-info").querySelector(".rm-place").hidden, true);
 });

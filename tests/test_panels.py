@@ -939,6 +939,8 @@ const document = {
   querySelector: (key) => names[key],
 };
 const t = (key) => key;
+const hexRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const tileInk = () => "#000";
 """
         + code
         + """

@@ -7,19 +7,18 @@
     :root {
       --pitch: #08120c;
       --pitch-alt: #0f2417;
-      --broadcast: rgba(8, 11, 17, 0.78);
-      --glass: rgba(8, 12, 18, 0.70);
       --gold: #d4af5a;
       --text: #f3f6fb;
-      --muted: rgba(243, 246, 251, 0.66);
       --claude: #f4a261;
       --codex: #4fc3f7;
-      --warn: #f6c453;
-      --danger: #f06565;
-      --shadow: 0 12px 30px rgba(0, 0, 0, 0.52);
-      --card-scoreboard-bg: rgba(8, 11, 17, 0.74);
-      --card-standings-bg: rgba(8, 12, 18, 0.66);
-      --card-footer-bg: rgba(7, 10, 16, 0.84);
+      --panel-ink: #101923;
+      --panel-band: #1b2835;
+      --panel-control: #283849;
+      --panel-paper: #e9edf0;
+      --secondary: #b6c1cd;
+      --warn: #ffd05c;
+      --danger: #ff7975;
+      --inset: 10px;
       --vignette-top: rgba(3, 6, 12, 0.16);
       --vignette-bot: rgba(2, 5, 10, 0.24);
     }
@@ -89,739 +88,506 @@
       min-height: 0;
     }
 
-    .scoreboard,
-    .standings,
-    .footer {
+    .scoreboard, .standings, .real-match, .footer {
       position: relative;
-      overflow: hidden;
-      border-radius: 11px;
-      box-shadow: var(--shadow);
-    }
-
-    .scoreboard {
       flex: none;
-      padding: 13px 14px 14px;
-      border: 1px solid rgba(212, 175, 90, 0.26);
-      background: var(--card-scoreboard-bg);
-      backdrop-filter: blur(11px);
-      -webkit-backdrop-filter: blur(11px);
-    }
-
-    .scoreboard::before,
-    .footer::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 32%);
-    }
-
-    .broadcast-top {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      min-height: 22px;
-    }
-
-    .event-title {
       min-width: 0;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      line-height: 1.15;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: #eef2f8;
       overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .event-icon {
-      flex: none;
-      width: 13px;
-      height: 13px;
-      color: var(--gold);
-    }
-
-    .settings-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      border: 1px solid rgba(212, 175, 90, 0.34);
-      background: rgba(255, 255, 255, 0.06);
-      color: #f3f6fb;
-      font: inherit;
+      background: var(--panel-ink);
+      color: var(--text);
       font-size: 11px;
-      font-weight: 700;
-      min-height: 24px;
-      border-radius: 999px;
-      padding: 0 9px;
-      white-space: nowrap;
-    }
-
-    .scoreboard-main {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 0 4px;
-    }
-
-    .team {
-      min-width: 0;
-    }
-
-    .team.codex {
-      text-align: right;
-    }
-
-    .team-head {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .team.codex .team-head {
-      flex-direction: row-reverse;
-    }
-
-    /* Yellow card: the 5-hour quota is nearly used up. Red card: it is gone, or the whole week is. */
-    .booking {
-      display: none;
-      flex: none;
-      width: 11px;
-      height: 15px;
-      margin: -3px 0 -2px;
-      border-radius: 1.5px;
-      transform: rotate(9deg);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 0.5px rgba(255, 255, 255, 0.35);
-      animation: booked 450ms cubic-bezier(0.2, 1.5, 0.4, 1);
-    }
-
-    .booking[data-card="yellow"] {
-      display: block;
-      background: #ffd43b;
-    }
-
-    .booking[data-card="red"] {
-      display: block;
-      background: #f03e3e;
-    }
-
-    /* A resting panel pauses every animation, which would leave a new card invisible. */
-    html.usage-idle .booking {
-      animation-play-state: running !important;
-    }
-
-    @keyframes booked {
-      from {
-        opacity: 0;
-        transform: translateY(9px) rotate(-30deg) scale(0.4);
-      }
-    }
-
-    .team-name {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.11em;
-      color: rgba(243, 246, 251, 0.6);
-      text-transform: uppercase;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .team-pct {
-      margin-top: 2px;
-      font-size: 38px;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: -0.035em;
+      line-height: 14px;
       font-variant-numeric: tabular-nums;
-    }
-
-    .team-pct .score-unit {
-      font-size: 17px;
-      font-weight: 700;
-      margin-left: 2px;
-      opacity: 0.78;
-      letter-spacing: 0;
-    }
-
-    .team-pct.claude {
-      color: var(--claude);
-      text-align: left;
-    }
-
-    .team-pct.codex {
-      color: var(--codex);
-      text-align: right;
-    }
-
-    .score-sep {
-      width: 1px;
-      height: 40px;
-      margin: 0 auto;
-      background: linear-gradient(180deg, transparent, rgba(212, 175, 90, 0.58) 50%, transparent);
-    }
-
-    .duel {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      gap: 6px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .duel + .duel {
-      margin-top: 10px;
-    }
-
-    .duel-label {
-      color: rgba(243, 246, 251, 0.64);
-      font-size: 10.5px;
-      font-weight: 800;
-      line-height: 1;
-      letter-spacing: 0.07em;
-      text-transform: uppercase;
-    }
-
-    .duel-line {
-      display: grid;
-      grid-template-columns: var(--pct-col, 65px) minmax(0, 1fr) var(--pct-col, 65px);
-      align-items: center;
-      gap: 7px;
-    }
-
-    .duel-pct {
-      color: var(--muted);
-      font-size: 12px;
-      line-height: 1;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .duel-pct.right {
-      text-align: right;
-    }
-
-    .duel-track {
-      position: relative;
-      min-width: 0;
-      height: 16px;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      gap: 6px;
-      align-items: center;
-      overflow: visible;
-    }
-
-    .duel-half {
-      position: relative;
-      height: 12px;
-      min-width: 0;
-    }
-
-    .duel-half-inner {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: rgba(2, 5, 10, 0.68);
-      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.72);
-    }
-
-    .duel-half.left .duel-half-inner {
-      border-radius: 999px 0 0 999px;
-      border: 1px solid rgba(244, 162, 97, 0.30);
-      border-right: 0;
-    }
-
-    .duel-half.right .duel-half-inner {
-      border-radius: 0 999px 999px 0;
-      border: 1px solid rgba(79, 195, 247, 0.30);
-      border-left: 0;
-    }
-
-    .duel-fill {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 0%;
-      min-width: 0;
-      max-width: 100%;
-      transition: width 200ms ease-out, background 200ms ease-out;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), inset 0 -3px 4px rgba(0, 0, 0, 0.16);
-    }
-
-    .duel-fill.left {
-      right: 0;
-      border-radius: 999px 0 0 999px;
-      background: var(--claude);
-    }
-
-    .duel-fill.right {
-      left: 0;
-      border-radius: 0 999px 999px 0;
-      background: var(--codex);
-    }
-
-    /* A lighter stretch of track, under the fill, shows how much of the window has passed. */
-    .duel-half > .time-mark {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: var(--time-offset, 0%);
-      background: rgba(255, 255, 255, 0.17);
-      pointer-events: none;
-    }
-
-    .duel-half > .time-mark.left {
-      right: 0;
-      border-radius: 999px 0 0 999px;
-    }
-
-    .duel-half > .time-mark.right {
-      left: 0;
-      border-radius: 0 999px 999px 0;
-    }
-
-    .reset-line {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      color: rgba(243, 246, 251, 0.54);
-      font-size: 10.5px;
-      line-height: 1.15;
-      font-weight: 500;
-    }
-
-    .reset-line div {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    /* A note makes the line longer than half a pitch in some languages. */
-    .reset-line div:has(.reset-note) {
-      white-space: normal;
-    }
-
-    .reset-line div:last-child {
-      text-align: right;
-    }
-
-    .reset-line [data-warning="true"] {
-      color: var(--warn);
-    }
-    /* Every card shares one grid: figures at the two edges, their name on the centre line, bars the full width. */
-    .scoreboard-main, .scoreboard .duel > .duel-line { grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); gap: 0; }
-    .score-window, .duel-line .duel-label { text-align: center; color: rgba(243, 246, 251, 0.66); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; line-height: 1; text-transform: none; white-space: nowrap; }
-    .score-window { grid-column: 2; align-self: end; padding-bottom: 4px; }
-    .score-used { margin-left: 3px; font-size: 11px; font-weight: 500; letter-spacing: 0; opacity: 0.66; }
-    .scoreboard .duel > .duel-line { align-items: end; row-gap: 7px; }
-    .duel-line .duel-track { grid-column: 1 / -1; grid-row: 2; height: 12px; }
-    .duel-line .duel-pct { grid-row: 1; font-size: 21px; letter-spacing: -0.02em; font-weight: 700; }
-    .duel-line .duel-pct .score-unit { margin-left: 1px; font-size: 13px; font-weight: 700; opacity: 0.8; }
-    .duel-line .duel-pct.left { grid-column: 1; }
-    .duel-line .duel-pct.right { grid-column: 3; }
-    .duel-line .duel-label { grid-column: 2; grid-row: 1; padding-bottom: 2px; }
-    .scoreboard .duel { gap: 7px; }
-    .scoreboard .duel-half { height: 8px; }
-    .duel[data-duel="session"] { padding-top: 0; border-top: 0; }
-    .duel[data-duel="session"] .duel-pct { display: none; }
-    .duel[data-duel="weekly"] { margin-top: 11px; padding-top: 12px; border-top-color: rgba(255, 255, 255, 0.065); }
-    .standings [data-project-list] { gap: 10px; }
-    .standings .project-row { grid-template-columns: 14px minmax(0, 1fr) auto; gap: 6px; min-height: 0; padding-block: 0; }
-    .rm-state.rm-playing::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: #ef4444; vertical-align: 1px; }
-    .standings .section-title { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.02em; }
-    .standings .section-head { flex-wrap: nowrap; gap: 6px; }
-    .standings .section-head button { padding: 0 7px; white-space: nowrap; }
-    .fold-chip { flex: none; min-height: 24px; padding: 0 9px; font-size: 11px; }
-    .fold-chip::after { content: ""; display: inline-block; width: 5px; height: 5px; margin-left: 6px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: translateY(1.5px) rotate(45deg); }
-    .standings.folded .fold-chip::after { transform: translateY(-1.5px) rotate(225deg); }
-    .standings.folded { padding: 9px 14px; }
-    .standings.folded .section-head { margin-bottom: 0; }
-    .standings.folded [data-action="toggle-project-range"], .standings.folded [data-project-list] { display: none; }
-
-    .real-match { position: relative; flex: none; overflow: hidden; border-radius: 11px; padding: 11px 14px 10px; border: 1px solid rgba(212, 175, 90, 0.26); background: var(--card-scoreboard-bg); box-shadow: var(--shadow); backdrop-filter: blur(11px); -webkit-backdrop-filter: blur(11px); font-size: 11px; line-height: 15px; color: rgba(243, 246, 251, 0.72); }
-    .real-match[hidden], .real-match [hidden] { display: none; }
-    .real-match.score-waiting { text-align: center; }
-    /* Matches take turns here and the panel must not resize with them, so the height is fixed
-       and the figures share out whatever the scorers leave. */
-    .rm-body { display: flex; flex-direction: column; height: 137px; cursor: default; transition: opacity 0.22s ease, transform 0.22s ease; }
-    .real-match.rm-swap .rm-body { opacity: 0; transform: translateY(5px); }
-    .rm-row, .rm-detail, .rm-stat { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 76px minmax(0, 1fr); }
-    .rm-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; align-items: center; height: 26px; }
-    .rm-team { display: flex; flex-direction: row-reverse; align-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 700; color: #f3f6fb; }
-    .rm-home { justify-content: flex-end; }
-    .rm-team span, .rm-name, .rm-venue { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* The star sits on the shirt: beside the name it would cut the longer ones. */
-    .rm-team { position: relative; }
-    .rm-team .rm-favorite { position: absolute; top: 0; width: 26px; height: 26px; min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; color: #fff; box-shadow: none; transform: none; cursor: pointer; }
-    .rm-home .rm-favorite { left: 0; }
-    .rm-away .rm-favorite { right: 0; }
-    .rm-favorite:focus { outline: 2px solid currentColor; outline-offset: -2px; }
-    .rm-favorite svg { position: absolute; left: -1px; bottom: 0; width: 14px; height: 14px; padding: 1px; box-sizing: border-box; border-radius: 50%; background: #18222f; fill: none; stroke: currentColor; stroke-width: 2; }
-    .rm-away .rm-favorite svg { left: auto; right: -1px; }
-    .rm-home .rm-shirt { margin-left: 5px; }
-    .rm-away .rm-shirt { margin-right: 5px; }
-    .rm-favorite[aria-pressed="true"] svg { fill: var(--gold); stroke: var(--gold); }
-    .rm-score { text-align: center; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; letter-spacing: -0.01em; }
-    .rm-score.rm-time { font-size: 18px; color: #f0d999; }
-    .rm-detail { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-top: 3px; }
-    .rm-list { min-width: 0; font-variant-numeric: tabular-nums; }
-    /* The minute is the part worth keeping, so only the name gives way. */
-    .rm-list div { display: flex; align-items: center; gap: 4px; min-width: 0; }
-    .rm-list.rm-away-list div { justify-content: flex-end; }
-    .rm-name { min-width: 0; }
-    .rm-min { flex: none; }
-    .rm-list .rm-check { color: #ffd98a; }
-    .rm-list .rm-new { color: #ffe08a; font-weight: 700; }
-    .rm-red { flex: none; width: 6px; height: 9px; border-radius: 1px; background: #ef4444; }
-    .rm-state { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rm-state.rm-live { color: #ff8f8f; font-weight: 700; }
-    .rm-stats { flex: 1; min-height: 0; margin-top: 5px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; justify-content: space-evenly; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .rm-stat { align-items: center; text-align: center; line-height: 14px; }
-    .rm-stat b { font-size: 12.5px; font-weight: 700; color: #f3f6fb; }
-    .rm-stat b:first-child { text-align: left; }
-    .rm-stat b:last-child { text-align: right; }
-    .rm-bar { flex: none; display: flex; gap: 2px; height: 5px; }
-    .rm-bar i { border-radius: 1px; box-shadow: none; background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), transparent 55%, rgba(0, 0, 0, 0.14)); }
-    .rm-bar i + i { flex: 1; }
-    .rm-venue { padding-top: 3px; text-align: center; }
-    .rm-foot { display: flex; align-items: center; gap: 6px; min-height: 15px; margin-top: 7px; font-size: 10.5px; color: rgba(243, 246, 251, 0.62); }
-    .rm-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rm-page { margin-left: 5px; font-variant-numeric: tabular-nums; }
-    .rm-body[hidden] + .rm-foot { margin-top: 0; }
-    .rm-leagues { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, auto); gap: 4px; margin-top: 8px; }
-    html[lang^="zh"] .rm-leagues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    .rm-leagues button { min-height: 24px; }
-    .rm-pre { line-height: 13px; }
-    .rm-pre b { display: flex; align-items: center; gap: 3px; }
-    .rm-pre b:last-child { justify-content: flex-end; }
-    /* Won is a full disc, lost a ring, drawn a dash, so the run reads without the colours. */
-    .rm-pre i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; background: #4fd18b; }
-    .rm-pre i[data-result="L"] { background: none; border: 2px solid #ff8080; }
-    .rm-pre i[data-result="D"] { height: 4px; border-radius: 2px; background: rgba(243, 246, 251, 0.85); }
-    .rm-pre i:not(:last-child) { opacity: 0.6; }
-    .team-pct.spent { color: rgba(243, 246, 251, 0.34) !important; }
-    .rm-league, .rm-leagues button { cursor: pointer; border: 1px solid rgba(212, 175, 90, .35); border-radius: 999px; padding: 2px 8px; color: var(--gold); background: rgba(212, 175, 90, .08); font: inherit; }
-    .rm-league { flex: none; font-weight: 700; }
-    .rm-league:hover, .rm-leagues button:hover, .rm-leagues button[aria-pressed="true"] { background: rgba(212, 175, 90, .22); }
-    .rm-leagues button:not([aria-pressed="true"]) { border-color: transparent; }
-    .rm-league:focus-visible, .rm-leagues button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-    .rm-foot a { margin-left: auto; flex: none; white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(243, 246, 251, 0.3); }
-    .real-match.rm-goal { border-color: #ffe08a; animation: rm-goal 0.5s ease-in-out 6 alternate; }
-    .rm-team.rm-scored { color: #ffe08a; }
-    @keyframes rm-goal { to { background: rgba(120, 88, 14, 0.9); } }
-    @media (prefers-reduced-motion: reduce) {
-      .real-match.rm-goal { animation: none; }
-      .real-match .rm-body, .real-match.rm-swap .rm-body { transition: none; opacity: 1; transform: none; }
-    }
-
-    .standings {
-      flex: none;
-      padding: 13px 14px 14px;
-      border: 1px solid rgba(255, 255, 255, 0.11);
-      background: var(--card-standings-bg);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-
-    .standings::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent 28%);
-    }
-
-    .section-head {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 13px;
-      flex-wrap: wrap;
-    }
-
-    .section-title {
-      min-width: 0;
-      color: var(--gold);
-      font-size: 10.5px;
-      font-weight: 600;
-      line-height: 1.2;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      flex-basis: 100%;
     }
 
     button {
-      border: 1px solid rgba(212, 175, 90, 0.30);
-      border-radius: 999px;
-      min-height: 26px;
-      padding: 0 10px;
-      color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
-      font: inherit;
-      font-size: 11.5px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-
-    button:active {
-      transform: translateY(1px);
-    }
-
-    .range-chip {
-      flex: none;
-      min-height: 24px;
-      padding: 0 9px;
-    }
-
-    [data-project-list] {
-      position: relative;
-      z-index: 1;
-      display: grid;
-      gap: 11px;
-    }
-
-    .project-row {
-      display: grid;
-      grid-template-columns: 20px minmax(0, 1fr) minmax(56px, auto) minmax(70px, auto);
-      align-items: center;
-      gap: 8px;
-      min-height: 28px;
-    }
-
-    .rank {
-      display: grid;
-      place-items: center start;
-      width: 14px;
-      height: auto;
-      color: var(--gold);
-      background: none;
+      min-height: 32px;
+      padding: 0 7px;
       border: 0;
-      font-size: 12px;
-      font-weight: 700;
+      border-radius: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
     }
 
-    .project-name {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: #f3f6fb;
-      font-size: 12.5px;
-      font-weight: 600;
-    }
+    button:hover, a:hover { background-color: var(--panel-control); }
+    button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+    [hidden] { display: none !important; }
 
-    .project-tokens {
-      color: #f3f6fb;
-      font-size: 12px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-      white-space: nowrap;
-    }
-
-    .project-unit {
-      font-size: 0.72em;
-      font-weight: 500;
-      opacity: 0.65;
-    }
-
-    .empty-state {
-      position: relative;
-      z-index: 1;
-      padding: 12px 0 2px;
-      color: rgba(243, 246, 251, 0.62);
-      font-size: 12.5px;
-      font-weight: 600;
-    }
-
-    .footer {
-      flex: none;
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 10px;
+    .broadcast-top, .section-head {
+      display: flex;
+      justify-content: space-between;
       align-items: center;
-      min-height: 54px;
-      padding: 11px 12px 10px;
-      border: 1px solid rgba(212, 175, 90, 0.24);
-      background: var(--card-footer-bg);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    .service-alert {
-      padding: 3px 8px;
-      border-radius: 6px;
-      background: rgba(240, 101, 101, 0.16);
-      border: 1px solid rgba(240, 101, 101, 0.52);
-      color: #f6c453;
-      font-size: 11.5px;
-      line-height: 15px;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-
-    [data-footer="service-alerts"] {
-      grid-column: 1 / -1;
-      display: grid;
+      min-height: 32px;
+      padding-inline: var(--inset) 3px;
       gap: 4px;
     }
 
-    /* The footer is a two-column grid, so an empty alert box would still claim
-       a cell and push .meta into the right column. `display: grid` above beats
-       the `hidden` attribute's UA `display: none`, so restore it explicitly. */
-    [data-footer="service-alerts"][hidden] {
+    .event-title {
+      font-weight: 800;
+      letter-spacing: .12em;
+    }
+
+    .settings-btn { color: var(--secondary); }
+    .scoreboard { padding-bottom: 6px; }
+    .scoreboard-main, .duel-line {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 58px minmax(0, 1fr);
+      align-items: baseline;
+    }
+
+    .scoreboard-main { align-items: end; padding-inline: var(--inset); }
+    .team { min-width: 0; --team-color: var(--claude); --team-ink: var(--claude-ink, #000); }
+    .team.codex { grid-column: 3; --team-color: var(--codex); --team-ink: var(--codex-ink, #000); text-align: right; }
+    .team-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 18px;
+      gap: 4px;
+      padding-inline: 6px;
+      background: var(--team-color);
+      color: var(--team-ink, #000);
+    }
+
+    .team.codex .team-head { flex-direction: row-reverse; }
+    .team-name {
+      min-width: 0;
+      font-size: 10.5px;
+      font-weight: 800;
+      line-height: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .booking {
       display: none;
+      flex: none;
+      width: 8px;
+      height: 11px;
+      border: 1px solid #251b13;
+      border-radius: 1px;
+      transform: rotate(9deg);
+      animation: booked 340ms ease-out;
+    }
+
+    .booking[data-card="yellow"] { display: block; background: #fff044; }
+    .booking[data-card="red"] { display: block; background: #ee3038; }
+    html.usage-idle .booking { animation-play-state: running !important; }
+
+    @keyframes booked {
+      from { opacity: 0; transform: translateY(6px) rotate(-25deg) scale(.5); }
+    }
+
+    .team-pct {
+      color: var(--team-color);
+      font-size: 39px;
+      line-height: 42px;
+      font-weight: 850;
+      letter-spacing: -.055em;
+      white-space: nowrap;
+    }
+
+    .team-pct.spent { color: var(--secondary) !important; }
+    .score-unit { margin-left: 2px; font-size: .55em; letter-spacing: 0; }
+    .score-used {
+      margin-left: 3px;
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0;
+      opacity: .78;
+    }
+    .score-window, .duel-label {
+      grid-column: 2;
+      text-align: center;
+      color: var(--secondary);
+      font-size: 11px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+    .score-window { padding-bottom: 4px; }
+
+    .duel { padding-inline: var(--inset); }
+    .duel[data-duel="weekly"] { margin-top: 8px; }
+    .duel-line .duel-pct {
+      grid-row: 1;
+      font-size: 25px;
+      line-height: 27px;
+      font-weight: 800;
+      letter-spacing: -.045em;
+      white-space: nowrap;
+    }
+
+    .duel-pct.left { grid-column: 1; }
+    .duel-pct.right { grid-column: 3; text-align: right; }
+    .duel-label { grid-row: 1; }
+    .duel[data-duel="session"] .duel-pct { display: none; }
+    .duel-track {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .duel-half {
+      --duel-height: 8px;
+      position: relative;
+      height: var(--duel-height);
+      overflow: hidden;
+      border-radius: 999px;
+      background: #293541;
+    }
+
+    .duel-half.right { grid-column: 2; }
+    .duel-half-inner { position: absolute; inset: 0; z-index: 1; }
+    .duel-fill, .time-mark { position: absolute; inset-block: 0; border-radius: 999px; }
+    .duel-fill { width: 0; max-width: 100%; transition: width 200ms ease-out, background 200ms ease-out; }
+    .duel-fill.left, .time-mark.left { right: 0; }
+    .duel-fill.right, .time-mark.right { left: 0; }
+    /* The lighter track under the fill shows how much of the window has passed. */
+    .time-mark { width: var(--time-offset, 0%); background: #68747f; pointer-events: none; }
+    .reset-line {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 2px;
+      color: var(--secondary);
+      font-size: 10.5px;
+      line-height: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .reset-line > [id^="codex-"] { grid-column: 2; text-align: right; }
+    .reset-line [data-warning="true"] { color: var(--warn); }
+    .hide-claude .team.claude, .hide-claude .duel-half.left, .hide-claude [id^="claude-"],
+    .hide-codex .team.codex, .hide-codex .duel-half.right, .hide-codex [id^="codex-"],
+    .hide-claude.hide-codex :is(.scoreboard-main, .duel) { display: none; }
+
+    .standings, .rm-foot, .footer { background: var(--panel-band); }
+    .standings .section-title {
+      flex: 1;
+      min-width: 0;
+      font-weight: 750;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .section-head button { flex: none; white-space: nowrap; }
+    .fold-chip::after {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 4px;
+      margin: 0 2px 2px 6px;
+      border: solid currentColor;
+      border-width: 1px 0 0 1px;
+      transform: translateY(2px) rotate(45deg);
+    }
+    .standings.folded .fold-chip::after { transform: rotate(225deg); }
+    .standings.folded [data-action="toggle-project-range"], .standings.folded [data-project-list] { display: none; }
+    [data-project-list] { padding: 0 var(--inset) 6px; }
+    .project-row {
+      display: grid;
+      grid-template-columns: 14px minmax(0, 1fr) auto;
+      align-items: baseline;
+      min-height: 20px;
+      gap: 5px;
+    }
+
+    .rank, .project-unit, .empty-state { color: var(--secondary); }
+    .project-name, .project-tokens { font-size: 12px; font-weight: 650; }
+    .project-tokens { white-space: nowrap; }
+    .project-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .project-unit { font-size: 10px; font-weight: 500; }
+
+    .real-match {
+      --match-center: 74px;
+      --match-strip-height: 29px;
+      --match-info-height: 24px;
+      --match-body-height: 174px;
+      --match-footer-height: 32px;
+    }
+    .score-waiting { padding: 6px var(--inset); text-align: center; }
+    .rm-body {
+      display: flex;
+      flex-direction: column;
+      /* Keep the card steady during rotation. */
+      height: var(--match-body-height);
+      transition: opacity .22s ease, transform .22s ease;
+    }
+
+    .rm-swap .rm-body { opacity: 0; transform: translateY(3px); }
+    .rm-row, .rm-match-info, .rm-stat {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--match-center) minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .rm-row { flex: none; height: var(--match-strip-height); align-items: stretch; }
+    .rm-team {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      padding-inline: 5px;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 13px;
+    }
+
+    .rm-home { background: var(--home-tile, var(--panel-band)); color: var(--home-ink, #fff); }
+    .rm-away { flex-direction: row-reverse; text-align: right; background: var(--away-tile, var(--panel-band)); color: var(--away-ink, #fff); }
+    .rm-shirt { flex: none; width: 22px; height: 21px; }
+    .rm-shirt svg { display: block; width: 100%; height: 100%; }
+    .rm-club {
+      display: -webkit-box;
+      min-width: 0;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+    }
+    .rm-score {
+      display: grid;
+      place-items: center;
+      background: var(--panel-paper);
+      color: var(--panel-ink);
+      font-size: 23px;
+      font-weight: 850;
+      line-height: 1;
+      letter-spacing: -.045em;
+      white-space: nowrap;
+    }
+
+    .rm-score.rm-time { font-size: 20px; }
+    .rm-goal .rm-score {
+      background: var(--warn);
+      animation: rm-goal .5s ease-in-out 6 alternate;
+    }
+    .rm-team.rm-scored { box-shadow: inset 0 -3px var(--warn); }
+    @keyframes rm-goal { to { background: var(--panel-paper); } }
+
+    .rm-match-info {
+      flex: none;
+      height: var(--match-info-height);
+      background: var(--panel-band);
+    }
+    .rm-side-info { display: flex; align-items: center; min-width: 0; }
+    .rm-away-info { flex-direction: row-reverse; text-align: right; }
+    .rm-place, .rm-state {
+      min-width: 0;
+      color: var(--secondary);
+      font-size: 10.5px;
+      line-height: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rm-state { text-align: center; }
+    .rm-state.rm-live { color: #ff9b98; font-weight: 750; }
+    .rm-state.rm-playing::before {
+      content: "";
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      margin: 0 4px 1px 0;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .rm-favorite {
+      display: grid;
+      place-items: center;
+      flex: 0 0 28px;
+      min-height: var(--match-info-height);
+      padding: 0;
+      color: var(--secondary);
+    }
+    .rm-favorite svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+    .rm-favorite[aria-pressed="true"] { color: var(--gold); }
+    .rm-favorite[aria-pressed="true"] svg { fill: currentColor; }
+
+    .rm-detail {
+      flex: none;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      align-items: start;
+    }
+
+    .rm-detail, .rm-stats { padding-inline: var(--inset); color: var(--secondary); }
+    .rm-detail { padding-top: 6px; }
+    .rm-list { min-width: 0; }
+    .rm-list div { display: flex; align-items: center; gap: 4px; min-width: 0; line-height: 13px; }
+    .rm-away-list div { justify-content: flex-end; text-align: right; }
+    .rm-name, .rm-venue, .rm-caption { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rm-min { flex: 0 1 auto; max-width: 75%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rm-check, .rm-new { color: var(--warn); }
+    .rm-red { flex: none; width: 5px; height: 8px; background: var(--danger); }
+
+    .rm-stats {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      gap: 2px;
+      padding-block: 2px;
+    }
+    .rm-stat { line-height: 12px; }
+    .rm-stat span { justify-self: center; white-space: nowrap; }
+    .rm-stat b { font-size: 12px; font-weight: 750; color: var(--text); }
+    .rm-stat b:last-child { text-align: right; }
+    .rm-bar { display: flex; flex: none; gap: 2px; height: 3px; }
+    .rm-bar i + i { flex: 1; }
+    .rm-pre b { display: flex; align-items: center; gap: 4px; }
+    .rm-pre b:last-child { justify-content: flex-end; }
+    .rm-pre i { width: 7px; height: 7px; border-radius: 50%; background: #77d4a0; }
+    .rm-pre i[data-result="L"] { background: none; border: 1px solid #ff9b98; }
+    .rm-pre i[data-result="D"] { height: 2px; border-radius: 0; background: var(--secondary); }
+    .rm-venue { font-size: 10.5px; line-height: 12px; text-align: center; }
+
+    .rm-foot {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      min-height: var(--match-footer-height);
+      padding-right: 3px;
+      color: var(--secondary);
+    }
+
+    .rm-league {
+      padding-left: var(--inset);
+      color: var(--text);
+      font-size: 10.5px;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+    .rm-league[aria-expanded="true"] { background: var(--panel-control); }
+    .rm-caption { justify-self: center; max-width: 100%; font-size: 10.5px; }
+    .rm-next { display: inline-grid; place-items: center; flex: none; width: 32px; padding: 0; font-size: 16px; }
+    .rm-foot .rm-caption:not([hidden]) { display: flex; align-items: center; }
+    .rm-round { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .rm-page { flex: none; padding-left: 4px; }
+    .rm-source {
+      grid-column: 3;
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding-inline: 4px;
+      color: var(--secondary);
+      font-size: 9.5px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .rm-leagues {
+      position: absolute;
+      z-index: 2;
+      inset: auto 0 var(--match-footer-height);
+      /* Cover everything below the rank row, so no line of stats is cut in half. */
+      height: calc(var(--match-body-height) - var(--match-strip-height) - var(--match-info-height));
+      align-content: center;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2px;
+      padding: 3px 4px;
+      background: #233243;
+    }
+
+    .rm-body[hidden] ~ .rm-leagues { position: static; height: auto; }
+    html[lang^="zh"] .rm-body[hidden] ~ .rm-leagues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+
+    .rm-body:not([hidden]) ~ .rm-leagues button { min-height: 36px; }
+    .rm-leagues button {
+      min-height: 24px;
+      padding: 2px 4px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .rm-leagues button[aria-pressed="true"] {
+      background: #32465c;
+      color: var(--text);
+      font-weight: 800;
+    }
+
+    .footer {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      padding-inline: var(--inset) 3px;
     }
 
     .meta {
-      position: relative;
-      z-index: 1;
       display: flex;
       flex-direction: column;
-      gap: 3px;
       min-width: 0;
+      color: var(--secondary);
+      font-size: 10.5px;
+      line-height: 13px;
       overflow-wrap: anywhere;
-      color: rgba(243, 246, 251, 0.72);
-      font-size: 11.5px;
-      font-weight: 650;
-      line-height: 1.2;
     }
 
-    .footer:has(.action[data-action="install"][data-visible="true"]) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
+    .actions { display: flex; flex-wrap: wrap; gap: 2px; }
+    .actions .action { padding-inline: 6px; }
+    .action.primary { background: var(--panel-control); }
+    .action[data-action="install"] { display: none; }
+    .action[data-action="install"][data-visible="true"] { display: inline-block; }
+    .footer:has(.action[data-action="install"][data-visible="true"]) { grid-template-columns: minmax(0, 1fr); }
+    [data-footer="service-alerts"], .attribution { grid-column: 1 / -1; }
+    .service-alert { padding-block: 3px; color: var(--danger); }
     .attribution {
-      position: relative;
-      z-index: 1;
-      grid-column: 1 / -1;
       margin: 0;
-      color: rgba(243, 246, 251, 0.44);
+      color: var(--secondary);
+      padding-block: 4px;
       font-size: 9.5px;
-      line-height: 12px;
       text-align: center;
     }
+    .attribution a { color: inherit; text-decoration: none; }
+    .attribution a:hover, .rm-source:hover { text-decoration: underline; }
 
-    .attribution a {
-      color: inherit;
-      text-decoration: none;
+    .pitch-space { flex: 1; min-height: 333px; }
+    @media (max-width: 380px) {
+      .team-pct { font-size: 35px; }
     }
-
-    .actions {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .action[data-action="install"] {
-      display: none;
-    }
-
-    .action[data-action="install"][data-visible="true"] {
-      display: inline-block;
-    }
-
     @media (max-width: 340px) {
-      .viewport {
-        padding: 8px;
-      }
-
-      .scoreboard,
-      .standings,
-      .footer {
-        padding-left: 10px;
-        padding-right: 10px;
-      }
-
-      .team-pct {
-        font-size: 34px;
-      }
-
-      .duel-line {
-        grid-template-columns: var(--pct-col, 58px) minmax(0, 1fr) var(--pct-col, 58px);
-        gap: 6px;
-      }
-
-      .project-row {
-        grid-template-columns: 20px minmax(0, 1fr) minmax(56px, auto) minmax(58px, auto);
-        gap: 6px;
-      }
+      .viewport { padding: 8px; overflow-y: auto; }
+      .wrap { gap: 5px; }
+      .pitch-space { min-height: 0; }
+      .scoreboard-main, .duel-line { grid-template-columns: minmax(0, 1fr) 50px minmax(0, 1fr); }
+      .team-pct { font-size: 32px; line-height: 37px; }
+      .real-match { --match-center: 66px; }
+      .rm-score { font-size: 21px; }
     }
 
-    .hide-codex .team.codex,
-    .hide-codex .score-sep,
-    .hide-codex .duel-fill.right,
-    .hide-codex .duel-pct.right,
-    .hide-codex [id^="codex-"] { display: none; }
-    .hide-claude .team.claude,
-    .hide-claude .score-sep,
-    .hide-claude .duel-fill.left,
-    .hide-claude .duel-pct.left,
-    .hide-claude [id^="claude-"] { display: none; }
-    .hide-codex .duel-line { grid-template-columns: var(--pct-col, 65px) minmax(0, 1fr); }
-    .hide-claude .duel-line { grid-template-columns: minmax(0, 1fr) var(--pct-col, 65px); }
-    .hide-claude .team.codex { grid-column: 3; }
-    .hide-claude .reset-line div:last-child { grid-column: 2; }
-    .hide-codex .duel-half.right .duel-half-inner { border-color: rgba(255, 255, 255, 0.12); opacity: 0.42; }
-    .hide-claude .duel-half.left .duel-half-inner { border-color: rgba(255, 255, 255, 0.12); opacity: 0.42; }
-
-    /* Finish: cards are lit from above instead of outlined, and only the figures are bold. */
-    .scoreboard, .standings, .real-match, .footer {
-      border: 1px solid rgba(255, 255, 255, 0.075);
-      border-radius: 14px;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 10px 26px rgba(0, 0, 0, 0.38);
-      backdrop-filter: blur(18px) saturate(1.35);
-      -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    @media (max-width: 340px) and (max-height: 650px) {
+      .broadcast-top {
+        position: absolute;
+        z-index: 1;
+        top: 0;
+        left: calc(50% - 25px);
+        width: 50px;
+        padding: 0;
+      }
+      .event-title { display: none; }
+      .settings-btn { width: 50px; font-size: 0; }
+      .settings-btn::before { content: "⚙"; font-size: 15px; }
+      .scoreboard-main { padding-top: 3px; }
     }
-    .scoreboard::before, .standings::before, .real-match::before, .footer::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: linear-gradient(180deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.012) 46%, transparent);
-    }
-    .team-pct .score-unit, .duel-line .duel-pct .score-unit { font-weight: 600; opacity: 0.72; }
-    .score-window, .duel-line .duel-label, .rm-stat { color: rgba(243, 246, 251, 0.58); font-weight: 500; }
-    .duel-half.left .duel-half-inner, .duel-half.right .duel-half-inner { border: 0; background: rgba(255, 255, 255, 0.085); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45); }
-    .settings-btn, .range-chip, .fold-chip, .action { border-color: transparent; background: rgba(255, 255, 255, 0.085); font-weight: 600; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09); }
 
-    /* A hairline runs from one shirt colour to the other along the top edge. */
-    .real-match::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, var(--home, transparent), var(--home, transparent) 22%, transparent 50%, var(--away, transparent) 78%, var(--away, transparent)); }
-    .rm-body, .rm-foot { position: relative; z-index: 1; }
-    .rm-shirt { flex: none; width: 26px; height: 24px; font-style: normal; }
-    .rm-shirt svg { display: block; width: 100%; height: 100%; }
-    .rm-long span { font-size: 11.5px; letter-spacing: -0.03em; }
-    html[lang="ja"] .rm-long span { font-size: 10.5px; letter-spacing: -0.1em; }
-    .rm-bar i:first-child { border-radius: 999px 1px 1px 999px; }
-    .rm-bar i:last-child { border-radius: 1px 999px 999px 1px; }
+    @media (prefers-reduced-motion: reduce) {
+      .booking, .rm-goal .rm-score { animation: none; }
+      .duel-fill { transition: none; }
+      .rm-body, .rm-swap .rm-body { transition: none; opacity: 1; transform: none; }
+    }
   </style>
 </head>
 <body>
@@ -832,10 +598,8 @@
     <main class="wrap">
       <section class="scoreboard">
         <div class="broadcast-top">
-          <div class="event-title"><svg class="event-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor" stroke-width="1.3"/><polygon points="8,4.8 10.6,6.7 9.6,9.8 6.4,9.8 5.4,6.7" fill="currentColor" opacity="0.9"/><path d="M8 1.5v3.3M14.2 6l-3.6.7M11.8 13.3L9.6 9.8M4.2 13.3l2.2-3.5M1.8 6l3.6.7" stroke="currentColor" stroke-width="1.1"/></svg><span>USAGE</span></div>
-          <div style="display:flex;align-items:center;gap:8px;flex:none;">
-            <button class="settings-btn" data-action="switch" data-i18n="settings_button">⚙ Settings</button>
-          </div>
+          <div class="event-title">USAGE</div>
+          <button class="settings-btn" data-action="switch" data-i18n="settings_button">⚙ Settings</button>
         </div>
 
         <div class="scoreboard-main">
@@ -846,7 +610,7 @@
             </div>
             <div class="team-pct claude" id="score-claude">--</div>
           </div>
-          <div class="score-window" data-i18n="session_label">Session</div>
+          <div class="score-window" data-i18n="session_label">5 hours</div>
           <div class="team codex">
             <div class="team-head">
               <div class="team-name codex" data-i18n="codex_name">Codex</div>
@@ -921,13 +685,17 @@
       <section class="real-match">
         <div class="rm-body" hidden>
           <div class="rm-row">
-            <div class="rm-team rm-home"><button class="rm-favorite" type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button><span></span><i class="rm-shirt"></i></div>
+            <div class="rm-team rm-home"><i class="rm-shirt"></i><span class="rm-club"></span></div>
             <div class="rm-score"></div>
-            <div class="rm-team rm-away"><i class="rm-shirt"></i><span></span><button class="rm-favorite" type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button></div>
+            <div class="rm-team rm-away"><i class="rm-shirt"></i><span class="rm-club"></span></div>
           </div>
-          <div class="rm-detail">
-            <div class="rm-list rm-home-list"></div>
+          <div class="rm-match-info">
+            <div class="rm-side-info rm-home-info"><button class="rm-favorite" type="button" data-favorite="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button><span class="rm-place" hidden></span></div>
             <div class="rm-state"></div>
+            <div class="rm-side-info rm-away-info"><button class="rm-favorite" type="button" data-favorite="away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7-6.2-3.5-6.2 3.5 1.4-7L2 9.3l7-.8z"/></svg></button><span class="rm-place" hidden></span></div>
+          </div>
+          <div class="rm-detail" hidden>
+            <div class="rm-list rm-home-list"></div>
             <div class="rm-list rm-away-list"></div>
           </div>
           <div class="rm-stats">
@@ -941,13 +709,21 @@
             <div class="rm-venue"></div>
           </div>
         </div>
-        <div class="rm-foot"><button class="rm-league" type="button" aria-controls="football-leagues" aria-expanded="false"></button><span class="rm-caption" hidden><span class="rm-round"></span> <span class="rm-page" hidden></span></span><a href="https://sportscore.com/" target="_blank" title="Sports data by SportScore">Powered by SportScore</a></div>
+        <div class="rm-foot">
+          <button class="rm-league" type="button" aria-controls="football-leagues" aria-expanded="false"></button>
+          <span class="rm-caption" hidden>
+            <span class="rm-round"></span>
+            <span class="rm-page" hidden></span>
+            <button class="rm-next" type="button" hidden>›</button>
+          </span>
+          <a class="rm-source" href="https://sportscore.com/" target="_blank" title="Sports data by SportScore">Powered by SportScore</a>
+        </div>
         <div class="rm-leagues" id="football-leagues" hidden></div>
       </section>
 
       <section class="real-match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</section>
 
-      <div style="flex:1;min-height:266px"></div>
+      <div class="pitch-space"></div>
 
       <section class="footer">
         <div data-footer="service-alerts" hidden></div>
@@ -976,7 +752,9 @@
           project_range_1d: "今日",
           project_range_7d: "7 日",
           project_range_30d: "月",
-          session_label: "5 小時",
+          football_session_label: "5 小時",
+          football_leagues: "聯賽",
+          football_next_match: "下一場",
           weekly_label: "本週",
           projects_empty: "無記錄",
           refresh_now: "↻ 立即更新",
@@ -985,6 +763,8 @@
           reset_placeholder: "重置 --",
           rate_text: "速率：{value}",
           status_text: "狀態：{value}",
+          football_quota_restored: "{name} 額度恢復",
+          football_kickoff_in: "還有 {m} 分鐘",
         },
         en: {
           claude_name: "Claude Code",
@@ -992,7 +772,9 @@
           project_range_1d: "Today",
           project_range_7d: "7 Days",
           project_range_30d: "Month",
-          session_label: "Session",
+          football_session_label: "5 hours",
+          football_leagues: "Leagues",
+          football_next_match: "Next match",
           weekly_label: "Weekly",
           projects_empty: "No records",
           refresh_now: "↻ Refresh",
@@ -1001,6 +783,8 @@
           reset_placeholder: "Resets in --",
           rate_text: "Rate: {value}",
           status_text: "Status: {value}",
+          football_quota_restored: "{name} quota restored",
+          football_kickoff_in: "In {m} min",
         },
       };
       const node = document.getElementById("i18n-data");
@@ -1064,7 +848,8 @@
       document.documentElement.lang = currentLanguage === "zh-TW" ? "zh-Hant" : currentLanguage;
       document.querySelectorAll("[data-i18n]").forEach((node) => {
         const key = node.dataset.i18n;
-        if (key) node.textContent = t(key);
+        if (key) node.textContent = t(key === "session_label" ? "football_session_label" : key);
+        if (key === "settings_button") node.setAttribute("aria-label", node.textContent);
       });
       const rangeButton = document.querySelector('[data-action="toggle-project-range"]');
       if (rangeButton) rangeButton.textContent = projectRangeLabel(projectRange);
@@ -1178,6 +963,8 @@
       const codexColor = colorFor(safeCodex, codexAccent);
       claudeFill.style.width = `${claudeActive ? safeClaude : 0}%`;
       codexFill.style.width = `${codexActive ? safeCodex : 0}%`;
+      claudeFill.style.minWidth = claudeActive && safeClaude > 0 ? "var(--duel-height)" : "0";
+      codexFill.style.minWidth = codexActive && safeCodex > 0 ? "var(--duel-height)" : "0";
       claudeFill.style.background = claudeColor;
       codexFill.style.background = codexColor;
       updateDuelTimeMark(`claude-${key}-time`, claude.timePercent, claudeActive);
@@ -1286,7 +1073,9 @@
       Object.assign(lineup, next);
       for (const team of ["claude", "codex"]) {
         document.documentElement.classList.toggle(`hide-${team}`, !lineup[team]);
-        root.style.setProperty(`--${team}`, teamLook(team).main);
+        const color = teamLook(team).main;
+        root.style.setProperty(`--${team}`, color);
+        root.style.setProperty(`--${team}-ink`, tileInk(hexRgb(color)));
         document.querySelector(`.team-name.${team}`).dataset.i18n = `${lineup[team] || team}_name`;
       }
       return changed;
@@ -1304,7 +1093,38 @@
       };
     }
 
+    function didQuotaReset(before, after, now) {
+      return isMeasured(before) && isMeasured(after)
+        && Number.isFinite(before.percent) && Number.isFinite(after.percent)
+        && before.percent >= 20 && after.percent <= 5
+        && Number.isFinite(before.resetsAt)
+        && (before.resetsAt <= now || (Number.isFinite(after.resetsAt) && after.resetsAt !== before.resetsAt));
+    }
+
+    function queueQuotaResets(state, previousLineup) {
+      const now = Date.now() / 1000;
+      for (const [team, tool] of Object.entries(lineup)) {
+        if (!tool || tool !== previousLineup[team] || weekSpent(state[tool]?.weekly)) {
+          quotaPending.delete(team);
+          continue;
+        }
+        const windows = quotaPending.get(team) || new Map();
+        for (const key of ["session", "weekly"]) {
+          const row = state[tool]?.[key];
+          const resetWhileHidden = windows.get(key);
+          if (didQuotaReset(latestState?.[tool]?.[key], row, now)) {
+            windows.set(key, document.hidden && resetWhileHidden !== false);
+          } else if (resetWhileHidden && (!isMeasured(row) || !Number.isFinite(row.percent) || row.percent >= 20)) {
+            windows.delete(key);
+          }
+        }
+        if (windows.size) quotaPending.set(team, windows);
+        else quotaPending.delete(team);
+      }
+    }
+
     window.usageApplyState = function usageApplyState(state) {
+      const previousLineup = { ...lineup };
       const lineupChanged = pickLineup(state);
       currentLanguage = I18N[state.language] ? state.language : currentLanguage;
       applyStaticText();
@@ -1330,6 +1150,7 @@
       updateDuel("weekly", claudeRows.weekly, codexRows.weekly);
       if (lineupChanged) changeHouseKits();
 
+      queueQuotaResets(state, previousLineup);
       latestState = state;
       renderProjects(
         projectRange === "7d" ? state.projects7d
@@ -1339,6 +1160,7 @@
       );
       applyFooter(state.footer || {});
       paintScoreLanguage();
+      if (!document.hidden && quotaPending.size) pumpScoreNews();
     };
 
     document.addEventListener("click", (event) => {
@@ -1797,9 +1619,6 @@
 
     function applyThemeToDom(theme) {
       const s = document.documentElement.style;
-      s.setProperty("--card-scoreboard-bg", `rgba(8, 11, 17, ${theme.cardScoreboardA.toFixed(3)})`);
-      s.setProperty("--card-standings-bg", `rgba(8, 12, 18, ${theme.cardStandingsA.toFixed(3)})`);
-      s.setProperty("--card-footer-bg", `rgba(7, 10, 16, ${theme.cardFooterA.toFixed(3)})`);
       s.setProperty("--vignette-top", `rgba(3, 6, 12, ${theme.vignetteTopA.toFixed(3)})`);
       s.setProperty("--vignette-bot", `rgba(2, 5, 10, ${theme.vignetteBotA.toFixed(3)})`);
     }
@@ -1834,6 +1653,9 @@
     const spent = { claude: false, codex: false };
     let codexSessionPercent = 0;
     const flashes = [];
+    const quotaPending = new Map();
+    let quotaShow = null;
+    let crowdTopY = 0;
     // One coach per team on the near touchline. They follow the match, and one whose
     // 5-hour quota is nearly used up paces and keeps checking the time.
     const coaches = [
@@ -1861,6 +1683,7 @@
       const toCanvasY = (y) => (y - frame.top) * (height / frame.height);
       const standingsBottom = toCanvasY(standingsEl.getBoundingClientRect().bottom);
       const footerTop = toCanvasY(footerEl.getBoundingClientRect().top);
+      crowdTopY = standingsBottom;
       const top = Math.round(clamp(standingsBottom + 62, height * 0.50, height * 0.70));
       const bottom = Math.round(clamp(footerTop - 6, top + 120, height - 48));
       pitchTopY = top;
@@ -2022,8 +1845,7 @@
       player.timer = frames;
     }
 
-    function movePlayerToward(player, tu, tv, speed, stepScale) {
-      const bounds = playerBounds(player.team, player.keeper);
+    function movePlayerToward(player, tu, tv, speed, stepScale, bounds = playerBounds(player.team, player.keeper)) {
       const du = tu - player.u;
       const dv = tv - player.v;
       const distance = Math.hypot(du, dv * 0.75);
@@ -2037,8 +1859,8 @@
         moved = step / Math.max(0.0001, stepScale);
         if (Math.abs(du) > 0.005) player.facing = du > 0 ? 1 : -1;
       }
-      if (player.v <= bounds.maxY) player.entering = false;
-      if (!player.entering && !player.leaving) {
+      if (bounds && player.v <= bounds.maxY) player.entering = false;
+      if (bounds && !player.entering && !player.leaving) {
         // Falling usage pulls the limits in, so walk back inside them rather than jump.
         const limit = 0.004 * stepScale;
         player.u += clamp(clamp(player.u, bounds.minX, bounds.maxX) - player.u, -limit, limit);
@@ -2467,14 +2289,16 @@
       return club ? club[Math.max(0, ["zh-TW", "zh-CN", "en", "ja", "ko"].indexOf(currentLanguage))] : side.name;
     }
 
-    function realStateText(m) {
+    function realStateText(m, now = Date.now()) {
       if (m.state === "live") return m.minute ? t("football_minute", { m: m.minute }) : t("football_live");
       if ((m.state === "pens" || m.state === "done") && m.home.pens != null && m.away.pens != null) {
         return `${t("football_pens")} ${m.home.pens}–${m.away.pens}`;
       }
       if (m.state !== "next") return t(`football_${m.state}`);
       const date = new Date(m.kickoff);
-      const today = new Date();
+      const remaining = +date - now;
+      if (remaining > 0 && remaining <= 3600000) return t("football_kickoff_in", { m: Math.ceil(remaining / 60000) });
+      const today = new Date(now);
       const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
       date.setHours(0, 0, 0, 0);
       today.setHours(0, 0, 0, 0);
@@ -2514,15 +2338,17 @@
       else if (isLive(m) && lines.length < limit && m[side].score > shown.size) {
         lines.push({ name: t("football_goal"), latest: !scorer });
       }
-      const rank = m[side].rank;
-      // Both sides or neither: a table place beside the other side's red card compares nothing.
-      const quiet = !(m.events || []).length && !m.checking.home && !m.checking.away;
-      return !quiet || !rank || m.home.score + m.away.score > 0 ? lines : [{ name: t("football_rank", { n: rank.pos }) }, { name: t("football_points", { n: rank.pts }) }];
+      return lines;
     }
 
     // Club crests are trademarks, so each side is marked by the shirt its players wear on the pitch.
     let shirtSerial = 0;
     function drawShirtIcon({ main, second, pattern, sleeve }) {
+      const visibleCloth = (hex) => {
+        const [r, g, b] = hexRgb(hex);
+        const lift = Math.ceil(56 - (0.2126 * r + 0.7152 * g + 0.0722 * b));
+        return lift > 0 ? `rgb(${Math.min(255, r + lift)}, ${Math.min(255, g + lift)}, ${Math.min(255, b + lift)})` : hex;
+      };
       const make = (tag, attrs, parent) => {
         const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
         for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
@@ -2533,10 +2359,10 @@
       const id = `shirt-${++shirtSerial}`;
       const svg = make("svg", { viewBox: "0 0 56 52", "aria-hidden": "true" });
       make("path", { d: body }, make("clipPath", { id }, svg));
-      make("path", { d: sleeves, fill: sleeve }, svg);
+      make("path", { d: sleeves, fill: visibleCloth(sleeve) }, svg);
       const art = make("g", { "clip-path": `url(#${id})` }, svg);
       const bar = (x, y, width, height, fill = second) => make("rect", { x, y, width, height, fill }, art);
-      bar(0, 0, 56, 52, main);
+      bar(0, 0, 56, 52, visibleCloth(main));
       if (pattern === "s") [17.5, 25.5, 33.5].forEach((x) => bar(x, 0, 4.5, 52));
       else if (pattern === "h") [14, 27, 40].forEach((y) => bar(0, y, 56, 6.5));
       else if (pattern === "b") bar(0, 18, 56, 10);
@@ -2560,6 +2386,15 @@
       button.setAttribute("aria-pressed", String(on));
     }
 
+    function tileInk(rgb) {
+      const [r, g, b] = rgb.map((value) => {
+        const channel = value / 255;
+        return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+      });
+      const luminance = .2126 * r + .7152 * g + .0722 * b;
+      return luminance >= .179 ? "#000" : "#fff";
+    }
+
     function paintRealMatch() {
       const m = scoreCurrent();
       if (!m) return;
@@ -2567,24 +2402,38 @@
       const celebration = real.celebration;
       const scoredSide = celebration && celebration.matchId === m.id && celebration.until > Date.now() ? celebration.side : null;
       realMatch.classList.toggle("rm-goal", Boolean(scoredSide));
+      let hasDetails = false;
       for (const side of ["home", "away"]) {
         const el = scoreElement(`.rm-${side}`);
         const kit = kits[SIDE_TEAM[side]];
-        scoreText(el.querySelector("span"), clubName(m[side]));
-        paintFavorite(el.querySelector("[data-favorite]"), m[side].slug);
+        const label = el.querySelector(".rm-club");
+        const name = clubName(m[side]);
+        scoreText(label, name);
+        label.title = name;
+        const info = scoreElement(`.rm-${side}-info`);
+        paintFavorite(info.querySelector("[data-favorite]"), m[side].slug);
+        const place = info.querySelector(".rm-place");
+        const rank = m[side].rank;
+        place.hidden = !rank;
+        if (rank) {
+          const summary = `${t("football_rank", { n: rank.pos })} · ${t("football_points", { n: rank.pts })}`;
+          scoreText(place, summary);
+          place.title = summary;
+        }
         const shirt = el.querySelector(".rm-shirt");
         const look = [kit.main, kit.second, kit.pattern, kit.sleeve].join();
         if (shirt.dataset.look !== look) {
           shirt.dataset.look = look;
           shirt.replaceChildren(drawShirtIcon(kit));
         }
-        realMatch.style.setProperty(`--${side}`, kit.mark);
+        // Kit marks already distinguish the two sides, including clashing shirts.
+        const tile = hexRgb(kit.mark).map((value) => Math.round(value * .76 + 8));
+        realMatch.style.setProperty(`--${side}-tile`, `rgb(${tile.join(",")})`);
+        realMatch.style.setProperty(`--${side}-ink`, tileInk(tile));
         el.classList.toggle("rm-scored", scoredSide === side);
-        // A name too long for its half gets smaller type.
-        const label = el.querySelector("span");
-        el.classList.remove("rm-long");
-        el.classList.toggle("rm-long", label.scrollWidth > label.clientWidth);
-        scoreElement(`.rm-${side}-list`).replaceChildren(...sideLines(m, side, side === scoredSide ? real.celebrationNews?.event?.player : null).map((line) => {
+        const lines = sideLines(m, side, side === scoredSide ? real.celebrationNews?.event?.player : null);
+        hasDetails = hasDetails || lines.length > 0;
+        scoreElement(`.rm-${side}-list`).replaceChildren(...lines.map((line) => {
           const row = document.createElement("div");
           if (line.red) row.appendChild(document.createElement("i")).className = "rm-red";
           const name = row.appendChild(document.createElement("span"));
@@ -2600,6 +2449,7 @@
           return row;
         }));
       }
+      scoreElement(".rm-detail").hidden = !hasDetails;
       const score = scoreElement(".rm-score");
       const waiting = ["next", "off", "void"].includes(m.state);
       score.classList.toggle("rm-time", m.state === "next");
@@ -2609,8 +2459,11 @@
       const stats = !waiting && m.stats;
       for (const row of realMatch.querySelectorAll(".rm-stat:not(.rm-pre), .rm-bar")) row.hidden = !stats;
       paintBuildUp(m, waiting && m.home.rank?.form && m.away.rank?.form);
-      scoreElement(".rm-venue").hidden = Boolean(stats);
-      scoreText(scoreElement(".rm-venue"), m.venue || "");
+      const venue = scoreElement(".rm-venue");
+      const ground = [m.venue, m.round && t("football_round", { n: m.round })].filter(Boolean).join(" · ");
+      venue.hidden = !ground;
+      scoreText(venue, ground);
+      venue.title = ground;
       if (stats) {
         const corners = [m.home.count.corners ?? "–", m.away.count.corners ?? "–"];
         for (const [name, label, pair] of [
@@ -2647,29 +2500,53 @@
       }
     }
 
+    let kickoffTimer, scoreFootTimer;
+
+    function paintRealState() {
+      clearTimeout(kickoffTimer);
+      const m = scoreCurrent();
+      if (!m || document.hidden) return;
+      const now = Date.now();
+      const state = scoreElement(".rm-state");
+      const label = realStateText(m, now);
+      scoreText(state, label);
+      if (state.title !== label) state.title = label;
+      const remaining = m.state === "next" ? Date.parse(m.kickoff) - now : 0;
+      if (remaining > 0) {
+        const boundary = Math.min(60, Math.ceil(remaining / 60000) - 1) * 60000;
+        kickoffTimer = setTimeout(paintRealState, Math.min(remaining - boundary, 2147483647));
+      }
+    }
+
     function paintRealFoot() {
       const m = scoreCurrent();
       if (!m) return;
+      paintRealState();
       const others = real.list.filter((other) => other.id !== m.id);
       const other = real.foot % 2 && others[(real.foot >> 1) % others.length];
       const summary = other && (other.state === "next" ? scoreTime(other)
         : ["off", "void"].includes(other.state) ? t(`football_${other.state}`) : scoreNumbers(other));
-      const state = scoreElement(".rm-state");
-      const label = realStateText(m);
-      scoreText(state, label);
-      if (state.title !== label) state.title = label;
-      scoreText(scoreElement(".rm-round"), other ? `${clubName(other.home)} · ${summary} · ${clubName(other.away)}`
-        : m.round ? t("football_round", { n: m.round }) : "");
+      const round = scoreElement(".rm-round");
+      const ticker = other ? `${clubName(other.home)} · ${summary} · ${clubName(other.away)}` : "";
+      scoreText(round, ticker);
+      round.title = ticker;
+      const next = scoreElement(".rm-next");
+      next.hidden = real.list.length < 2;
+      next.title = t("football_next_match");
+      next.setAttribute("aria-label", next.title);
       const page = scoreElement(".rm-page");
       const hidden = real.list.length < 2 || Boolean(other);
       if (page.hidden !== hidden) page.hidden = hidden;
       scoreText(page, real.list.length > 1 ? `${real.index + 1}/${real.list.length}` : "");
     }
-    setInterval(() => {
-      real.foot = real.list.length > 1 ? real.foot + 1 : 0;
-      paintRealFoot();
-      pumpScoreNews();
-    }, 6000);
+    function startScoreFooter() {
+      scoreFootTimer = setInterval(() => {
+        real.foot = real.list.length > 1 ? real.foot + 1 : 0;
+        paintRealFoot();
+        pumpScoreNews();
+      }, 6000);
+    }
+    if (!document.hidden) startScoreFooter();
 
     function clearScoreTimer() {
       clearTimeout(real.timer);
@@ -2714,6 +2591,7 @@
     }
 
     function scoreCall(kind, m, side, now) {
+      pauseQuotaShow();
       real.call = { kind, matchId: m.id, side, until: now + (kind === "goal" ? 7000 : 2800) };
       if (!document.hidden) window.usageRunFrames?.(real.call.until - now);
     }
@@ -2747,7 +2625,7 @@
       while (real.queue.length) {
         const held = real.holdUntil > now;
         const position = held ? real.queue.findIndex((entry) => entry.matchId === scoreCurrent()?.id || entry.kind === "ruledOut") : 0;
-        if (position < 0) return;
+        if (position < 0) break;
         const [item] = real.queue.splice(position, 1);
         const index = real.list.findIndex((m) => m.id === item.matchId);
         if (index < 0) continue;
@@ -2772,6 +2650,7 @@
         queueScoreRotation();
         return;
       }
+      pumpQuotaShow(now);
     }
 
     window.usageApplyScores = function usageApplyScores(matches, waiting = false) {
@@ -2798,6 +2677,7 @@
       scoreElement(".rm-caption").hidden = hidden;
       scoreWaiting.hidden = waitingHidden;
       if (hidden) {
+        clearTimeout(kickoffTimer);
         real.queue = [];
         real.call = real.celebration = real.celebrationNews = null;
         flashes.length = 0;
@@ -2910,7 +2790,7 @@
     window.usageFootballRefresh = requestFootballScores;
 
     function paintLeague() {
-      scoreText(leagueButton, `${leagueName(footballLeague)} ${leagueList.hidden ? "▾" : "▴"}`);
+      scoreText(leagueButton, leagueList.hidden ? `${leagueName(footballLeague)} ▾` : `${t("football_leagues")} ▴`);
       for (const button of leagueList.querySelectorAll("[data-league]")) {
         scoreText(button, leagueName(button.dataset.league));
         button.setAttribute("aria-pressed", String(button.dataset.league === footballLeague));
@@ -2992,9 +2872,13 @@
       if (document.hidden) {
         lastVisibleAt = now;
         clearTimeout(footballTimer);
+        clearTimeout(kickoffTimer);
+        clearInterval(scoreFootTimer);
         clearScoreTimer();
+        pauseQuotaShow();
         return;
       }
+      startScoreFooter();
       if (lastVisibleAt !== null && now - lastVisibleAt > 60000 && real.list.length) {
         real.holdUntil = 0;
         real.queue = [];
@@ -3148,6 +3032,7 @@
       const changed = id !== stage.id;
       const phaseChanged = m?.state !== stage.m?.state;
       if (changed || phaseChanged) {
+        if (m && quotaShow) quotaShow.referee = null;
         stopScoreScene();
         if (m && m.state !== "live") ball.vu = ball.vv = 0;
       }
@@ -3211,6 +3096,7 @@
     }
 
     function startScoreScene(item, now) {
+      pauseQuotaShow();
       const team = item.team || SIDE_TEAM[item.side];
       const act = { ...item, team, age: 0, fired: false, deadline: now + 10000 };
       if (item.kind === "red") {
@@ -3400,9 +3286,101 @@
       while (flashes.length && flashes[0].life <= 0) flashes.shift();
     }
 
+    const QUOTA_CALL_MS = 2500;
+    const QUOTA_KICKOFF_MS = 2800;
+    const QUOTA_RESTART_MS = 5000;
+    const REFEREE_KIT = { main: "#f5db42", shorts: "#151619", socks: "#151619" };
+
+    function pauseQuotaShow() {
+      if (quotaShow) quotaShow.lastAt = null;
+    }
+
+    function pumpQuotaShow(now) {
+      if (quotaShow) {
+        const { elapsed, duration, lastAt } = quotaShow;
+        if (lastAt === null) window.usageRunFrames?.(duration - elapsed + 50);
+        else quotaShow.elapsed += now - lastAt;
+        quotaShow.lastAt = now;
+        if (quotaShow.elapsed < duration) return;
+        quotaShow = null;
+      }
+      if (!quotaPending.size) return;
+      const teams = [...quotaPending.keys()];
+      const tools = teams.map((team) => lineup[team]);
+      quotaPending.clear();
+      const restart = !stage.m && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      const duration = restart ? QUOTA_RESTART_MS : QUOTA_CALL_MS * tools.length;
+      quotaShow = { tools, duration, elapsed: 0, lastAt: now, referee: null, taker: null, kicked: false };
+      if (restart) startQuotaRestart(teams);
+      window.usageRunFrames?.(duration + 50);
+    }
+
+    function startQuotaRestart(teams) {
+      syncPlayers();
+      resetBall();
+      ball.vu = ball.vv = 0;
+      const team = teams[0];
+      const [taker] = nearestPlayers(team);
+      const sign = attackSign(team);
+      const u = sign * 0.13;
+      const v = 1.16;
+      quotaShow.referee = {
+        kit: REFEREE_KIT, u, v, ...projectPitch(u, v), facing: -sign,
+        skin: SKIN_TONES[1], hair: HAIR_TONES[1], kick: 0, dive: 0,
+        across: 0.5, stridePhase: 0, moveIntensity: 0, raisedHand: false,
+      };
+      quotaShow.taker = taker;
+      match.kicker = null;
+      for (const p of players) {
+        const side = attackSign(p.team);
+        p.kick = p.dive = 0;
+        p.tu = p === taker ? -side * 0.024 : (p.bxr - 0.5) * 0.84 - side * 0.055;
+        p.tv = p === taker ? 0.5 : p.hv;
+      }
+    }
+
+    function updateQuotaRestart(stepScale) {
+      const { referee, elapsed, taker } = quotaShow;
+      const leaving = elapsed >= QUOTA_KICKOFF_MS;
+      referee.raisedHand = elapsed >= 2100 && !leaving;
+      movePlayerToward(referee, referee.u, leaving ? 1.16 : 0.53, 0.0048, stepScale, null);
+      if (quotaShow.kicked) return false;
+      for (const p of players) {
+        if (p.leaving) movePlayerToward(p, p.u, 1.2, 0.0026 * p.pace, stepScale);
+        else movePlayerToward(p, p.tu, p.tv, 0.009, stepScale);
+      }
+      if (leaving) {
+        quotaShow.kicked = true;
+        if (taker && !spent[taker.team]) kickBall(taker, attackSign(taker.team) * 0.18, 0.39);
+        for (const p of players) p.timer = 0;
+      }
+      return true;
+    }
+
+    function drawQuotaCall() {
+      const { tools, duration, elapsed } = quotaShow;
+      const tool = tools[Math.min(tools.length - 1, Math.floor(elapsed / (duration / tools.length)))];
+      const size = Math.min(18, pitchTopY - crowdTopY - 8);
+      if (size < 10) return;
+      const y = Math.max(pitchTopY - 25, crowdTopY + (size + 8) / 2);
+      const call = t("football_quota_restored", { name: t(`${tool}_name`) });
+      ballCtx.save();
+      ballCtx.font = `700 ${size}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ballCtx.textAlign = "center";
+      ballCtx.textBaseline = "middle";
+      ballCtx.lineJoin = "round";
+      ballCtx.lineWidth = 5;
+      ballCtx.strokeStyle = "rgba(6, 10, 16, 0.88)";
+      ballCtx.fillStyle = TOOLS[tool].call;
+      ballCtx.strokeText(call, width / 2, y, width * 0.82);
+      ballCtx.fillText(call, width / 2, y, width * 0.82);
+      ballCtx.restore();
+    }
+
     // Called out over the stands, clear of the cards and their numbers.
     function drawGoalCall(stepScale) {
       const isReal = Boolean(real.call && real.call.matchId === scoreCurrent()?.id);
+      if (!real.call && !stage.act && quotaShow && quotaShow.lastAt !== null) return drawQuotaCall();
       if (!isReal && (!match.scorer || !matchBody.hidden)) return drawScoreCrowd();
       if (match.scorer) match.goalAge += stepScale;
       const grow = isReal ? Math.min(1, ((real.call.kind === "goal" ? 7000 : 2800) - (real.call.until - Date.now())) / 230) : Math.min(1, match.goalAge / 14);
@@ -3427,6 +3405,7 @@
     }
 
     function updatePlayers(stepScale) {
+      if (quotaShow?.referee && updateQuotaRestart(stepScale)) return;
       syncPlayers();
       directStage(stepScale);
       applyFormationPush();
@@ -3545,7 +3524,7 @@
     function drawPlayer(player) {
       const s = player.scale;
       const look = teamLook(player.team);
-      const kit = player.keeper ? (stage.keepers || houseKeepers)[player.team] : stage.id != null ? stage.kits[player.team] : null;
+      const kit = player.kit || (player.keeper ? (stage.keepers || houseKeepers)[player.team] : stage.id != null ? stage.kits[player.team] : null);
       const jerseyMain = kit ? kit.main : look.main;
       const jerseyShade = kit ? darker(kit.main) : look.shade;
       const shortsColor = kit?.shorts || look.shorts;
@@ -3645,7 +3624,7 @@
 
       // Front arm + short sleeve
       const sleeveColor = kit?.sleeve || kit?.trim || jerseyMain;
-      if (armsUp) {
+      if (armsUp || player.raisedHand) {
         strokeLimb(dir * 2.6, -12.3, dir * 4.4, -18.6, player.skin, 1.3);
         strokeLimb(dir * 2.6, -12.7, dir * 3.3, -14.8, sleeveColor, 2);
       } else {
@@ -3781,6 +3760,8 @@
       drawFlashes(stepScale);
 
       const drawables = players.map((p) => ({ kind: "player", y: p.y, item: p }));
+      const referee = quotaShow?.referee;
+      if (referee) drawables.push({ kind: "player", y: referee.y, item: referee });
       drawables.push({ kind: "ball", y: ball.y, item: ball });
       for (const coach of coaches) {
         updateCoach(coach, stepScale);
@@ -4702,6 +4683,7 @@
 
     function updateBall(stepScale = 1) {
       const [fromU, fromV] = [ball.u, ball.v];
+      if (quotaShow?.referee && !quotaShow.kicked) return;
       if (stage.m && stage.m.state !== "live") return;
       if (match.restartIn > 0) {
         match.restartIn -= stepScale;
