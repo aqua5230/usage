@@ -125,6 +125,7 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
       textContent: "", dataset: {}, contents: [],
       querySelectorAll(key) { return key === "[data-league]" ? this.contents : [node(), node()]; },
       focus() { document.activeElement = this; },
+      contains(n) { return this.contents.includes(n); },
       querySelector(key) { if (!children.has(key)) children.set(key, node()); return children.get(key); },
       classList: {
         add(...names) { names.forEach((n) => classes.add(n)); },
@@ -141,7 +142,10 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   }
   const document = {
     hidden, documentElement: node(), body: node(), createElement: node, createElementNS: node,
-    addEventListener(name, cb) { listeners.set(name, cb); },
+    addEventListener(name, cb) {
+      const earlier = listeners.get(name);
+      listeners.set(name, earlier ? (e) => { earlier(e); cb(e); } : cb);
+    },
     querySelector(key) { if (!elements.has(key)) elements.set(key, node()); return elements.get(key); },
     getElementById(key) { return this.querySelector("#" + key); },
   };
@@ -149,6 +153,8 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   const favorite = (side) => matchCard.querySelector(`.rm-${side}-info`).querySelector("[data-favorite]");
   matchCard.querySelector(".rm-body").hidden = true;
   matchCard.querySelector(".rm-leagues").hidden = true;
+  matchCard.querySelector(".rm-all").hidden = true;
+  document.querySelector("[data-share-menu]").hidden = true;
   document.querySelector(".score-waiting").hidden = true;
   for (const side of ["home", "away"]) favorite(side).dataset.favorite = side;
   const animations = [];
@@ -167,18 +173,20 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
     setInterval(cb) { listeners.set("footer", cb); },
     clearInterval() { listeners.delete("footer"); },
     usageRunFrames(ms) { requests.push(ms); },
-    ballCtx: new Proxy({}, { get: (obj, key) => obj[key] || ((name) => { if (key === "fillText") lettering.push(name); }) }),
+    ballCtx: new Proxy({}, { get: (obj, key) => obj[key] || ((name) => { if (key === "fillText") lettering.push(name); return { width: 40 }; }) }),
     matchMedia: () => ({ matches: reduced }),
     ballCanvas: { animate(...args) { animations.push(args); } },
   });
   ctx.window = ctx;
   vm.runInContext(`
     let currentLanguage = "zh-TW", width = 480, height = 500, pitchTopY = 250, pitchBottomY = 430;
-    const drawPitch = () => {};
+    const drawPitch = () => {}, pixelRatio = 2, nameplateCanvas = { getContext: () => ballCtx };
+    let nameplateKey = "";
     let latestState = null, projectRange = "1d";
     const root = document.documentElement;
     const FALLBACK_LANGUAGE = "en";
     const applyStaticText = () => {};
+    const soccerAction = () => {};
     const getComputedStyle = () => ({ getPropertyValue: (name) => root.style[name] || name });
     const renderProjects = () => {}, applyFooter = () => {};
     let seed = 521;
@@ -368,14 +376,21 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   const p = panel();
   p.run(`put(fixture("a", 1)); const next = fixture("a", 2);
     next.home.count = { corners: 1 }; put(next);`);
-  let samples = 0;
-  for (let i = 0; i < 300; i++) {
+  // Defenders walk to their marks: nobody jumps, and all stand 9.15 m off when the kick is taken.
+  p.frames(1);
+  const spots = () => plain(p.run("players.map((p) => [p.u, p.v])"));
+  let ready = 0, before = spots();
+  for (let i = 0; i < 400; i++) {
     p.frames(1);
-    samples += Number(p.run(`Boolean(stage.cornerTeam && Math.abs(ball.u) >= 0.41 && (ball.v <= 0.18 || ball.v >= 0.82))`));
-    assert.ok(p.run(`!stage.cornerTeam || Math.abs(ball.u) < 0.41 || (ball.v > 0.18 && ball.v < 0.82)
-      || players.every((p) => p.leaving || p.team === stage.cornerTeam || Math.abs(p.u - ball.u) >= 0.14)`));
+    const after = spots();
+    after.forEach(([u, v], n) => assert.ok(Math.hypot(u - before[n][0], v - before[n][1]) < 0.012, `player ${n} jumped at frame ${i}`));
+    before = after;
+    if (!p.run('stage.act?.kind === "corner" && stage.act.age > 225')) continue;
+    ready++;
+    const nearest = p.run("Math.min(...players.filter((p) => p.team !== stage.cornerTeam).map((p) => Math.hypot((p.u - ball.u) * 105, (p.v - ball.v) * 68)))");
+    assert.ok(nearest >= 9.15, `a defender stands ${nearest} m from the corner`);
   }
-  assert.ok(samples > 0);
+  assert.ok(ready > 0);
 }
 {
   const p = panel();
@@ -778,7 +793,7 @@ test("W12 respects the native order when a favorite is about to play ahead of an
   assert.equal(p.run("scoreCurrent().id"), "followed");
 });
 
-test("W13 keeps a live favorite on screen, discards other goals and allows manual rotation", () => {
+test("W13 keeps a live favorite on screen, discards other goals and keeps a match picked by hand", () => {
   const p = panel({ reduced: true });
   favoriteMatches(p);
   p.advance(45000);
@@ -790,19 +805,25 @@ test("W13 keeps a live favorite on screen, discards other goals and allows manua
   p.click({ "a, .rm-league, .rm-leagues": {} });
   assert.equal(p.run("scoreCurrent().id"), "followed");
   p.click();
+  assert.equal(p.run("matchList.hidden"), false);
+  assert.equal(p.run("scoreCurrent().id"), "followed");
+  assert.deepEqual(plain(p.run("matchList.contents.map((tile) => [tile.dataset.match, tile.contents[3].textContent, tile.getAttribute('aria-current')])")),
+    [["followed", "0", "true"], ["other", "1", undefined]].map((row) => row.map((x) => x ?? null)));
+  p.click({ "[data-match]": { dataset: { match: "other" } } });
+  assert.equal(p.run("matchList.hidden"), true);
   assert.equal(p.run("scoreCurrent().id"), "other");
   assert.equal(p.run('scoreElement(".rm-score").textContent'), "1 – 0");
   assert.deepEqual(plain(p.run("snapshot()")), ["other", null, null, null]);
   assert.deepEqual(p.animations, []);
   p.advance(40000);
   p.advance(230);
-  assert.equal(p.run("scoreCurrent().id"), "followed");
+  assert.equal(p.run("scoreCurrent().id"), "other");
 });
 
 test("W14 a long absence returns to the first match in the latest incoming order", () => {
   const p = panel();
   favoriteMatches(p);
-  p.click();
+  p.click({ "[data-match]": { dataset: { match: "other" } } });
   p.visible(false);
   p.advance(60000);
   p.visible(true);
@@ -907,6 +928,55 @@ test("W9 renders missing corners as a dash and preserves zero", () => {
     game.away.count.corners = 0;
     put(game);`);
   assert.deepEqual(plain(p.run('["home", "away"].map(side => scoreElement(".rm-corners-" + side).textContent)')), ["–", "0"]);
+});
+
+test("the match list closes with Escape or an outside click and gives way to the league list", () => {
+  const p = panel({ bridge: true });
+  p.run('put(fixture("a", 1, 2, 1), fixture("b", 1, 0, 0, [], "next"))');
+  const count = p.run("matchCount"), list = p.run("matchList");
+  assert.equal(list.hidden, true);
+  p.click();
+  assert.equal(list.hidden, false);
+  assert.equal(count.textContent, "1/2 ▲");
+  assert.equal(count.getAttribute("aria-expanded"), "true");
+  assert.deepEqual(plain(p.run("matchList.contents.map((tile) => [tile.contents[3].textContent, tile.contents[3].dataset.lead, tile.contents[6].textContent])")),
+    [["2", "true", "1"], ["–", "false", "–"]]);
+  p.listeners.get("keydown")({ key: "Escape" });
+  assert.equal(list.hidden, true);
+  assert.equal(p.document.activeElement, count);
+  p.click();
+  p.listeners.get("click")({ target: { closest: () => null } });
+  assert.equal(list.hidden, true);
+  p.click();
+  p.run("leagueButton").listeners.get("click")();
+  assert.equal(list.hidden, true);
+  assert.equal(p.run("leagueList.hidden"), false);
+  p.run("put()");
+  assert.equal(count.hidden, true);
+});
+
+test("share shows only where the app can take the picture, and sends it once", async () => {
+  assert.equal(panel().run("usageSetLanguage('en'); shareButton.hidden"), true);
+  const p = panel({ bridge: true });
+  p.run("usageSetLanguage('en'); footballSharePng = async () => 'cG5n'");
+  const button = p.run("shareButton"), menu = p.run("shareMenu");
+  button.getBoundingClientRect = () => ({ left: 1, top: 2, width: 3, height: 4 });
+  assert.equal(button.hidden, false);
+  assert.equal(button.textContent, "↗ Share");
+  button.listeners.get("click")();
+  assert.equal(menu.hidden, false);
+  assert.deepEqual(menu.contents.map((node) => node.textContent), ["Post to Threads", "Post to X", "Copy Image", "Save Image", "More…"]);
+  const sent = menu.contents[2].listeners.get("click")();
+  await new Promise((resolve) => setImmediate(resolve));
+  const { requestId, text, ...message } = p.messages.pop();
+  assert.deepEqual(message, { action: "share_pal_card", target: "copy", name: "football", png: "cG5n", anchor: { x: 1, y: 2, w: 3, h: 4 } });
+  assert.equal(text, i18n.en.football_share_post);
+  assert.equal(button.disabled, true);
+  p.run(`usageShareCardResult({ requestId: ${requestId}, success: true })`);
+  await sent;
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(button.disabled, false);
+  assert.equal(button.textContent, "✓");
 });
 
 test("the soccer league list opens, picks a league and closes with Escape or outside click", () => {
@@ -1232,9 +1302,10 @@ test("rank, scorers, red cards and venue have their own rows during a live match
   assert.equal(el(".rm-home-list").contents[1].contents[0].className, "rm-red");
   assert.equal(el(".rm-venue").textContent, "Emirates Stadium · Round 7");
   assert.equal(el(".rm-venue").hidden, false);
-  assert.equal(el(".rm-next").hidden, false);
-  assert.equal(el(".rm-next").getAttribute("aria-label"), "Next match");
-  p.click({ ".rm-next": el(".rm-next") });
+  assert.equal(el(".rm-count").hidden, false);
+  assert.equal(el(".rm-count").textContent, "1/2 ▼");
+  assert.equal(el(".rm-count").getAttribute("aria-label"), "All games");
+  p.click({ "[data-match]": { dataset: { match: "b" } } });
   assert.equal(p.run("scoreCurrent().id"), "b");
   assert.equal(el(".rm-detail").hidden, true);
   assert.equal(el(".rm-home-info").querySelector(".rm-place").hidden, true);
