@@ -322,7 +322,8 @@
       min-width: 0;
       height: 16px;
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 6px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 6px;
       align-items: center;
       overflow: visible;
     }
@@ -335,6 +336,7 @@
 
     .duel-half-inner {
       position: relative;
+      z-index: 1;
       width: 100%;
       height: 100%;
       overflow: hidden;
@@ -377,35 +379,24 @@
       background: var(--codex);
     }
 
-    .duel-center {
-      width: 2px;
-      height: 16px;
-      margin: 0 auto;
-      border-radius: 999px;
-      background: rgba(243, 246, 251, 0.42);
-    }
-
+    /* A lighter stretch of track, under the fill, shows how much of the window has passed. */
     .duel-half > .time-mark {
       position: absolute;
-      top: -2px;
-      bottom: -2px;
-      width: 1.5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.86);
-      box-shadow: 0 0 0 1px rgba(4, 7, 13, 0.78);
-      z-index: 2;
+      top: 0;
+      bottom: 0;
+      width: var(--time-offset, 0%);
+      background: rgba(255, 255, 255, 0.17);
       pointer-events: none;
-      --mark-pos: clamp(4px, var(--time-offset, 0%), calc(100% - 5px));
     }
 
     .duel-half > .time-mark.left {
-      right: var(--mark-pos);
-      transform: translateX(50%);
+      right: 0;
+      border-radius: 999px 0 0 999px;
     }
 
     .duel-half > .time-mark.right {
-      left: var(--mark-pos);
-      transform: translateX(-50%);
+      left: 0;
+      border-radius: 0 999px 999px 0;
     }
 
     .reset-line {
@@ -451,7 +442,6 @@
     .duel-line .duel-label { grid-column: 2; grid-row: 1; padding-bottom: 2px; }
     .scoreboard .duel { gap: 7px; }
     .scoreboard .duel-half { height: 8px; }
-    .scoreboard .duel-center { height: 14px; width: 1.5px; background: rgba(243, 246, 251, 0.5); }
     .duel[data-duel="session"] { padding-top: 0; border-top: 0; }
     .duel[data-duel="session"] .duel-pct { display: none; }
     .duel[data-duel="weekly"] { margin-top: 11px; padding-top: 12px; border-top-color: rgba(255, 255, 255, 0.065); }
@@ -876,7 +866,6 @@
                 </div>
                 <span class="time-mark left" id="claude-session-time" aria-hidden="true" hidden></span>
               </div>
-              <div class="duel-center"></div>
               <div class="duel-half right">
                 <div class="duel-half-inner">
                   <div class="duel-fill right" id="codex-session-fill"></div>
@@ -903,7 +892,6 @@
                 </div>
                 <span class="time-mark left" id="claude-weekly-time" aria-hidden="true" hidden></span>
               </div>
-              <div class="duel-center"></div>
               <div class="duel-half right">
                 <div class="duel-half-inner">
                   <div class="duel-fill right" id="codex-weekly-fill"></div>
@@ -1163,8 +1151,7 @@
     function updateDuelTimeMark(id, timePercent, available) {
       const mark = document.getElementById(id);
       if (!mark) return;
-      // Right after a reset the mark would sit against the centre line and read as another one.
-      mark.hidden = !available || !Number.isFinite(timePercent) || timePercent < 5 || timePercent > 100;
+      mark.hidden = !available || !Number.isFinite(timePercent) || timePercent < 0 || timePercent > 100;
       if (!mark.hidden) mark.style.setProperty("--time-offset", `${timePercent}%`);
     }
 
