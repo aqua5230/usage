@@ -115,9 +115,19 @@ def test_shape_sort_time_window_and_endpoint_caches() -> None:
     server.standings["tables"][0]["rows"].append(
         {"team_slug": live["match"]["home_slug"], "pos": 2, "pts": 19}
     )
+    season = {"w": 12, "d": 2, "l": 4, "gf": 39, "ga": 22}
+    for side, extra in (
+        ("home", {**season, "form": "DWLLDW"}),
+        ("away", {**season, "form": "W?"}),
+    ):
+        server.standings["tables"][0]["rows"].append(
+            {"team_slug": upcoming["match"][f"{side}_slug"], "pos": 3, "pts": 38, **extra}
+        )
     result = server.feed.poll(LEAGUE)
     assert result["nextPollMs"] == 60_000
     current, future, done = result["matches"]
+    assert future["home"]["rank"] == {"pos": 3, "pts": 38, **season, "form": "WLLDW"}
+    assert future["away"]["rank"] == {"pos": 3, "pts": 38}
     assert [m["state"] for m in (current, future, done)] == ["live", "next", "done"]
     assert set(current) == {
         "id",

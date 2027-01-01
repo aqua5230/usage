@@ -218,6 +218,15 @@ def _convert(match: Row, ranks: dict[str, Row], rev: int) -> Row:
     }
 
 
+def _season(row: Row) -> Row:
+    """How a team has been doing, oldest result first; empty unless every figure is there."""
+    season: Row = {key: _integer(row.get(key), 999) for key in ("w", "d", "l", "gf", "ga")}
+    form = row.get("form")
+    if None in season.values() or not isinstance(form, str) or not re.fullmatch("[WDL]+", form):
+        return {}
+    return {**season, "form": form[-5:]}
+
+
 def _next_match(matches: list[Row], now: float) -> Row | None:
     return min(
         (m for m in matches if m["status"].lower() == "upcoming" and _kickoff(m) > now),
@@ -287,7 +296,7 @@ class ScoreFeed(_Feed[_League]):
                 _integer(row.get("pts"), 999),
             )
             if isinstance(slug, str) and pos is not None and pts is not None:
-                ranks[slug] = {"pos": pos, "pts": pts}
+                ranks[slug] = {"pos": pos, "pts": pts, **_season(row)}
         state.ranks, state.ranks_until = ranks, self._monotonic() + 3600
 
     def _detail(

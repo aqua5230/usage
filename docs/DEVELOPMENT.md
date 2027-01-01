@@ -353,7 +353,7 @@ USAGE_LANG=zh-CN python3 main.py   # Simplified Chinese
 
 - usage reads `~/.claude/usage-status.json`, the v0.1.x legacy `~/.claude/usag-status.json`, `~/.claude/tt-status.json`, and Codex's session files locally. Network activity includes: (a) if you use Antigravity, its quota comes from Google's official quota endpoint using the OAuth credential the Antigravity CLI already stores — read from macOS Keychain, Windows Credential Manager, or a local token file depending on CLI version — a quota metadata call; (b) public Claude and Codex Statuspage.io pages to flag outages; (c) a one-time download of the LiteLLM pricing table for cost estimates (cached for 7 days; offline fallback available); (d) starting in v0.11.0, an at-most-daily ping to the GitHub Releases API to check for new versions (toggleable from the "⚙ Settings" menu).
 - When Claude Code isn't running, the status file isn't updated — but actual usage isn't changing either (until reset time), so the displayed value is still accurate. After reset time passes, it auto-resets to zero.
-- If the status file hasn't been updated for more than 6 hours, the status message shows `⚠ usage stale Nm` (where N is the actual minute count) to flag potentially out-of-date numbers.
+- If the status file hasn't been updated for more than 6 hours, the status message shows `⚠ Claude Nh ago` (where N is the number of hours) to flag potentially out-of-date numbers.
 
 ## Build a .app bundle (optional)
 

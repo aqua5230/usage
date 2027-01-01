@@ -193,13 +193,13 @@
       flex-direction: row-reverse;
     }
 
-    /* Yellow card: the 5-hour quota is nearly used up. Red card: it is gone. */
+    /* Yellow card: the 5-hour quota is nearly used up. Red card: it is gone, or the whole week is. */
     .booking {
       display: none;
       flex: none;
-      width: 9px;
-      height: 12px;
-      margin: -1px 0;
+      width: 11px;
+      height: 15px;
+      margin: -3px 0 -2px;
       border-radius: 1.5px;
       transform: rotate(9deg);
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6), inset 0 0 0 0.5px rgba(255, 255, 255, 0.35);
@@ -486,8 +486,10 @@
     .rm-home .rm-favorite { left: 0; }
     .rm-away .rm-favorite { right: 0; }
     .rm-favorite:focus { outline: 2px solid currentColor; outline-offset: -2px; }
-    .rm-favorite svg { position: absolute; right: -4px; bottom: -3px; width: 14px; height: 14px; padding: 1px; box-sizing: border-box; border-radius: 50%; background: #18222f; fill: none; stroke: currentColor; stroke-width: 2; }
-    .rm-away .rm-favorite svg { right: auto; left: -4px; }
+    .rm-favorite svg { position: absolute; left: -1px; bottom: 0; width: 14px; height: 14px; padding: 1px; box-sizing: border-box; border-radius: 50%; background: #18222f; fill: none; stroke: currentColor; stroke-width: 2; }
+    .rm-away .rm-favorite svg { left: auto; right: -1px; }
+    .rm-home .rm-shirt { margin-left: 5px; }
+    .rm-away .rm-shirt { margin-right: 5px; }
     .rm-favorite[aria-pressed="true"] svg { fill: var(--gold); stroke: var(--gold); }
     .rm-score { text-align: center; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; white-space: nowrap; letter-spacing: -0.01em; }
     .rm-score.rm-time { font-size: 18px; color: #f0d999; }
@@ -511,15 +513,27 @@
     .rm-bar { flex: none; display: flex; gap: 2px; height: 5px; }
     .rm-bar i { border-radius: 1px; box-shadow: none; background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.34), transparent 55%, rgba(0, 0, 0, 0.14)); }
     .rm-bar i + i { flex: 1; }
-    .rm-venue { text-align: center; }
+    .rm-venue { padding-top: 3px; text-align: center; }
     .rm-foot { display: flex; align-items: center; gap: 6px; min-height: 15px; margin-top: 7px; font-size: 10.5px; color: rgba(243, 246, 251, 0.62); }
     .rm-foot > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rm-page { margin-left: 5px; font-variant-numeric: tabular-nums; }
     .rm-body[hidden] + .rm-foot { margin-top: 0; }
-    .rm-leagues { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-top: 6px; }
+    .rm-leagues { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(3, auto); gap: 4px; margin-top: 8px; }
+    html[lang^="zh"] .rm-leagues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .rm-leagues button { min-height: 24px; }
+    .rm-pre { line-height: 13px; }
+    .rm-pre b { display: flex; align-items: center; gap: 3px; }
+    .rm-pre b:last-child { justify-content: flex-end; }
+    /* Won is a full disc, lost a ring, drawn a dash, so the run reads without the colours. */
+    .rm-pre i { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; background: #4fd18b; }
+    .rm-pre i[data-result="L"] { background: none; border: 2px solid #ff8080; }
+    .rm-pre i[data-result="D"] { height: 4px; border-radius: 2px; background: rgba(243, 246, 251, 0.85); }
+    .rm-pre i:not(:last-child) { opacity: 0.6; }
+    .team-pct.spent { color: rgba(243, 246, 251, 0.34) !important; }
     .rm-league, .rm-leagues button { cursor: pointer; border: 1px solid rgba(212, 175, 90, .35); border-radius: 999px; padding: 2px 8px; color: var(--gold); background: rgba(212, 175, 90, .08); font: inherit; }
     .rm-league { flex: none; font-weight: 700; }
     .rm-league:hover, .rm-leagues button:hover, .rm-leagues button[aria-pressed="true"] { background: rgba(212, 175, 90, .22); }
+    .rm-leagues button:not([aria-pressed="true"]) { border-color: transparent; }
     .rm-league:focus-visible, .rm-leagues button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
     .rm-foot a { margin-left: auto; flex: none; white-space: nowrap; color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgba(243, 246, 251, 0.3); }
     .real-match.rm-goal { border-color: #ffe08a; animation: rm-goal 0.5s ease-in-out 6 alternate; }
@@ -933,6 +947,9 @@
             <div class="rm-bar"><i></i><i></i></div>
             <div class="rm-stat"><b class="rm-shots-home"></b><span class="rm-shots"></span><b class="rm-shots-away"></b></div>
             <div class="rm-stat"><b class="rm-corners-home"></b><span class="rm-corners"></span><b class="rm-corners-away"></b></div>
+            <div class="rm-stat rm-pre"><b class="rm-form-home"></b><span class="rm-form"></span><b class="rm-form-away"></b></div>
+            <div class="rm-stat rm-pre"><b class="rm-record-home"></b><span class="rm-record"></span><b class="rm-record-away"></b></div>
+            <div class="rm-stat rm-pre"><b class="rm-goals-home"></b><span class="rm-goals"></span><b class="rm-goals-away"></b></div>
             <div class="rm-venue"></div>
           </div>
         </div>
@@ -1119,8 +1136,10 @@
       const codexColor = codexActive ? colorFor(clampPercent(codexSessionPercent), cssVar("--codex")) : "";
       renderBigScore(claudeScore, claudeText, claudeActive, claudeColor);
       renderBigScore(codexScore, codexText, codexActive, codexColor);
-      document.getElementById("claude-booking").dataset.card = claudeActive ? bookingFor(claudeSessionPercent) : "";
-      document.getElementById("codex-booking").dataset.card = codexActive ? bookingFor(codexSessionPercent) : "";
+      document.getElementById("claude-booking").dataset.card = spent.claude ? "red" : claudeActive ? bookingFor(claudeSessionPercent) : "";
+      document.getElementById("codex-booking").dataset.card = spent.codex ? "red" : codexActive ? bookingFor(codexSessionPercent) : "";
+      claudeScore.classList.toggle("spent", spent.claude);
+      codexScore.classList.toggle("spent", spent.codex);
     }
 
     // The duel label is shared by both teams, so each team's note leads its own reset line:
@@ -1262,6 +1281,8 @@
     const neutralKit = { main: "#9aa0ab", shade: "#6f7580", shorts: "#3a3f49", socks: "#9aa0ab", call: "#dfe3ea", coat: "#7d828d", coatShade: "#565b66", scarf: "#c9ced8" };
     const teamLook = (team) => TOOLS[lineup[team]] || neutralKit;
     const isMeasured = (row) => row?.available === true && typeof row.percent === "number";
+    // A spent week stops the team whatever its 5-hour figure says.
+    const weekSpent = (weekly) => isMeasured(weekly) && weekly.percent >= 100;
 
     // Hiding Claude or Codex frees its place for the next tool that is shown and has a quota.
     function pickLineup(state) {
@@ -1289,7 +1310,8 @@
       const { session = {}, weekly = {} } = state[lineup[team]] || {};
       const weeklyOnly = lineup[team] !== team && !isMeasured(session) && isMeasured(weekly);
       return {
-        session: weeklyOnly ? { resetText: t("weekly_limit_only") } : session,
+        session: weeklyOnly ? { resetText: t("weekly_limit_only") }
+          : weekSpent(weekly) ? { ...session, resetText: t("football_week_spent"), resetTextCompact: "", resetNote: "", resetNoteCompact: "", titleNote: "", titleNoteCompact: "", warning: true } : session,
         weekly,
         push: isMeasured(session) ? session.percent : weeklyOnly ? weekly.percent : 0,
       };
@@ -1306,6 +1328,8 @@
       const codexSession = codexRows.session;
       claudeSessionPercent = claudeRows.push;
       codexSessionPercent = codexRows.push;
+      spent.claude = weekSpent(claudeRows.weekly);
+      spent.codex = weekSpent(codexRows.weekly);
 
       sessionPercentDiff = claudeSessionPercent - codexSessionPercent;
 
@@ -1820,6 +1844,7 @@
     const match = { owner: null, receiver: null, kicker: null, scorer: null, goalId: null, lastTeam: "claude", shot: false, decideIn: 0, safeFor: 0, restartIn: 0, goalAge: 0, looseFor: 0 };
     let sessionPercentDiff = 0;
     let claudeSessionPercent = 0;
+    const spent = { claude: false, codex: false };
     let codexSessionPercent = 0;
     const flashes = [];
     // One coach per team on the near touchline. They follow the match, and one whose
@@ -2595,7 +2620,8 @@
       scoreElement(".rm-state").classList.toggle("rm-live", isLive(m));
       scoreElement(".rm-state").classList.toggle("rm-playing", m.state === "live");
       const stats = !waiting && m.stats;
-      for (const row of realMatch.querySelectorAll(".rm-stat, .rm-bar")) row.hidden = !stats;
+      for (const row of realMatch.querySelectorAll(".rm-stat:not(.rm-pre), .rm-bar")) row.hidden = !stats;
+      paintBuildUp(m, waiting && m.home.rank?.form && m.away.rank?.form);
       scoreElement(".rm-venue").hidden = Boolean(stats);
       scoreText(scoreElement(".rm-venue"), m.venue || "");
       if (stats) {
@@ -2615,6 +2641,23 @@
         awayBar.style.backgroundColor = kits.codex.mark;
       }
       paintRealFoot();
+    }
+
+    // Before kick-off there is nothing to count yet, so the card shows how each side has been doing.
+    function paintBuildUp(m, show) {
+      for (const row of realMatch.querySelectorAll(".rm-pre")) row.hidden = !show;
+      if (!show) return;
+      for (const name of ["form", "record", "goals"]) scoreText(scoreElement(`.rm-${name}`), t(`football_${name}`));
+      for (const side of ["home", "away"]) {
+        const { form, w, d, l, gf, ga } = m[side].rank;
+        scoreElement(`.rm-form-${side}`).replaceChildren(...[...form].map((result) => {
+          const dot = document.createElement("i");
+          dot.dataset.result = result;
+          return dot;
+        }));
+        scoreText(scoreElement(`.rm-record-${side}`), `${w}–${d}–${l}`);
+        scoreText(scoreElement(`.rm-goals-${side}`), `${gf}–${ga}`);
+      }
     }
 
     function paintRealFoot() {
@@ -3638,7 +3681,7 @@
 
     function updateCoach(coach, stepScale) {
       const [mineSide, otherSide] = coach.team === "claude" ? ["home", "away"] : ["away", "home"];
-      const worried = stage.id != null ? stage.m[mineSide].score < stage.m[otherSide].score : drive(coach.team) >= 80;
+      const worried = stage.id != null ? stage.m[mineSide].score < stage.m[otherSide].score : spent[coach.team] || drive(coach.team) >= 80;
       coach.timer -= stepScale;
       if (match.scorer) {
         coach.pose = match.scorer.team === coach.team ? "cheer" : "despair";

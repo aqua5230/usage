@@ -606,7 +606,7 @@ def test_fetch_once_recomputes_stale_state_when_status_mtime_is_unchanged(
     assert first.snapshot.is_stale is False
     assert second.snapshot.is_stale is True
     assert second.snapshot.current_percent == 0
-    assert second.message == "⚠ usage stale 361m"
+    assert second.message == _t(detect_lang(), "claude_hook_stale", hours=6)
 
 
 def _write_complete_status(path: Path, received_at: float) -> None:

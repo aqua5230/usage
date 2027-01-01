@@ -450,6 +450,36 @@ function panel({ bridge = false, hidden = false, folded, reduced = false } = {})
   p.listeners.get("footer")();
 }
 
+{
+  // Before kick-off the card shows how both sides have been doing, or only the ground if either is unknown.
+  const p = panel();
+  const rank = (form) => `{ pos: 3, pts: 38, form: "${form}", w: 12, d: 2, l: 4, gf: 39, ga: 22 }`;
+  p.run(`const next = fixture("a", 1, null, null, [], "next"); next.venue = "Ground";
+    next.home.rank = ${rank("WLLDW")}; next.away.rank = ${rank("DW")}; put(next)`);
+  assert.deepEqual(plain(p.run('scoreElement(".rm-form-home").contents.map((dot) => dot.dataset.result)')), [..."WLLDW"]);
+  assert.equal(p.run('scoreElement(".rm-form-away").contents.length'), 2);
+  assert.equal(p.run('scoreElement(".rm-record-home").textContent'), "12–2–4");
+  assert.equal(p.run('scoreElement(".rm-goals-away").textContent'), "39–22");
+  p.run('const shown = []; const original = paintBuildUp; paintBuildUp = (m, show) => { shown.push(Boolean(show)); original(m, show); }');
+  p.run('paintRealMatch(); next.away.rank = { pos: 3, pts: 38 }; put({ ...next, rev: 2 }); put(fixture("a", 3))');
+  assert.deepEqual(plain(p.run("shown")), [true, false, false]);
+}
+{
+  // A spent week stops a team even while its 5-hour window reads 0%.
+  const p = panel();
+  const row = (percent) => ({ available: true, percent, resetText: "soon", warning: true });
+  const apply = (weekly) => p.run(`usageApplyState(${JSON.stringify({
+    language: "zh-TW", claude: { session: row(0), weekly: row(weekly) }, codex: { session: row(0), weekly: row(6) },
+  })})`);
+  apply(100);
+  assert.deepEqual(plain(p.run("spent")), { claude: true, codex: false });
+  assert.equal(p.run('teamRows(latestState, "claude").session.resetText'), i18n["zh-TW"].football_week_spent);
+  assert.equal(p.run('teamRows(latestState, "codex").session.resetText'), "soon");
+  apply(99);
+  assert.equal(p.run("spent.claude"), false);
+  assert.equal(p.run('teamRows(latestState, "claude").session.resetText'), "soon");
+}
+
 const leagueClubs = {
   "english-premier-league": `
     arsenal manchester-city brighton-hove-albion liverpool aston-villa

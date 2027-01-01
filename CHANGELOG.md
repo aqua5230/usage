@@ -7,7 +7,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **Soccer Night shows how both teams are doing before kick-off.** You see the last five results, wins, draws and losses, and goals for and against. The newest result is on the right.
+- **Soccer Night's league list takes up less room.** It now fits on one or two rows, so the pitch is bigger while the list is open.
+
 ### Fixed
+- **Soccer Night shows a red card when the weekly quota runs out.** Before, a team with no weekly quota left could still show a bright “0% used” for its 5-hour quota.
+- **The status line says when Claude's numbers were last updated in your own language.** It used to say “usage stale 399m”.
 - **The percentage in Cloud Observation stops being red after a quota refills.** Once it had passed 80%, older versions left it red.
 
 ## [0.37.3] - 2027-01-01
