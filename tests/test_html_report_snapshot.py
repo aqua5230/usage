@@ -636,6 +636,7 @@ def test_generate_html_wires_cube_rows_to_report_filter_script() -> None:
 def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -> None:
     html = html_report.generate_html(_full_report_data(), language="zh-TW")
     ordered = (
+        "year-heatmap",
         "trend-section",
         "tools-section",
         "project-section",
@@ -643,7 +644,6 @@ def test_generate_html_restructures_report_into_tools_and_collapsed_appendix() -
         "report-appendix",
         "composition-section",
         "pricing-section",
-        "year-heatmap",
         "year-hero",
         "year-hours",
         "year-facts",
@@ -1339,7 +1339,7 @@ def test_year_banner(streak: int, total: int, line: str) -> None:
     data["contribution"]["current_streak"] = streak
     data["wrapped"]["total_tokens"] = total
     html = html_report.generate_html(data, language="zh-TW")
-    banner = re.search(r'<div class="year-banner">.*?</button></div>', html)
+    banner = re.search(r'<div class="year-banner">.*?</button>', html)
     if not line:
         assert banner is None
         return
@@ -1369,7 +1369,10 @@ def test_year_card_renders_available_parts(parts: tuple[str, ...]) -> None:
         {part: data[part] for part in parts}, "en", has_cube=False
     )
     assert bool(rendered) == bool(parts)
-    assert ('class="year-heatmap"' in rendered) == ("contribution" in parts)
+    # With a yearly total the banner at the top carries the heatmap instead.
+    assert ('class="year-heatmap"' in rendered) == (
+        "contribution" in parts and "wrapped" not in parts
+    )
     assert ('class="year-hours"' in rendered) == ("persona" in parts)
     assert ('class="year-hero"' in rendered) == ("wrapped" in parts)
     assert ('class="year-row"' in rendered) == bool({"persona", "wrapped"}.intersection(parts))
@@ -1446,3 +1449,29 @@ def test_desktop_work_table_reallocates_width_to_project_column() -> None:
 
     assert "minmax(0,1fr) 150px 80px 160px 168px 54px" in REPORT_LAYOUT_CSS
     assert "minmax(0,1fr) 140px 50px 80px 158px 168px 50px" in REPORT_LAYOUT_CSS
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        ("claude-opus-5-5", "Claude Opus 5.5"),
+        ("claude-fable-5", "Claude Fable 5"),
+        ("claude-haiku-4-5-20251001", "Claude Haiku 4.5"),
+        ("claude-sonnet-4-20250514", "Claude Sonnet 4"),
+        ("claude-3-5-sonnet-20241022", "claude-3-5-sonnet-20241022"),
+        ("gpt-6.2-sol", "gpt-6.2-sol"),
+    ],
+)
+def test_year_card_spells_out_claude_model_names(model: str, expected: str) -> None:
+    assert html_report._model_name(model) == expected
+
+
+@pytest.mark.parametrize("with_tokens", [True, False])
+def test_heatmap_shows_once_and_leads_the_report_when_the_banner_does(with_tokens: bool) -> None:
+    data = _full_report_data()
+    if not with_tokens:
+        data["wrapped"]["total_tokens"] = 0
+    result = html_report.generate_html(data, language="zh-TW")
+    heatmap = result.index('class="contribution-grid"')
+    assert result.count('class="contribution-grid"') == 1
+    assert (heatmap < result.index('class="date-filter"')) == with_tokens
