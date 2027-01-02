@@ -7,17 +7,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **Share a Soccer Night match as a picture (macOS).** Click “Share” to send the match, the league and today's quota to Threads or X, copy the picture or save it.
+- **Soccer Night lists every match of the round.** Click the match count, such as “2/8”, to see all the scores. Click a match to keep it on the card.
+
 ### Changed
+- **Soccer Night has a new pitch and new players.** You watch from the stands, as on TV. The stands fill with both teams' colors, and the players have natural proportions and run, pass and shoot with real recorded movements.
 - **Soccer Night kicks off again when your quota refills.** The referee blows the whistle and the crowd calls out which quota came back. During a live match, the crowd announces it while play continues.
 - **Soccer Night counts down to kick-off in the final hour.** The match card shows how many minutes are left and updates on its own.
 - **Soccer Night shows how both teams are doing before kick-off.** You see the last five results, wins, draws and losses, and goals for and against. The newest result is on the right.
-- **Soccer Night's cards look like a TV broadcast.** Each team gets its own block of color, the score sits in the middle, and there's more room for the pitch.
-- **Soccer Night's league list takes up less room.** It fits on one or two rows inside the match card when a game is shown.
+- **Soccer Night's cards are now one scoreboard.** Quota, projects and the match sit together with no gaps, and the buttons and quota bars have square corners. While scores are loading, the card keeps its size and the pitch stays put.
+- **Soccer Night's league list opens under the scoreboard.** It no longer covers the match card.
 - **Soccer Night's quota bars have no lines across them.** The lighter part of a bar shows how much time has passed. If the color reaches past it, you are using quota faster than time is passing.
 
 ### Fixed
 - **Dark shirts are easier to see on Soccer Night's match cards.** Black and navy shirts stand out against the dark card.
-- **Even a little usage gets a rounded tip on Soccer Night's quota bars.** The percentage still shows exactly how much you used.
 - **Soccer Night shows a red card when the weekly quota runs out.** Before, a team with no weekly quota left could still show a bright “0% used” for its 5-hour quota.
 - **The status line says when Claude's numbers were last updated in your own language.** It used to say “usage stale 399m”.
 - **The percentage in Cloud Observation stops being red after a quota refills.** Once it had passed 80%, older versions left it red.
