@@ -44,6 +44,14 @@ jobs:
       - name: Run file size ceiling check
         run: uv run python scripts/check_file_size.py
 
+      - name: Run hook version bump check
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          uv run python scripts/check_hook_versions.py --base "origin/${BASE_REF}"
+
       - name: Run pytest
         run: uv run pytest -v
 
