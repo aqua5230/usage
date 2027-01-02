@@ -523,7 +523,7 @@
     .footer > [data-share] { overflow-wrap: anywhere; }
     .footer > [data-share]:disabled { opacity: .6; cursor: wait; }
     .footer { overflow: visible; z-index: 2; }
-    .share-menu { position: absolute; bottom: 100%; left: 0; z-index: 3; display: grid; min-width: 136px; background: var(--panel-ink); }
+    .share-menu { position: absolute; left: 0; z-index: 3; display: grid; min-width: 136px; transform: translateY(-100%); background: var(--panel-ink); }
     .share-menu button { padding: 8px var(--inset); text-align: left; }
     [data-footer="service-alerts"] { order: -2; }
     [data-footer="service-alerts"], .attribution { width: 100%; }
@@ -3874,7 +3874,7 @@ return {UNIT,PITCH_TILT,ACTIONS,actionPhase,ease,mix,clamp,playerLook,coachLook,
       shareMenu.hidden = !open;
       shareButton.setAttribute("aria-expanded", String(open));
       if (open) {
-        shareMenu.style.top = (shareButton.offsetTop - 8) + "px";
+        shareMenu.style.top = shareButton.offsetTop + "px";
         shareOptions[0].focus();
       }
     }
