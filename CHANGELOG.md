@@ -19,6 +19,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Soccer Night's cards are now one scoreboard.** Quota, projects and the match sit together with no gaps, and the buttons and quota bars have square corners. While scores are loading, the card keeps its size and the pitch stays put.
 - **Soccer Night's league list opens under the scoreboard.** It no longer covers the match card.
 - **Soccer Night's quota bars have no lines across them.** The lighter part of a bar shows how much time has passed. If the color reaches past it, you are using quota faster than time is passing.
+- **Antigravity quota now comes only from the Antigravity CLI.** Google does not allow other apps to use your Antigravity sign-in credentials, so usage no longer reads them. Your quota updates while you use the CLI, and when you start usage, open the panel or click “Refresh Now”. If you only have the Antigravity desktop app, install the CLI and run `agy login` to see your quota.
 - **Notes on the reset line are easier to read.** “Reset early” and reset credit notes sit on the left and the countdown stays on the right, with no dot between them.
 
 ### Fixed

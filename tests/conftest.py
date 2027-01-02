@@ -268,7 +268,6 @@ def _isolate_dispatch_ledger_sources(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     """Keep report builds from reading real Codex/Antigravity sessions and quota caches."""
     from adapters import rate_limits
     from loaders import (
-        agy_desktop_quota,
         agy_loader,
         agy_quota_probe,
         codex_loader,
@@ -290,16 +289,14 @@ def _isolate_dispatch_ledger_sources(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     monkeypatch.setattr(agy_loader, "AGY_SESSIONS_DIR", tmp_path / "agy-conversations")
     monkeypatch.setattr(agy_loader, "AGY_APP_SESSIONS_DIR", tmp_path / "agy-app-conversations")
     monkeypatch.setattr(agy_loader, "AGY_CACHE_PATH", tmp_path / "agy_db_cache.json")
-    monkeypatch.setattr(agy_desktop_quota, "DAEMON_DIR", tmp_path / "agy-daemon")
     monkeypatch.setattr(agy_quota_probe, "CACHE_PATH", tmp_path / "agy_quota_cache.json")
-    monkeypatch.setattr(agy_quota_probe, "AUTH_EXPIRED_PATH", tmp_path / "agy_auth_expired")
     monkeypatch.setattr(agy_quota_probe, "NOT_SIGNED_IN_PATH", tmp_path / "agy_not_signed_in")
     monkeypatch.setattr(agy_quota_probe, "CLI_SIGNED_OUT_PATH", tmp_path / "agy_cli_signed_out")
-    monkeypatch.setattr(agy_quota_probe, "_TOKEN_PATH", tmp_path / "antigravity-oauth-token")
-    monkeypatch.setattr(agy_quota_probe, "_read_macos_credential", lambda: None)
-    monkeypatch.setattr(agy_quota_probe, "_read_windows_credential", lambda: None)
-    monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", lambda timeout: None)
-    monkeypatch.setattr(agy_quota_probe, "_cli_login_status", lambda agy, timeout: None)
+    monkeypatch.setattr(
+        agy_quota_probe, "STATUSLINE_PATH", tmp_path / "usage" / "agy_statusline_quota.json"
+    )
+    monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", lambda timeout, **kwargs: None)
+    monkeypatch.setattr(agy_quota_probe, "_cli_login_status", lambda agy, timeout: (None, None))
 
 
 @pytest.fixture(autouse=True)

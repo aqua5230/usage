@@ -60,8 +60,7 @@ def _gate(**overrides: object) -> bool:
         "enabled": True,
         "last_ping_at": None,
         "remaining_percent": 100.0,
-        "stale": None,
-        "fallback_projection": False,
+        "reset_at": None,
         "mock": False,
     }
     values.update(overrides)
@@ -70,8 +69,7 @@ def _gate(**overrides: object) -> bool:
         enabled=cast(bool, values["enabled"]),
         last_ping_at=cast(float | None, values["last_ping_at"]),
         remaining_percent=cast(float | None, values["remaining_percent"]),
-        stale=values["stale"],
-        fallback_projection=cast(bool, values["fallback_projection"]),
+        reset_at=cast(float | None, values["reset_at"]),
         mock=cast(bool, values["mock"]),
     )
 
@@ -80,12 +78,14 @@ def test_should_ping_disabled() -> None:
     assert _gate(enabled=False) is False
 
 
-def test_should_ping_rejects_stale_probe() -> None:
-    assert _gate(stale={"ageText": "old"}) is False
+def test_should_ping_allows_expired_window() -> None:
+    assert _gate(remaining_percent=50, reset_at=19_999.0) is True
 
 
 def test_should_ping_rejects_fallback_projection() -> None:
-    assert _gate(fallback_projection=True) is False
+    projection = menubar_agy.fallback_projection("en")
+    assert projection.gemini_five_hour is None
+    assert _gate(remaining_percent=None) is False
 
 
 def test_should_ping_rejects_mock_mode() -> None:
@@ -202,7 +202,7 @@ def test_maybe_ping_fires_and_stamps_dispatch(
 ) -> None:
     calls = _arm_ping(monkeypatch)
 
-    agy_window_keeper.maybe_ping(_refresh_result(), mock=False)
+    agy_window_keeper.maybe_ping(_refresh_result(stale={"ageText": "3 days old"}), mock=False)
 
     assert calls == ["/fake/agy"]
     assert agy_window_keeper._load_last_ping() is not None
@@ -343,6 +343,8 @@ def test_run_agy_ping_uses_verified_noninteractive_command(
         "ok",
         "--model",
         "gemini-4-hydrogen-low",
+        "--log-file",
+        os.devnull,
     ]
     assert captured["stdin"] is subprocess.DEVNULL
     assert captured["capture_output"] is True

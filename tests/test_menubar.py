@@ -2791,7 +2791,7 @@ def test_refresh_error_preserves_codex_quota(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setattr(
         menubar_agy,
         "load_refresh_result",
-        lambda _, __: menubar_agy.AgyRefreshResult(projection=None, hide_agy=True),
+        lambda _, __, **_kwargs: menubar_agy.AgyRefreshResult(projection=None, hide_agy=True),
     )
 
     class Delegate:
@@ -2840,7 +2840,7 @@ def test_refresh_worker_logs_unexpected_error(
 ) -> None:
     calls: list[str] = []
 
-    def fail(app: object, *, force_codex: bool) -> object:
+    def fail(app: object, **kwargs: object) -> object:
         raise RuntimeError("source exploded")
 
     monkeypatch.setattr("menubar.refresh.load_sources", fail)
@@ -2893,7 +2893,7 @@ def test_refresh_error_preserves_project_usage(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(
         menubar_agy,
         "load_refresh_result",
-        lambda _, __: menubar_agy.AgyRefreshResult(projection=None, hide_agy=True),
+        lambda _, __, **_kwargs: menubar_agy.AgyRefreshResult(projection=None, hide_agy=True),
     )
 
     class Delegate:

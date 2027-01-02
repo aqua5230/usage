@@ -6,7 +6,6 @@ import sys
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime
-from hashlib import sha256
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -386,28 +385,22 @@ def test_codex_failed_forced_read_only_sets_pending_baseline(
     )
 
 
-def test_full_agy_fallback_does_not_observe_sliding_weekly_time(
+def test_full_agy_window_does_not_observe_sliding_weekly_time(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     now = NOW
     monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: now))
     monkeypatch.setattr(reset_notes, "_agy_windows", {})
-    monkeypatch.setattr(agy_quota_probe, "_weekly_reset_times", set())
-    monkeypatch.setattr(agy_quota_probe, "_seconds_until", lambda _: 7 * DAY)
     panel = state._empty_state("en")
 
     def refresh(fraction: float) -> None:
         resets_at = datetime.fromtimestamp(now + 7 * DAY, UTC).isoformat()
-        group = agy_quota_probe._gemini_group_from_models(
-            {
-                "models": {
-                    "gemini-pro": {
-                        "quotaInfo": {"remainingFraction": fraction, "resetTime": resets_at}
-                    }
-                }
-            }
+        group = AgyQuotaGroup(
+            "GEMINI MODELS",
+            [],
+            AgyQuotaWindow(fraction * 100, "7d", 10080, resets_at),
+            None,
         )
-        assert group is not None and group.weekly is not None
         panel.agy_group_name = group.name
         quota = AgyQuotaResult([group], "", account="a")
         notices = reset_notifications.ResetNoticeBatch()
@@ -465,48 +458,37 @@ def test_claude_account_switch_clears_event_and_rebases(
 
 
 def test_agy_account_switch_clears_event_and_rebases(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
     monkeypatch.setattr(reset_notes, "_agy_windows", {})
     monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/test/agy")
     monkeypatch.setattr(agy_quota_probe, "_probe_via_cli", _probe_via_cli)
     monkeypatch.setattr(agy_quota_probe, "_cli_retry_after_monotonic", 0.0)
-    monkeypatch.setattr(agy_quota_probe, "_CLI_LOG_PATH", tmp_path / "agy.log")
-    monkeypatch.setattr(
-        agy_quota_probe, "_resolve_access_token", lambda _: pytest.fail("must use local credential")
-    )
     base = state._empty_state("en")
     base.agy_group_name = "GEMINI MODELS"
     start = PREVIOUS.resets_at
-    for index, (refresh_token, resets, note) in enumerate(
-        [
-            ("fake-refresh-a", start, ""),
-            ("fake-refresh-a", start + DAY, "Reset early"),
-            ("fake-refresh-b", start + 2 * DAY, ""),
-            ("fake-refresh-a", start + DAY, ""),
-            ("fake-refresh-a", start + 2 * DAY, "Reset early"),
-        ]
-    ):
-        access_token = f"fake-access-{index}"
+    for email, resets, note in [
+        ("a@example.com", start, ""),
+        ("a@example.com", start + DAY, "Reset early"),
+        ("b@example.com", start + 2 * DAY, ""),
+        ("a@example.com", start + DAY, ""),
+        ("a@example.com", start + 2 * DAY, "Reset early"),
+    ]:
         fetched = datetime.fromtimestamp(NOW, UTC).isoformat()
         window = AgyQuotaWindow(60, "48h", 2880, datetime.fromtimestamp(resets, UTC).isoformat())
         result = AgyQuotaResult([AgyQuotaGroup(base.agy_group_name, [], window, None)], fetched)
         monkeypatch.setattr(
             agy_quota_probe,
-            "_read_stored_token",
-            lambda refresh_token=refresh_token, access_token=access_token: {
-                "refresh_token": refresh_token,
-                "access_token": access_token,
-            },
+            "_cli_login_status",
+            lambda *_, email=email: (True, agy_quota_probe.account_hash(email)),
         )
         monkeypatch.setattr(agy_quota_probe, "_run_usage_command", lambda *_, result=result: result)
-        quota = agy_quota_probe.load_quota(max_age_minutes=-1)
-        expected_account = sha256(refresh_token.encode()).hexdigest()[:16]
+        quota = agy_quota_probe.load_quota(allow_cli=True, max_age_minutes=-1)
+        expected_account = agy_quota_probe.account_hash(email)
         assert quota is not None and quota.account == expected_account
         assert agy_quota_probe._read_cache() == quota
-        assert refresh_token not in agy_quota_probe.CACHE_PATH.read_text()
-        assert access_token not in agy_quota_probe.CACHE_PATH.read_text()
+        assert email not in agy_quota_probe.CACHE_PATH.read_text()
         reset_notes.apply_other_notes(base, None, agy.AgyRefreshResult(None, False, quota))
         current = early_reset.load_windows()["agy:GEMINI MODELS"]
         assert (current.account, current.resets_at, base.agy_weekly.reset_note) == (
@@ -536,7 +518,7 @@ def test_reset_note_errors_leave_refresh_rows_intact(
     rows = (base.codex_session, codex_weekly)
     projection = agy.AgyQuotaProjection("Gemini", base.agy_session, agy_weekly, None, None)
     monkeypatch.setattr(
-        agy, "load_refresh_result", lambda *_: agy.AgyRefreshResult(projection, False)
+        agy, "load_refresh_result", lambda *_, **_kwargs: agy.AgyRefreshResult(projection, False)
     )
     monkeypatch.setattr(grok, "load_refresh_result", lambda *_: grok.GrokRefreshResult(None, True))
     monkeypatch.setattr(

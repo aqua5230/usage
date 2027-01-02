@@ -1010,7 +1010,7 @@ def test_later_reset_estimate_keeps_announced_level_and_anchor(
     }
 
 
-def test_f1_real_loader_cli_rounding_then_fallback_source(
+def test_f1_real_loader_cli_rounding_then_statusline_source(
     paths: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     at = [NOW]
@@ -1025,18 +1025,9 @@ def test_f1_real_loader_cli_rounding_then_fallback_source(
     monkeypatch.setattr(probe, "time", SimpleNamespace(monotonic=lambda: at[0]))
     monkeypatch.setattr(probe, "_probe_via_cli", _probe_via_cli)
     monkeypatch.setattr(probe, "find_agy", lambda: "/fake/agy")
-    monkeypatch.setattr(probe, "_CLI_LOG_PATH", paths / "cli.log")
     monkeypatch.setattr(probe, "_cli_retry_after_monotonic", 0.0)
-    monkeypatch.setattr(probe, "_rate_limit_until_monotonic", 0.0)
     monkeypatch.setattr(probe, "_group_seen_at", {})
-    monkeypatch.setattr(probe, "_weekly_reset_times", set())
     monkeypatch.setattr(probe, "BACKGROUND_AGY_LOCK", threading.Lock())
-    monkeypatch.setattr(probe, "_token_cache", {})
-    probe._TOKEN_PATH.write_text(
-        json.dumps(
-            {"token": {"access_token": "fake-access-token", "expiry": "2030-01-01T00:00:00+00:00"}}
-        )
-    )
 
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
         assert command[0] == "/fake/agy"
@@ -1065,28 +1056,27 @@ def test_f1_real_loader_cli_rounding_then_fallback_source(
         }
         return subprocess.CompletedProcess(command, 0, json.dumps(payload).encode(), b"")
 
-    def post(url: str, *args: object) -> object:
-        if url == probe._QUOTA_URL:
-            return {"groups": [{"name": "Claude and GPT models", "buckets": []}]}
-        assert url == probe._MODELS_URL
-        return {
-            "models": {
-                "gemini-flash": {
-                    "quotaInfo": {
-                        "remainingFraction": 0.05,
-                        "resetTime": datetime.fromtimestamp(NOW + 18659, UTC).isoformat(),
-                    }
-                }
-            }
-        }
-
     monkeypatch.setattr(subprocess, "run", run)
-    monkeypatch.setattr(probe, "_post_json", post)
     outputs = []
     reset_offsets = []
     for elapsed in (0, 330, 660):
         at[0] = NOW + elapsed
-        assert probe.load_quota(max_age_minutes=0) is not None
+        if elapsed == 660:
+            probe.STATUSLINE_PATH.parent.mkdir()
+            probe.STATUSLINE_PATH.write_text(
+                json.dumps(
+                    {
+                        "fetched_at": datetime.fromtimestamp(at[0], UTC).isoformat(),
+                        "quota": {
+                            "gemini-5h": {
+                                "remaining_fraction": 0.05,
+                                "reset_time": datetime.fromtimestamp(NOW + 18659, UTC).isoformat(),
+                            }
+                        },
+                    }
+                )
+            )
+        assert probe.load_quota(manual_refresh=True) is not None
         agent = status_payload._status_antigravity(int(at[0]))
         window = agent["groups"][0]["five_hour"]
         assert window["used_percent"] == 95
@@ -1100,7 +1090,7 @@ def test_f1_real_loader_cli_rounding_then_fallback_source(
             )
         )
         outputs.append(hook.reminder("one", at[0]))
-    assert launches == [NOW, NOW + 330, NOW + 660]
+    assert launches == [NOW, NOW + 330]
     assert reset_offsets == [18059, 18059, 18659]
     assert "5-hour quota: 95% used" in outputs[0]
     assert outputs[1:] == ["", ""]

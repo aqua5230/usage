@@ -8,10 +8,13 @@ from menubar.state import PopoverState
 from usage_common.i18n import _t
 
 
-def begin(state: PopoverState, *, queued: bool = False) -> None:
+def begin(state: PopoverState, *, queued: bool = False, panel_open: bool = False) -> None:
     if state.refresh_status is None:
         state.refresh_status = (state.status_text, state.status_long)
+    if queued and not state.refresh_queued:
+        state.refresh_agy_manual = False
     state.refresh_queued = state.refresh_queued or queued
+    state.refresh_agy_manual |= not panel_open
     state.status_text = _t(
         state.language, "status_text", value=_t(state.language, "status_refreshing")
     )
@@ -22,6 +25,11 @@ def codex_probe_due(state: PopoverState) -> bool:
     return state.refresh_status is not None and not state.refresh_queued
 
 
+def mac_worker_args(state: PopoverState, startup: bool) -> tuple[bool, bool, bool]:
+    force_codex = codex_probe_due(state)
+    return force_codex, startup or force_codex, force_codex and state.refresh_agy_manual
+
+
 def finish(
     previous: PopoverState | None, state: PopoverState, *, queued: bool = False
 ) -> PopoverState:
@@ -30,8 +38,10 @@ def finish(
         previous.status_text, previous.status_long = previous.refresh_status
         previous.refresh_status = None
         previous.refresh_queued = False
+        was_manual = previous.refresh_agy_manual
+        previous.refresh_agy_manual = False
         if keep:
-            begin(state)
+            begin(state, panel_open=not was_manual)
     state.refresh_phase = "refreshing" if queued else "idle" if previous is not state else "failed"
     return state
 
@@ -52,8 +62,8 @@ def publish_mac_start(app: Any) -> None:
         app.popover_controller.setState_(app.latest_state)
 
 
-def start_mac(app: Any) -> None:
-    begin(app.latest_state, queued=bool(app._refresh_in_flight))
+def start_mac(app: Any, *, panel_open: bool = False) -> None:
+    begin(app.latest_state, queued=bool(app._refresh_in_flight), panel_open=panel_open)
     app._refresh(queue_if_busy=True)
     if app._panel_window_is_visible():
         app.popover_controller.setState_(app.latest_state)

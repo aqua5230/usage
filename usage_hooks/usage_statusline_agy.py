@@ -9,21 +9,23 @@
 """Render Antigravity CLI's stdin payload as a usage-style status line.
 
 This deployed script intentionally uses only the Python standard library and
-does not read or write files other than reading a Git HEAD for the branch name.
+writes a local quota snapshot for the usage app.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
 import sys
+import tempfile
 from contextlib import suppress
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple, cast
 
-# The CLI's own quota comes from daily-cloudcode-pa, which stopped returning the
-# Gemini group; the usage app caches the production host's answer here.
+__version__ = "1.0.0"
+STATUSLINE_QUOTA = os.path.expanduser("~/.usage/agy_statusline_quota.json")
 USAGE_AGY_CACHE = os.path.expanduser("~/.usage/agy_quota_cache.json")
 _CACHE_MAX_AGE_SECONDS = 15 * 60
 # "GEMINI 4 ARGON" also contains "gemini", so argon is matched first.
@@ -308,11 +310,15 @@ def _quota_keys(data: Dict[str, Any]) -> Tuple[str, str]:
     return "3p-5h", "3p-weekly"
 
 
-def _usage_cached_quota(now: Optional[datetime] = None) -> Dict[str, Dict[str, float]]:
+def _usage_cached_quota(
+    now: Optional[datetime] = None, account: Optional[str] = None
+) -> Dict[str, Dict[str, float]]:
     """Read the usage app's fresh quota cache in the CLI payload's key shape."""
     try:
         with open(USAGE_AGY_CACHE, encoding="utf-8") as fh:
             cache = _as_dict(json.load(fh))
+        if account and cache.get("account") and cache["account"] != account:
+            return {}
         fetched_at = datetime.fromisoformat(str(cache.get("fetched_at")))
         now = now or datetime.now(timezone.utc)
         age = (now - fetched_at).total_seconds()
@@ -367,7 +373,7 @@ def _usage_cached_quota(now: Optional[datetime] = None) -> Dict[str, Dict[str, f
 
 
 def _quota_parts(data: Dict[str, Any], bar_width: int) -> List[Tuple[str, str, str]]:
-    cached_quota = _usage_cached_quota()
+    cached_quota = _usage_cached_quota(account=_account(data))
     quota = cached_quota or _as_dict(data.get("quota"))
     lang = _detect_lang()
     parts: List[Tuple[str, str, str]] = []
@@ -504,6 +510,43 @@ def render(data: Dict[str, Any]) -> str:
         return "usage"
 
 
+def account_hash(email: str) -> str:
+    return hashlib.sha256(email.strip().lower().encode("utf-8")).hexdigest()
+
+
+def _account(data: Dict[str, Any]) -> Optional[str]:
+    email = data.get("email")
+    return account_hash(email) if isinstance(email, str) and email.strip() else None
+
+
+def _write_quota_snapshot(data: Dict[str, Any]) -> None:
+    quota = _as_dict(data.get("quota"))
+    if not quota:
+        return
+    account = _account(data)
+    now = datetime.now(timezone.utc)
+    payload = {"quota": quota, "fetched_at": now.isoformat(), "account": account}
+    with suppress(OSError, ValueError, TypeError):
+        with open(STATUSLINE_QUOTA, encoding="utf-8") as previous_file:
+            previous = _as_dict(json.load(previous_file))
+        age = (now - datetime.fromisoformat(str(previous.get("fetched_at")))).total_seconds()
+        if 0 <= age < 60 and previous.get("quota") == quota and previous.get("account") == account:
+            return
+    parent = os.path.dirname(STATUSLINE_QUOTA)
+    os.makedirs(parent, exist_ok=True)
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(dir=parent, suffix=".tmp")
+        with os.fdopen(fd, "w", encoding="utf-8") as snapshot:
+            json.dump(payload, snapshot)
+        os.replace(temporary, STATUSLINE_QUOTA)
+        temporary = None
+    finally:
+        if temporary is not None:
+            with suppress(OSError):
+                os.unlink(temporary)
+
+
 def main() -> None:
     _configure_windows_utf8_output()
     try:
@@ -514,6 +557,8 @@ def main() -> None:
         if not isinstance(data, dict):
             print("usage")
             return
+        with suppress(Exception):
+            _write_quota_snapshot(data)
         print(render(data))
     except Exception:
         print("usage")

@@ -13,7 +13,6 @@ from typing import Any
 from adapters.rate_limits import load_rate_limits as load_claude_rate_limits
 from adapters.types import RateLimits
 from loaders import (
-    agy_desktop_quota,
     agy_quota_probe,
     codex_loader,
     grok_quota_probe,
@@ -122,18 +121,15 @@ def _status_agent(
 
 
 def _status_antigravity(now: int) -> dict[str, Any]:
-    if agy_quota_probe.not_signed_in() or agy_quota_probe.auth_expired():
-        reason = "no_data" if agy_desktop_quota.available() else "not_signed_in"
-        return _status_agent(None, now, reason)
+    if agy_quota_probe.not_signed_in():
+        return _status_agent(None, now, "not_signed_in")
     try:
         quota = agy_quota_probe._read_cache()
     except (OSError, UnicodeError, ValueError):
         return _status_agent(None, now, "error")
-    if quota is None:
+    if quota is None or not quota.groups:
         source_available = (
-            agy_quota_probe._TOKEN_PATH.exists()
-            or agy_quota_probe.find_agy() is not None
-            or agy_desktop_quota.available()
+            agy_quota_probe.find_agy() is not None or agy_quota_probe.statusline_available()
         )
         reason = "no_data" if source_available else "not_signed_in"
         return _status_agent(None, now, reason)

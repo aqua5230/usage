@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 import logging
 import os
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from adapters import rate_limits
-from loaders import codex_loader
+from loaders import agy_quota_probe, codex_loader
 from loaders.claude_paths import claude_config_dirs
 
 logger = logging.getLogger(__name__)
@@ -192,6 +193,12 @@ def usage_watch_specs() -> list[WindowsWatchSpec]:
                 recursive=False,
                 filenames=frozenset(path.name.casefold() for path in status_paths),
             )
+        )
+
+    snapshot = agy_quota_probe.STATUSLINE_PATH
+    if snapshot.parent.is_dir():
+        specs.append(
+            WindowsWatchSpec(snapshot.parent, False, frozenset({snapshot.name.casefold()}))
         )
 
     codex_roots = (codex_loader.SESSIONS_DIR, codex_loader.ARCHIVED_SESSIONS_DIR)
@@ -451,5 +458,9 @@ def setup_windows_watcher(
     specs: list[WindowsWatchSpec] | None = None,
 ) -> WindowsUsageWatcher | None:
     """Start native usage-source watchers, returning None when unavailable."""
-    watcher = WindowsUsageWatcher(usage_watch_specs() if specs is None else specs, callback)
+    if specs is None:
+        with contextlib.suppress(OSError):
+            agy_quota_probe.STATUSLINE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        specs = usage_watch_specs()
+    watcher = WindowsUsageWatcher(specs, callback)
     return watcher if watcher.start() else None

@@ -251,9 +251,10 @@ def test_other_keepers_retry_once_without_active_window(
             limits.five_hour_resets_at = 3000
     else:
         monkeypatch.setattr(module, "_agy_window_keeper_enabled", lambda: True)
-        window = SimpleNamespace(remaining_percent=100)
+        window = SimpleNamespace(remaining_percent=100, resets_at=None, resets_in_minutes=None)
         result = SimpleNamespace(
-            projection=SimpleNamespace(gemini_five_hour=window, gemini_weekly=None, stale=None)
+            projection=SimpleNamespace(gemini_five_hour=window, gemini_weekly=None, stale=None),
+            quota=None,
         )
 
         def dispatch() -> None:
@@ -390,7 +391,11 @@ def test_warning_across_windows(
     if tool == "codex":
         monkeypatch.setattr(module, "load_rate_limits", lambda: limits)
     projection = SimpleNamespace(
-        gemini_five_hour=SimpleNamespace(remaining_percent=100), gemini_weekly=None, stale=None
+        gemini_five_hour=SimpleNamespace(
+            remaining_percent=100, resets_at=None, resets_in_minutes=None
+        ),
+        gemini_weekly=None,
+        stale=None,
     )
     clock = [1000.0]
     monkeypatch.setattr(time, "time", lambda: clock[0])
@@ -418,7 +423,7 @@ def test_warning_across_windows(
         elif tool == "codex":
             module.maybe_ping(False)
         else:
-            module.maybe_ping(SimpleNamespace(projection=projection), False)
+            module.maybe_ping(SimpleNamespace(projection=projection, quota=None), False)
         state = outcome.read_state(path)
         assert state["last_ping_at"] == now
         assert state["retry_used"] is retry

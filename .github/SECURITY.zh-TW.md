@@ -26,7 +26,7 @@ usage 不上傳、不追蹤、不把你的用量資料外送：你的提示詞�
 
 **Claude Code 與 Codex** 的數字來自你本機磁碟上既有的檔案——Claude Code 的狀態列 hook 寫入的狀態檔，以及 Codex 的 session log。
 
-**Antigravity** 額度透過網路向 Google 官方額度端點取得。詳見下表。
+**Antigravity** 額度來自狀態列提供的資料和官方指令 `agy usage`，usage 不會讀取 OAuth 登入憑證。本機快照只存額度、時間與電子郵件的 SHA-256 雜湊值。Antigravity CLI 負責登入與驗證。
 
 **Muse Code** 本機沒有額度檔，所以 usage 用 Muse 自己的 CLI 送出固定提示詞 `Reply with OK only.`，再從它的 JSON 輸出讀額度。連線由 Muse CLI 用你現有的登入完成，每查一次會用掉一點 Muse 額度。usage 本身不直接呼叫任何 Muse 端點。
 
@@ -34,9 +34,9 @@ usage 不上傳、不追蹤、不把你的用量資料外送：你的提示詞�
 
 | 用途 | 端點 | 時機 |
 |---|---|---|
-| Antigravity 額度 | `https://daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` | app 執行期間定期取得，且僅在 Antigravity 已登入時 |
-| Antigravity Gemini 額度 | `https://daily-cloudcode-pa.googleapis.com/v1internal:fetchAvailableModels` | app 執行期間定期取得，且僅在 Antigravity 已登入時；只在摘要沒有 Gemini 群組時呼叫 |
-| Antigravity token 更新 | `https://oauth2.googleapis.com/token` | 本機存的 access token 過期時 |
+| Antigravity 額度 | Antigravity CLI 的 `agy usage --json` | 啟動（最多一次）或開面板時，讀數超過 5 分鐘才查；按「立即更新」時門檻為 1 分鐘。沒有讀數時也可查。 |
+| Antigravity 啟動 5 小時計時 | Antigravity CLI 送出固定提示詞 `ok` | 僅在開啟自動計時且符合額度條件時 |
+| Antigravity 連線檢查 | `oauth2.googleapis.com:443`（TCP） | 執行額度指令或啟動 5 小時計時前檢查網路 |
 | Muse 額度 | 經由 Muse 自己的 CLI：`muse exec --json --no-session-log --disable-web-tools`，在空資料夾執行 | 僅在裝了 Muse、且沒隱藏 Muse 卡片時：還沒有讀數時查一次，之後只在讀數超過 30 分鐘、而且你之後用過 Muse 時才查 |
 | 服務狀態警示 | `https://status.claude.com/api/v2/components.json`<br>`https://status.openai.com/api/v2/components.json`<br>`https://status.claude.com/api/v2/incidents.json`<br>`https://status.openai.com/api/v2/incidents.json` | 每 5 分鐘；只有相關元件異常時才讀取事件列表 |
 | Token 價目表 | `https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json` | 首次需要時，之後每 7 天 |
@@ -46,16 +46,4 @@ usage 不上傳、不追蹤、不把你的用量資料外送：你的提示詞�
 
 ### 憑證存取
 
-為了讀取 Antigravity 額度，usage 會讀取 Antigravity CLI 本來就存在你電腦上的 OAuth 憑證——macOS 存在 **Keychain（鑰匙圈）**，Windows 存在 **認證管理員（Credential Manager）**。這個存取是唯讀的：usage 不會寫入或修改該憑證，也不會把它送到 Google 自己的 token 與額度端點以外的任何地方——跟 Antigravity CLI 本身的做法完全一樣。如果你沒有使用 Antigravity，usage 永遠不會讀取任何憑證。
-
-Claude Code 與 Codex 則完全不需要任何憑證存取。
-
-### 關於原始碼裡的 OAuth client 常數
-
-`agy_quota_probe.py` 裡以明文寫著 Antigravity 安裝型應用的 OAuth client ID 與 client secret。這是刻意的，而且它不是外洩的憑證：
-
-- 依 [RFC 8252](https://datatracker.ietf.org/doc/html/rfc8252)，安裝型應用本來就無法保密 client secret。這種 secret 不構成安全邊界，OAuth 規範直接把這類 client 視為公開（public client）。
-- 它**不是你的憑證**，本身也不授予任何存取權。真正的授權來自你電腦上既有的 OAuth token，那個只有你有。
-- 自動掃描工具看到 `GOCSPX-` 前綴就會告警。在這裡出現這種告警是預期內的。
-
-如果 Google 之後輪替或撤銷這組常數，`usage` 只會停止顯示 Antigravity 額度——token 請求失敗、探測回傳空值，Claude Code、Codex 與其他所有功能都照常運作。
+Antigravity 的登入狀態由官方指令 `agy login --status` 回報。usage 只保留帳號雜湊，憑證由 Antigravity CLI 管理。

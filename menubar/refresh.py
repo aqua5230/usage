@@ -108,7 +108,13 @@ class RefreshSources:
             logger.debug("refresh_timing stage=%s elapsed_ms=%.1f", stage, elapsed_ms)
 
 
-def load_sources(app: _RefreshApp, *, force_codex: bool = False) -> RefreshSources:
+def load_sources(
+    app: _RefreshApp,
+    *,
+    force_codex: bool = False,
+    allow_agy_cli: bool = False,
+    agy_manual: bool = False,
+) -> RefreshSources:
     debug_timing = os.environ.get("USAGE_DEBUG") == "1"
     started_at = time.monotonic() if debug_timing else 0.0
     reading = codex_reset_credits.load(force=True) if force_codex and not app.mock else None
@@ -131,7 +137,12 @@ def load_sources(app: _RefreshApp, *, force_codex: bool = False) -> RefreshSourc
         elapsed_ms = (time.monotonic() - started_at) * 1000
         logger.debug("refresh_timing stage=%s elapsed_ms=%.1f", "codex_load", elapsed_ms)
     started_at = time.monotonic() if debug_timing else 0.0
-    agy_result = menubar_agy.load_refresh_result(app.language, app.burn_rate_trackers)
+    agy_result = menubar_agy.load_refresh_result(
+        app.language,
+        app.burn_rate_trackers,
+        allow_cli=allow_agy_cli and not app.mock,
+        manual_refresh=agy_manual and not app.mock,
+    )
     if debug_timing:
         elapsed_ms = (time.monotonic() - started_at) * 1000
         logger.debug("refresh_timing stage=%s elapsed_ms=%.1f", "agy_load", elapsed_ms)

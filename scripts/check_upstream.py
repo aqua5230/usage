@@ -511,7 +511,11 @@ def check_agy_quota_cache() -> Result:
     if result := _fresh(path, fetched):
         return result
     groups = _get(data, "groups")
-    if not isinstance(groups, list) or not groups:
+    if not isinstance(groups, list):
+        return _result(path, ["missing or invalid groups"])
+    if not groups:
+        if agy_quota_probe._result_from_payload(data) is not None:
+            return "NO_DATA", f"{path}: no quota windows for the current account"
         return _result(path, ["missing or empty groups"])
     broken = []
     for index, group in enumerate(groups):

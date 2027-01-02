@@ -24,7 +24,6 @@ def test_carried_weekly_keeps_session_fresh(
     from quota.notifications import QuotaNotifier, quota_reading
 
     now = datetime(2026, 11, 16, 12, tzinfo=UTC)
-    monkeypatch.setattr(menubar_agy, "auth_expired", lambda: False)
     group = AgyQuotaGroup(
         "GEMINI MODELS",
         ["Gemini Flash"],
@@ -61,8 +60,7 @@ def test_carried_weekly_keeps_session_fresh(
         True,
         None,
         projection.gemini_five_hour.remaining_percent,
-        projection.stale,
-        False,
+        None,
         False,
     ) is (remaining == 100.0)
 
@@ -209,7 +207,7 @@ def test_refresh_projects_saved_agy_group(monkeypatch: pytest.MonkeyPatch, tmp_p
         fetched_at="2026-01-01T00:00:00+00:00",
     )
     monkeypatch.setattr(menubar_agy, "find_agy", lambda: "agy")
-    monkeypatch.setattr(menubar_agy, "load_quota", lambda: quota)
+    monkeypatch.setattr(menubar_agy, "load_quota", lambda **_: quota)
     assert _save_agy_quota_group("claude_gpt") is True
 
     result = menubar_agy.load_refresh_result("en")
@@ -336,7 +334,7 @@ def test_load_refresh_result_projects_mocked_quota(monkeypatch: pytest.MonkeyPat
         fetched_at="2026-01-01T00:00:00+00:00",
     )
     monkeypatch.setattr("menubar.agy.find_agy", lambda: "/usr/local/bin/agy")
-    monkeypatch.setattr(menubar_agy, "load_quota", lambda: quota)
+    monkeypatch.setattr(menubar_agy, "load_quota", lambda **_: quota)
 
     result = menubar_agy.load_refresh_result("en")
 
@@ -582,18 +580,6 @@ def test_window_row_reset_boundary(age_minutes: float, text: str, used: float) -
     assert window.remaining_percent == 10.0
 
 
-def test_fresh_cache_with_expired_login_is_stale() -> None:
-    from loaders import agy_quota_probe
-    from menubar import agy
-
-    agy_quota_probe.AUTH_EXPIRED_PATH.touch()
-    now = datetime.now(UTC)
-    state = agy._stale_state(now.isoformat(), now.timestamp(), "zh-TW")
-    assert state is not None
-    assert state["ageText"] == "登入過期"
-    assert "agy" in state["tooltip"]
-
-
 @pytest.mark.parametrize("weekly", [True, False])
 def test_unreported_window_is_unavailable_and_not_recorded(weekly: bool) -> None:
     now = datetime.now(UTC)
@@ -702,7 +688,6 @@ def test_missing_gemini_fallback_prefers_claude_over_argon() -> None:
 def test_project_quota_restarts_burn_rate_when_preferred_group_disappears(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(menubar_agy, "auth_expired", lambda: False)
     monkeypatch.setattr(menubar_agy, "_tracked_group", None)
     trackers = _burn_rate_trackers()
     started_at = datetime(2026, 11, 24, 6, tzinfo=UTC)
@@ -739,14 +724,11 @@ def test_project_quota_restarts_burn_rate_when_preferred_group_disappears(
     assert projection.weekly.warning is False
 
 
-@pytest.mark.parametrize("expired", [False, True])
-def test_stale_state_not_signed_in_overrides_auth_expired(expired: bool) -> None:
+def test_stale_state_not_signed_in() -> None:
     from loaders import agy_quota_probe
     from menubar import agy
 
     agy_quota_probe.NOT_SIGNED_IN_PATH.touch()
-    if expired:
-        agy_quota_probe.AUTH_EXPIRED_PATH.touch()
     now = datetime.now(UTC)
     state = agy._stale_state(now.isoformat(), now.timestamp(), "zh-TW")
     assert state is not None
@@ -769,7 +751,7 @@ def test_refresh_apply_reselects_agy_group_from_the_same_snapshot(
         ],
         datetime.now(UTC).isoformat(),
     )
-    monkeypatch.setattr(menubar_agy, "load_quota", lambda: quota)
+    monkeypatch.setattr(menubar_agy, "load_quota", lambda **_: quota)
     trackers = _burn_rate_trackers()
     result = menubar_agy.load_refresh_result("en", trackers)
     assert result.projection is not None
@@ -777,7 +759,9 @@ def test_refresh_apply_reselects_agy_group_from_the_same_snapshot(
     panel.agy_group_name = result.projection.group_name
     panel.agy_quota = result.quota
     preference = "claude_gpt"
-    monkeypatch.setattr(menubar_agy, "load_quota", lambda: pytest.fail("unexpected quota probe"))
+    monkeypatch.setattr(
+        menubar_agy, "load_quota", lambda **_: pytest.fail("unexpected quota probe")
+    )
     menubar_agy.reselect_refresh_group(panel, trackers)
     assert panel.agy_group_name == "CLAUDE AND GPT MODELS"
     assert panel.agy_session.percent == 15

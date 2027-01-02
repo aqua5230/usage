@@ -6,7 +6,7 @@
 
 ## 它怎麼拿到你的用量數字
 
-Claude Code 跟 Codex 的數字來自這兩個工具本來就在你本機留下的檔案。Antigravity 的額度不在磁碟上，所以 usage 會用 Antigravity CLI 存下的 OAuth 憑證（macOS Keychain／Windows 認證管理員）向 Google 的額度端點取得，access token 過期時透過 `https://oauth2.googleapis.com/token` 更新。其他網路活動包括：(1) 估算 Codex 成本時需要 token 單價表，如果本機沒有快取（`~/.usage/pricing_cache.json`），會先用內建 fallback 價格立即顯示成本估算，再在背景嘗試從公開的 [LiteLLM 價格表](https://github.com/BerriAI/litellm) 下載並快取，7 天後過期再抓；下載失敗不影響用量百分比顯示，網路恢復後會自動更新價格表；(2) v0.11.0 起每天最多一次到 GitHub Releases API 查有沒有新版（可在「⚙ 設定」選單關掉）；(3) 每 5 分鐘讀取 Claude 與 Codex 的公開 Statuspage `components.json`，監看 Claude Code／Claude API 與 Codex API，用來顯示服務狀態警示；只有監看的元件異常時才讀取 `incidents.json`。完整的對外連線清單見 [SECURITY.md](../.github/SECURITY.md)。
+Claude Code 跟 Codex 的數字來自這兩個工具本來就在你本機留下的檔案。Antigravity 的額度由狀態列寫進 `~/.usage/agy_statusline_quota.json`，裡面只有額度、時間和帳號的 SHA-256 雜湊值（看不出原本的 email）。這個檔案一變動，usage 就會更新面板。其他網路活動包括：(1) 估算 Codex 成本時需要 token 單價表，如果本機沒有快取（`~/.usage/pricing_cache.json`），會先用內建 fallback 價格立即顯示成本估算，再在背景嘗試從公開的 [LiteLLM 價格表](https://github.com/BerriAI/litellm) 下載並快取，7 天後過期再抓；下載失敗不影響用量百分比顯示，網路恢復後會自動更新價格表；(2) v0.11.0 起每天最多一次到 GitHub Releases API 查有沒有新版（可在「⚙ 設定」選單關掉）；(3) 每 5 分鐘讀取 Claude 與 Codex 的公開 Statuspage `components.json`，監看 Claude Code／Claude API 與 Codex API，用來顯示服務狀態警示；只有監看的元件異常時才讀取 `incidents.json`。完整的對外連線清單見 [SECURITY.md](../.github/SECURITY.md)。
 
 ### Claude Code 用量
 
@@ -121,7 +121,7 @@ python3 main.py
   <img src="menubar.png" alt="menu bar 上方顯示樣式" width="240">
 
 - **點一下會展開 popover**，分四塊：
-  1. Claude Code 跟 Codex 的卡片，登入 Antigravity CLI 後還會出現第三張 Antigravity 卡片；每張各有 Session 跟 Weekly 兩條進度條
+  1. Claude Code 跟 Codex 的卡片，找到 Antigravity CLI 或狀態列快照時還會顯示 Antigravity 卡片；每張各有 Session 跟 Weekly 兩條進度條
   2. 專案用量卡：列出近期用量前三名的專案，可點右上角按鈕在「今日 / 7 日 / 月」三段之間切換
   3. 最下面那張小卡是目前速率、同步狀態、今日 token 用量與成本估算（Claude 若 log 有提供實際金額則直接顯示；Codex 成本為依 token 數估算）
   4. 兩顆按鈕：「立即更新」、「結束」
@@ -249,7 +249,7 @@ Muse 只讀 `~/.usage/muse_quota.json`；status 絕不觸發 Muse 探測。`wind
 
 還讀不到資料的 agent 會回 `"available": false` 加一整組 null，指令本身仍然 exit `0`——沒資料不算錯誤。廠商沒回報的那個視窗會是 `null` 而不是整個欄位消失，接的人不用為了「key 不存在」多寫防呆。
 
-無法取得額度時也會帶 `reason`：載入器沒回傳資料為 `no_data`，拋出例外為 `error`；只有 Antigravity 在額度快取與 CLI OAuth 權杖檔都不存在時回 `not_signed_in`。可用代理的欄位不變；這是新增欄位，`schema_version` 保持 `1`。
+無法取得額度時也會帶 `reason`：載入器沒回傳資料為 `no_data`，拋出例外為 `error`；只有 Antigravity 有登出標記，或同時找不到額度快取、CLI 和狀態列快照時回 `not_signed_in`。可用代理的欄位不變；這是新增欄位，`schema_version` 保持 `1`。
 
 Antigravity 的 `groups` 保留快取順序，`weekly` 對應 `seven_day`，`used_percent` 是 `100 - remaining_percent`，取小數一位。倒數以快取的 `fetched_at` 加上 `resets_in_minutes` 計算，再扣掉目前時間，最小為 `0`；沒有重置時間時為 `null`。Grok 的 `period.resets_at` 是 `period_end` 換算的 Unix 秒數，`tier` 是 `subscription_tier`，沒有方案時為 `null`。兩者的 `updated_at` 都保留 `fetched_at` 原字串；快取過舊仍可讀，倒數會歸零。沒資料時，兩者都沿用 Claude/Codex 的完整 unavailable 欄位形狀。
 
@@ -355,7 +355,7 @@ USAGE_LANG=zh-CN python3 main.py   # 簡體中文
 
 ## 一些行為說明
 
-- usage 在本機讀取 `~/.claude/usage-status.json`、v0.1.x 留下的 `~/.claude/usag-status.json`、`~/.claude/tt-status.json`，以及 Codex 的 session 檔。網路活動包括：(a) 如果你有使用 Antigravity，其額度來自 Google 的官方額度端點，使用 Antigravity CLI 已儲存的 OAuth 憑證——依據 CLI 版本讀自 macOS Keychain、Windows 認證管理員或本機 token 檔——這是一次額度元資料呼叫；(b) 讀取公開的 Claude 與 Codex Statuspage.io 頁面來標示故障；(c) 首次估算成本時下載 LiteLLM 價格表（快取 7 天，離線也能用 fallback）；(d) v0.11.0 起每天最多一次到 GitHub Releases API 查有沒有新版（可在「⚙ 設定」選單關閉）。
+- usage 在本機讀取 `~/.claude/usage-status.json`、v0.1.x 留下的 `~/.claude/usag-status.json`、`~/.claude/tt-status.json`，以及 Codex 的 session 檔。Antigravity 額度平常讀取快取與狀態列快照。啟動或開面板時，讀數超過 5 分鐘才可執行 `agy usage --json`；按「立即更新」時，超過 1 分鐘就會查，前一次失敗也會馬上再試。還沒有任何讀數時也會查。其他網路活動包括：(1) 讀取公開的 Claude 與 Codex Statuspage.io 頁面來標示故障；(2) 首次估算成本時下載 LiteLLM 價格表（快取 7 天，離線也能用 fallback）；(3) v0.11.0 起每天最多一次到 GitHub Releases API 查有沒有新版（可在「⚙ 設定」選單關閉）。
 - Claude Code 沒在跑的時候，狀態檔不會更新；但因為實際用量也不會變（除非重置時間到了），所以顯示的數字仍然是有效的；重置時間過了會自動歸零。
 - 如果狀態檔超過 6 小時沒被更新過，會在狀態訊息標註「⚠ Claude N 小時前更新」（N 為小時數），提示資料可能過時。
 

@@ -3017,7 +3017,7 @@ def test_show_panel_places_window_before_showing(
     monkeypatch.setattr(
         controller, "inject_state", lambda *, force=False: calls.append(f"inject:{force}")
     )
-    monkeypatch.setattr(controller, "refresh", lambda: calls.append("refresh"))
+    monkeypatch.setattr(controller, "refresh", lambda **_: calls.append("refresh"))
     controller.window = _window(
         show=lambda: calls.append("show"), hide=lambda: calls.append("hide")
     )
@@ -3075,7 +3075,7 @@ def test_show_panel_queues_show_after_placement_on_ui_thread(
     monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
     monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: (0, 0, 1000, 800))
     monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
 
     controller.show_panel()
 
@@ -3108,7 +3108,7 @@ def test_queued_show_panel_does_not_show_after_being_hidden(
     monkeypatch.setattr(controller, "_working_area", lambda: (0, 0, 1000, 800))
     monkeypatch.setattr(controller, "_work_area_for_point", lambda _point: (0, 0, 1000, 800))
     monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
 
     controller.show_panel()
     controller.visible = False
@@ -3234,7 +3234,7 @@ def test_show_panel_synchronizes_webview2_visibility(
     monkeypatch.setattr(controller, "_place_window", lambda: None)
     monkeypatch.setattr(controller, "_save_window_position", lambda: None)
     monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
     controller.visible = True
 
     controller.show_panel()
@@ -3261,7 +3261,7 @@ def test_queued_webview2_visibility_reads_latest_state(
     monkeypatch.setattr(controller, "_place_window", lambda: None)
     monkeypatch.setattr(controller, "_save_window_position", lambda: None)
     monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
 
     controller.show_panel()
     # Queue a sync while visible, then hide before either queued operation runs.
@@ -3346,7 +3346,7 @@ def test_attach_schedules_startup_maintenance_after_tray_is_visible(
 
     monkeypatch.setattr("wintray.app.threading.Thread", FakeThread)
     monkeypatch.setattr(controller, "_update_tray", lambda: events.append("tray"))
-    monkeypatch.setattr(controller, "refresh", lambda: events.append("refresh"))
+    monkeypatch.setattr(controller, "refresh", lambda **_: events.append("refresh"))
     monkeypatch.setattr(
         "wintray.app.diagnosis_snapshot.maybe_schedule_refresh",
         lambda: events.append("diagnosis"),
@@ -3952,7 +3952,7 @@ def test_selected_provider_is_used_when_showing_and_reloading_panel(
     monkeypatch.setattr(controller, "_place_window", lambda: None)
     monkeypatch.setattr(controller, "_dispatch_window_mutation", lambda callback: None)
     monkeypatch.setattr(controller, "inject_state", lambda **kwargs: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
     controller.show_panel()
     controller.on_loaded()
     assert progress == [82.0, 82.0]
@@ -4073,7 +4073,7 @@ def test_inject_state_skips_duplicate_but_forces_after_panel_reopens(
         hide=lambda: None,
     )
     monkeypatch.setattr(controller, "_place_window", lambda: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
     monkeypatch.setattr(wintray, "_system_accent_color", lambda: "#0078d7")
 
     controller.inject_state()
@@ -4244,7 +4244,7 @@ def test_build_state_reuses_history_scan_for_codex_rate_limits(
     monkeypatch.setattr(
         menubar_agy,
         "load_refresh_result",
-        lambda _language, _trackers: menubar_agy.AgyRefreshResult(None, True),
+        lambda _language, _trackers, **_kwargs: menubar_agy.AgyRefreshResult(None, True),
     )
     monkeypatch.setattr("wintray.app.agy_window_keeper.maybe_ping", lambda *_args: None)
 
@@ -4292,7 +4292,7 @@ def test_build_state_fetches_relevant_service_feeds_and_builds_banner(
     monkeypatch.setattr(
         menubar_agy,
         "load_refresh_result",
-        lambda language, _trackers: menubar_agy.AgyRefreshResult(projection, False),
+        lambda language, _trackers, **_kwargs: menubar_agy.AgyRefreshResult(projection, False),
     )
     monkeypatch.setattr(
         controller,
@@ -4365,7 +4365,7 @@ def test_build_state_install_button_matches_macos_conditions(
     monkeypatch.setattr(
         menubar_agy,
         "load_refresh_result",
-        lambda *_args: menubar_agy.AgyRefreshResult(None, True),
+        lambda *_args, **_kwargs: menubar_agy.AgyRefreshResult(None, True),
     )
     monkeypatch.setattr(
         menubar_grok,
@@ -6556,7 +6556,7 @@ def test_tray_opens_the_picker_after_showing_a_hidden_panel(
     controller.visible = False
     monkeypatch.setattr(controller, "_place_window", lambda: None)
     monkeypatch.setattr(controller, "inject_state", lambda **_kwargs: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
     test.foreground.return_value = 99  # Native tray menu owner.
     test.controller.window.show.side_effect = lambda: setattr(test.foreground, "return_value", 11)
 
@@ -7030,7 +7030,7 @@ def test_closing_the_panel_returns_focus_to_the_previous_app(
     monkeypatch.setattr(controller, "_save_window_position", lambda: None)
     monkeypatch.setattr(controller, "_update_taskbar_progress", lambda _percent: None)
     monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
-    monkeypatch.setattr(controller, "refresh", lambda: None)
+    monkeypatch.setattr(controller, "refresh", lambda **_: None)
     hidden_after: list[list[int]] = []
     controller.window = _window(show=lambda: None, hide=lambda: hidden_after.append(focused[:]))
 

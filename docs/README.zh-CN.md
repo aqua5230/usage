@@ -128,7 +128,7 @@ uvx usage-cli
 - **上下文颜色：** 上下文数字在 50% 或 200K token 时变黄，80% 或 400K token 时变红，以先达到的门槛为准。提醒在达到 70% 时出现（填得快时会提前）；1M 的上下文窗口改在 500K token 时出现。Claude Code 若设置为在窗口填满之前自动压缩（1M 模型默认 400K），数字在 400K 之前最多变黄，到压缩点的 80% 时会出现黄色提醒。变色时，状态栏会显示图片数与“文件与命令输出”的估计占比。
 - **Prompt 缓存：** 命中率需要 Claude Code 2.1.251 以上。缓存失效后 10 分钟内，状态栏会说明原因——换了模型、工具变了、闲置超过 5 分钟 TTL 等；这需要 2.1.260 以上。旧版本不会出现这些内容。
 - **通知：** 可选择接收关于配额限额和恢复的系统通知。提醒阈值在 **用量提醒通知 → 提醒阈值** 中选择：50%、70%、80%、90% 或 95%（默认 90%）。周额度提前重置，或未使用的 Codex 额度重置剩 3 天到期时，也会各通知一次。
-- **Antigravity 卡片：** 每隔几分钟刷新一次。除了足球主场和篮球主场，每款主题都有这张卡片。那两款只放得下两队：Claude Code 和 Codex；隐藏其中一个，就由 Antigravity、Grok 或 Muse 递补。
+- **Antigravity 卡片：** 有状态栏数据时，就用它更新额度。除了足球主场和篮球主场，每款主题都有这张卡片。那两款只放得下两队：Claude Code 和 Codex；隐藏其中一个，就由 Antigravity、Grok 或 Muse 递补。
 - **服务状态警示：** Antigravity 因没有可用的公开状态页，暂不支持。
 - **Token 浪费健康检查：** 还会标记污染目录和冗长的 Bash 输出。
 - **Linux：** CI 会在 Ubuntu 上验证 `usage setup`。
@@ -263,13 +263,13 @@ Windows 原生支持完整核心功能：提供与 macOS 相同的 27 款主题�
 | 状态显示“N minutes stale” | Claude Code 未运行 | 打开 Claude Code 并让它运行 |
 | Codex 区块为空 | 未找到 Codex 历史记录 | 进行一次 Codex 对话以生成日志 |
 | 今日费用显示 $0.00 | 缺少模型价格 | 删除 `~/.usage/pricing_cache.json`，或检查 `USAGE_DEBUG=1` |
-| Antigravity 卡片未显示 | 桌面应用未打开，且 CLI 不可用 | 打开 Antigravity 桌面应用并保持运行，或安装并登录 CLI |
+| Antigravity 卡片未显示 | 找不到 CLI，也没有状态栏快照 | 安装 CLI，在终端运行 `agy login`，然后点击“立即更新”。设置状态栏后，平时就能收到新的额度。 |
 
 ## 隐私与数据来源
 
 - **本地日志：** Claude Code、Codex、Grok CLI 和 Muse Code 的 token 与费用数值从你电脑上的日志文件读取。其内容绝不会被上传。
 - **Claude 桌面版：** 无需 Claude Code CLI 或状态栏，保持 Claude 桌面版打开，`usage` 即可读取其本地 plan-usage 历史记录。不需要 Cookie、登录令牌或 API 调用。重置时间仅在其本地缓存确认时才会显示；绝不推测时间。
-- **Antigravity** 仅在你使用时才需要联网。配额先用 `agy -p /usage` 查询，这个命令不调用模型。CLI 不可用或查不到时，usage 会查询正在运行的 Antigravity 桌面应用，只连接这台电脑的 `127.0.0.1`。如果仍查不到，usage 才用 CLI 登录时保存的 OAuth 凭据连接 Google 官方配额接口。根据 CLI 版本，凭据来自 macOS 钥匙串、Windows 凭据管理器或本地 token 文件。`usage` 绝不写回该凭据，任何刷新后的 access token 也仅保留在内存中；该调用本身仅读取配额元数据。
+- **Antigravity** 的额度来自状态栏。没有数据或数据已超过 5 分钟时，打开面板或启动 usage 可以运行官方命令 `agy usage --json`（每次启动最多运行一次）。点击“立即更新”时，等待时间缩短到 1 分钟。本地快照保存额度、时间和电子邮件地址的哈希值。登录由 Antigravity CLI 处理。
 - **Muse 额度：** Muse 本地没有额度文件。`usage` 会先执行不调用模型的 `muse usage --json`（Muse 1.4.13 起支持），将返回额度存到 `~/.usage/muse_quota.json`；读不到才退回在空文件夹使用 Muse 自己的登录执行 `muse exec`（带 `--no-session-log`），这会连接 Muse 发送一次小模型调用，消耗少量 Muse 额度。安装 Muse 且有对话时会获取第一份快照。快照超过 5 分钟后，最多每 5 分钟重新运行一次 `muse usage --json`；只有快照超过 30 分钟、又有更新的 Muse 对话，才可能退回 `muse exec`。`muse exec` 失败后至少等 30 分钟，还要有新的 Muse 用量才重试。`muse usage --json` 报告账号没有订阅额度时，`usage` 会删除快照，额度卡随之消失。可在“隐藏区块”关闭 Muse 额度卡。
 - **Codex 额度与额度重置：** 装有 Codex CLI 时，`usage` 最多每 30 分钟（或你点击“立即更新”、打开报告时）启动一次 `codex app-server`，向它查询你当前的额度和额度重置（`account/rateLimits/read`），由它从你的 Codex 账号读取。这份额度包含你在其他电脑和网页上的用量。不调用模型、不消耗额度。结果保存在 `~/.usage/codex_reset_credits.json`。
 - **其他后台网络活动：** 用于标记故障的 Claude 与 Codex 公开状态页、用于估算费用的公开模型价格表（离线时使用内置价格），以及偶尔在 GitHub 检查新版本。足球主场或篮球主场面板打开时，usage 会从 SportScore 获取足球或篮球比分，不会发送用量数据。可用面板上的联赛按钮切换联赛，关闭面板后也会停止请求。
