@@ -753,3 +753,109 @@ def test_prompt_beside_a_background_notice_is_not_a_rewind(tmp_path: Path) -> No
 
     assert parsed is not None
     assert parsed.recent_requests == "Fix the menu bar title"
+
+
+def _abandoned(parent: str | None = "b") -> list[Row]:
+    return [
+        _message("user", "Rewrite the whole login page", uuid="c", parentUuid=parent),
+        _message("assistant", [_edit("login.py", "edit")], uuid="d", parentUuid="c"),
+        _message("user", [_tool_result("edit")], uuid="e", parentUuid="d"),
+    ]
+
+
+_KEPT = [
+    _message("user", "Tidy the home page heading", uuid="a", parentUuid="root"),
+    _message("assistant", _text("Heading tidied."), uuid="b", parentUuid="a"),
+]
+
+
+def test_rewinding_the_first_prompt_is_noticed(tmp_path: Path) -> None:
+    path = _write_session(
+        tmp_path,
+        *_abandoned(None),
+        _message("user", "Only change the button colour", uuid="h", parentUuid=None),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.recent_requests == "Only change the button colour"
+    assert parsed.edited_files == []
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        _message("user", "<local-command-caveat>Note</local-command-caveat>", isMeta=True),
+        _message("user", "<bash-input>git status</bash-input>"),
+        {"type": "system", "subtype": "local_command", "content": "/cost"},
+    ],
+)
+def test_a_command_after_rewinding_still_drops_the_old_branch(tmp_path: Path, first: Row) -> None:
+    path = _write_session(
+        tmp_path,
+        *_KEPT,
+        *_abandoned(),
+        {**first, "uuid": "f", "parentUuid": "b"},
+        _message("user", "Only change the button colour", uuid="h", parentUuid="f"),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.recent_requests == "Only change the button colour · Tidy the home page heading"
+    assert parsed.edited_files == []
+
+
+@pytest.mark.parametrize("parent", [None, "b", "e"])
+def test_a_late_background_notice_does_not_bring_the_old_branch_back(
+    tmp_path: Path, parent: str | None
+) -> None:
+    path = _write_session(
+        tmp_path,
+        *_KEPT,
+        *_abandoned(),
+        _message("user", "Only change the button colour", uuid="h", parentUuid="b"),
+        _message(
+            "user", "Job done", uuid="n", parentUuid=parent, origin={"kind": "task-notification"}
+        ),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.recent_requests == "Only change the button colour · Tidy the home page heading"
+
+
+def test_commands_on_a_rewound_branch_keep_the_earlier_reply(tmp_path: Path) -> None:
+    path = _write_session(
+        tmp_path,
+        *_KEPT,
+        _message("user", "Check the tests too", uuid="c", parentUuid="b"),
+        _message("assistant", [_bash("git status", "run")], uuid="d", parentUuid="c"),
+        _message("user", "<command-name>/cost</command-name>", uuid="h", parentUuid="b"),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.recent_requests == "Tidy the home page heading"
+    assert parsed.last_reply == "Heading tidied."
+
+
+def test_two_windows_on_one_conversation_both_count(tmp_path: Path) -> None:
+    path = _write_session(
+        tmp_path,
+        *_KEPT,
+        _message("user", "Fix the login timeout", uuid="c", parentUuid="b"),
+        _message("user", "Add a dark theme toggle", uuid="h", parentUuid="b"),
+        _message("assistant", [_edit("auth.py", "one")], uuid="d", parentUuid="c"),
+        _message("user", [_tool_result("one")], uuid="e", parentUuid="d"),
+        _message("assistant", _text("Theme added."), uuid="i", parentUuid="h"),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert "Fix the login timeout" in parsed.recent_requests
+    assert parsed.edited_files == ["auth.py"]
