@@ -13,6 +13,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
+from functools import partial
 from pathlib import Path
 from typing import Any, Self
 
@@ -187,6 +188,7 @@ def _sandbox_reporter_dependencies(
 
     monkeypatch.setattr(reporter, "_entry_date", _entry_date_utc)
     monkeypatch.setattr(reporter, "_session_start_text", _session_start_text_utc)
+    monkeypatch.setattr(reporter, "build_recent_hours", partial(build_recent_hours, zone=UTC))
 
     monkeypatch.setattr(reporter, "YEAR_CACHE_PATH", tmp_path / ".usage" / "year_cache.json")
     monkeypatch.setattr(reporter, "YEAR_LEDGER_PATH", tmp_path / ".usage" / "year_ledger.json")
@@ -2508,11 +2510,8 @@ def test_year_ranks_use_the_full_year_as_denominator(monkeypatch: pytest.MonkeyP
 def test_a_short_report_loads_all_fourteen_recent_days(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from functools import partial
-
     when = datetime(2026, 11, 18, 12, tzinfo=UTC)
     monkeypatch.setattr(reporter, "datetime", _fixed_datetime(when))
-    monkeypatch.setattr(reporter, "build_recent_hours", partial(build_recent_hours, zone=UTC))
     agent = AgentInfo("codex", "Codex", "", True)
     old = _entry(
         when=when - timedelta(days=6),
