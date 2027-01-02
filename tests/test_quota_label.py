@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import Mock, call
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
@@ -743,3 +743,23 @@ def test_quit_closes_label(monkeypatch: pytest.MonkeyPatch) -> None:
     assert calls == ["close", "drain:2.0", "destroy"]
     assert controller.quota_label is None
     assert controller._closing_scan is scan
+
+
+def test_label_goes_topmost_on_creation_without_taking_focus(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    forms, native = MagicMock(), MagicMock()
+    form = forms.Form.return_value
+    form.Handle.ToInt64.return_value = 123
+    monkeypatch.setitem(sys.modules, "System", MagicMock())
+    monkeypatch.setitem(sys.modules, "System.Windows.Forms", forms)
+    monkeypatch.setattr(quota_label, "TaskbarOverlay", lambda: native)
+    monkeypatch.setattr(quota_label, "TaskbarObstacles", MagicMock())
+
+    TaskbarQuotaLabel(lambda: None, lambda: None)
+
+    # Form.TopMost activates the window; 0x10 is SWP_NOACTIVATE.
+    assert "TopMost" not in vars(form)
+    (hwnd, insert_after, *_rect, flags) = native.user.SetWindowPos.call_args.args
+    assert (hwnd, insert_after) == (123, -1)
+    assert flags & 0x10

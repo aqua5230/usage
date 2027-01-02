@@ -154,7 +154,7 @@ class TaskbarQuotaLabel:
         self.form.Text = "usage"
         self.form.FormBorderStyle = getattr(self.forms.FormBorderStyle, "None")
         self.form.ShowInTaskbar = False
-        self.form.TopMost = True
+        # No TopMost here: it makes WinForms take focus when the handle is created.
         self.form.StartPosition = self.forms.FormStartPosition.Manual
         self.form.Cursor = self.forms.Cursors.Hand
         self._open_panel = open_panel
@@ -165,6 +165,10 @@ class TaskbarQuotaLabel:
         self.tooltip = self.forms.ToolTip()
         self.native = TaskbarOverlay()
         self.hwnd = int(self.form.Handle.ToInt64())
+        # Go topmost right away, without activating: when usage starts in the
+        # background, Windows ignores later requests and the taskbar covers the label.
+        # HWND_TOPMOST, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+        self.native.user.SetWindowPos(self.hwnd, -1, 0, 0, 0, 0, 0x13)
         self.obstacles = TaskbarObstacles()
         self._last: tuple[object, ...] | None = None
         self._image: Image | None = None

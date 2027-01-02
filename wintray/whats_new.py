@@ -9,18 +9,21 @@
 from __future__ import annotations
 
 import ctypes
-from collections.abc import Mapping
+import time
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from updates.checker import ReleaseInfo
 from updates.release_notes import alert_release_notes
 from updates.whats_new import start_notice
 from usage_common.i18n import _t
+from wintray.update import _is_fullscreen
 
 # MessageBoxW needs no comctl32 v6 activation context, which the bundle's manifest does not
 # request; TaskDialogIndirect does. Yes/No labels come from the system language.
 _MB_YESNO_INFORMATION = 0x44
 _IDYES = 6
+_FULLSCREEN_RETRY_SECONDS = 30
 
 
 def _message_box(text: str, style: int) -> int:
@@ -38,11 +41,18 @@ def show_notice(release: ReleaseInfo, language: str) -> bool:
     return _message_box(f"{title}\n\n{body}\n\n{prompt}", _MB_YESNO_INFORMATION) == _IDYES
 
 
+def _dispatch(callback: Callable[[], None]) -> None:
+    # The box takes focus, which would interrupt a game or video.
+    while _is_fullscreen():
+        time.sleep(_FULLSCREEN_RETRY_SECONDS)
+    callback()
+
+
 def start(version: str, snapshot: Mapping[str, Any], language: str) -> None:
     # Native dialogs own their message loop and can run on the fetch thread.
     start_notice(
         version,
         snapshot,
         lambda release: show_notice(release, language),
-        lambda callback: callback(),
+        _dispatch,
     )

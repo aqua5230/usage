@@ -27,6 +27,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Soccer Night shows a red card when the weekly quota runs out.** Before, a team with no weekly quota left could still show a bright “0% used” for its 5-hour quota.
 - **The status line says when Claude's numbers were last updated in your own language.** It used to say “usage stale 399m”.
 - **The percentage in Cloud Observation stops being red after a quota refills.** Once it had passed 80%, older versions left it red.
+- **usage no longer interrupts what you are doing when it starts on Windows.** It used to take the keyboard focus from the app you were using.
+- **Closing the panel from the taskbar text takes you back to the app you were using on Windows.** Before, you had to click that app again.
+- **The what's-new window on Windows waits until you leave full screen.** It no longer pops up over a game or video.
 
 ## [0.37.3] - 2027-01-01
 
