@@ -328,7 +328,7 @@ class AppDelegate(NSObject):
         self.popover.setDelegate_(self)
 
         menubar_update.interface_ready(self)
-        self._refresh()
+        self._refresh(startup=True)
         self._reschedule_poll_timer(menubar_title.menubar_poll_interval(self, self.latest_state))
         self._fs_stream = setup_fsevents(self)
         self._history_source_tracker.set_incremental_enabled(self._fs_stream is not None)
@@ -379,7 +379,7 @@ class AppDelegate(NSObject):
 
     def _panel_window_did_show(self) -> None:
         self.popover_controller.startActivityPolling()
-        self.refreshNow_(None)
+        manual_refresh.start_mac(self, panel_open=True)
         menubar_update.panel_opened(self)
 
     def _panel_window_did_hide(self) -> None:
@@ -688,7 +688,7 @@ class AppDelegate(NSObject):
         button = self.status_item.button()
         self._show_popover_from_button(button)
 
-    def _refresh(self, queue_if_busy: bool = False) -> None:
+    def _refresh(self, queue_if_busy: bool = False, *, startup: bool = False) -> None:
         if self._refresh_in_flight:
             if queue_if_busy:
                 self._refresh_queued = True
@@ -696,7 +696,7 @@ class AppDelegate(NSObject):
         self._refresh_in_flight = True
         thread = threading.Thread(
             target=self._refresh_in_background,
-            args=(manual_refresh.codex_probe_due(self.latest_state),),
+            args=manual_refresh.mac_worker_args(self.latest_state, startup),
             daemon=True,
         )
         thread.start()
@@ -732,10 +732,14 @@ class AppDelegate(NSObject):
         self._last_file_event_refresh_started_at = time.monotonic()
         self._refresh(queue_if_busy=True)
 
-    def _refresh_in_background(self, force_codex: bool = False) -> None:
+    def _refresh_in_background(
+        self, force_codex: bool = False, allow_agy_cli: bool = False, agy_manual: bool = False
+    ) -> None:
         submitted = False
         try:
-            sources = menubar_refresh.load_sources(self, force_codex=force_codex)
+            sources = menubar_refresh.load_sources(
+                self, force_codex=force_codex, allow_agy_cli=allow_agy_cli, agy_manual=agy_manual
+            )
             started_at = time.monotonic() if sources.debug_timing else 0.0
             self.performSelectorOnMainThread_withObject_waitUntilDone_(
                 "_applyCodexRefreshResult:",

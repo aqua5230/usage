@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from loaders import agy_quota_probe
 from loaders.claude_paths import claude_config_dirs
 from loaders.codex_paths import codex_home
 
@@ -124,6 +125,7 @@ def usage_watch_paths() -> list[Path]:
                 *(directory / "projects" for directory in claude_config_dirs()),
                 codex_dir / "sessions",
                 codex_dir / "archived_sessions",
+                agy_quota_probe.STATUSLINE_PATH.parent,
             )
         )
         if path.exists()
@@ -136,6 +138,9 @@ def setup_fsevents(delegate: Any) -> Any:
     if not _FSEVENTS_AVAILABLE:
         return None
     try:
+        snapshot = agy_quota_probe.STATUSLINE_PATH
+        with contextlib.suppress(OSError):
+            snapshot.parent.mkdir(parents=True, exist_ok=True)
         watch_paths = usage_watch_paths()
         if not watch_paths:
             return None
@@ -163,7 +168,16 @@ def setup_fsevents(delegate: Any) -> Any:
                 raw_paths = ctypes.cast(_paths, ctypes.POINTER(ctypes.c_char_p))
                 paths = [os.fsdecode(raw_paths[index]) for index in range(event_count)]
                 flags = [int(_flags[index]) for index in range(event_count)]
-                changes = classify_file_events(paths, flags)
+                relevant = [
+                    (path, flag)
+                    for path, flag in zip(paths, flags, strict=True)
+                    if Path(path) == snapshot or not Path(path).is_relative_to(snapshot.parent)
+                ]
+                if not relevant:
+                    return
+                changes = classify_file_events(
+                    [path for path, _ in relevant], [flag for _, flag in relevant]
+                )
             except Exception:
                 changes = FileEventChanges(frozenset(), needs_full_scan=True)
             delegate.performSelectorOnMainThread_withObject_waitUntilDone_(

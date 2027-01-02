@@ -83,7 +83,6 @@ def test_proxy_bypass_keeps_offline_probe_and_does_not_launch_cli(
     monkeypatch.setattr(socket, "create_connection", connect)
     monkeypatch.setattr(agy_quota_probe, "google_auth_reachable", network.google_auth_reachable)
     monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/fake/agy")
-    monkeypatch.setattr(agy_quota_probe, "_credential_fingerprint", lambda: "fake")
     monkeypatch.setattr(subprocess, "run", launch)
 
     assert network.google_auth_reachable() is False

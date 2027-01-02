@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import subprocess
 import threading
 import time
@@ -23,6 +24,7 @@ from usage_common.cli_lookup import resolve_cli
 from usage_common.network import google_auth_reachable
 from usage_common.no_browser import no_browser_cli_env
 from usage_common.subprocess_utils import hidden_console_kwargs
+from usage_common.time_utils import parse_optional_iso8601_utc
 
 logger = logging.getLogger(__name__)
 
@@ -52,18 +54,13 @@ def should_ping(
     enabled: bool,
     last_ping_at: float | None,
     remaining_percent: float | None,
-    stale: object | None,
-    fallback_projection: bool,
+    reset_at: float | None,
     mock: bool,
 ) -> bool:
-    """Return whether fresh quota data shows no active five-hour window.
-
-    At 100% remaining, the API reset time is a sliding placeholder, so it
-    cannot indicate an active window.
-    """
-    if not enabled or mock or fallback_projection or stale is not None:
+    """Open a full or expired window once the previous ping has cooled down."""
+    if not enabled or mock or remaining_percent is None:
         return False
-    if remaining_percent is None or remaining_percent < 100.0:
+    if remaining_percent < 100.0 and (reset_at is None or reset_at > now):
         return False
     return last_ping_at is None or now - last_ping_at >= PING_COOLDOWN_SECONDS
 
@@ -92,33 +89,15 @@ def _release() -> None:
         _ping_in_flight = False
 
 
-def _decode_stream(value: str | bytes | None) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, bytes):
-        return value.decode("utf-8", errors="replace")
-    return value
-
-
-def _has_signout_output(stdout: str | bytes | None, stderr: str | bytes | None) -> bool:
-    output = f"{_decode_stream(stdout)}\n{_decode_stream(stderr)}".lower()
-    return (
-        "authentication required" in output
-        or "authentication failed" in output
-        or "triggering interactive oauth" in output
-    )
-
-
 def _run_agy_ping(agy_bin: str) -> subprocess.CompletedProcess[str]:
     if not agy_quota_probe.BACKGROUND_AGY_LOCK.acquire(blocking=False):
         raise _PingSkipped("background agy is busy")
     try:
-        before = agy_quota_probe._credential_fingerprint()
-        if not agy_quota_probe.agy_cli_signed_in(PING_TIMEOUT_SECONDS):
+        if not agy_quota_probe.agy_cli_signed_in(agy_bin, PING_TIMEOUT_SECONDS):
             raise _PingSkipped("CLI is signed out")
         try:
             result = subprocess.run(  # noqa: S603 - resolved local Antigravity CLI
-                [agy_bin, "-p", "ok", "--model", AGY_MODEL],
+                [agy_bin, "-p", "ok", "--model", AGY_MODEL, "--log-file", os.devnull],
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
                 encoding="utf-8",
@@ -130,11 +109,13 @@ def _run_agy_ping(agy_bin: str) -> subprocess.CompletedProcess[str]:
                 **hidden_console_kwargs(),
             )
         except subprocess.TimeoutExpired as exc:
-            if _has_signout_output(exc.stdout, exc.stderr):
-                agy_quota_probe.mark_cli_signed_out(before)
+            if agy_quota_probe.has_signout_output(exc.stdout, exc.stderr):
+                agy_quota_probe.mark_cli_signed_out()
             raise
-        if result.returncode != 0 and _has_signout_output(result.stdout, result.stderr):
-            agy_quota_probe.mark_cli_signed_out(before)
+        if result.returncode != 0 and agy_quota_probe.has_signout_output(
+            result.stdout, result.stderr
+        ):
+            agy_quota_probe.mark_cli_signed_out()
         return result
     finally:
         agy_quota_probe.BACKGROUND_AGY_LOCK.release()
@@ -162,14 +143,46 @@ def _ping_worker(started_at: float) -> None:
     except Exception as exc:
         fields = keeper_outcome.classify(exc)
     try:
+        fields["last_error_detail"] = re.sub(
+            r"[^\s<>@]+@[^\s<>@]+", "[email]", fields["last_error_detail"]
+        )
         keeper_outcome.record_result(AGY_WINDOW_KEEPER_STATE_PATH, fields)
     finally:
         _release()
 
 
+def _reset_at(
+    window: agy_quota_probe.AgyQuotaWindow | None,
+    result: AgyRefreshResult,
+    *,
+    weekly_window: bool = False,
+) -> float | None:
+    if window is None:
+        return None
+    quota = result.quota
+    absolute = window.resets_at
+    if weekly_window and quota is not None:
+        absolute = (
+            next(
+                (group.weekly_resets_at for group in quota.groups if group.weekly is window),
+                None,
+            )
+            or absolute
+        )
+    if reset := parse_optional_iso8601_utc(absolute):
+        return reset.timestamp()
+    if (
+        quota is not None
+        and window.resets_in_minutes is not None
+        and (observed := parse_optional_iso8601_utc(quota.fetched_at))
+    ):
+        return observed.timestamp() + window.resets_in_minutes * 60
+    return None
+
+
 def maybe_ping(result: AgyRefreshResult, mock: bool) -> None:
     """Read preferences and state, then dispatch a background ping if eligible."""
-    if mock:
+    if mock or agy_quota_probe.not_signed_in():
         return
     enabled = _agy_window_keeper_enabled()
     if not enabled:
@@ -177,28 +190,30 @@ def maybe_ping(result: AgyRefreshResult, mock: bool) -> None:
     projection = result.projection
     five_hour = projection.gemini_five_hour if projection is not None else None
     weekly = projection.gemini_weekly if projection is not None else None
-    # A spent weekly quota pauses the five-hour one, which then reads as full.
-    if weekly is not None and weekly.remaining_percent <= 0:
-        return
     now = time.time()
+    weekly_reset = _reset_at(weekly, result, weekly_window=True)
+    if (
+        weekly is not None
+        and weekly.remaining_percent <= 0
+        and (weekly_reset is None or weekly_reset > now)
+    ):
+        return
     try:
         state = keeper_outcome.read_state(AGY_WINDOW_KEEPER_STATE_PATH, strict=True)
     except OSError:
         return
-    last_ping_at = keeper_outcome.numeric_value(state, "last_ping_at")
 
     def gate(previous: float | None) -> bool:
         return should_ping(
-            now=now,
-            enabled=enabled,
-            last_ping_at=previous,
-            remaining_percent=five_hour.remaining_percent if five_hour is not None else None,
-            stale=projection.stale if projection is not None else None,
-            fallback_projection=projection is None,
-            mock=mock,
+            now,
+            enabled,
+            previous,
+            five_hour.remaining_percent if five_hour is not None else None,
+            _reset_at(five_hour, result),
+            mock,
         )
 
-    fresh = gate(last_ping_at)
+    fresh = gate(keeper_outcome.numeric_value(state, "last_ping_at"))
     retry = not fresh and keeper_outcome.should_retry(state, now, None, gate(None))
     if not (fresh or retry):
         return
@@ -208,9 +223,6 @@ def maybe_ping(result: AgyRefreshResult, mock: bool) -> None:
         return
     if agy_quota_probe.BACKGROUND_AGY_LOCK.locked():
         _debug_log("Antigravity ping skipped: background agy is busy")
-        return
-    if not agy_quota_probe.agy_cli_signed_in(PING_TIMEOUT_SECONDS):
-        _debug_log("Antigravity ping skipped: CLI is signed out")
         return
     if not _try_acquire():
         return

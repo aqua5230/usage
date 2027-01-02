@@ -19,6 +19,7 @@ HOOK_VERSION_CONSTANTS: dict[str, tuple[str, str]] = {
     "usage_quota_aware.py": ("installer/session_hooks.py", "QUOTA_AWARE_HOOK_VERSION"),
     "usage_session_resume.py": ("installer/session_hooks.py", "RESUME_HOOK_VERSION"),
     "usage_statusline.py": ("installer/setup_hook.py", "HOOK_VERSION"),
+    "usage_statusline_agy.py": ("installer/setup_hook.py", "AGY_HOOK_VERSION"),
     "usage_statusline_forwarder.py": ("installer/setup_hook.py", "FORWARDER_VERSION"),
     "usage_terse_mode.py": ("installer/session_hooks.py", "TERSE_HOOK_VERSION"),
     "usage_terse_reminder.py": ("installer/session_hooks.py", "TERSE_REMINDER_HOOK_VERSION"),

@@ -1079,6 +1079,7 @@ class _WindowsTrayController:
         self.refresh_lock = threading.Lock()
         self._refresh_in_flight = False
         self._refresh_queued = False
+        self._agy_cli_requested = False
         self._refresh_thread: threading.Thread | None = None
         self._poll_thread: threading.Thread | None = None
         self._watcher_lock = threading.Lock()
@@ -1212,7 +1213,7 @@ class _WindowsTrayController:
         self._update_tray()
         threading.Thread(target=self._startup_maintenance, daemon=True).start()
         threading.Thread(target=self._poll_loop, daemon=True).start()
-        self.refresh()
+        self.refresh(allow_agy_cli=True)
 
     def _startup_maintenance(self) -> None:
         from installer import claude_pane
@@ -2023,10 +2024,11 @@ class _WindowsTrayController:
             if not queued:
                 self.refresh()
 
-    def refresh(self) -> None:
+    def refresh(self, *, allow_agy_cli: bool = False) -> None:
         with self.refresh_lock:
             if self.stopping.is_set():
                 return
+            self._agy_cli_requested |= allow_agy_cli
             if self._refresh_in_flight:
                 self._refresh_queued = True
                 return
@@ -2052,6 +2054,7 @@ class _WindowsTrayController:
                 with self.refresh_lock:
                     self.latest_state.refresh_phase = "refreshing"
                     force_codex = manual_refresh.codex_probe_due(self.latest_state)
+                    allow_agy_cli, self._agy_cli_requested = self._agy_cli_requested, False
                 if self.visible and self.active_panel_id == "basketball":
                     try:
                         self.inject_state()
@@ -2063,6 +2066,7 @@ class _WindowsTrayController:
                     debug_timing=debug_timing,
                     notices=notices,
                     force_codex=force_codex,
+                    allow_agy_cli=allow_agy_cli,
                 )
                 with self.refresh_lock:
                     menubar_agy.reselect_refresh_group(state, self.burn_rate_trackers)
@@ -2161,6 +2165,7 @@ class _WindowsTrayController:
         debug_timing: bool = False,
         notices: reset_notifications.ResetNoticeBatch | None = None,
         force_codex: bool = False,
+        allow_agy_cli: bool = False,
     ) -> menubar_state.PopoverState:
         started_at = time.monotonic() if debug_timing else 0.0
         reading = codex_reset_credits.load(force=True) if force_codex and not self.mock else None
@@ -2185,7 +2190,12 @@ class _WindowsTrayController:
                     logger.warning("Codex reset notes refresh failed", exc_info=True)
         measure("codex_load", started_at)
         started_at = time.monotonic() if debug_timing else 0.0
-        agy_result = menubar_agy.load_refresh_result(self.language, self.burn_rate_trackers)
+        agy_result = menubar_agy.load_refresh_result(
+            self.language,
+            self.burn_rate_trackers,
+            allow_cli=allow_agy_cli and not self.mock,
+            manual_refresh=force_codex and not self.mock,
+        )
         agy = agy_result.projection or menubar_agy.fallback_projection(self.language)
         measure("agy_load", started_at)
         started_at = time.monotonic() if debug_timing else 0.0
@@ -2466,7 +2476,7 @@ class _WindowsTrayController:
         self._dispatch_window_mutation(self._show_panel_on_ui_thread)
         self._update_taskbar_progress(self._tray_percent())
         self.inject_state(force=True)
-        self.refresh()
+        self.refresh(allow_agy_cli=True)
 
     def _sync_webview2_visibility(self) -> None:
         """Run on the UI thread, using the latest requested panel visibility."""

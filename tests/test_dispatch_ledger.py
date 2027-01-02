@@ -254,8 +254,8 @@ def test_agy_shared_gemini_pool_includes_argon(
         ]
     )
     assert probed is not None
-    monkeypatch.setattr(agy_quota_probe, "probe_quota", lambda: probed)
-    loaded = agy_quota_probe.load_quota()
+    monkeypatch.setattr(agy_quota_probe, "probe_quota", lambda **_: probed)
+    loaded = agy_quota_probe.load_quota(allow_cli=True)
     assert loaded is not None
     assert [group.name for group in loaded.groups] == ["GEMINI MODELS"]
 

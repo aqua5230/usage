@@ -43,6 +43,7 @@ HOOK_TARGET = Path(os.path.expanduser("~/.claude/usage-statusline.py"))
 FORWARDER_TARGET = Path(os.path.expanduser("~/.claude/usage-statusline-forwarder.py"))
 STATUS_FILE = Path(os.path.expanduser("~/.claude/usage-status.json"))
 AGY_SETTINGS = Path(os.path.expanduser("~/.gemini/antigravity-cli/settings.json"))
+AGY_HOOK_VERSION = "1.0.0"
 AGY_HOOK_TARGET = Path(os.path.expanduser("~/.gemini/antigravity-cli/usage-statusline-agy.py"))
 AGY_PREVIOUS_STATUSLINE = Path(
     os.path.expanduser("~/.gemini/antigravity-cli/usage-previous-statusline.json")

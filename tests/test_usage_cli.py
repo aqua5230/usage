@@ -30,8 +30,7 @@ usage_cli: Any = import_module("usage_app.cli")
 @pytest.fixture(autouse=True)
 def _isolate_status_quotas(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setattr(agy_quota_probe, "CACHE_PATH", tmp_path / "agy_quota_cache.json")
-    monkeypatch.setattr(agy_quota_probe, "_TOKEN_PATH", tmp_path / "agy-token")
-    agy_quota_probe._TOKEN_PATH.touch()
+    monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/fake/agy")
     monkeypatch.setattr(grok_quota_probe, "load_quota", lambda: None)
 
 
@@ -1027,7 +1026,6 @@ def test_dashboard_sort_cycle_shape_and_order() -> None:
 def test_status_payload_antigravity_cache(monkeypatch: pytest.MonkeyPatch, age: int) -> None:
     now = datetime(2026, 10, 4, 14, tzinfo=UTC)
     fetched_at = datetime.fromtimestamp(now.timestamp() - age + 0.319588, UTC).isoformat()
-    agy_quota_probe._TOKEN_PATH.unlink()
     cache = {
         "fetched_at": fetched_at,
         "groups": [
@@ -1125,15 +1123,14 @@ def test_status_grok_none() -> None:
     assert status_payload._status_grok(1_000_000) == status_payload._status_agent(None, 1_000_000)
 
 
-@pytest.mark.parametrize("has_token, has_cli", [(False, False), (False, True), (True, False)])
+@pytest.mark.parametrize("has_snapshot, has_cli", [(False, False), (False, True), (True, False)])
 def test_status_antigravity_missing_quota_reason(
-    monkeypatch: pytest.MonkeyPatch, has_token: bool, has_cli: bool
+    monkeypatch: pytest.MonkeyPatch, has_snapshot: bool, has_cli: bool
 ) -> None:
     monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: "/fake/agy" if has_cli else None)
-    if not has_token:
-        agy_quota_probe._TOKEN_PATH.unlink()
+    monkeypatch.setattr(agy_quota_probe, "statusline_available", lambda: has_snapshot)
     assert status_payload._status_antigravity(0)["reason"] == (
-        "no_data" if has_token or has_cli else "not_signed_in"
+        "no_data" if has_snapshot or has_cli else "not_signed_in"
     )
 
 
@@ -1146,7 +1143,6 @@ def test_status_loader_exception_reason(monkeypatch: pytest.MonkeyPatch, agent_i
         status_payload, "RATE_LIMIT_LOADERS", {"claude-code": lambda: None, "codex": lambda: None}
     )
     if agent_id == "antigravity":
-        agy_quota_probe._TOKEN_PATH.unlink()
         monkeypatch.setattr(agy_quota_probe, "_read_cache", fail)
     elif agent_id == "grok":
         monkeypatch.setattr(grok_quota_probe, "load_quota", fail)
@@ -1157,12 +1153,12 @@ def test_status_loader_exception_reason(monkeypatch: pytest.MonkeyPatch, agent_i
     assert payload["agents"][agent_id]["reason"] == "error"
 
 
-def test_antigravity_expired_login_overrides_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_antigravity_signed_out_overrides_cache(monkeypatch: pytest.MonkeyPatch) -> None:
     from loaders import agy_quota_probe
 
-    agy_quota_probe.AUTH_EXPIRED_PATH.touch()
+    agy_quota_probe.mark_cli_signed_out()
     monkeypatch.setattr(
-        agy_quota_probe, "_read_cache", lambda: pytest.fail("expired login must override cache")
+        agy_quota_probe, "_read_cache", lambda: pytest.fail("signed-out marker must override cache")
     )
     result = status_payload._status_antigravity(1700000000)
     assert result["reason"] == "not_signed_in"

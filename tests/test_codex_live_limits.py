@@ -10,7 +10,7 @@ from typing import Any, cast
 
 import pytest
 
-from loaders import agy_desktop_quota, agy_quota_probe, codex_loader, codex_reset_credits
+from loaders import agy_quota_probe, codex_loader, codex_reset_credits
 from loaders.claude_usage import PollOutcome, PollState
 from menubar import state
 from quota import codex_window_keeper, model_registry, quota_snapshot
@@ -238,13 +238,14 @@ def test_manual_refresh_probes_before_rebuilding_quota(
 
     monkeypatch.setattr(codex_reset_credits, "probe", probe)
     monkeypatch.setattr(model_registry, "update", lambda **_: None)
-    monkeypatch.setattr(agy, "load_refresh_result", lambda *_: agy.AgyRefreshResult(None, True))
+    monkeypatch.setattr(
+        agy, "load_refresh_result", lambda *_, **_kwargs: agy.AgyRefreshResult(None, True)
+    )
     monkeypatch.setattr(grok, "load_refresh_result", lambda *_: grok.GrokRefreshResult(None, True))
     monkeypatch.setattr(
         muse, "load_refresh_result", lambda *_, **__: muse.MuseRefreshResult(None, True)
     )
     monkeypatch.setattr(agy_quota_probe, "find_agy", lambda: None)
-    monkeypatch.setattr(agy_desktop_quota, "available", lambda: False)
     keeper_calls: list[bool] = []
     monkeypatch.setattr(codex_window_keeper, "maybe_ping", keeper_calls.append)
 

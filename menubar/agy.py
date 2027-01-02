@@ -13,14 +13,13 @@ from dataclasses import dataclass, replace
 from typing import cast
 
 import quota.burn_rate as burn_rate
-from loaders import agy_desktop_quota
 from loaders.agy_quota_probe import (
     AgyQuotaGroup,
     AgyQuotaResult,
     AgyQuotaWindow,
-    auth_expired,
     load_quota,
     not_signed_in,
+    statusline_available,
 )
 from loaders.agy_quota_probe import (
     find_agy as find_agy,
@@ -50,7 +49,7 @@ AGY_SESSION_FORECAST_MIN_SPAN_SECONDS = 15 * 60
 AGY_WEEKLY_FORECAST_MIN_SPAN_SECONDS = 30 * 60
 AGY_WEEKLY_WARNING_MAX_SECONDS = 24 * 3600
 _last_quota: AgyQuotaResult | None = None
-_tracked_group: str | None = None  # the group the burn-rate trackers hold samples for
+_tracked_group: tuple[str | None, str] | None = None
 
 
 @dataclass(slots=True)
@@ -111,12 +110,12 @@ def project_quota(
             pass
         else:
             global _tracked_group
-            if selected.name != _tracked_group:
-                # Another pool's samples would read as a sudden burn (e.g. after Argon merged
-                # into the Gemini pool and an "argon" preference fell back to Gemini).
+            identity = (quota.account, selected.name)
+            if identity != _tracked_group:
+                # A different account or pool has a separate burn rate.
                 burn_rate_trackers["agy_session"] = BurnRateTracker()
                 burn_rate_trackers["agy_weekly"] = BurnRateTracker()
-                _tracked_group = selected.name
+                _tracked_group = identity
             session_tracker = burn_rate_trackers["agy_session"]
             weekly_tracker = burn_rate_trackers["agy_weekly"]
             if selected.five_hour is not None and (
@@ -242,13 +241,16 @@ def reselect_refresh_group(
 
 
 def quota_source_available() -> bool:
-    """Check whether the CLI is installed or the desktop app has run here."""
-    return find_agy() is not None or agy_desktop_quota.available()
+    """Check whether the CLI is installed or a status-line snapshot exists."""
+    return find_agy() is not None or statusline_available()
 
 
 def load_refresh_result(
     language: str,
     burn_rate_trackers: dict[str, BurnRateTracker] | None = None,
+    *,
+    allow_cli: bool = False,
+    manual_refresh: bool = False,
 ) -> AgyRefreshResult:
     """Load/probe quota for a worker thread; never call this on the main thread."""
     if not quota_source_available():
@@ -256,7 +258,7 @@ def load_refresh_result(
         _last_quota = None
         return AgyRefreshResult(projection=None, hide_agy=True)
     try:
-        _last_quota = load_quota()
+        _last_quota = load_quota(allow_cli=allow_cli, manual_refresh=manual_refresh)
         projection = project_quota(
             _last_quota,
             language,
@@ -266,7 +268,7 @@ def load_refresh_result(
     except Exception:
         _last_quota = None
         projection = None
-    return AgyRefreshResult(projection=projection, hide_agy=projection is None, quota=_last_quota)
+    return AgyRefreshResult(projection=projection, hide_agy=False, quota=_last_quota)
 
 
 def reproject_cached_quota(
@@ -338,7 +340,7 @@ def fallback_projection(language: str) -> AgyQuotaProjection:
             color=AGY_COLOR,
             available=False,
         ),
-        stale=None,
+        stale=_stale_state("", time.time(), language),
         five_hour=None,
     )
 
@@ -477,11 +479,6 @@ def _stale_state(
         return {
             "ageText": _t(language, "agy_not_signed_in"),
             "tooltip": _t(language, "agy_not_signed_in_tooltip"),
-        }
-    if auth_expired():
-        return {
-            "ageText": _t(language, "agy_signin_expired"),
-            "tooltip": _t(language, "agy_signin_expired_tooltip"),
         }
     try:
         age_seconds = now - parse_iso8601_utc_or_raise(fetched_at).timestamp()
