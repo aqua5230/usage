@@ -29,6 +29,7 @@ from analyzer import (
     usage_snapshot,
 )
 from analyzer.aggregator import aggregate_sessions
+from analyzer.report_recent_hours import build_recent_hours
 from loaders import codex_loader, history_loader
 from usage_common import pricing
 from usage_common.file_lock import LockTimeout
@@ -79,6 +80,7 @@ def test_project_cost_known_requires_a_priced_model(
 def _empty_year_payload() -> dict[str, Any]:
     return {
         "contribution": {
+            "first_active_date": None,
             "weeks": [],
             "start": "2026-01-01",
             "end": "2026-01-01",
@@ -90,6 +92,10 @@ def _empty_year_payload() -> dict[str, Any]:
             "busiest_day": None,
         },
         "wrapped": {
+            "top_projects": [],
+            "top_models": [],
+            "unknown_project_pct": 0.0,
+            "unknown_model_pct": 0.0,
             "year_label": "2026",
             "total_tokens": 0,
             "total_cost": 0.0,
@@ -1733,7 +1739,7 @@ def test_read_year_ledger_accepts_days_without_agent_versions_and_persists_new_d
     )
     assert year_data["wrapped"]["total_tokens"] == 6700
     assert reporter._YEAR_LEDGER_SCHEMA == 1
-    assert reporter._YEAR_CACHE_SCHEMA == 15
+    assert reporter._YEAR_CACHE_SCHEMA == 16
 
     persisted = json.loads(reporter.YEAR_LEDGER_PATH.read_text(encoding="utf-8"))
     assert "agent_versions" not in persisted["days"]["2026-11-01"]
@@ -1986,14 +1992,7 @@ def test_year_streaks_include_activity_only_days(
     monkeypatch.setattr(claude_activity, "activity_dates", lambda: frozenset(holes))
     data = reporter.build_year_data(agents)
     expected = 10 if inactive_gap else 16
-    from ui import html_report
-
-    heatmap, stats = html_report._render_contribution_section(data, "en")
-    assert html_report._t("en", "title_streak", days=expected) in heatmap
-    days = html_report._t("en", "contribution_days_unit")
-    assert f"<b>{expected} {days}</b>" not in stats
-    assert f"<b>{expected} {days}</b>" not in html_report._render_wrapped_section(data, "en")[1]
-    assert f"<b>{len(dates) - inactive_gap}</b>" in stats
+    assert data["contribution"]["first_active_date"] == "2026-04-26"
     assert data["contribution"]["current_streak"] == expected
     assert data["contribution"]["longest_streak"] == expected
     assert data["wrapped"]["longest_streak"] == expected
@@ -2020,7 +2019,7 @@ def test_year_streaks_include_activity_only_days(
 
 def test_year_activity_colors_preserve_tokens_and_tooltips(monkeypatch: pytest.MonkeyPatch) -> None:
     from analyzer import claude_activity
-    from ui import html_report
+    from ui.report_year import render_year_heatmap
 
     monkeypatch.setattr(
         reporter, "datetime", _fixed_datetime(datetime(2026, 5, 11, 12, tzinfo=UTC))
@@ -2045,9 +2044,11 @@ def test_year_activity_colors_preserve_tokens_and_tooltips(monkeypatch: pytest.M
     assert data["contribution"]["active_days"] == 2
     assert data["contribution"]["current_streak"] == 1
     assert data["wrapped"]["total_tokens"] == data["wrapped"]["total_cost"] == 0
-    rendered, _ = html_report._render_contribution_section(data, "en")
-    title = html_report._t("en", "contribution_cell_title", date="2026-05-09", tokens="0")
-    assert f'class="contribution-cell level-1" title="{title}"' in rendered
+    assert data["contribution"]["first_active_date"] == "2026-05-09"
+    rendered = render_year_heatmap(data, "en")
+    assert 'title="5/9, 0 tokens" aria-label="5/9, 0 tokens"' in rendered
+    assert 'data-year-value="5/9, 0"' in rendered
+    assert 'data-year-value="5/8, no record"' in rendered
 
 
 def test_year_ledger_cross_process_lock_preserves_backfill_and_new_day(tmp_path: Path) -> None:
@@ -2478,3 +2479,66 @@ def test_claude_entries_match_a_full_parse_and_skip_unchanged_files(
     monkeypatch.setattr(history_loader, "_parse_line", fail)
     monkeypatch.setattr(claude, "_parse_assistant_entry", fail)
     assert reporter._load_agent_entries(agent, hours_back) == entries
+
+
+def test_year_ranks_use_the_full_year_as_denominator(monkeypatch: pytest.MonkeyPatch) -> None:
+    from analyzer import claude_activity
+
+    monkeypatch.setattr(claude_activity, "activity_dates", lambda: {date(2026, 5, 4)})
+    ledger = reporter._empty_year_ledger()
+    day = reporter._new_year_day()
+    day["total_tokens"] = 1000
+    day["project_tokens"] = {"unknown": 250, "top": 400, "b": 100, "a": 100, "fourth": 50}
+    day["model_tokens"] = {"unknown": 150, "known": 850}
+    ledger["days"]["2026-05-05"] = day
+    year = reporter._build_year_output_from_ledger(
+        ledger, grid_start=date(2026, 5, 3), grid_end=date(2026, 5, 9), today=date(2026, 5, 9)
+    )
+    assert year["contribution"]["first_active_date"] == "2026-05-04"
+    assert year["wrapped"]["top_projects"] == [
+        {"name": "top", "pct": 40},
+        {"name": "a", "pct": 10},
+        {"name": "b", "pct": 10},
+    ]
+    assert year["wrapped"]["unknown_project_pct"] == 35
+    assert year["wrapped"]["top_models"] == [{"name": "known", "pct": 85}]
+    assert year["wrapped"]["unknown_model_pct"] == 15
+
+
+def test_a_short_report_loads_all_fourteen_recent_days(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from functools import partial
+
+    when = datetime(2026, 11, 18, 12, tzinfo=UTC)
+    monkeypatch.setattr(reporter, "datetime", _fixed_datetime(when))
+    monkeypatch.setattr(reporter, "build_recent_hours", partial(build_recent_hours, zone=UTC))
+    agent = AgentInfo("codex", "Codex", "", True)
+    old = _entry(
+        when=when - timedelta(days=6),
+        session_id="old",
+        model="gpt-5",
+        project="work",
+        agent_id=agent.id,
+        input_tokens=100,
+    )
+    # Early on the first day: a load of exactly 13 days would start later and miss it.
+    first_day = when - timedelta(days=13, hours=11)
+    oldest = replace(old, timestamp=first_day, session_id="oldest", input_tokens=50)
+    recent = replace(old, timestamp=when, session_id="recent", input_tokens=200)
+    calls = []
+
+    def load(_agent: AgentInfo, hours_back: int) -> list[UsageEntry]:
+        calls.append(hours_back)
+        return [oldest, old, recent] if hours_back == 16 * 24 else [recent]
+
+    monkeypatch.setattr(reporter, "_load_agent_entries", load)
+    data = reporter.build_report_data([agent], "today")
+    matrix = data["recent_hours"]["agents"][0]["hours"]
+    assert calls == [16 * 24, 2 * 24]
+    assert data["summary"]["total_tokens"] == 200
+    assert data["recent_hours"]["covers_from"] == "2026-11-05"
+    assert matrix[0][1] == 50
+    assert matrix[7][12] == 100
+    assert matrix[-1][12] == 200
+    assert sum(map(sum, matrix)) == 350

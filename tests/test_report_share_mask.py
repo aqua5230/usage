@@ -255,6 +255,8 @@ const controls = new Map(Object.entries({
     make('<div class="project-model-detail">Expanded project details</div>'),
   ],
   '.project-section [data-project-index]': [make('<div>Project row</div>')],
+  '[data-week-control]': [make('<button>Switch quota</button>')],
+  '[data-week-hint]': [make('<p>Pick a row</p>')],
 }));
 const arrow = {html: '<span class="arrow">▾</span>', remove() { this.html = ''; }};
 const row = controls.get('.project-section [data-project-index]')[0];
@@ -269,6 +271,10 @@ for (const control of clonedControls) {
   control.style = {};
   control.remove = () => clonedControls.splice(clonedControls.indexOf(control), 1);
 }
+const quotaControl = controls.get('[data-week-control]')[0];
+quotaControl.removeAttribute = () => {};
+Object.defineProperty(quotaControl, 'html', {get: () =>
+  `<button${quotaControl.disabled ? ' disabled' : ''}>Switch quota</button>`});
 controls.set('.project-section .arrow', [arrow]);
 const document = {
   querySelectorAll: (selector) =>
@@ -302,8 +308,12 @@ __FUNCTION__
     assert.doesNotMatch(html, /data-project-index|tabindex|aria-expanded|aria-label/);
     assert.doesNotMatch(html, /role="button"|▾/);
     assert.match(html, /Project row/);
+    assert.match(html, /<button disabled>Switch quota<\/button>/);
+    assert.doesNotMatch(html, /Pick a row/);
   } else {
     assert.match(html, /Expanded project details/);
+    assert.match(html, /<button>Switch quota<\/button>/);
+    assert.match(html, /Pick a row/);
     assert.match(html, /tabindex="0"/);
   }
   assert.match(html, /Your year in tokens/);

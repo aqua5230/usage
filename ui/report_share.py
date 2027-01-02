@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from ui.report_charts import half_up
+from ui.report_tokens import TOKEN_UNITS
 from usage_common.i18n import _t
 
 _CONFIG_KEYS = (
@@ -32,17 +33,10 @@ _TOOLS = {
     "grok": ("Grok", "#ce5d97"),
     "muse": ("Muse", "#d0a215"),
 }
-_TOKEN_UNITS = {
-    "zh-TW": ((10**8, "億"), (10**4, "萬")),
-    "zh-CN": ((10**8, "亿"), (10**4, "万")),
-    "ja": ((10**8, "億"), (10**4, "万")),
-    "ko": ((10**8, "억"), (10**4, "만")),
-    "en": ((10**9, "B"), (10**6, "M"), (10**3, "K")),
-}
 
 
 def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
-    units = _TOKEN_UNITS.get(lang, _TOKEN_UNITS["en"])
+    units = TOKEN_UNITS.get(lang, TOKEN_UNITS["en"])
     larger = None
     for scale, unit in units:
         if tokens >= scale:
@@ -54,6 +48,12 @@ def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
             return (f"{rounded:,.1f}".removesuffix(".0"), unit)
         larger = (scale, unit)
     return f"{tokens:,}", ""
+
+
+def spoken_tokens(tokens: int, lang: str) -> str:
+    """Return the count in the reader's own units, such as ``542 億``."""
+    separator = " " if lang in {"zh-TW", "zh-CN"} else ""
+    return separator.join(_picture_tokens(tokens, lang)).rstrip()
 
 
 def _picture_grid(contribution: Mapping[str, Any], streak: int) -> list[int]:
@@ -177,20 +177,6 @@ def render_share_dialog(lang: str, picker: str = "") -> str:
 
 # Runs after the quota and date scripts, inside the same <script> as REPORT_JS_TEMPLATE.
 REPORT_SHARE_JS = r"""(() => {
-  // On a phone the year scrolls sideways; hide a month name once its start is cut off.
-  const heatmap = document.querySelector('.contribution-heatmap');
-  function trimMonths() {
-    const edge = heatmap.getBoundingClientRect().left + 20;
-    heatmap.querySelectorAll('.contribution-months span').forEach((month) => {
-      month.style.visibility = month.getBoundingClientRect().left < edge ? 'hidden' : '';
-    });
-  }
-  if (heatmap) {
-    heatmap.addEventListener('scroll', trimMonths, {passive: true});
-    window.addEventListener('resize', trimMonths);
-    trimMonths();
-  }
-
   const preview = document.querySelector('[data-share-preview]');
   if (!preview) return;
   const text = shareConfig.sharePicture || {};

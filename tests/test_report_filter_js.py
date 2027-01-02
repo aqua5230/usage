@@ -15,6 +15,7 @@ from analyzer.reporter import ReportData
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 from ui.report_scripts import REPORT_JS_TEMPLATE
+from ui.report_share import spoken_tokens
 
 NODE = shutil.which("node")
 
@@ -258,7 +259,6 @@ function makeEnvironment(
     card.append(new Element('span'), new Element('b'), new Element('i'));
     cards[key] = card;
   });
-  const period = new Element('span');
   const dateFilter = new Element('div', 'date-filter');
   const fromInput = new Element('input');
   fromInput.dataset.dateFrom = '';
@@ -360,7 +360,6 @@ function makeEnvironment(
       if (selector === '.project-section') return projectSection;
       if (selector === '.tools-section') return toolsSection;
       if (selector === '.tools-section .tools') return tools;
-      if (selector === '[data-report-period]') return period;
       if (selector === '.narrative') return narrativeNode;
       if (selector === '.cards') return cardsSection;
       if (selector === '.trend-section') return trendSection;
@@ -405,7 +404,7 @@ function makeEnvironment(
   return {
     groups, groupChildren, groupList, projectHead, projectList, projectRows,
     tools, cards, cardsSection, narrativeNode,
-    period, dateFilter, fromInput, toInput,
+    dateFilter, fromInput, toInput,
     shortcutButtons, storageData, trendSection, compositionSection, pricingSection,
     appendix, sessionSection, toolsSection, projectSection,
   };
@@ -745,7 +744,7 @@ assert.equal(
 );
 assert.equal(
   crossSessionRows[0].children[1].querySelector('.session-meta').textContent,
-  'claude-test · 2025-12-29 11:00 · 30m'
+  'claude-test / 2025-12-29 11:00 / 30m'
 );
 assert.equal(crossSessionRows[0].children[2].textContent, '100');
 assert.equal(crossSessionRows[0].children[3].textContent, '$1.25');
@@ -784,7 +783,7 @@ assert.equal(oneDaySessions[0].children[1].className, 'session-main');
 assert.equal(oneDaySessions[0].children[1].querySelector('.session-title').textContent, 'beta');
 assert.equal(
   oneDaySessions[0].children[1].querySelector('.session-meta').textContent,
-  'gpt-test · 2026-01-05 09:00 · 5m'
+  'gpt-test / 2026-01-05 09:00 / 5m'
 );
 assert.equal(oneDaySessions[0].children[2].textContent, '400');
 assert.equal(oneDaySessions[0].children[3].textContent, '$9.00');
@@ -1322,7 +1321,6 @@ const cube = {
   rows: [[1, 0, 0, 0, 100, 0, 0, 0, 1, 1], [2, 0, 0, 0, 200, 0, 0, 0, 2, 1]],
 };
 const report = run(makeEnvironment(cube, {}, false, [], true));
-assert.equal(report.period.textContent, '2026-10-01 -> 2026-10-31');
 if (shortcut) {
   report.shortcutButtons.find((button) => button.dataset.range === shortcut).fire('click');
 } else {
@@ -1379,7 +1377,6 @@ function downloadBlob(blob, filename) { download = {blob, filename}; }
   assert.equal(reopened.fromInput.value, from);
   assert.equal(reopened.toInput.value, to);
   if (!masked) {
-    assert.equal(reopened.period.textContent, `${from} -> ${to}`);
     assert.equal(reopened.cards.tokens.querySelector('b').textContent, `≈ ${tokens}`);
     assert.deepEqual(
       reopened.shortcutButtons.filter((button) => button.getAttribute('aria-pressed') === 'true')
@@ -1812,9 +1809,11 @@ def test_tokens_and_costs_round_the_same_in_python_and_js() -> None:
         return "".join(re.findall(rf"  function (?:{names})\(.*?\n  }}\n", source, re.S))
 
     filter_js = functions(REPORT_FILTER_JS, "formatTokens|formatCost|csvCost|roundCost")
+    count_js = functions(REPORT_FILTER_JS, "reportTokenCount")
     chart_js = functions(REPORT_DAILY_CHART_JS, "formatTokens")
     script = (
         f"const tokens = {json.dumps(tokens)}, costs = {json.dumps(costs)};\n"
+        f"const shareConfig = {{reportLang: 'en'}};\n{count_js}"
         f"const chart = (() => {{\n{chart_js}return tokens.map(formatTokens); }})();\n{filter_js}"
         "console.log(JSON.stringify([chart, tokens.map(formatTokens),"
         " costs.map((c) => formatCost(c, true)), costs.map((c) => csvCost(c, true))]));"
@@ -1825,7 +1824,7 @@ def test_tokens_and_costs_round_the_same_in_python_and_js() -> None:
 
     # Report data arrives with costs already rounded to four decimals.
     rounded = [round(cost, 4) for cost in costs]
-    python_tokens = [html_report._fmt_tokens(value) for value in tokens]
+    python_tokens = [spoken_tokens(value, "en") for value in tokens]
     assert python_tokens[6] == "1.3M"
     assert json.loads(result.stdout) == [
         python_tokens,
@@ -2225,7 +2224,6 @@ claudeRow.append(plan);
 run(env);
 
 const snapshotState = () => JSON.stringify({{
-  period: env.period.textContent,
   narrative: env.narrativeNode.textContent,
   cards: env.cardsSection.children.map((c) => [
     c.dataset.card,
@@ -2552,15 +2550,15 @@ def test_source_note_dates_three_formats_match_python_and_js(tmp_path: Path, lan
     py_multi_trend = py_source("2026-05-01", "2026-05-16", "trend")
 
     if lang == "zh-TW":
-        assert py_single_tools == "資料來源：本機 Codex 使用紀錄 · 2026-05-16"
-        assert py_single_trend_bg == "資料來源：本機 Codex 使用紀錄 · 2026-05-02 – 2026-05-16"
-        assert py_multi_tools == "資料來源：本機 Codex 使用紀錄 · 2026-05-01 – 2026-05-16"
-        assert py_multi_trend == "資料來源：本機 Codex 使用紀錄 · 2026-05-01 – 2026-05-16"
+        assert py_single_tools == "資料來源：本機 Codex 使用紀錄，2026-05-16"
+        assert py_single_trend_bg == "資料來源：本機 Codex 使用紀錄，2026-05-02 – 2026-05-16"
+        assert py_multi_tools == "資料來源：本機 Codex 使用紀錄，2026-05-01 – 2026-05-16"
+        assert py_multi_trend == "資料來源：本機 Codex 使用紀錄，2026-05-01 – 2026-05-16"
     elif lang == "en":
-        assert py_single_tools == "Source: local Codex usage logs · 2026-05-16"
-        assert py_single_trend_bg == "Source: local Codex usage logs · 2026-05-02 – 2026-05-16"
-        assert py_multi_tools == "Source: local Codex usage logs · 2026-05-01 – 2026-05-16"
-        assert py_multi_trend == "Source: local Codex usage logs · 2026-05-01 – 2026-05-16"
+        assert py_single_tools == "Source: local Codex usage logs, 2026-05-16"
+        assert py_single_trend_bg == "Source: local Codex usage logs, 2026-05-02 – 2026-05-16"
+        assert py_multi_tools == "Source: local Codex usage logs, 2026-05-01 – 2026-05-16"
+        assert py_multi_trend == "Source: local Codex usage logs, 2026-05-01 – 2026-05-16"
 
     config = json.loads(html_report._share_config_json(lang, interactive=True))
     prefix = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
@@ -2628,7 +2626,7 @@ def test_daily_chart_cost_mode_formatting_and_tokens_parity(tmp_path: Path, lang
     py_chart = render_daily_chart(
         cube,
         lambda key: html_report._t(lang, key),
-        html_report._fmt_tokens,
+        lambda value: spoken_tokens(value, lang),
         html_report._fmt_cost,
         date_from=dates[0],
         date_to=dates[-1],
@@ -2641,6 +2639,10 @@ def test_daily_chart_cost_mode_formatting_and_tokens_parity(tmp_path: Path, lang
     script = prefix.replace("__REPORT_DAILY_CHART_JS__", json.dumps(REPORT_DAILY_CHART_JS)).replace(
         "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
     )
+    legend = [
+        ["Claude Code", spoken_tokens(33_500, lang)],
+        ["Grok", spoken_tokens(1_000, lang)],
+    ]
     script += f"""
 const env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);
 const prompt = env.trendSection.querySelector('.prompt');
@@ -2665,7 +2667,7 @@ assert.deepEqual(
   env.trendSection.querySelectorAll('.daily-legend-item').map((n) =>
     n.querySelectorAll('span,b').map((c) => c.textContent)
   ),
-  [['Claude Code', '33.5K'], ['Grok', '1.0K']]
+  {json.dumps(legend)}
 );
 
 // Cost mode: integer dollar ticks ($400), comma-separated legend ($13,102.30), unpriced tool '—'.
@@ -2920,67 +2922,4 @@ if (rows.length) {{
     path = tmp_path / "sunday.cjs"
     path.write_text(script, encoding="utf-8")
     result = subprocess.run([NODE, str(path)], capture_output=True, text=True)
-    assert result.returncode == 0, result.stderr
-
-
-@pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
-@pytest.mark.parametrize(
-    ("selector", "expected"),
-    [
-        (
-            ".prompt-aside",
-            "This week only; work handed to other tools counts toward "
-            "the conversation that sent it",
-        ),
-        (".work-untitled", "Untitled conversation"),
-    ],
-)
-def test_weekly_quota_work_table_labels(tmp_path: Path, selector: str, expected: str) -> None:
-    from ui.report_quota import REPORT_QUOTA_JS, quota_config
-
-    script = NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
-    script = script.replace("__REPORT_DAILY_CHART_JS__", "''").replace("__REPORT_FILTER_JS__", "''")
-    script += f"""
-const today = '2026-10-25';
-const usage = {{
-  quotas: [{{
-    name: 'Claude Code', started: '2026-10-19 00:00', resets: '2026-10-26 00:00', used_pct: 4,
-  }}],
-  rows: [[today, 0, 0, 4]], sessions: [[0, 0, false]],
-  conversations: [{{project_idx: 0, date: '10/25', title: ''}}],
-}};
-const data = new Element('script', '', JSON.stringify(usage));
-const sections = Object.fromEntries(['projects', 'conversations'].map((name) => {{
-  const section = new Element('section');
-  section.append(new Element('div', 'prompt'), new Element('div', 'quota-body'));
-  const query = section.querySelector.bind(section);
-  section.querySelector = (selector) => query(
-    selector === '[data-quota-body]' ? '.quota-body' : selector
-  );
-  return [`[data-quota-section="${{name}}"]`, section];
-}}));
-const document = {{
-  querySelector: (s) => s === '#usage-quota-data' ? data : sections[s],
-  createElement: (tag) => new Element(tag),
-  documentElement: {{lang: 'en'}},
-}};
-const window = {{usageReportFilter: {{cube: {{today, projects: ['Secret Project']}}}}}};
-const shareConfig = {{quota: {json.dumps(quota_config("en"))}}};
-{REPORT_QUOTA_JS}
-const section = sections['[data-quota-section="conversations"]'];
-for (const from of ['2026-04-01', '2026-09-26']) {{
-  window.usageReportQuota.rebuild({{bounds: {{from, to: today}}}});
-  assert.equal(section.querySelector({json.dumps(selector)})?.textContent, {json.dumps(expected)});
-  const project = section.querySelector('.work-project');
-  assert.equal(project.textContent, 'Secret Project');
-  assert.equal(project.children[0].getAttribute('data-mask'), 'project');
-  assert.ok(!section.querySelector('.work-title').textContent.includes('Secret Project'));
-}}
-window.usageReportQuota.rebuild({{bounds: {{from: today, to: today}}, isToday: true}});
-assert.equal(section.querySelector('.prompt-aside').textContent,
-  'Work handed to other tools counts toward the conversation that sent it');
-"""
-    path = tmp_path / "quota-work.cjs"
-    path.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE or "node", str(path)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

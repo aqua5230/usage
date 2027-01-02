@@ -4,12 +4,12 @@
 # Part of "usage". Free software licensed under the GNU Affero General Public
 # License v3.0 only; see the LICENSE file for full terms and the warranty disclaimer.
 
-"""Day-by-day use of the current weekly quotas, so the report can follow its date buttons."""
+"""Current weekly quota readings and their day-by-day estimates."""
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import datetime
 from typing import TypedDict
@@ -38,6 +38,8 @@ class QuotaConversation(TypedDict):
 
 class QuotaUsage(TypedDict):
     quotas: list[QuotaInfo]
+    # What every project index here points to: the report's own list, then the rest of the week.
+    projects: list[str]
     conversations: list[QuotaConversation]
     # [conversation index, project index, 1 if Claude handed this session to another tool]
     sessions: list[list[int]]
@@ -80,7 +82,7 @@ def build_quota_usage(
     now: datetime,
     owners: Mapping[tuple[str, str], str],
     titles: Mapping[str, str],
-    project_indices: Mapping[str, int],
+    report_projects: Sequence[str],
 ) -> QuotaUsage:
     """Spread each live quota's used percentage over the days and sessions that used it.
 
@@ -100,13 +102,15 @@ def build_quota_usage(
         projects[session][entry.project or "unknown"] += entry.total_tokens
         started[session] = min(started.get(session, entry.timestamp), entry.timestamp)
 
-    # A quota used up on another computer has nothing to split here, but its total still counts.
-    listed_groups = set(totals) | {
-        group
-        for group, window in windows.items()
-        if window.resets_at > now and round(window.used_pct) > 0 and quota_label(group) is not None
-    }
-    groups = sorted(listed_groups, key=lambda group: quota_order(group, windows[group].used_pct))
+    # The weekly calendar also needs reset times for quotas that have not been used.
+    groups = sorted(
+        (
+            group
+            for group, window in windows.items()
+            if window.resets_at > now and quota_label(group) is not None
+        ),
+        key=lambda group: quota_order(group, windows[group].used_pct),
+    )
     group_index = {group: index for index, group in enumerate(groups)}
     session_index = {session: index for index, session in enumerate(sorted(projects))}
     root_of = {
@@ -115,10 +119,15 @@ def build_quota_usage(
     }
     root_index = {root: index for index, root in enumerate(sorted(set(root_of.values())))}
 
+    # A short report does not list a project used earlier in the week, but the week still does.
+    names = sorted({name for shares in projects.values() for name in shares})
+    week_projects = [*report_projects, *(name for name in names if name not in report_projects)]
+    project_indices = {name: index for index, name in enumerate(week_projects)}
+
     def project_idx(session: tuple[str, str]) -> int:
         shares = projects[session]
         name = min(shares, key=lambda item: (-shares[item], item))
-        return project_indices.get(name, project_indices.get("unknown", -1))
+        return project_indices[name]
 
     members: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
     for session, root in root_of.items():
@@ -156,6 +165,7 @@ def build_quota_usage(
             }
             for group in groups
         ],
+        "projects": week_projects,
         "conversations": conversations,
         "sessions": [
             [root_index[root_of[session]], project_idx(session), int(root_of[session] != session)]

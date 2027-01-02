@@ -55,6 +55,9 @@ include = ["usage_hooks*", "adapters*", "analyzer*", "installer*", "loaders*", "
 # Top-level modules cannot collect adjacent data files via package-data.
 [tool.setuptools.data-files]
 "share/usage" = ["i18n.json"]
+"share/usage/report-art" = ["assets/report-art/cup.webp", "assets/report-art/code.webp"]
+"share/usage/critters/dragon" = ["assets/critters/dragon/wrapped.png"]
+"share/usage/critters/phoenix" = ["assets/critters/phoenix/wrapped.png"]
 
 [dependency-groups]
 dev = [
