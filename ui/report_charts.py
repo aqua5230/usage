@@ -211,13 +211,6 @@ def weekly_scale(max_tokens: int) -> tuple[int, int]:
     return int(ticks[1]), int(ticks[-1])
 
 
-def format_axis_tokens(value: float) -> str:
-    for unit, suffix in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
-        if value >= unit:
-            return f"{value / unit:.10f}".rstrip("0").rstrip(".") + suffix
-    return f"{value:g}"
-
-
 def format_percent(value: float, digits: int = 1) -> str:
     scale = 10**digits
     return f"{math.floor(value * scale + 0.5) / scale:.{digits}f}%"
@@ -241,12 +234,6 @@ CHART_SCALE_JS = r"""  function niceTicks(maximum, minimumStep = 0, integerStep 
       }
     }
     return Array.from({length: best.count + 1}, (_, i) => Number(`${i * best.factor}e${best.exponent}`));
-  }
-  function formatAxisTokens(value) {
-    for (const [unit, suffix] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
-      if (value >= unit) return String(Number((value / unit).toFixed(10))) + suffix;
-    }
-    return String(value);
   }
   function formatPercent(value, digits = 1) {
     const scale = 10 ** digits;

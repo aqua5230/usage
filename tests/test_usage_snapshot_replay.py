@@ -152,7 +152,6 @@ def _sandbox_report(
     monkeypatch.setattr(reporter, "is_model_priced", lambda model: model != "unknown")
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
     monkeypatch.setattr(html_report, "_detect_lang", lambda env=None: "zh-TW")
-    monkeypatch.setattr(html_report, "_version", lambda: "0.30.14")
     yield
     if original_tz is None:
         os.environ.pop("TZ", None)

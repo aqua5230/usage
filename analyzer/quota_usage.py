@@ -4,7 +4,7 @@
 # Part of "usage". Free software licensed under the GNU Affero General Public
 # License v3.0 only; see the LICENSE file for full terms and the warranty disclaimer.
 
-"""Day-by-day use of the current weekly quotas, so the report can follow its date buttons."""
+"""Current weekly quota readings and their day-by-day estimates."""
 
 from __future__ import annotations
 
@@ -100,13 +100,15 @@ def build_quota_usage(
         projects[session][entry.project or "unknown"] += entry.total_tokens
         started[session] = min(started.get(session, entry.timestamp), entry.timestamp)
 
-    # A quota used up on another computer has nothing to split here, but its total still counts.
-    listed_groups = set(totals) | {
-        group
-        for group, window in windows.items()
-        if window.resets_at > now and round(window.used_pct) > 0 and quota_label(group) is not None
-    }
-    groups = sorted(listed_groups, key=lambda group: quota_order(group, windows[group].used_pct))
+    # The weekly calendar also needs reset times for quotas that have not been used.
+    groups = sorted(
+        (
+            group
+            for group, window in windows.items()
+            if window.resets_at > now and quota_label(group) is not None
+        ),
+        key=lambda group: quota_order(group, windows[group].used_pct),
+    )
     group_index = {group: index for index, group in enumerate(groups)}
     session_index = {session: index for index, session in enumerate(sorted(projects))}
     root_of = {

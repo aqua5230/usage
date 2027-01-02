@@ -44,6 +44,16 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
+let printFolds = [];
+window.addEventListener?.('beforeprint', () => {
+  printFolds = Array.from(document.querySelectorAll('.week-details:not([open]), .week-details details:not([open]), .week-more:not([open])'));
+  printFolds.forEach((fold) => { fold.open = true; });
+});
+window.addEventListener?.('afterprint', () => {
+  printFolds.forEach((fold) => { fold.open = false; });
+  printFolds = [];
+});
+
 const shareConfig = __SHARE_CONFIG_JSON__;
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
@@ -232,7 +242,7 @@ async function withShareableReport(maskProjects, callback) {
         });
       });
     }
-    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-quota-data'].forEach((selector) => {
+    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-week-data'].forEach((selector) => {
       const dataNode = document.querySelector(selector);
       if (dataNode) {
         detached.push({el: dataNode, parent: dataNode.parentNode, next: dataNode.nextSibling});
@@ -273,7 +283,7 @@ function projectNumbers() {
     if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
     return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
   };
-  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .week-project-name [data-mask="project"]')
     .forEach((el) => number(el.textContent.trim()));
   projectNameNodes().forEach((el) => number(el.textContent.trim()));
   return number;
@@ -291,8 +301,15 @@ async function downloadHtml(maskProjects) {
       if (shortcut) dataset.exportShortcut = shortcut;
       else delete dataset.exportShortcut;
     }
-    // Without the data behind them these buttons would do nothing.
+    // A masked copy has no data to redraw the weekly and detailed views.
     if (maskProjects) {
+      root.querySelectorAll('[data-week-control], .week-heat-cell').forEach((button) => {
+        button.disabled = true;
+        button.removeAttribute('aria-pressed');
+        button.removeAttribute('tabindex');
+      });
+      root.querySelectorAll('[data-week-hint], .week-heat-read').forEach((node) => node.remove());
+      root.querySelectorAll('.week-case.is-discharging').forEach((node) => node.classList.remove('is-discharging'));
       root.querySelectorAll('.date-filter, .daily-chart-toggle, .project-model-detail, .daily-tooltip')
         .forEach((el) => el.remove());
       root.querySelectorAll('.project-section [data-project-index]').forEach((row) => {

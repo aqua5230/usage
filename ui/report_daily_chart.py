@@ -11,8 +11,9 @@ from html import escape
 from math import ceil
 from typing import Any, Callable, Mapping
 
-from .report_charts import CHART_SCALE_JS, format_axis_tokens, format_percent, is_unattributed
+from .report_charts import CHART_SCALE_JS, format_percent, is_unattributed
 from .report_charts import nice_ticks as nice_ticks
+from .report_tokens import TOKEN_COUNT_JS
 from .report_colors import TOOL_COLORS_JS, tool_color
 
 # Half of a label like "$1,199.37": keeps it off the axis numbers and inside the page
@@ -21,7 +22,6 @@ _PEAK_LABEL_HALF = "2.6em"
 # Chart units one date label needs, so neighbours never touch.
 _DATE_LABEL_WIDTH = 60
 # Rounded corners turn narrow bars into floating pills.
-_MIN_ROUNDED_BAR = 6
 
 
 def _row_tokens(row: list[Any]) -> int:
@@ -213,7 +213,7 @@ def render_daily_chart(
     labels: list[str] = []
     for tick in reversed(ticks):
         y = top + plot_height * (1 - tick / scale_max)
-        label = format_axis_tokens(tick)
+        label = fmt_tokens(round(tick))
         svg.append(
             f'<line class="daily-grid" x1="{left}" y1="{y:.1f}" x2="{width - right}" '
             f'y2="{y:.1f}" vector-effect="non-scaling-stroke"/>'
@@ -233,21 +233,15 @@ def render_daily_chart(
         x = left + index * step + bar_offset
         cursor = top + plot_height
         context_cls = " is-context" if dates[index] < selected_from else ""
-        for agent_index, agent in enumerate(agents):
+        for agent in agents:
             value = agent["tokens"][index]
             if not value:
                 continue
             bar_height = value / scale_max * plot_height
             cursor -= bar_height
-            rounded = (
-                ' rx="2" ry="2"'
-                if bar_width >= _MIN_ROUNDED_BAR
-                and not any(other["tokens"][index] > 0 for other in agents[agent_index + 1 :])
-                else ""
-            )
             svg.append(
                 f'<rect class="daily-segment{context_cls}" x="{x:.2f}" y="{cursor:.2f}" width="{bar_width:.2f}" '
-                f'height="{bar_height:.2f}" fill="{escape(agent["color"], quote=True)}"{rounded}/>'
+                f'height="{bar_height:.2f}" fill="{escape(agent["color"], quote=True)}"/>'
             )
         if index == peak:
             center = (x + bar_width / 2) / width * 100
@@ -354,11 +348,7 @@ REPORT_DAILY_CHART_JS = (
     return item;
   }
   function formatTokens(value) {
-    const number = Math.max(0, Number(value) || 0);
-    if (number >= 999950000) return `${(number / 1000000000).toFixed(2)}B`;
-    if (number >= 999950) return `${(number / 1000000).toFixed(1)}M`;
-    if (number >= 1000) return `${(number / 1000).toFixed(1)}K`;
-    return String(Math.round(number));
+    return reportTokenCount(value, shareConfig.reportLang);
   }
   function formatCost(value) {
     const number = Math.round(Math.max(0, Number(value) || 0) * 10000) / 10000;
@@ -366,6 +356,7 @@ REPORT_DAILY_CHART_JS = (
     return `$${number.toLocaleString('en-US', {minimumFractionDigits: digits, maximumFractionDigits: digits})}`;
   }
 /* CHART_SCALE */
+/* TOKEN_COUNT */
   function formatAxisCost(value, step) {
     const [fraction = '', exponent = 0] = String(step).split('e');
     const precision = Math.max(0, (fraction.split('.')[1] || '').length - Number(exponent));
@@ -478,7 +469,7 @@ REPORT_DAILY_CHART_JS = (
     ticks.slice().reverse().forEach((tick) => {
       const y = top + plotHeight * (1 - tick / scaleMax);
       svg.append(svgNode('line', 'daily-grid', {x1: left, y1: y, x2: width - right, y2: y, 'vector-effect': 'non-scaling-stroke'}));
-      canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatAxisTokens(tick), left - 7, y));
+      canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatTokens(tick), left - 7, y));
     });
     const selectedIndices = data.days.map((_day, index) => index).filter((index) => data.days[index] >= summary.bounds.from);
     const selectedMax = selectedIndices.reduce((best, index) => Math.max(best, totals[index]), 0);
@@ -493,8 +484,7 @@ REPORT_DAILY_CHART_JS = (
         if (!value) return;
         const barHeight = value / scaleMax * plotHeight;
         cursor -= barHeight;
-        const topSegment = barWidth >= MIN_ROUNDED_BAR && !data.agents.slice(agentIndex + 1).some((other) => modeValue(other, dayIndex) > 0);
-        group.append(svgNode('rect', 'daily-segment', {x, y: cursor, width: barWidth, height: barHeight, fill: agent.color, rx: topSegment ? 2 : 0, ry: topSegment ? 2 : 0}));
+        group.append(svgNode('rect', 'daily-segment', {x, y: cursor, width: barWidth, height: barHeight, fill: agent.color}));
       });
       group.addEventListener('mouseenter', () => setHover(svg, tooltip, data, dayIndex));
       group.addEventListener('mouseleave', () => clearHover(svg, tooltip));
@@ -588,8 +578,8 @@ REPORT_DAILY_CHART_JS = (
   bindDailyToggle();
 })();
 """.replace("/* CHART_SCALE */", CHART_SCALE_JS)
+    .replace("/* TOKEN_COUNT */", TOKEN_COUNT_JS)
     .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
     .replace("PEAK_LABEL_HALF", _PEAK_LABEL_HALF)
     .replace("DATE_LABEL_WIDTH", str(_DATE_LABEL_WIDTH))
-    .replace("MIN_ROUNDED_BAR", str(_MIN_ROUNDED_BAR))
 )

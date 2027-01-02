@@ -22,11 +22,9 @@ applyReportTheme();
  * pre-emit critique: P5 H4 E4 S5 R5 V4 */
 :root{
   --font-mono:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
-  --bg:#100f0f;
-  --bg-gradient-1:rgba(224,154,88,.055);
-  --bg-gradient-2:rgba(90,191,160,.12);
+  --bg:#111010;
   --panel:#1c1b1a;
-  --card-bg:#1c1b1a;
+  --card-bg:#1b1a19;
   --card-border:#343331;
   --card-shadow:rgba(0,0,0,.4);
   --control-hover:rgba(255,255,255,.12);
@@ -41,15 +39,11 @@ applyReportTheme();
   --cost:#879a39;
   --warn:#da702c;
   --accent-purple:#8f86c9;
-  --noise-img:url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjAwIDIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZmlsdGVyIGlkPSJub2lzZSI+CiAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iNCIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPgogIDwvZmlsdGVyPgogIDxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNub2lzZSkiIG9wYWNpdHk9IjAuMDQiLz4KPC9zdmc+");
-  --glass-blur:12px;
 }
 
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){
-    --bg:#f4f4f5;
-    --bg-gradient-1:rgba(176,90,43,.035);
-    --bg-gradient-2:rgba(46,125,104,.08);
+    --bg:#f5f4f1;
     --panel:#ffffff;
     --card-bg:#ffffff;
     --card-border:rgba(0,0,0,.11);
@@ -66,14 +60,10 @@ applyReportTheme();
     --cost:#66800b;
     --warn:#bc5215;
     --accent-purple:#68609b;
-    --noise-img:url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjAwIDIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZmlsdGVyIGlkPSJub2lzZSI+CiAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iNCIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPgogIDwvZmlsdGVyPgogIDxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNub2lzZSkiIG9wYWNpdHk9IjAuMDE4Ii8+Cjwvc3ZnPg==");
-    --glass-blur:16px;
   }
 }
 :root:where([data-theme="light"]){
-    --bg:#f4f4f5;
-    --bg-gradient-1:rgba(176,90,43,.035);
-    --bg-gradient-2:rgba(46,125,104,.08);
+    --bg:#f5f4f1;
     --panel:#ffffff;
     --card-bg:#ffffff;
     --card-border:rgba(0,0,0,.11);
@@ -90,8 +80,6 @@ applyReportTheme();
     --cost:#66800b;
     --warn:#bc5215;
     --accent-purple:#68609b;
-    --noise-img:url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjAwIDIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZmlsdGVyIGlkPSJub2lzZSI+CiAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iNCIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPgogIDwvZmlsdGVyPgogIDxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNub2lzZSkiIG9wYWNpdHk9IjAuMDE4Ii8+Cjwvc3ZnPg==");
-    --glass-blur:16px;
   }
 
 html{font-size:17.5px}
@@ -103,16 +91,13 @@ body{
   margin:0;
   background-color:var(--bg);
   color:var(--text);
-  font-family:"Styrene A","Styrene B","Helvetica Neue","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang TC","Noto Sans TC",system-ui,sans-serif;
   line-height:1.55;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
 }
-.wrap{max-width:1140px;margin:0 auto;padding:36px 24px}
-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:start;margin-bottom:32px}
-/* 整份報告只用兩種字：內文無襯線，等寬字留給 [usage]> 前綴與最上面那行指令。
-   標題原本是襯線、數字是等寬，三種字混在一頁會像好幾份文件拼起來。 */
-.eyebrow,.prompt>span:first-child{font-family:var(--font-mono)}
+.wrap{max-width:1128px;margin:0 auto;padding:40px 24px}
+.prompt>span:first-child{font-family:var(--font-mono)}
 h1{
   margin:0 0 12px;
   font-size:clamp(2rem,4.4vw,2.9rem);
@@ -122,19 +107,19 @@ h1{
   white-space:nowrap;
   color:var(--text);
 }
-.meta,.empty,footer,.share-trigger,.share-close,.share-action,.tokens,.cost,.pct,.trend-row .week,.trend-row em,.delta,.sub-plan,.sub-since,.ai-update-version,.ai-update-period,th,td,.wrapped-total-label,.contribution-months,.contribution-days,.contribution-legend{
+.empty,footer,.share-trigger,.share-close,.share-action,.tokens,.cost,.pct,.trend-row .week,.trend-row em,.delta,.sub-plan,.sub-since,.ai-update-version,.ai-update-period,th,td,.wrapped-total-label,.contribution-months,.contribution-days,.contribution-legend{
   font-variant-numeric:tabular-nums;
 }
-.eyebrow,.meta,.empty,footer{color:var(--muted)}
+.empty,footer{color:var(--muted)}
 .prompt>span:first-child{color:var(--muted);font-weight:400}
-.cursor{display:none}
-.eyebrow span,.prompt span{color:var(--cost)}
-.cursor{color:var(--token)}
-.cursor{display:inline-block;animation:blink 1.2s steps(2,start) infinite}
+
+.prompt span{color:var(--cost)}
+
+
 .nowrap{white-space:nowrap}
-.quota-lead{margin:18px 0 0;color:var(--text);font-size:var(--fs-4);line-height:1.6}
+
 .filter-scope>.narrative{margin:0 0 16px}
-.quota-section[hidden]{display:none}
+
 .narrative{max-width:none;margin:18px 0 0;color:var(--text-soft);font-size:var(--fs-4);line-height:1.6}
 /* 吸在視窗頂端：報表很長，捲到一半想換區間不該再捲回最上面。 */
 .date-filter{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 16px;padding:12px 0;background:var(--bg)}
@@ -145,8 +130,8 @@ h1{
 .date-inputs label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-2)}
 .date-filter input{padding:5px 8px;color-scheme:dark}
 .date-filter button:focus-visible,.date-filter input:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.meta{font-size:var(--fs-2);text-align:right;white-space:nowrap;line-height:1.4}
-.header-actions{display:flex;flex-direction:column;align-items:flex-end;justify-self:end;gap:12px;min-width:max-content}
+
+
 .header-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .share-trigger{
   display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--card-border);color:var(--text);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:var(--fs-2);font-weight:500;line-height:1.3;text-decoration:none;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease,opacity .2s ease
@@ -431,10 +416,10 @@ td:first-child{color:var(--muted)}
 .contribution-cell.snake-head{background:#fff;border-color:#fff;box-shadow:0 0 14px 4px var(--cost);transform:scale(1.35);position:relative;z-index:1}
 .contribution-legend{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:var(--fs-1)}
 .contribution-legend .contribution-cell{width:12px;min-width:12px;height:12px;aspect-ratio:auto}
-@keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
+
 @keyframes sponsorWobble{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-1px,-2px) rotate(-.8deg)}50%{transform:translate(0,-2.5px) rotate(0)}75%{transform:translate(1px,-2px) rotate(.8deg)}}
 @media (prefers-reduced-motion:reduce){
-  .cursor,.tagline{animation:none}
+  .tagline{animation:none}
   .share-trigger,.share-close,.share-action,.card,.tool-row,.daily-bar{transition:none}
 }
 @media (min-width:781px){
@@ -448,15 +433,11 @@ td:first-child{color:var(--muted)}
   :not(.rank-head)+.rank-list>.rank-line:first-child{margin-top:28px}
   :not(.rank-head)+.rank-list>.rank-line:first-child>.pct::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.tokens::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.cost::before{content:attr(data-label);position:absolute;bottom:100%;right:0;margin-bottom:12px;font-size:var(--fs-1);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
 }
-@media (min-width:641px){
-  header>div:first-child{grid-column:1/-1;grid-row:1}
-  header>.header-actions{grid-column:2;grid-row:1;align-self:start}
-}
 @media (max-width:780px){
   .wrap{padding:32px 16px}
-  header{display:block}
-  .meta{text-align:left;margin-top:16px}
-  .header-actions{align-items:flex-start;justify-self:start;min-width:0;margin-top:16px}
+
+
+
   .date-filter{align-items:flex-start}
   .date-inputs{width:100%}
   .rank-head,.tools-head{display:none}
@@ -658,26 +639,30 @@ td:first-child{color:var(--muted)}
 
 
 :root{--tool-claude:#e6e4d9;--tool-antigravity:#9f9d96;--tool-codex:#6b6964;--tool-grok:#c3c1b9;--tool-muse:#4a4845;
---line:#2f2e2b;--box-line:#383734;--trough:#2a2927;--quota-past:#5f5d57;--quota-other:#8f8c84;
---project-1:#92bfdb;--project-2:#ce5d97;--project-3:#879a39;--project-4:#d14d41;--project-5:#ec8b49;--project-6:#8b7ec8;--project-7:#d0a215;--project-8:#9f9d96;
---number-1:#92bfdb;--number-2:#3aa99f;--number-3:#879a39;--brand:#92bfdb;--on-brand:#100f0f;--heat:#3aa99f;--heat-max:#a2dece;
+--line:#2f2e2b;--box-line:#383734;--trough:#2a2927;--quota-other:#8f8c84;
+--project-1:#92bfdb;--project-2:#ce5d97;--project-3:#d0a215;--project-4:#8b7ec8;--project-5:#3aa99f;--project-6:#b89872;--project-7:#d0a215;--project-8:#9f9d96;
+--number-1:#e6e4d9;--number-2:#e6e4d9;--number-3:#e6e4d9;--brand:#92bfdb;--on-brand:#100f0f;--warn:#ec8b49;--ok:#5abdac;--heat:color-mix(in srgb,#e6e4d9 52%,#1b1a19);--heat-max:#e6e4d9;
+--contrib-0:var(--faint);--contrib-1:color-mix(in srgb,#e6e4d9 13%,#1b1a19);--contrib-2:color-mix(in srgb,#e6e4d9 28%,#1b1a19);--contrib-3:var(--heat);--contrib-4:var(--heat-max);
 --color-other:color-mix(in srgb,var(--muted) 62%,var(--card-bg));--color-rest:color-mix(in srgb,var(--muted) 45%,var(--card-bg));
---contrib-0:var(--faint);--contrib-1:color-mix(in srgb,var(--heat) 28%,var(--card-bg));--contrib-2:color-mix(in srgb,var(--heat) 52%,var(--card-bg));--contrib-3:var(--heat);--contrib-4:var(--heat-max)}
+}
 
 .daily-segment{stroke:var(--card-bg);stroke-width:.6}
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){--tool-claude:#2b2a27;--tool-antigravity:#8b8982;--tool-codex:#b5b3ab;--tool-grok:#5f5d58;--tool-muse:#d3d1ca;
---line:#e8e7e2;--box-line:#dbd9d2;--trough:#efeeea;--quota-past:#cfcdc6;--quota-other:#94918a;
---project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#5e409d;--project-7:#ad8301;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}
+--line:#e8e7e2;--box-line:#dbd9d2;--trough:#efeeea;--quota-other:#94918a;
+--project-1:#4385be;--project-2:#a02f6f;--project-3:#ad8301;--project-4:#5e409d;--project-5:#24837b;--project-6:#8a6d4b;--project-7:#ad8301;--project-8:#878580;
+--number-1:#18181b;--number-2:#18181b;--number-3:#18181b;--brand:#3171b2;--on-brand:#fff;--warn:#bc5215;--ok:#24837b;--heat:color-mix(in srgb,#282726 55%,#fff);--heat-max:#282726;
+--contrib-0:var(--faint);--contrib-1:color-mix(in srgb,#282726 22%,#fff);--contrib-2:color-mix(in srgb,#282726 37%,#fff);--contrib-3:var(--heat);--contrib-4:var(--heat-max)}
 }
 :root:where([data-theme="light"]){--tool-claude:#2b2a27;--tool-antigravity:#8b8982;--tool-codex:#b5b3ab;--tool-grok:#5f5d58;--tool-muse:#d3d1ca;
---line:#e8e7e2;--box-line:#dbd9d2;--trough:#efeeea;--quota-past:#cfcdc6;--quota-other:#94918a;
---project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#5e409d;--project-7:#ad8301;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}@media print{:root{--tool-claude:#2b2a27;--tool-antigravity:#8b8982;--tool-codex:#b5b3ab;--tool-grok:#5f5d58;--tool-muse:#d3d1ca;
---line:#e8e7e2;--box-line:#dbd9d2;--trough:#efeeea;--quota-past:#cfcdc6;--quota-other:#94918a;
---project-1:#4385be;--project-2:#a02f6f;--project-3:#66800b;--project-4:#af3029;--project-5:#da702c;--project-6:#5e409d;--project-7:#ad8301;--project-8:#878580;
---number-1:#3171b2;--number-2:#24837b;--number-3:#66800b;--brand:#3171b2;--on-brand:#fff;--heat:#2f968d;--heat-max:#164f4a}}
+--line:#e8e7e2;--box-line:#dbd9d2;--trough:#efeeea;--quota-other:#94918a;
+--project-1:#4385be;--project-2:#a02f6f;--project-3:#ad8301;--project-4:#5e409d;--project-5:#24837b;--project-6:#8a6d4b;--project-7:#ad8301;--project-8:#878580;
+--number-1:#18181b;--number-2:#18181b;--number-3:#18181b;--brand:#3171b2;--on-brand:#fff;--warn:#bc5215;--ok:#24837b;--heat:color-mix(in srgb,#282726 55%,#fff);--heat-max:#282726;
+--contrib-0:var(--faint);--contrib-1:color-mix(in srgb,#282726 22%,#fff);--contrib-2:color-mix(in srgb,#282726 37%,#fff);--contrib-3:var(--heat);--contrib-4:var(--heat-max)}@media print{:root{--tool-claude:#2b2a27;--tool-antigravity:#8b8982;--tool-codex:#b5b3ab;--tool-grok:#5f5d58;--tool-muse:#d3d1ca;
+--line:#e8e7e2;--box-line:#dbd9d2;--trough:#efeeea;--quota-other:#94918a;
+--project-1:#4385be;--project-2:#a02f6f;--project-3:#ad8301;--project-4:#5e409d;--project-5:#24837b;--project-6:#8a6d4b;--project-7:#ad8301;--project-8:#878580;
+--number-1:#18181b;--number-2:#18181b;--number-3:#18181b;--brand:#3171b2;--on-brand:#fff;--warn:#bc5215;--ok:#24837b;--heat:color-mix(in srgb,#282726 55%,#fff);--heat-max:#282726;
+--contrib-0:var(--faint);--contrib-1:color-mix(in srgb,#282726 22%,#fff);--contrib-2:color-mix(in srgb,#282726 37%,#fff);--contrib-3:var(--heat);--contrib-4:var(--heat-max)}}
 @media (prefers-color-scheme: light){
 :root:where(:not([data-theme])){--chart-main:color-mix(in srgb,var(--project-1) 50%,var(--card-bg));--chart-accent:var(--project-1);--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3)}
 }
@@ -711,39 +696,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .section>.prompt>span:first-child:not(.prompt-title),.report-appendix>summary>span:first-child,.report-source,.report-pricing{display:none}
 .section .rule{display:none}
 .report-subtitle{margin:2px 0 0;color:var(--muted)}
-.prompt .prompt-aside{display:inline-flex;align-items:center;gap:6px;margin-left:auto;color:var(--muted);font-size:var(--fs-2)}
-.prompt-aside i{width:9px;height:9px;border-radius:2px}
-.prompt-aside i.is-range{margin-left:10px;background:linear-gradient(90deg,var(--project-1) 50%,var(--project-2) 50%)}
-.num{text-align:right;font-variant-numeric:tabular-nums}
-.table-head{color:var(--muted);font-size:var(--fs-2)}
-.table-note{margin:14px 0 0;color:var(--muted);font-size:var(--fs-2)}
-
-.quota-table,.work-table{margin-top:18px}
-.quota-table>div{display:grid;grid-template-columns:var(--label-col) minmax(0,1fr) calc(var(--num-cols) - var(--num-col)) var(--num-col);align-items:baseline;padding:14px 0 15px;border-top:1px solid var(--line)}
-.quota-table.is-week>div{grid-template-columns:var(--label-col) minmax(0,1fr) var(--num-cols)}
-.quota-table>.table-head,.work-table>.table-head{padding:0 0 8px;border:0}
-.quota-lane{align-self:start;margin-top:9px}
-.quota-name{padding-right:var(--col-gap)}
-.quota-name b{display:block;font-size:var(--fs-3);font-weight:600;line-height:1.3}
-.quota-name small{display:block;margin-top:5px;color:var(--muted);font-size:var(--fs-2);line-height:1.4;font-variant-numeric:tabular-nums}
-.quota-bar{display:flex;gap:1px;height:14px;overflow:hidden;border-radius:3px;background:var(--trough);print-color-adjust:exact}
-.quota-bar i{flex:none;height:100%}
-.quota-legend{display:flex;flex-wrap:wrap;gap:3px 18px;margin-top:8px;color:var(--muted);font-size:var(--fs-2);line-height:1.4}
-.quota-legend>span{overflow-wrap:anywhere}
-.quota-legend i{display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:2px;print-color-adjust:exact}
-.quota-legend b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
-.quota-spent{font-size:var(--fs-3);line-height:1.3}
-.quota-used{font-size:var(--fs-6);line-height:1.2;font-weight:600;letter-spacing:-.01em}
-
-.work-table>div,.work-table>details>div{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px 160px 168px 54px;column-gap:16px;align-items:baseline;padding:11px 0;border-top:1px solid var(--line);color:var(--muted);font-size:var(--fs-2)}
-.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 140px 50px 80px 158px 168px 50px;column-gap:14px}
-.work-title{display:flex;align-items:baseline;min-width:0;color:var(--text);font-size:var(--fs-3);font-weight:500}
-.work-untitled{color:var(--muted)}
-.work-title i{flex:none;align-self:center;width:9px;height:9px;margin-right:12px;border-radius:2px;print-color-adjust:exact}
-.work-title>span,.work-project,.work-also,.work-main{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.work-also{white-space:normal;overflow-wrap:anywhere}
-.work-main{color:var(--text)}
-.work-spent{color:var(--text);font-size:var(--fs-3);font-weight:600}
 
 /* Everything that opens looks the same. */
 .show-more>summary,.session-fold>summary,.report-appendix>summary{display:flex;align-items:center;gap:10px;min-height:46px;padding:0;cursor:pointer;list-style:none}
@@ -753,7 +705,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .show-more>summary::after,.session-fold>summary::after,.report-appendix>summary::after{content:"";flex:none;order:4;width:6px;height:6px;margin:-3px 3px 0 0;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .show-more[open]>summary::after,.session-fold[open]>summary::after,.report-appendix[open]>summary::after{margin-top:3px;transform:rotate(-135deg)}
 .show-more>summary:focus-visible,.session-fold>summary:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.work-table>.show-more>summary{border-top:1px solid var(--line)}
 .session-fold,.report-appendix{padding-block:0}
 .session-fold>summary,.report-appendix>summary{min-height:60px;color:var(--text);font-family:inherit;font-size:var(--fs-3);font-weight:500}
 .session-fold>summary::after{margin-left:auto}
@@ -914,12 +865,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 .picture-foot{display:flex;align-items:baseline;justify-content:space-between;color:#92bfdb;font-size:64px;font-weight:700;line-height:1;letter-spacing:-.01em}
 
 @media (max-width:940px){
-  header{display:block}
-  .header-actions{flex-flow:row wrap;align-items:center;justify-content:space-between;justify-self:stretch;margin-top:18px}
-  .meta{margin:0;text-align:left}
-  .work-sent,.work-also,.head-sent,.head-also{display:none}
-  .work-table>div,.work-table>details>div{grid-template-columns:minmax(0,1fr) 128px 168px 54px}
-  .work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) 106px 50px 168px 50px}
   .summary-band{grid-template-columns:minmax(0,1fr);gap:16px}
   .card{text-align:left}
 }
@@ -939,18 +884,6 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
   .summary-band .narrative,.card b{font-size:1.3rem}
   .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
   .card+.card{margin:0;padding:0;border:0}
-  .prompt .prompt-aside{width:100%;margin:4px 0 0}
-  .work-table>.table-head,.quota-table>.table-head>span:nth-child(2){display:none}
-  .quota-table>div{grid-template-columns:minmax(0,1fr) 64px 84px}
-  .quota-table.is-week>div{grid-template-columns:minmax(0,1fr) 84px}
-  .quota-lane{grid-column:1/-1;grid-row:2;margin-top:10px}
-  .quota-spent,.quota-used{align-self:center}
-  .work-table>div,.work-table>details>div,.work-table.has-dates>div,.work-table.has-dates>details>div{grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:9px 0}
-  .work-date{display:none}
-  .work-title{grid-area:1/1}
-  .work-spent{grid-area:1/2}
-  .work-project{grid-area:2/1;padding-left:21px}
-  .work-main{grid-area:2/2}
   .share-dialog{width:100%;max-height:none}
   .share-body{grid-template-columns:minmax(0,1fr);gap:16px}
   .share-stage{width:min(100%,41.6dvh)}
@@ -965,7 +898,221 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
   .year-thumbs img+img{margin-left:0}
   .year-art{width:88px}
 }
-@media print{:root{--bg:#fff;--card-bg:#fff}.year-art{filter:invert(1) opacity(.8)}.year-banner{display:block}.year-thumbs,.year-cta{display:none}.quota-table>div,.work-table>div{break-inside:avoid}}
+@media print{:root{--bg:#fff;--card-bg:#fff}.year-art{filter:invert(1) opacity(.8)}.year-banner{display:block}.year-thumbs,.year-cta{display:none}}
+
+.week-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;margin-bottom:0}
+.week-stamp{grid-area:1/1;margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.week-stamp b{font-weight:600;color:var(--text-soft)}
+.week-header .header-buttons{grid-area:1/2}
+.week-header .share-trigger,.week-header .share-trigger:hover{border-radius:0;box-shadow:none;transform:none}
+.week-header [data-week-lead]{grid-area:2/1/3/-1;min-width:0}
+.week-header h1{font-size:clamp(2.6rem,7.35vw,5.45rem);font-weight:650;letter-spacing:-.035em;line-height:1.06;margin:52px 0 0;white-space:normal;overflow-wrap:anywhere}
+.week-header .week-warn{color:var(--warn);font-weight:inherit}
+.week-ok{color:var(--ok)}
+.week-tip{font-size:1.35rem;color:var(--text-soft);margin:22px 0 0;max-width:36em;text-wrap:balance}
+.week-section{margin-top:104px;min-width:0}
+.week-section[hidden],.week-section [hidden]{display:none!important}
+.week-section :is(h2,h3,p){margin:0}
+.week-section h2,.week-details .chapter h2{font-size:2.05rem;font-weight:620;letter-spacing:-.022em;line-height:1.2;overflow-wrap:anywhere}
+.week-hd{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px 24px}
+.week-hd p,.week-section .week-sub{color:var(--muted)}
+.week-section .week-sub{margin-top:4px}
+.week-section button{border:0;border-radius:0;background:none;color:inherit;font:inherit;padding:0;cursor:pointer}
+.week-section button:disabled{cursor:default}
+.week-section button:focus-visible,.week-more summary:focus-visible,.week-details summary:focus-visible{outline:2px solid var(--brand);outline-offset:3px;z-index:2}
+.week-section .week-link,.week-more summary{color:var(--muted);text-decoration:underline;text-underline-offset:4px}
+.week-race{margin-top:96px;font-variant-numeric:tabular-nums;--week-label:29.5%;--week-number:118px}
+.week-axis-row,.week-race .week-quota-row{display:grid;grid-template-columns:minmax(0,var(--week-label)) var(--week-number) minmax(0,1fr);column-gap:18px;padding-inline:20px;margin-inline:-20px}
+.week-axis-row{margin-top:34px;padding-bottom:7px;color:var(--muted);font-size:.86rem}
+.week-lane{grid-column:3;display:grid;grid-template-columns:repeat(var(--slots),minmax(0,1fr));align-items:stretch;min-width:0}
+.week-axis>span{white-space:nowrap;min-width:0;padding-left:3px}
+.week-axis-today:first-child{font-size:.8rem}
+.week-race .week-quota-row{width:calc(100% + 40px);text-align:left;border-top:1px solid var(--line);min-height:96px;align-content:center;position:relative;--ink:color-mix(in srgb,var(--text) 72%,var(--card-bg))}
+.week-race .week-quota-row.is-warn,.week-battery.is-warn{--ink:var(--warn)}
+.week-race .week-quota-row.is-ok,.week-battery.is-ok{--ink:var(--ok)}
+.week-race button.week-quota-row:hover{background:var(--faint)}
+.week-race .week-quota-row.is-chosen{background:color-mix(in srgb,var(--text) 6%,var(--bg))}
+.week-quota-name{grid-area:1/1;font-size:1.16rem;font-weight:600;overflow-wrap:anywhere}
+.week-quota-left{grid-area:1/2/4/3;align-self:center;text-align:right;color:var(--ink)}
+.week-quota-left b{font-size:2.18rem;font-weight:600;letter-spacing:-.035em;line-height:1;white-space:nowrap}
+.week-state,.week-reset{grid-area:2/1;font-size:.89rem;color:var(--muted);overflow-wrap:anywhere}
+.week-quota-row.is-warn .week-state{color:var(--warn)}
+.week-track{grid-row:1/4;align-self:center;height:38px;position:relative;isolation:isolate}
+.week-slot{height:100%;position:relative;grid-row:1;margin-inline:3px 0}
+.week-slot-start{margin-left:4px}
+.week-slot-start::before{position:absolute;content:"";inset:-29px auto -29px -4px;width:1px;background:var(--line);z-index:-1}
+.week-slot.can{background:var(--ink)}
+.week-slot.maybe{border:1px solid color-mix(in srgb,var(--ink) 75%,var(--card-bg))}
+.week-slot.wait::after{position:absolute;content:"";width:5px;height:5px;background:var(--ink);top:50%;left:50%;transform:translate(-50%,-50%)}
+.week-reset-inline{display:flex;align-items:center;gap:12px;grid-row:1;z-index:1;margin-left:3px;padding:0 9px;min-width:0;background:color-mix(in srgb,var(--text) 7%,var(--bg));white-space:nowrap;font-size:.89rem}
+.week-reset-inline b{font-weight:600}
+.week-reset-inline em{font-style:normal;color:var(--muted)}
+.is-chosen .week-reset-inline{background:color-mix(in srgb,var(--text) 13%,var(--bg))}
+.week-reset{display:none;grid-area:3/1;color:var(--text-soft)}
+.reset-no-note .week-reset-inline em,.reset-below .week-reset-inline>*{display:none}
+.reset-below .week-reset-inline{padding:0}
+.reset-below .week-reset{display:block}
+.week-battery{--ink:var(--text)}
+.week-battery .week-gist{margin-top:6px;color:var(--text-soft);font-size:1.17rem;min-height:1.75em}
+.week-gist-bit{white-space:normal;display:inline-block;margin-left:12px}
+.week-gist-bit i{display:inline-block;width:10px;height:10px;margin-right:5px}
+.week-case{display:grid;grid-template-columns:repeat(100,minmax(0,1fr));height:181px;position:relative;margin:40px 0 0 14px;background:var(--card-bg);padding:13px 16px;--gap:2px}
+.week-case::before{content:"";position:absolute;top:30%;height:40%;right:calc(100% + 3px);width:9px;background:color-mix(in srgb,var(--text) 22%,var(--bg))}
+@property --week-side{syntax:"<percentage>";inherits:false;initial-value:86%}
+.week-column{
+  --week-side:86%;
+  background:color-mix(in srgb,var(--ink) 88%,var(--card-bg));margin-inline:calc(var(--gap) / 2);min-width:0;
+  mask:linear-gradient(#000 0 0) center / var(--week-side) 100% no-repeat,
+    linear-gradient(transparent 0 calc((100% - var(--week-side)) / 2),#000 0 calc((100% + var(--week-side)) / 2),transparent 0)
+    center top / 100% calc(100% / 13) repeat-y;
+  mask-composite:intersect
+}
+.week-column.is-used{--week-side:36%;background:color-mix(in srgb,var(--text) 46%,var(--card-bg))}
+.week-column.is-block{--week-side:100%;mask:none;margin-inline:0;background:var(--quota-other)}
+.week-column-break{margin-left:calc(var(--gap) * 1.65)}
+.week-column.hot{--week-side:86%;background:var(--project-ink);opacity:1}
+.week-column.dim,.week-day.dim,.week-project-row.dim{opacity:.48}
+.week-case.is-discharging .week-column.is-used:not(.hot){animation:week-discharge .55s var(--delay) both}
+@keyframes week-discharge{from{--week-side:86%;background:color-mix(in srgb,var(--ink) 88%,var(--card-bg))}}
+.week-tags{display:grid;gap:4px;align-items:start;margin-top:11px;text-align:center;padding-inline:12px 0}
+.week-day{display:grid;line-height:1.3;justify-items:center;min-width:0;align-content:start;overflow-wrap:anywhere}
+.week-day span{font-size:.9rem;color:var(--muted)}
+.week-day b{font-size:1.2rem;font-weight:600}
+.week-day[aria-pressed=true] b{text-decoration:underline;text-underline-offset:3px}
+.week-remainder :is(span,b){color:var(--ink)}
+.week-remainder b{font-size:2rem}
+.week-under,.week-key{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 20px;font-size:.93rem;color:var(--muted)}
+.week-under{justify-content:space-between;margin-top:10px}
+.week-key span{display:inline-flex;align-items:center;gap:7px}
+.week-key i{width:12px;height:12px;flex:none}
+.week-key .week-used-key{width:5px;height:5px;background:color-mix(in srgb,var(--text) 46%,var(--card-bg))}
+.week-left-key{background:var(--ink)}
+.week-foot{margin-top:16px;color:var(--muted);font-size:.93rem}
+.week-foot p{display:inline}
+.week-foot p::after{content:" "}
+.week-projects{margin-top:72px}
+.week-project-list{margin-top:17px}
+.week-projects .week-project-row{width:100%;display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 84px;gap:24px;align-items:center;text-align:left;padding:7px 0}
+.week-project-name,.week-job-name{overflow-wrap:anywhere}
+.week-project-row b{text-align:right;font-weight:600}
+.week-project-bar{height:22px;background:var(--trough);mask:
+ repeating-linear-gradient(90deg,#000 0 max(1px,calc(1% - 2px)),transparent 0 1%),
+ repeating-linear-gradient(#000 0 6px,transparent 6px 8px);mask-composite:intersect}
+.week-project-bar i{display:block;height:100%}
+.week-jobs .week-hd{margin-bottom:14px}
+.week-job{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,39%) minmax(0,250px);gap:6px 28px;align-items:center;padding:13px 0;border-bottom:1px solid var(--line)}
+.week-job-name b{display:block;font-weight:600}
+.week-job small{display:block;color:var(--muted);font-size:.91rem}
+.week-job-name small{display:flex;flex-wrap:wrap;gap:0 12px}
+.week-job-name small span{min-width:0}
+.week-job-bar,.week-compare-bar{display:flex;flex-wrap:wrap;gap:3px}
+.week-job-bar i,.week-compare-bar i{width:14px;height:14px}
+.week-job-amount{color:var(--text-soft);overflow-wrap:anywhere}
+.week-job-amount b{font-size:1.2rem;color:var(--text);margin-right:4px}
+.week-more{margin-top:12px}
+.week-more summary{cursor:pointer;width:fit-content}
+.week-compare{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 20px;align-items:center;margin:20px 0 12px}
+.week-compare b{text-align:right}
+.week-compare-bar i{height:20px;flex:1 0 min(14px,1.4%);max-width:14px}
+.week-recent h3{margin:56px 0 14px;font-size:1.2rem}
+.week-heat{display:grid;grid-template-columns:auto repeat(24,minmax(0,1fr));gap:3px;align-items:center;margin-top:18px}
+.week-heat .week-heat-cell,.week-heat .week-heat-future{width:100%;height:26px;position:relative;display:block}
+.week-heat .week-heat-cell:hover{outline:1px solid var(--text);z-index:2}
+.week-heat .is-peak::after{content:"";position:absolute;z-index:1;inset:-2px auto -2px -2px;width:calc(300% + 10px);border:2px solid var(--brand);pointer-events:none}
+.week-heat-day{padding-right:14px;color:var(--text-soft);white-space:nowrap}
+.week-heat-day em{font-style:normal;color:var(--muted)}
+.week-heat-axis{font-size:.85rem;color:var(--muted)}
+.week-heat-key{justify-content:space-between;margin-top:10px}
+.week-heat-key .week-heat-read{flex-wrap:wrap}
+.week-details{margin-top:44px}
+.week-details>summary{padding:13px 24px;width:fit-content;cursor:pointer;background:var(--card-bg);font-weight:600;list-style:none}
+.week-details>summary::-webkit-details-marker{display:none}
+.week-details:not([open])>summary span:last-child,.week-details[open]>summary span:first-child{display:none}
+.week-details .chapter{margin-top:52px}
+.week-details .filter-scope>.section{border-width:1px 0 0;border-radius:0;background:none;padding-inline:0;box-shadow:none}
+.week-details .summary-band{border-radius:0;border-width:1px 0;background:none;padding-inline:0}
+.week-details .card,.week-details button,.week-details input,.week-details .session-fold,.week-details .report-appendix{border-radius:0;box-shadow:none}
+.week-details .card{border-width:0;border-left:0;background:none}
+.week-details .filter-scope>.section>.prompt{font-size:1.18rem}
+.week-details .filter-scope>.section>.prompt>span:first-child,.week-details .filter-scope>.section>.rule{display:none}
+.week-details .hchart .hlane,.week-details .share-bar{container-type:inline-size;border-radius:0;background:repeating-linear-gradient(90deg,var(--trough) 0 max(1px,calc(2% - 2px)),transparent 0 2%)}
+.week-details .hchart .hbar,.week-details .share-bar>span{border-radius:0;mask:repeating-linear-gradient(90deg,#000 0 max(1px,calc(2cqw - 2px)),transparent 0 2cqw)}
+.week-details .hchart .htail{position:absolute;left:100%;top:50%;transform:translateY(-50%);margin:0;padding-left:8px;width:var(--reserve);display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center}
+.week-details .hchart .htail:has(small)>.pct,.week-details .hchart .htail:has(small)>small{position:static;margin:0;padding:0;background:none;width:auto}
+@media(max-width:700px){
+  .week-details .hchart .htail{display:block}
+  .week-details .hchart .htail:has(small)>small{position:absolute;top:calc(100% + 5px);left:auto;right:0;width:250px;text-align:right}
+}
+.week-details :is(.daily-legend-item i,.composition-stack,.composition-item i,.pricing-bar,.pricing-bar i,.weekly-column){border-radius:0}
+.week-details .session-section .session-title{white-space:normal;overflow-wrap:anywhere;max-width:none}
+.week-details .date-filter{margin-top:16px}
+.week-details :is(.session-fold,.report-appendix){border-width:1px 0 0;background:none;padding-inline:0}
+
+@media(max-width:1100px){
+  .week-axis-day,.week-axis-today{visibility:hidden}
+  .week-axis-day{display:none}
+  .week-race{--week-label:28%;--week-number:100px}
+  .week-projects .week-project-row{grid-template-columns:minmax(0,25%) minmax(0,1fr) 60px}
+}
+@media(max-width:760px){
+  .wrap{padding:44px 12px}
+  .week-header{display:block}
+  .week-header h1{margin-top:30px;font-size:clamp(2.3rem,10.8vw,2.75rem)}
+  .week-header h1 b{display:block}
+  .week-tip{font-size:1.15rem;margin-top:14px;max-width:28ch}
+  .week-header .header-buttons{justify-content:flex-start;margin-top:18px}
+  .week-section{margin-top:68px}
+  .week-section h2,.week-details .chapter h2{font-size:1.55rem}
+  .week-race{margin-top:56px}
+  .week-race .week-quota-row,.week-axis-row{grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:5px 12px;padding-inline:12px;margin-inline:-12px}
+  .week-axis-row{margin-top:14px;padding-bottom:2px}
+  .week-axis{grid-column:1/-1}
+  .week-axis-today{visibility:hidden}
+  .week-race .week-quota-row{width:calc(100% + 24px);padding-block:14px 13px;min-height:0}
+  .week-quota-name{font-size:1.06rem;align-self:center}
+  .week-quota-left{grid-area:1/2}
+  .week-quota-left b{font-size:1.88rem}
+  .week-track{grid-area:2/1/3/-1;height:22px;margin-block:6px 2px}
+  .week-slot{margin-inline:1.5px 0}
+  .week-slot-start{margin-left:2px}
+  .week-slot-start::before{inset:-4px auto -4px -2px}
+  .week-slot.wait::after{width:3px;height:3px}
+  .week-state{grid-area:3/1;font-size:.94rem}
+  .week-reset{grid-area:3/2;display:block;align-self:center;text-align:right;font-size:.91rem;max-width:35vw}
+  .week-reset-inline{padding:0}
+  .week-reset-inline>*{display:none}
+  .week-battery .week-gist{font-size:1.05rem;min-height:3.2em}
+  .week-case{height:110px;margin:18px 0 0 8px;padding:6px;--gap:.6px}
+  .week-case::before{width:6px}
+  .week-column.is-used{--week-side:47%}
+  .week-column.is-block{--week-side:100%}
+  .week-column.hot{--week-side:86%}
+  .week-tags{padding-inline:0;gap:2px;grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+  .week-day span{font-size:clamp(.65rem,3.1vw,.83rem)}
+  .week-day b{font-size:clamp(.77rem,3.6vw,1rem);letter-spacing:-.025em}
+  .week-remainder b{font-size:1.2rem}
+  .week-projects .week-project-row{grid-template-columns:minmax(0,27%) minmax(0,1fr) 60px;gap:12px}
+  .week-project-bar{mask:repeating-linear-gradient(90deg,#000 0 max(1px,calc(2% - 1px)),transparent 0 2%),repeating-linear-gradient(#000 0 6px,transparent 6px 8px);mask-composite:intersect}
+  .week-job{grid-template-columns:minmax(0,1fr);gap:5px}
+  .week-job-bar i{width:11px;height:11px}
+  .week-job-amount small{display:inline;margin-left:6px}
+  .week-compare{gap:8px 10px}
+  .week-compare-bar{gap:2px}
+  .week-compare-bar i{height:14px;flex:1 0 min(8px,1.3%)}
+  .week-heat{gap:2px}
+  .week-heat .week-heat-cell,.week-heat .week-heat-future{height:20px}
+  .week-heat-day{font-size:.82rem;padding-right:3px}
+  .week-heat-day em{display:none}
+  .week-heat .is-peak::after{width:calc(300% + 8px)}
+}
+@media(prefers-reduced-motion:reduce){.week-case.is-discharging .week-column{animation:none!important}}
+@media print{
+  .week-section{print-color-adjust:exact}
+  .week-case.is-discharging .week-column{animation:none!important}
+  .week-details>summary,[data-week-hint]{display:none!important}
+  .week-details::details-content{content-visibility:visible!important}
+  .week-case,.week-quota-row,.week-job,.week-heat{break-inside:avoid}
+}
 .share-picture.skin{position:relative;display:block;width:1080px;height:1350px;padding:0;overflow:hidden;background-size:100% 100%;font-family:"Helvetica Neue",Arial,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-weight:700;line-height:1}
 .skin>*{position:absolute;margin:0}
 .skin.is-mono{font-family:ui-monospace,Menlo,Consolas,"PingFang TC","Microsoft JhengHei",monospace}
@@ -1007,20 +1154,16 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
 </head>
 <body>
 <main class="wrap">
-  <header>
-    <div>
-      <div class="eyebrow"><span>$ usage report</span> --period <span class="nowrap" data-report-period>2026-05-01 -&gt; 2026-05-23</span><span class="cursor">_</span></div>
-      <h1>你的 AI 用量回顧</h1>
-      
-    </div>
-    <div class="header-actions">
-      <div class="meta">產生時間 2026-05-24 10:30:45 UTC<br>usage 版本 0.15.8</div>
-      <div class="header-buttons">
-        <button class="share-trigger" type="button" data-theme-toggle data-light-label="亮色" data-dark-label="暗色" data-light-aria="切換至亮色主題" data-dark-aria="切換至暗色主題" aria-label="切換至亮色主題"><span data-theme-icon aria-hidden="true">☀</span><span data-theme-label>亮色</span></button>
-      <button class="share-trigger" type="button" data-share-open><span aria-hidden="true">↗</span>分享</button>
-      </div>
-    </div>
-  </header>
+  <header class="week-header">
+  <p class="week-stamp"><b>你的 AI 用量回顧</b>
+    <time datetime="2026-05-24T10:30" data-week-stamp>2026/5/24 10:30</time></p>
+  <div data-week-lead><h1>你的 AI 用量回顧</h1></div>
+  <div class="header-buttons">
+    <button class="share-trigger" type="button" data-theme-toggle data-light-label="亮色" data-dark-label="暗色" data-light-aria="切換至亮色主題" data-dark-aria="切換至暗色主題" aria-label="切換至亮色主題"><span data-theme-icon aria-hidden="true">☀</span><span data-theme-label>亮色</span></button>
+    <button class="share-trigger" type="button" data-share-open><span aria-hidden="true">↗</span>分享</button>
+  </div>
+</header>
+  <div data-week-content></div>
   <div class="year-banner"><p>這一年燒掉 <b>235 萬</b> tokens，有 <b>15</b> 天在用</p><button class="year-cta" type="button" data-share-open>做一張分享圖</button><div class="year-heatmap"><div class="contribution-heatmap" style="--weeks:4"><div class="contribution-months"><span>4月</span><span></span><span></span><span>5月</span></div><div class="contribution-board"><div class="contribution-days"><span></span><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span></div><div class="contribution-grid"><span class="contribution-cell level-0" title="2026-04-26 · 0 tokens" aria-label="2026-04-26 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-04-27 · 0 tokens" aria-label="2026-04-27 · 0 tokens"></span><span class="contribution-cell level-1" title="2026-04-28 · 12,000 tokens" aria-label="2026-04-28 · 12,000 tokens"></span><span class="contribution-cell level-0" title="2026-04-29 · 0 tokens" aria-label="2026-04-29 · 0 tokens"></span><span class="contribution-cell level-2" title="2026-04-30 · 25,000 tokens" aria-label="2026-04-30 · 25,000 tokens"></span><span class="contribution-cell level-2" title="2026-05-01 · 40,000 tokens" aria-label="2026-05-01 · 40,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-02 · 0 tokens" aria-label="2026-05-02 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-03 · 60,000 tokens" aria-label="2026-05-03 · 60,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-04 · 120,000 tokens" aria-label="2026-05-04 · 120,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-05 · 180,000 tokens" aria-label="2026-05-05 · 180,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-06 · 0 tokens" aria-label="2026-05-06 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-07 · 90,000 tokens" aria-label="2026-05-07 · 90,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-08 · 0 tokens" aria-label="2026-05-08 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-09 · 0 tokens" aria-label="2026-05-09 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-10 · 70,000 tokens" aria-label="2026-05-10 · 70,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-11 · 110,000 tokens" aria-label="2026-05-11 · 110,000 tokens"></span><span class="contribution-cell level-4" title="2026-05-12 · 260,000 tokens" aria-label="2026-05-12 · 260,000 tokens"></span><span class="contribution-cell level-4" title="2026-05-13 · 300,000 tokens" aria-label="2026-05-13 · 300,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-14 · 150,000 tokens" aria-label="2026-05-14 · 150,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-15 · 0 tokens" aria-label="2026-05-15 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-16 · 0 tokens" aria-label="2026-05-16 · 0 tokens"></span><span class="contribution-cell level-2" title="2026-05-17 · 50,000 tokens" aria-label="2026-05-17 · 50,000 tokens"></span><span class="contribution-cell level-0" title="2026-05-18 · 0 tokens" aria-label="2026-05-18 · 0 tokens"></span><span class="contribution-cell level-0" title="2026-05-19 · 0 tokens" aria-label="2026-05-19 · 0 tokens"></span><span class="contribution-cell level-3" title="2026-05-20 · 140,000 tokens" aria-label="2026-05-20 · 140,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-21 · 80,000 tokens" aria-label="2026-05-21 · 80,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-22 · 95,000 tokens" aria-label="2026-05-22 · 95,000 tokens"></span><span class="contribution-cell level-3" title="2026-05-23 · 100,000 tokens" aria-label="2026-05-23 · 100,000 tokens"></span></div></div><div class="contribution-legend"><span>少</span><span class="contribution-cell level-0" aria-hidden="true"></span><span class="contribution-cell level-1" aria-hidden="true"></span><span class="contribution-cell level-2" aria-hidden="true"></span><span class="contribution-cell level-3" aria-hidden="true"></span><span class="contribution-cell level-4" aria-hidden="true"></span><span>多</span></div></div></div></div>
   <dialog class="share-dialog" data-share-dialog>
     <div class="share-modal">
@@ -1040,49 +1183,43 @@ h1:lang(zh),h1:lang(ja),h1:lang(ko){letter-spacing:-.01em}
       </div>
     </div>
   </dialog>
-  <div class="filter-scope">
-  <div class="date-filter" data-date-filter><div class="date-shortcuts"><button type="button" data-range="today">今日</button><button type="button" data-range="last7">7 天</button><button type="button" data-range="last30">30 天</button><button type="button" data-range="all">全部</button></div><div class="date-inputs"><label>起<input type="date" data-date-from min="2026-05-04" max="2026-05-20"></label><label>迄<input type="date" data-date-to min="2026-05-04" max="2026-05-20"></label></div></div><p class="composition-hint" data-history-note hidden>分工具紀錄從 2026-05-04 起；更早的每日總量只在下方熱力圖</p>
-  <div class="summary-band">
-  <p class="narrative">主要花在 <span data-mask="project">usage</span>，佔 70%。</p>
-  <section class="cards"><div class="card" data-card="tokens"><span>燒掉 Tokens</span><b title="2,345,678">≈ 2.3M</b><i>↑56% 較前期
-05/04 起平均一天 111.7K</i></div><div class="card" data-card="cost"><span>API 估價，非實付</span><b>$45.68</b><i>↑52% 較前期
-3% 的用量查不到價格</i></div><div class="card" data-card="active"><span>活躍日</span><b>18 / 23 天</b><i>5 天沒用</i></div></section>
-  </div>
-  <div class="chapter"><h2>用量明細</h2><p>以 token 計算，比例跟上面的額度不同</p></div>
+  <details class="week-details" open><summary><span>看詳細數字</span><span>收起詳細數字</span></summary><div class="filter-scope"><div class="date-filter" data-date-filter><div class="date-shortcuts"><button type="button" data-range="today">今日</button><button type="button" data-range="last7">7 天</button><button type="button" data-range="last30">30 天</button><button type="button" data-range="all">全部</button></div><div class="date-inputs"><label>起<input type="date" data-date-from min="2026-05-04" max="2026-05-20"></label><label>迄<input type="date" data-date-to min="2026-05-04" max="2026-05-20"></label></div></div><p class="composition-hint" data-history-note hidden>分工具紀錄從 2026-05-04 起；更早的每日總量只在下方熱力圖</p><div class="summary-band"><p class="narrative">主要花在 <span data-mask="project">usage</span>，佔 70%。</p><section class="cards"><div class="card" data-card="tokens"><span>燒掉 Tokens</span><b title="235 萬">≈ 235 萬</b><i>↑56% 較前期
+05/04 起平均一天 11.2 萬</i></div><div class="card" data-card="cost"><span>API 估價，非實付</span><b>$45.68</b><i>↑52% 較前期
+3% 的用量查不到價格</i></div><div class="card" data-card="active"><span>活躍日</span><b>18 / 23 天</b><i>5 天沒用</i></div></section></div>  <div class="chapter"><h2>用量明細</h2><p>以 token 計算，比例跟上面的額度不同</p></div>
   
     <section class="section trend-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">05/13 用量最高</span><div class="daily-chart-toggle"><button type="button" data-daily-mode="tokens" aria-pressed="true">Tokens</button><button type="button" data-daily-mode="cost" aria-pressed="false">API 等值</button></div></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">每日 token 用量</p><div class="daily-chart-wrap"><div class="daily-chart-canvas"><svg class="daily-chart-svg" viewBox="0 0 760 180" role="img" preserveAspectRatio="none" aria-label="每日用量"><line class="daily-grid" x1="48" y1="18.0" x2="752" y2="18.0" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="61.3" x2="752" y2="61.3" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="104.7" x2="752" y2="104.7" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="148.0" x2="752" y2="148.0" vector-effect="non-scaling-stroke"/><rect class="daily-segment" x="55.54" y="104.67" width="18.44" height="43.33" fill="var(--tool-claude)"/><rect class="daily-segment" x="55.54" y="91.67" width="18.44" height="13.00" fill="var(--tool-codex)" rx="2" ry="2"/><rect class="daily-segment" x="89.07" y="87.33" width="18.44" height="60.67" fill="var(--tool-claude)"/><rect class="daily-segment" x="89.07" y="70.00" width="18.44" height="17.33" fill="var(--tool-codex)" rx="2" ry="2"/><rect class="daily-segment" x="323.73" y="61.33" width="18.44" height="86.67" fill="var(--tool-codex)"/><rect class="daily-segment" x="323.73" y="48.33" width="18.44" height="13.00" fill="var(--tool-grok)" rx="2" ry="2"/><rect class="daily-segment" x="357.26" y="39.67" width="18.44" height="108.33" fill="var(--tool-claude)"/><rect class="daily-segment" x="357.26" y="18.00" width="18.44" height="21.67" fill="var(--tool-grok)" rx="2" ry="2"/><rect class="daily-segment" x="591.92" y="87.33" width="18.44" height="60.67" fill="var(--tool-codex)" rx="2" ry="2"/></svg><span class="daily-chart-label daily-y-label" style="left:5.39%;top:10.00%">300K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:34.07%">200K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:58.15%">100K</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:82.22%">0</span><span class="daily-chart-label daily-peak-label" style="left:clamp(calc(6.32% + 2.6em),48.22%,calc(100% - 2.6em));top:7.22%">300.0K</span><span class="daily-chart-label daily-x-label" style="left:8.52%;top:96.11%">05/04</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:17.34%;top:96.11%">05/06</span><span class="daily-chart-label daily-x-label" style="left:26.17%;top:96.11%">05/08</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:34.99%;top:96.11%">05/10</span><span class="daily-chart-label daily-x-label" style="left:43.81%;top:96.11%">05/12</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:52.63%;top:96.11%">05/14</span><span class="daily-chart-label daily-x-label" style="left:61.45%;top:96.11%">05/16</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:70.28%;top:96.11%">05/18</span><span class="daily-chart-label daily-x-label" style="left:79.10%;top:96.11%">05/20</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:87.92%;top:96.11%">05/22</span><span class="daily-chart-label daily-x-label" style="left:96.74%;top:96.11%">05/24</span></div><div class="daily-chart-legend"><span class="daily-legend-item"><i style="background:var(--tool-claude)"></i>Claude Code <b>490.0K</b></span><span class="daily-legend-item"><i style="background:var(--tool-codex)"></i>Codex <b>410.0K</b></span><span class="daily-legend-item"><i style="background:var(--tool-grok)"></i>Grok <b>80.0K</b></span></div></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
+      <p class="report-subtitle">每日 token 用量</p><div class="daily-chart-wrap"><div class="daily-chart-canvas"><svg class="daily-chart-svg" viewBox="0 0 760 180" role="img" preserveAspectRatio="none" aria-label="每日用量"><line class="daily-grid" x1="48" y1="18.0" x2="752" y2="18.0" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="61.3" x2="752" y2="61.3" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="104.7" x2="752" y2="104.7" vector-effect="non-scaling-stroke"/><line class="daily-grid" x1="48" y1="148.0" x2="752" y2="148.0" vector-effect="non-scaling-stroke"/><rect class="daily-segment" x="55.54" y="104.67" width="18.44" height="43.33" fill="var(--tool-claude)"/><rect class="daily-segment" x="55.54" y="91.67" width="18.44" height="13.00" fill="var(--tool-codex)"/><rect class="daily-segment" x="89.07" y="87.33" width="18.44" height="60.67" fill="var(--tool-claude)"/><rect class="daily-segment" x="89.07" y="70.00" width="18.44" height="17.33" fill="var(--tool-codex)"/><rect class="daily-segment" x="323.73" y="61.33" width="18.44" height="86.67" fill="var(--tool-codex)"/><rect class="daily-segment" x="323.73" y="48.33" width="18.44" height="13.00" fill="var(--tool-grok)"/><rect class="daily-segment" x="357.26" y="39.67" width="18.44" height="108.33" fill="var(--tool-claude)"/><rect class="daily-segment" x="357.26" y="18.00" width="18.44" height="21.67" fill="var(--tool-grok)"/><rect class="daily-segment" x="591.92" y="87.33" width="18.44" height="60.67" fill="var(--tool-codex)"/></svg><span class="daily-chart-label daily-y-label" style="left:5.39%;top:10.00%">30 萬</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:34.07%">20 萬</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:58.15%">10 萬</span><span class="daily-chart-label daily-y-label" style="left:5.39%;top:82.22%">0</span><span class="daily-chart-label daily-peak-label" style="left:clamp(calc(6.32% + 2.6em),48.22%,calc(100% - 2.6em));top:7.22%">30 萬</span><span class="daily-chart-label daily-x-label" style="left:8.52%;top:96.11%">05/04</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:17.34%;top:96.11%">05/06</span><span class="daily-chart-label daily-x-label" style="left:26.17%;top:96.11%">05/08</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:34.99%;top:96.11%">05/10</span><span class="daily-chart-label daily-x-label" style="left:43.81%;top:96.11%">05/12</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:52.63%;top:96.11%">05/14</span><span class="daily-chart-label daily-x-label" style="left:61.45%;top:96.11%">05/16</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:70.28%;top:96.11%">05/18</span><span class="daily-chart-label daily-x-label" style="left:79.10%;top:96.11%">05/20</span><span class="daily-chart-label daily-x-label daily-x-minor" style="left:87.92%;top:96.11%">05/22</span><span class="daily-chart-label daily-x-label" style="left:96.74%;top:96.11%">05/24</span></div><div class="daily-chart-legend"><span class="daily-legend-item"><i style="background:var(--tool-claude)"></i>Claude Code <b>49 萬</b></span><span class="daily-legend-item"><i style="background:var(--tool-codex)"></i>Codex <b>41 萬</b></span><span class="daily-legend-item"><i style="background:var(--tool-grok)"></i>Grok <b>8 萬</b></span></div></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄，2026-05-01 – 2026-05-24</p>
     </section>
     
   
     <section class="section tools-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">Claude 用得最多，佔 63%</span></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">各工具 token 佔比 · 共 2.3M tokens</p><div class="tools hchart"><div class="tool-row model-group" data-agent-id="claude-code"><div class="tool-head hlabel"><span class="arrow">▸</span><span class="sub-agent">Claude</span><small class="tool-plan"><span class="sub-plan">Max</span><span class="sub-since" data-mask>訂閱起始 2026-01-15</span></small></div><div class="hlane" style="--value:62.5%"><div class="hbar" aria-hidden="true" style="width:62.5%;background:var(--tool-claude)"></div><span class="htail"><span class="pct">62.5%</span><small><span class="tokens" data-label="Tokens">1.5M</span><span class=""> · </span><span class="cost" data-label="API 等值">$28.55</span></small></span></div></div><div class="rank-line model-child" hidden><div class="hlabel"><span class="arrow">→</span><span class="name">claude-sonnet-4</span></div><div class="hlane" style="--value:52.4%"><div class="hbar" aria-hidden="true" style="width:52.4%"></div><span class="htail"><span class="pct">52.4%</span><small><span class="tokens" data-label="Tokens">1.2M</span><span class=""> · </span><span class="cost" data-label="API 等值">$23.91</span></small></span></div></div><div class="tool-row model-group" data-agent-id="codex"><div class="tool-head hlabel"><span class="arrow">▸</span><span class="sub-agent">Codex</span><small class="tool-plan"><span class="sub-plan">Plus</span><span class="sub-since" data-mask>訂閱起始 2026-03-02</span></small></div><div class="hlane" style="--value:37.5%"><div class="hbar" aria-hidden="true" style="width:37.5%;background:var(--tool-codex)"></div><span class="htail"><span class="pct">37.5%</span><small><span class="tokens" data-label="Tokens">879.6K</span><span class=""> · </span><span class="cost" data-label="API 等值">$17.13</span></small></span></div></div><div class="rank-line model-child" hidden><div class="hlabel"><span class="arrow">→</span><span class="name">gpt-5-codex</span></div><div class="hlane" style="--value:36.6%"><div class="hbar" aria-hidden="true" style="width:36.6%"></div><span class="htail"><span class="pct">36.6%</span><small><span class="tokens" data-label="Tokens">858.9K</span><span class=""> · </span><span class="cost" data-label="API 等值">$16.70</span></small></span></div></div><div class="tool-row"><div class="tool-head hlabel"><span class="sub-agent">Gemini</span><small class="tool-plan"><span class="sub-plan">Pro</span><span class="sub-since" data-mask>訂閱起始 2026-04-10</span></small></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p><p class="report-pricing">API 等值依公開 API 價目換算</p>
+      <p class="report-subtitle">各工具 token 佔比，共 235 萬 tokens</p><div class="tools hchart"><div class="tool-row model-group" data-agent-id="claude-code"><div class="tool-head hlabel"><span class="arrow">▸</span><span class="sub-agent">Claude</span><small class="tool-plan"><span class="sub-plan">Max</span><span class="sub-since" data-mask>訂閱起始 2026-01-15</span></small></div><div class="hlane" style="--value:62.5%"><div class="hbar" aria-hidden="true" style="width:62.5%;background:var(--tool-claude)"></div><span class="htail"><span class="pct">62.5%</span><small><span class="tokens" data-label="Tokens">147 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$28.55</span></small></span></div></div><div class="rank-line model-child" hidden><div class="hlabel"><span class="arrow">→</span><span class="name">claude-sonnet-4</span></div><div class="hlane" style="--value:52.4%"><div class="hbar" aria-hidden="true" style="width:52.4%"></div><span class="htail"><span class="pct">52.4%</span><small><span class="tokens" data-label="Tokens">123 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$23.91</span></small></span></div></div><div class="tool-row model-group" data-agent-id="codex"><div class="tool-head hlabel"><span class="arrow">▸</span><span class="sub-agent">Codex</span><small class="tool-plan"><span class="sub-plan">Plus</span><span class="sub-since" data-mask>訂閱起始 2026-03-02</span></small></div><div class="hlane" style="--value:37.5%"><div class="hbar" aria-hidden="true" style="width:37.5%;background:var(--tool-codex)"></div><span class="htail"><span class="pct">37.5%</span><small><span class="tokens" data-label="Tokens">88 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$17.13</span></small></span></div></div><div class="rank-line model-child" hidden><div class="hlabel"><span class="arrow">→</span><span class="name">gpt-5-codex</span></div><div class="hlane" style="--value:36.6%"><div class="hbar" aria-hidden="true" style="width:36.6%"></div><span class="htail"><span class="pct">36.6%</span><small><span class="tokens" data-label="Tokens">85.9 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$16.70</span></small></span></div></div><div class="tool-row"><div class="tool-head hlabel"><span class="sub-agent">Gemini</span><small class="tool-plan"><span class="sub-plan">Pro</span><span class="sub-since" data-mask>訂閱起始 2026-04-10</span></small></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄，2026-05-01 – 2026-05-24</p><p class="report-pricing">API 等值依公開 API 價目換算</p>
     </section>
     
   
     <section class="section project-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">專案熱區</span></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">各專案 token 佔比</p><div class="rank-list hchart"><div class="rank-line" data-project-index="0"><div class="hlabel"><span class="arrow">→</span><span class="name">usage</span></div><div class="hlane" style="--value:70.2%"><div class="hbar" aria-hidden="true" style="width:70.2%;background:var(--project-1)"></div><span class="htail"><span class="pct">70.2%</span><small><span class="tokens" data-label="Tokens">1.6M</span><span class=""> · </span><span class="cost" data-label="API 等值">$32.07</span></small></span></div></div><div class="rank-line"><div class="hlabel"><span class="arrow">→</span><span class="name">client&lt;portal&gt;</span></div><div class="hlane" style="--value:20.1%"><div class="hbar" aria-hidden="true" style="width:20.1%;background:var(--color-other)"></div><span class="htail"><span class="pct">20.1%</span><small><span class="tokens" data-label="Tokens">471.5K</span><span class=""> · </span><span class="cost" data-label="API 等值">$9.18</span></small></span></div></div><div class="rank-line"><div class="hlabel"><span class="arrow">→</span><span class="name">沒有專案紀錄</span></div><div class="hlane" style="--value:9.7%"><div class="hbar" aria-hidden="true" style="width:9.7%;background:var(--color-rest)"></div><span class="htail"><span class="pct">9.7%</span><small><span class="tokens" data-label="Tokens">227.3K</span><span class=""> · </span><span class="cost" data-label="API 等值">$4.43</span></small></span></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
+      <p class="report-subtitle">各專案 token 佔比</p><div class="rank-list hchart"><div class="rank-line" data-project-index="0"><div class="hlabel"><span class="arrow">→</span><span class="name">usage</span></div><div class="hlane" style="--value:70.2%"><div class="hbar" aria-hidden="true" style="width:70.2%;background:var(--project-1)"></div><span class="htail"><span class="pct">70.2%</span><small><span class="tokens" data-label="Tokens">165 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$32.07</span></small></span></div></div><div class="rank-line"><div class="hlabel"><span class="arrow">→</span><span class="name">client&lt;portal&gt;</span></div><div class="hlane" style="--value:20.1%"><div class="hbar" aria-hidden="true" style="width:20.1%;background:var(--color-other)"></div><span class="htail"><span class="pct">20.1%</span><small><span class="tokens" data-label="Tokens">47.1 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$9.18</span></small></span></div></div><div class="rank-line"><div class="hlabel"><span class="arrow">→</span><span class="name">沒有專案紀錄</span></div><div class="hlane" style="--value:9.7%"><div class="hbar" aria-hidden="true" style="width:9.7%;background:var(--color-rest)"></div><span class="htail"><span class="pct">9.7%</span><small><span class="tokens" data-label="Tokens">22.7 萬</span><span class=""> / </span><span class="cost" data-label="API 等值">$4.43</span></small></span></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄，2026-05-01 – 2026-05-24</p>
     </section>
     
   <details class="session-fold"><summary>用最多 token 的 5 段對話</summary>
     <section class="section session-section">
-      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">最大的一段對話用了 98.8K tokens</span></div>
+      <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">最大的一段對話用了 9.9 萬 tokens</span></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <div class="table-wrap"><table><thead><tr><th>排名</th><th>對話</th><th>Tokens</th><th>API 等值</th></tr></thead><tbody><tr><td>#1</td><td class="session-main"><strong class="session-title"><span class="name">usage</span></strong><span class="session-meta">claude-sonnet-4 · 2026-05-20 09:15 · 2h 5m</span></td><td class="tokens-cell">98.8K<span class="share-bar" aria-hidden="true"><span style="width:100.00%;background:var(--project-1)"></span></span></td><td>$8.91</td></tr><tr><td>#2</td><td class="session-main"><strong class="session-title"><span class="name">client&lt;portal&gt;</span></strong><span class="session-meta">gpt-5-codex · 2026-05-21 21:05 · 35m</span></td><td class="tokens-cell">45.7K<span class="share-bar" aria-hidden="true"><span style="width:46.25%;background:var(--color-other)"></span></span></td><td>$4.56</td></tr></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>排名</th><th>對話</th><th>Tokens</th><th>API 等值</th></tr></thead><tbody><tr><td>#1</td><td class="session-main"><strong class="session-title"><span class="name">usage</span></strong><span class="session-meta">claude-sonnet-4 / 2026-05-20 09:15 / 2h 5m</span></td><td class="tokens-cell">9.9 萬<span class="share-bar" aria-hidden="true"><span style="width:100.00%;background:var(--project-1)"></span></span></td><td>$8.91</td></tr><tr><td>#2</td><td class="session-main"><strong class="session-title"><span class="name">client&lt;portal&gt;</span></strong><span class="session-meta">gpt-5-codex / 2026-05-21 21:05 / 35m</span></td><td class="tokens-cell">4.6 萬<span class="share-bar" aria-hidden="true"><span style="width:46.25%;background:var(--color-other)"></span></span></td><td>$4.56</td></tr></tbody></table></div>
     </section>
     </details>
-  <details class="report-appendix"><summary><span>[usage]&gt;</span> 數字怎麼算的<span class="appendix-desc">Token 組成 · API 價格怎麼換算</span><i class="appendix-caret" aria-hidden="true">▸</i></summary><section class="section composition-section">
+  <details class="report-appendix"><summary><span>[usage]&gt;</span> 數字怎麼算的<span class="appendix-desc">Token 組成，API 價格怎麼換算</span><i class="appendix-caret" aria-hidden="true">▸</i></summary><section class="section composition-section">
       <div class="prompt"><span>[usage]&gt;</span> <span class="prompt-title">85% 的 token，是 AI 在重看舊內容</span></div>
       <div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div>
-      <p class="report-subtitle">各類 token 佔比</p><div class="composition-stack"><div class="stack-segment stack-0" style="flex:2000000">85.3%</div><div class="stack-segment stack-1" style="flex:250000"></div><div class="stack-segment stack-2" style="flex:50000"></div><div class="stack-segment stack-3" style="flex:45678"></div></div><div class="rank-list composition-legend"><span class="composition-item"><i class="stack-0"></i><span><span class="name">快取讀取</span><span class=""> </span><span class="pct">85.3%</span><span class="">（</span><span class="tokens">2.0M</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-1"></i><span><span class="name">輸入</span><span class=""> </span><span class="pct">10.7%</span><span class="">（</span><span class="tokens">250.0K</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-2"></i><span><span class="name">快取寫入</span><span class=""> </span><span class="pct">2.1%</span><span class="">（</span><span class="tokens">50.0K</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-3"></i><span><span class="name">輸出</span><span class=""> </span><span class="pct">1.9%</span><span class="">（</span><span class="tokens">45.7K</span><span class="">）</span></span></span></div><p class="composition-hint" data-composition-missing hidden>另有 0 tokens 沒有輸入／輸出拆解</p><p class="cache-heading">快取命中率</p><p class="composition-hint">命中率越高越好，代表舊脈絡被重複使用而不是重送。</p><div class="rank-list hchart cache-chart"><div class="rank-line"><div class="hlabel"><span class="name">Codex</span></div><div class="hlane" style="--value:87.2%"><div class="hbar" aria-hidden="true" style="width:87.2%"></div><span class="htail"><span class="pct">87.2%</span></span></div></div><div class="rank-line"><div class="hlabel"><span class="name">Claude</span></div><div class="hlane" style="--value:86.8%"><div class="hbar" aria-hidden="true" style="width:86.8%"></div><span class="htail"><span class="pct">86.8%</span></span></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄 · 2026-05-01 – 2026-05-24</p>
-    </section><section class="section pricing-section"><div class="prompt"><span>[usage]&gt;</span> API 價格覆蓋率（依 token 數）</div><div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div><div class="pricing-bar" aria-hidden="true"><i style="width:91.8%;background:var(--cost)"></i><i style="width:8.2%;background:var(--color-other)"></i></div><div class="rank-list pricing-list"><div class="rank-line pricing-line"><span class="left-tick"></span><span class="arrow">→</span><span class="name">可換算 API 等值</span><span class="pct">91.8%</span><span class="tokens">900.0K</span></div><div class="rank-line pricing-line"><span class="left-tick" style="background:var(--color-other)"></span><span class="arrow">→</span><span class="name">沒有價格資料<span class="pricing-models">未知</span></span><span class="pct">8.2%</span><span class="tokens">80.0K</span></div></div><p class="pricing-hint">API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。</p></section></details>
-  </div>
+      <p class="report-subtitle">各類 token 佔比</p><div class="composition-stack"><div class="stack-segment stack-0" style="flex:2000000">85.3%</div><div class="stack-segment stack-1" style="flex:250000"></div><div class="stack-segment stack-2" style="flex:50000"></div><div class="stack-segment stack-3" style="flex:45678"></div></div><div class="rank-list composition-legend"><span class="composition-item"><i class="stack-0"></i><span><span class="name">快取讀取</span><span class=""> </span><span class="pct">85.3%</span><span class="">（</span><span class="tokens">200 萬</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-1"></i><span><span class="name">輸入</span><span class=""> </span><span class="pct">10.7%</span><span class="">（</span><span class="tokens">25 萬</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-2"></i><span><span class="name">快取寫入</span><span class=""> </span><span class="pct">2.1%</span><span class="">（</span><span class="tokens">5 萬</span><span class="">）</span></span></span><span class="composition-item"><i class="stack-3"></i><span><span class="name">輸出</span><span class=""> </span><span class="pct">1.9%</span><span class="">（</span><span class="tokens">4.6 萬</span><span class="">）</span></span></span></div><p class="composition-hint" data-composition-missing hidden>另有 0 tokens 沒有輸入／輸出拆解</p><p class="cache-heading">快取命中率</p><p class="composition-hint">命中率越高越好，代表舊脈絡被重複使用而不是重送。</p><div class="rank-list hchart cache-chart"><div class="rank-line"><div class="hlabel"><span class="name">Codex</span></div><div class="hlane" style="--value:87.2%"><div class="hbar" aria-hidden="true" style="width:87.2%"></div><span class="htail"><span class="pct">87.2%</span></span></div></div><div class="rank-line"><div class="hlabel"><span class="name">Claude</span></div><div class="hlane" style="--value:86.8%"><div class="hbar" aria-hidden="true" style="width:86.8%"></div><span class="htail"><span class="pct">86.8%</span></span></div></div></div><div class="haxis" aria-hidden="true"><span style="left:0%">0%</span><span style="left:25%">25%</span><span style="left:50%">50%</span><span style="left:75%">75%</span><span style="left:100%">100%</span></div><p class="report-source">資料來源：本機 Claude、Codex 使用紀錄，2026-05-01 – 2026-05-24</p>
+    </section><section class="section pricing-section"><div class="prompt"><span>[usage]&gt;</span> API 價格覆蓋率（依 token 數）</div><div class="rule" aria-hidden="true">────────────────────────────────────────────────────────</div><div class="pricing-bar" aria-hidden="true"><i style="width:91.8%;background:var(--cost)"></i><i style="width:8.2%;background:var(--color-other)"></i></div><div class="rank-list pricing-list"><div class="rank-line pricing-line"><span class="left-tick"></span><span class="arrow">→</span><span class="name">可換算 API 等值</span><span class="pct">91.8%</span><span class="tokens">90 萬</span></div><div class="rank-line pricing-line"><span class="left-tick" style="background:var(--color-other)"></span><span class="arrow">→</span><span class="name">沒有價格資料<span class="pricing-models">未知</span></span><span class="pct">8.2%</span><span class="tokens">8 萬</span></div></div><p class="pricing-hint">API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。</p></section></details>
+</div></details>
 <div class="chapter"><h2>這一年</h2><p>固定看近一年，不跟著上方的日期變</p></div>
   <section class="section year-card"><div class="year-row"><div class="year-hero"><img class="year-art" src="data:image/png;base64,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" alt=""><div class="wrapped-copy"><h3>鳳凰加冕</h3><p class="wrapped-beast-line">近一年 Claude 的火力略勝一籌，像把灰燼一口氣吹回天空。</p><div class="wrapped-total" title="2,345,678">235 萬</div><p class="wrapped-total-label">近一年總 Tokens</p><p class="wrapped-hint">含重複的快取讀取，不等於實際產出的文字量。</p></div></div><div class="year-hours"><h3>你最常在下午和晚上用 AI</h3><div class="persona-hours"><div class="persona-hour" title="00:00 0" aria-label="00:00 0"><span style="height:0%"></span><em>00</em></div><div class="persona-hour" title="01:00 0" aria-label="01:00 0"><span style="height:0%"></span><em>01</em></div><div class="persona-hour" title="02:00 0" aria-label="02:00 0"><span style="height:0%"></span><em>02</em></div><div class="persona-hour" title="03:00 0" aria-label="03:00 0"><span style="height:0%"></span><em>03</em></div><div class="persona-hour" title="04:00 0" aria-label="04:00 0"><span style="height:0%"></span><em>04</em></div><div class="persona-hour" title="05:00 0" aria-label="05:00 0"><span style="height:0%"></span><em>05</em></div><div class="persona-hour" title="06:00 0" aria-label="06:00 0"><span style="height:0%"></span><em>06</em></div><div class="persona-hour" title="07:00 0" aria-label="07:00 0"><span style="height:0%"></span><em>07</em></div><div class="persona-hour" title="08:00 0" aria-label="08:00 0"><span style="height:0%"></span><em>08</em></div><div class="persona-hour" title="09:00 2" aria-label="09:00 2"><span style="height:29%"></span><em>09</em></div><div class="persona-hour" title="10:00 0" aria-label="10:00 0"><span style="height:0%"></span><em>10</em></div><div class="persona-hour" title="11:00 0" aria-label="11:00 0"><span style="height:0%"></span><em>11</em></div><div class="persona-hour" title="12:00 0" aria-label="12:00 0"><span style="height:0%"></span><em>12</em></div><div class="persona-hour" title="13:00 0" aria-label="13:00 0"><span style="height:0%"></span><em>13</em></div><div class="persona-hour is-peak" title="14:00 7" aria-label="14:00 7"><span style="height:100%"></span><em>14</em></div><div class="persona-hour" title="15:00 0" aria-label="15:00 0"><span style="height:0%"></span><em>15</em></div><div class="persona-hour" title="16:00 0" aria-label="16:00 0"><span style="height:0%"></span><em>16</em></div><div class="persona-hour" title="17:00 0" aria-label="17:00 0"><span style="height:0%"></span><em>17</em></div><div class="persona-hour" title="18:00 0" aria-label="18:00 0"><span style="height:0%"></span><em>18</em></div><div class="persona-hour" title="19:00 0" aria-label="19:00 0"><span style="height:0%"></span><em>19</em></div><div class="persona-hour" title="20:00 0" aria-label="20:00 0"><span style="height:0%"></span><em>20</em></div><div class="persona-hour is-peak" title="21:00 5" aria-label="21:00 5"><span style="height:71%"></span><em>21</em></div><div class="persona-hour" title="22:00 0" aria-label="22:00 0"><span style="height:0%"></span><em>22</em></div><div class="persona-hour" title="23:00 0" aria-label="23:00 0"><span style="height:0%"></span><em>23</em></div></div></div></div><div class="year-facts"><div class="year-fact"><span>目前連續活躍</span><b>4 天</b></div><div class="year-fact"><span>最長連續活躍</span><b>5 天</b></div><div class="year-fact"><span>近一年活躍天數</span><b>15</b></div><div class="year-fact"><span>用量最高的一天</span><b>30 萬</b><small>2026-05-13</small></div><div class="year-fact"><span>最常用模型</span><b>Claude Sonnet 4</b></div><div class="year-fact"><span>最常用專案</span><b data-mask="project">usage</b></div><div class="year-fact"><span>近一年 API 估價，非實付</span><b>$45.68</b><small>沒有價格紀錄</small></div></div></section>
   <p class="sponsor">
@@ -1123,7 +1260,17 @@ reportThemeMedia.addEventListener('change', () => {
   updateThemeToggle();
 });
 
-const shareConfig = {"collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年用掉的 tokens","hero":["235","萬"],"activity":["這一年有 "," 天在用"],"streak":4,"activeDays":15,"peak":"，最常在 14 點","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,2,2,0,3,3,3,0,3,0,0,3,3,4,4,3,0,0,2,0,0,3,3,3,3],"tools":[{"name":"Claude Code","color":"#ec8b49","share":0.6250001065789934,"percent":"63%"},{"name":"Codex","color":"#879a39","share":0.37499989342100665,"percent":"37%"}],"bounds":{"from":"2026-04-26","to":"2026-05-23"}},"title_tools_top":"{tool} 用得最多，佔 {pct}%","title_tools_single":"全部用量來自 {tool}","sub_tools":"各工具 token 佔比 · 共 {total} tokens","title_projects_top3":"前 3 個專案佔了 {pct}% 的用量","sub_projects":"各專案 token 佔比","title_trend_peak_day":"{date} 用量最高","title_trend_peak_week":"{date} 那週用量最高","title_trend_context":"跟前 14 天比","sub_trend":"每週 token 用量","sub_trend_context":"淡色是前 14 天","sub_trend_context_avg":"淡色是前 14 天，虛線是它們的平均","sub_trend_daily":"每日 token 用量","title_composition_top":"{pct}% 的 token 是{kind}","title_composition_reread":"{pct}% 的 token，是 AI 在重看舊內容","sub_composition":"各類 token 佔比","title_sessions_top":"最大的一段對話用了 {tokens} tokens","source_note":"資料來源：本機 {tools} 使用紀錄 · {dates}","source_pricing":"API 等值依公開 API 價目換算","tools_section":"你的工具","project_section":"專案熱區","trend_section":"用量趨勢","composition_section":"Token 組成","session_section":"用最多 token 的 5 段對話","quota":{"quota_week_section":"本週額度花在哪些專案","quota_range_section":"本週額度用了多少，{when}花在哪","quota_used_section":"本週額度用了多少","quota_conv_section":"{when}做了哪些工作","quota_when_week":"本週","quota_when_today":"今天","quota_when_dates":" {dates} ","quota_week_note":"額度每週重置，只看得到本週","quota_past_note":"這段時間在本週重置之前，沒有額度紀錄","quota_before_today":"今天以前","quota_other_days":"其他日子","quota_before_reset":"{quota} 在 {time} 重置過，更早的額度查不到。","quota_projects_note":"專案佔比是估算值。","quota_conv_note":"派給其他工具的工作，算在派工的那段對話裡","quota_conv_week_note":"只看得到本週；派給其他工具的工作，算在派工的那段對話裡","quota_conv_untitled":"沒有標題的對話","quota_conv_more":"再看 {count} 件","quota_resets":"{time} 重置","quota_col_today":"今天","quota_col_range":"這段時間","quota_col_week":"本週已用","quota_col_work":"工作","quota_col_project":"專案","quota_col_date":"日期","quota_col_sent":"派出工作","quota_col_also":"另外也用","quota_col_main":"主要用的額度","quota_col_spent":"用掉","quota_sent":"{count} 段","quota_join":"、","chart_other":"其他","mask_work":"工作 {n}","unattributed_projects":"沒有專案紀錄"},"sourceSeparator":"、","chartOther":"其他","cost":"API 等值","costUnpriced":"{pct}% 的用量查不到價格","missingUsageTitle":"沒算到的用量","missingUsageBody":"有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。","emptyProjects":"這段期間還沒有專案用量","kpiEveryDay":"每天都有用","kpiIdleDays":"{days} 天沒用","kpiAverage":"平均一天 {value}","kpiAverageSince":"{date} 起平均一天 {value}","kpiActiveValue":"{active} / {total} 天","kpiUsual":"平常一天約 {value}","kpiSameAsPrev":"跟前期差不多","kpiTokens":"燒掉 Tokens","kpiCost":"API 估價，非實付","kpiActive":"活躍日","narrative":"主要花在 {project}，佔 {pct}%。","narrativeNone":"這段時間沒有用量。","narrativeDayOver":"{day}是平常一天的 {ratio} 倍，主要花在 {project}。","narrativeDayNear":"{day}跟平常一天差不多，主要花在 {project}。","narrativeDayUnder":"{day}是平常一天的 {pct}%，主要花在 {project}。","narrativeDayPlain":"{day}主要花在 {project}。","dayToday":"今天到目前","dayDate":"{date} 這天","kpiSameAsUsualWeek":"跟前 4 週平均差不多","vsUsualWeek":"較前 4 週平均","projectSection":"專案熱區","projectsMore":"再看 {count} 個專案（共 {pct}%）","share":"Token 佔比","tokens":"Tokens","unknown":"未知","vsPrevious":"較前期","compositionCacheRead":"快取讀取","compositionCacheWrite":"快取寫入","compositionHitRate":"快取命中率","compositionInput":"輸入","compositionMissing":"另有 {tokens} tokens 沒有輸入／輸出拆解","trendPartialWeek":"僅 {days} 天","trendIncompleteWeek":"不完整週","compositionOutput":"輸出","conversation":"對話","dailyChartTitle":"每日用量","dailyChartModeTokens":"Tokens","dailyChartModeCost":"API 等值","dailyChartTotal":"合計","emptyDaily":"這段期間還沒有每日用量","emptySessions":"這段期間還沒有可列出的會話","pricingAllPriced":"全部用量都有公開價格。","pricingHint":"API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。","pricingModelSeparator":"、","pricingPriced":"可換算 API 等值","pricingUnpriced":"沒有價格資料","rank":"排名","sessionDispatched":"派工","trendCompareDown":"{week} 那週比前一週少 {pct}%。","trendCompareFirst":"尚不足兩個完整週可比較。","trendCompareFlat":"{week} 那週跟前一週差不多。","trendCompareNew":"{week} 那週有用量，前一週沒有。","trendCompareUp":"{week} 那週是前一週的 {ratio} 倍。","trendMarkerNew":"new","trendWeekInProgress":"進行中"};
+let printFolds = [];
+window.addEventListener?.('beforeprint', () => {
+  printFolds = Array.from(document.querySelectorAll('.week-details:not([open]), .week-details details:not([open]), .week-more:not([open])'));
+  printFolds.forEach((fold) => { fold.open = true; });
+});
+window.addEventListener?.('afterprint', () => {
+  printFolds.forEach((fold) => { fold.open = false; });
+  printFolds = [];
+});
+
+const shareConfig = {"reportLang":"zh-TW","collapse":"收合","copied":"已複製到剪貼簿 ✓","expand":"展開","pathCopied":"路徑已複製 ✓","projectShare":"佔本專案","projectOthers":"其他專案","unattributedProjects":"沒有專案紀錄","unattributedTools":"舊紀錄（只剩總數）","maskProject":"專案 {n}","sharePicture":{"share_file_saved":"檔案已存到下載項目","share_file_failed":"檔案沒有存成，請再試一次","share_saved":"圖片已存到下載項目","share_save_failed":"圖片沒有做成，請再試一次","share_copied":"已複製到剪貼簿 ✓","share_copy_failed":"這個瀏覽器不能複製圖片，請改用「存成圖片」","lead":"這一年用掉的 tokens","hero":["235","萬"],"activity":["這一年有 "," 天在用"],"streak":4,"activeDays":15,"peak":"，最常在 14 點","grid":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,2,2,0,3,3,3,0,3,0,0,3,3,4,4,3,0,0,2,0,0,3,3,3,3],"tools":[{"name":"Claude Code","color":"#ec8b49","share":0.6250001065789934,"percent":"63%"},{"name":"Codex","color":"#879a39","share":0.37499989342100665,"percent":"37%"}],"bounds":{"from":"2026-04-26","to":"2026-05-23"}},"title_tools_top":"{tool} 用得最多，佔 {pct}%","title_tools_single":"全部用量來自 {tool}","sub_tools":"各工具 token 佔比，共 {total} tokens","title_projects_top3":"前 3 個專案佔了 {pct}% 的用量","sub_projects":"各專案 token 佔比","title_trend_peak_day":"{date} 用量最高","title_trend_peak_week":"{date} 那週用量最高","title_trend_context":"跟前 14 天比","sub_trend":"每週 token 用量","sub_trend_context":"淡色是前 14 天","sub_trend_context_avg":"淡色是前 14 天，虛線是它們的平均","sub_trend_daily":"每日 token 用量","title_composition_top":"{pct}% 的 token 是{kind}","title_composition_reread":"{pct}% 的 token，是 AI 在重看舊內容","sub_composition":"各類 token 佔比","title_sessions_top":"最大的一段對話用了 {tokens} tokens","source_note":"資料來源：本機 {tools} 使用紀錄，{dates}","source_pricing":"API 等值依公開 API 價目換算","tools_section":"你的工具","project_section":"專案熱區","trend_section":"用量趨勢","composition_section":"Token 組成","session_section":"用最多 token 的 5 段對話","sourceSeparator":"、","chartOther":"其他","cost":"API 等值","costUnpriced":"{pct}% 的用量查不到價格","missingUsageTitle":"沒算到的用量","missingUsageBody":"有 {days} 天 Claude Code 有使用紀錄，但對話檔已經不在（Claude Code 預設只保留 30 天），所以這幾天的 Claude Code 用量沒算進上方的總數：{ranges}。","emptyProjects":"這段期間還沒有專案用量","kpiEveryDay":"每天都有用","kpiIdleDays":"{days} 天沒用","kpiAverage":"平均一天 {value}","kpiAverageSince":"{date} 起平均一天 {value}","kpiActiveValue":"{active} / {total} 天","kpiUsual":"平常一天約 {value}","kpiSameAsPrev":"跟前期差不多","kpiTokens":"燒掉 Tokens","kpiCost":"API 估價，非實付","kpiActive":"活躍日","narrative":"主要花在 {project}，佔 {pct}%。","narrativeNone":"這段時間沒有用量。","narrativeDayOver":"{day}是平常一天的 {ratio} 倍，主要花在 {project}。","narrativeDayNear":"{day}跟平常一天差不多，主要花在 {project}。","narrativeDayUnder":"{day}是平常一天的 {pct}%，主要花在 {project}。","narrativeDayPlain":"{day}主要花在 {project}。","dayToday":"今天到目前","dayDate":"{date} 這天","kpiSameAsUsualWeek":"跟前 4 週平均差不多","vsUsualWeek":"較前 4 週平均","projectSection":"專案熱區","projectsMore":"再看 {count} 個專案（共 {pct}%）","share":"Token 佔比","tokens":"Tokens","unknown":"未知","vsPrevious":"較前期","compositionCacheRead":"快取讀取","compositionCacheWrite":"快取寫入","compositionHitRate":"快取命中率","compositionInput":"輸入","compositionMissing":"另有 {tokens} tokens 沒有輸入／輸出拆解","trendPartialWeek":"僅 {days} 天","trendIncompleteWeek":"不完整週","compositionOutput":"輸出","conversation":"對話","dailyChartTitle":"每日用量","dailyChartModeTokens":"Tokens","dailyChartModeCost":"API 等值","dailyChartTotal":"合計","emptyDaily":"這段期間還沒有每日用量","emptySessions":"這段期間還沒有可列出的會話","pricingAllPriced":"全部用量都有公開價格。","pricingHint":"API 等值是用公開 API 價目表換算的等值金額，不是你的訂閱帳單；沒有價格資料的用量不計入 API 等值，包括沒有公開價格的模型，以及只存了總量的舊紀錄。沒有價格資料不代表免費，只是無法換算。","pricingModelSeparator":"、","pricingPriced":"可換算 API 等值","pricingUnpriced":"沒有價格資料","rank":"排名","sessionDispatched":"派工","trendCompareDown":"{week} 那週比前一週少 {pct}%。","trendCompareFirst":"尚不足兩個完整週可比較。","trendCompareFlat":"{week} 那週跟前一週差不多。","trendCompareNew":"{week} 那週有用量，前一週沒有。","trendCompareUp":"{week} 那週是前一週的 {ratio} 倍。","trendMarkerNew":"new","trendWeekInProgress":"進行中"};
 const maskedCsvData = JSON.parse(document.querySelector('#usage-masked-csv-data').textContent);
 const csvDataNode = document.querySelector('#usage-csv-data');
 const csvData = csvDataNode ? JSON.parse(csvDataNode.textContent) : maskedCsvData;
@@ -1311,7 +1458,7 @@ async function withShareableReport(maskProjects, callback) {
         });
       });
     }
-    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-quota-data'].forEach((selector) => {
+    ['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-week-data'].forEach((selector) => {
       const dataNode = document.querySelector(selector);
       if (dataNode) {
         detached.push({el: dataNode, parent: dataNode.parentNode, next: dataNode.nextSibling});
@@ -1352,7 +1499,7 @@ function projectNumbers() {
     if (!numbers.has(name)) numbers.set(name, numbers.size + 1);
     return shareConfig.maskProject.replace('{n}', String(numbers.get(name)));
   };
-  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .quota-legend [data-mask="project"]')
+  document.querySelectorAll('.filter-scope .narrative [data-mask="project"], .week-project-name [data-mask="project"]')
     .forEach((el) => number(el.textContent.trim()));
   projectNameNodes().forEach((el) => number(el.textContent.trim()));
   return number;
@@ -1370,8 +1517,15 @@ async function downloadHtml(maskProjects) {
       if (shortcut) dataset.exportShortcut = shortcut;
       else delete dataset.exportShortcut;
     }
-    // Without the data behind them these buttons would do nothing.
+    // A masked copy has no data to redraw the weekly and detailed views.
     if (maskProjects) {
+      root.querySelectorAll('[data-week-control], .week-heat-cell').forEach((button) => {
+        button.disabled = true;
+        button.removeAttribute('aria-pressed');
+        button.removeAttribute('tabindex');
+      });
+      root.querySelectorAll('[data-week-hint], .week-heat-read').forEach((node) => node.remove());
+      root.querySelectorAll('.week-case.is-discharging').forEach((node) => node.classList.remove('is-discharging'));
       root.querySelectorAll('.date-filter, .daily-chart-toggle, .project-model-detail, .daily-tooltip')
         .forEach((el) => el.remove());
       root.querySelectorAll('.project-section [data-project-index]').forEach((row) => {
@@ -1474,11 +1628,7 @@ document.addEventListener('click', async (e) => {
     return item;
   }
   function formatTokens(value) {
-    const number = Math.max(0, Number(value) || 0);
-    if (number >= 999950000) return `${(number / 1000000000).toFixed(2)}B`;
-    if (number >= 999950) return `${(number / 1000000).toFixed(1)}M`;
-    if (number >= 1000) return `${(number / 1000).toFixed(1)}K`;
-    return String(Math.round(number));
+    return reportTokenCount(value, shareConfig.reportLang);
   }
   function formatCost(value) {
     const number = Math.round(Math.max(0, Number(value) || 0) * 10000) / 10000;
@@ -1504,15 +1654,31 @@ document.addEventListener('click', async (e) => {
     }
     return Array.from({length: best.count + 1}, (_, i) => Number(`${i * best.factor}e${best.exponent}`));
   }
-  function formatAxisTokens(value) {
-    for (const [unit, suffix] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
-      if (value >= unit) return String(Number((value / unit).toFixed(10))) + suffix;
-    }
-    return String(value);
-  }
   function formatPercent(value, digits = 1) {
     const scale = 10 ** digits;
     return `${(Math.floor(value * scale + 0.5) / scale).toFixed(digits)}%`;
+  }
+
+
+  function reportTokenCount(value, lang) {
+    const number = Math.max(0, Math.round(Number(value) || 0));
+    const table = {"zh-TW": [[100000000, "億"], [10000, "萬"]], "zh-CN": [[100000000, "亿"], [10000, "万"]], "ja": [[100000000, "億"], [10000, "万"]], "ko": [[100000000, "억"], [10000, "만"]], "en": [[1000000000, "B"], [1000000, "M"], [1000, "K"]]};
+    const units = table[lang] || table.en;
+    const separator = lang === 'zh-TW' || lang === 'zh-CN' ? ' ' : '';
+    let larger = null;
+    for (const [scale, unit] of units) {
+      if (number >= scale) {
+        const scaled = number / scale;
+        const digits = scaled >= 100 ? 0 : 1;
+        const pretty = scaled.toLocaleString('en-US', {maximumFractionDigits: digits});
+        if (larger && Number(pretty.replaceAll(',', '')) * scale >= larger[0]) {
+          return `1${separator}${larger[1]}`;
+        }
+        return pretty + separator + unit;
+      }
+      larger = [scale, unit];
+    }
+    return number.toLocaleString('en-US');
   }
 
   function formatAxisCost(value, step) {
@@ -1627,7 +1793,7 @@ document.addEventListener('click', async (e) => {
     ticks.slice().reverse().forEach((tick) => {
       const y = top + plotHeight * (1 - tick / scaleMax);
       svg.append(svgNode('line', 'daily-grid', {x1: left, y1: y, x2: width - right, y2: y, 'vector-effect': 'non-scaling-stroke'}));
-      canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatAxisTokens(tick), left - 7, y));
+      canvas.append(label('daily-y-label', mode === 'cost' ? formatAxisCost(tick, ticks[1]) : formatTokens(tick), left - 7, y));
     });
     const selectedIndices = data.days.map((_day, index) => index).filter((index) => data.days[index] >= summary.bounds.from);
     const selectedMax = selectedIndices.reduce((best, index) => Math.max(best, totals[index]), 0);
@@ -1642,8 +1808,7 @@ document.addEventListener('click', async (e) => {
         if (!value) return;
         const barHeight = value / scaleMax * plotHeight;
         cursor -= barHeight;
-        const topSegment = barWidth >= 6 && !data.agents.slice(agentIndex + 1).some((other) => modeValue(other, dayIndex) > 0);
-        group.append(svgNode('rect', 'daily-segment', {x, y: cursor, width: barWidth, height: barHeight, fill: agent.color, rx: topSegment ? 2 : 0, ry: topSegment ? 2 : 0}));
+        group.append(svgNode('rect', 'daily-segment', {x, y: cursor, width: barWidth, height: barHeight, fill: agent.color}));
       });
       group.addEventListener('mouseenter', () => setHover(svg, tooltip, data, dayIndex));
       group.addEventListener('mouseleave', () => clearHover(svg, tooltip));
@@ -1738,253 +1903,676 @@ document.addEventListener('click', async (e) => {
 })();
 
 (() => {
-  const node = document.querySelector('#usage-quota-data');
-  if (!node) return;
-  let usage;
-  try { usage = JSON.parse(node.textContent); } catch (_) { return; }
-  const text = shareConfig.quota || {};
-  const PROJECTS = 3;
-  const CONVERSATIONS = 7;
-  const LISTED = 10;
-  // Anything smaller would print as "<1%".
-  const MIN_SHOWN_PCT = 0.95;
 
-  function el(tag, className, ...children) {
-    const item = document.createElement(tag);
-    if (className) item.className = className;
-    item.append(...children);
-    return item;
-  }
-
-  function dot(color, className = '') {
-    const item = el('i', className);
-    item.style.background = color;
-    return item;
-  }
-
-  function percent(value) {
-    if (value <= 0) return '–';
-    return value < MIN_SHOWN_PCT ? '<1%' : `${Math.round(value)}%`;
-  }
-
-  function dayText(value) { return value.slice(5).replace('-', '/'); }
-
-  function resetText(value) {
-    const [day, time] = value.split(' ');
-    const weekday = new Date(`${day}T00:00:00Z`)
-      .toLocaleDateString(document.documentElement.lang, {weekday: 'short', timeZone: 'UTC'});
-    return String(text.quota_resets).replace('{time}', `${dayText(day)} ${weekday} ${time}`);
-  }
-
-  function add(map, key, value) { map.set(key, (map.get(key) || 0) + value); }
-
-  function sorted(map) {
-    return Array.from(map.entries()).sort((left, right) => right[1] - left[1] || left[0] - right[0]);
-  }
-
-  function projectName(index) {
-    const {cube} = window.usageReportFilter;
-    const name = String(cube.projects[index] ?? '');
-    return !name || name === 'unknown' ? null : name;
-  }
-
-  // Shared copies replace this name with the project's number.
-  function projectLabel(index) {
-    const name = projectName(index);
-    if (name === null) return text.unattributed_projects;
-    const span = el('span', '', name);
-    span.setAttribute('data-mask', 'project');
-    return span;
-  }
-
-  function projectColor(index) {
-    const slot = projectName(index) === null
-      ? 0 : (window.usageReportFilter.cube.project_slots || [])[index];
-    return slot ? `var(--project-${slot})` : 'var(--color-other)';
-  }
-
-  function collect(bounds) {
-    const quotas = usage.quotas.map((quota) => ({
-      ...quota, before: 0, after: 0, spent: 0, projects: new Map(), recorded: false,
-    }));
-    const conversations = new Map();
-    usage.rows.forEach(([day, sessionIndex, index, pct]) => {
-      const quota = quotas[index];
-      quota.recorded = true;
-      if (day < bounds.from) { quota.before += pct; return; }
-      if (day > bounds.to) { quota.after += pct; return; }
-      const [conversation, project, dispatched] = usage.sessions[sessionIndex];
-      quota.spent += pct;
-      add(quota.projects, project, pct);
-      if (!conversations.has(conversation)) {
-        conversations.set(conversation, {
-          ...usage.conversations[conversation], index: conversation, shares: new Map(), sent: new Set(),
-        });
+  function reportTokenCount(value, lang) {
+    const number = Math.max(0, Math.round(Number(value) || 0));
+    const table = {"zh-TW": [[100000000, "億"], [10000, "萬"]], "zh-CN": [[100000000, "亿"], [10000, "万"]], "ja": [[100000000, "億"], [10000, "万"]], "ko": [[100000000, "억"], [10000, "만"]], "en": [[1000000000, "B"], [1000000, "M"], [1000, "K"]]};
+    const units = table[lang] || table.en;
+    const separator = lang === 'zh-TW' || lang === 'zh-CN' ? ' ' : '';
+    let larger = null;
+    for (const [scale, unit] of units) {
+      if (number >= scale) {
+        const scaled = number / scale;
+        const digits = scaled >= 100 ? 0 : 1;
+        const pretty = scaled.toLocaleString('en-US', {maximumFractionDigits: digits});
+        if (larger && Number(pretty.replaceAll(',', '')) * scale >= larger[0]) {
+          return `1${separator}${larger[1]}`;
+        }
+        return pretty + separator + unit;
       }
-      const item = conversations.get(conversation);
-      add(item.shares, index, pct);
-      if (dispatched) item.sent.add(sessionIndex);
+      larger = [scale, unit];
+    }
+    return number.toLocaleString('en-US');
+  }
+
+const hour = 3600000;
+const dayLength = 24 * hour;
+const slotLength = 6 * hour;
+// The payload already uses the report's local clock. Treat it as a continuous wall clock
+// so opening a copy in another time zone cannot shift dates, forecasts or the cutoff.
+const time = (value) => Date.parse(value.replace(' ', 'T') + (value.length === 10 ? 'T00:00Z' : 'Z'));
+const dayStart = (value) => Math.floor(value / dayLength) * dayLength;
+const dateKey = (value) => new Date(value).toISOString().slice(0, 10);
+const md = (value) => {
+  const date = new Date(value);
+  return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
+};
+const hm = (value) => new Date(value).toISOString().slice(11, 16);
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+const pct = (value) => `${value}%`;
+
+function whole(values, total) {
+  const weight = sum(values);
+  if (!weight) return values.map(() => 0);
+  const exact = values.map((value) => value / weight * total);
+  const result = exact.map(Math.floor);
+  const order = exact.map((value, index) => [value - result[index], index]).sort((a, b) => b[0] - a[0]);
+  order.slice(0, total - sum(result)).forEach(([, index]) => { result[index] += 1; });
+  return result;
+}
+
+function split(days, used, projects) {
+  const totals = new Map();
+  days.forEach(({weights}) => weights.forEach((amount, project) => {
+    totals.set(project, (totals.get(project) || 0) + amount);
+  }));
+  const weight = sum([...totals.values()]);
+  const ids = [...totals].filter(([id, value]) =>
+    projects[id] && value / weight * used >= Math.min(.5, used * .2))
+    .sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id]) => id);
+  ids.push(-1);
+
+  const rows = days.map(({weights}) => {
+    const known = ids.slice(0, -1).map((id) => weights.get(id) || 0);
+    return [...known, Math.max(0, sum([...weights.values()]) - sum(known))];
+  });
+  const wanted = whole(ids.map((_, col) => sum(rows.map((row) => row[col]))), used);
+  const matrix = rows.map((row, index) => whole(row, days[index].value));
+  const counts = ids.map((_, col) => sum(matrix.map((row) => row[col])));
+  // Move cells only between projects actually used that day. Keep each day's total
+  // even when a rounded project target cannot be reached without inventing usage.
+  for (let i = 0; i < used; i += 1) {
+    let move = null;
+    matrix.forEach((row, index) => {
+      row.forEach((value, from) => {
+        if (!value || counts[from] <= wanted[from]) return;
+        row.forEach((_, to) => {
+          if (!rows[index][to] || counts[to] >= wanted[to]) return;
+          const exact = rows[index].map((raw) => raw / sum(rows[index]) * days[index].value);
+          const fit = value - exact[from] + exact[to] - row[to];
+          if (!move || fit > move.fit) move = {index, from, to, fit};
+        });
+      });
     });
-    quotas.forEach((quota) => {
-      const ranked = sorted(quota.projects);
-      // A day that used under 1% still names its projects.
-      const smallest = Math.min(0.5, quota.spent * 0.2);
-      const named = ranked.filter(([project, pct]) => projectName(project) !== null && pct >= smallest)
-        .slice(0, PROJECTS);
-      quota.parts = named.map(([project, pct]) => ({project, pct, color: projectColor(project)}));
-      const rest = quota.spent - named.reduce((sum, [, pct]) => sum + pct, 0);
-      if (rest > 0.05) quota.parts.push({project: null, pct: rest, color: 'var(--quota-other)'});
-      roundParts(quota);
+    if (!move) break;
+    const {index, from, to} = move;
+    matrix[index][from] -= 1;
+    matrix[index][to] += 1;
+    counts[from] -= 1;
+    counts[to] += 1;
+  }
+  days.forEach((day, index) => {
+    day.parts = ids.map((id, column) => ({id, value: matrix[index][column]})).filter((p) => p.value);
+  });
+  return ids.map((id, index) => ({id, value: counts[index]})).filter((p) => p.value);
+}
+
+function quotaWeek(usage, projects, now) {
+  const quotas = usage.quotas.map((item, index) => {
+    const start = time(item.started);
+    const reset = time(item.resets);
+    const used = Math.max(0, Math.min(100, Math.round(item.used_pct)));
+    const early = now - start < 12 * hour;
+    const end = used === 100 ? now
+      : item.used_pct > 0 ? now + (now - start) * (100 - item.used_pct) / item.used_pct : Infinity;
+    const bad = used === 100 || (!early && end < reset);
+    return {...item, index, start, reset, used, left: 100 - used, early, end, bad, dayMap: new Map()};
+  });
+  const jobs = new Map();
+  usage.rows.forEach(([date, sessionIndex, quotaIndex, value]) => {
+    const quota = quotas[quotaIndex];
+    const session = usage.sessions[sessionIndex];
+    const when = time(date);
+    if (!quota || !session || !(value > 0) || when < dayStart(quota.start) || when > now) return;
+    const [root, project] = session;
+    const weights = quota.dayMap.get(when) || new Map();
+    weights.set(project, (weights.get(project) || 0) + value);
+    quota.dayMap.set(when, weights);
+    const shares = jobs.get(root) || new Map();
+    shares.set(quota, (shares.get(quota) || 0) + value);
+    jobs.set(root, shares);
+  });
+  quotas.forEach((quota) => {
+    const days = [...quota.dayMap].sort((a, b) => a[0] - b[0]);
+    const values = whole(days.map(([, weights]) => sum([...weights.values()])), quota.used);
+    quota.days = days.map(([when, weights], index) => ({when, weights, value: values[index]}));
+    quota.parts = split(quota.days, quota.used, projects);
+    quota.recorded = quota.days.length > 0;
+  });
+  quotas.sort((a, b) => Number(b.bad) - Number(a.bad)
+    || (a.bad ? a.end - b.end : a.left - b.left) || a.reset - b.reset);
+  const best = quotas[0]?.bad ? quotas.filter((q) => !q.bad).sort((a, b) => b.left - a.left)[0] : null;
+  const work = [...jobs].map(([root, shares]) => ({
+    ...usage.conversations[root], shares: [...shares].sort((a, b) => b[1] - a[1]),
+  })).sort((a, b) => b.shares[0][1] - a.shares[0][1]);
+  return {quotas, best, work};
+}
+
+function calendar(quotas, now) {
+  const first = Math.floor(now / slotLength) * slotLength;
+  const last = Math.max(...quotas.map((quota) => quota.reset)) + 30 * hour;
+  const slots = [];
+  const dates = [];
+  for (let start = first; start < last; start += slotLength) {
+    if (!dates.length || dayStart(start) !== dayStart(slots.at(-1))) {
+      dates.push({when: start, index: slots.length, count: 0});
+    }
+    dates.at(-1).count += 1;
+    slots.push(start);
+  }
+  return {slots, dates};
+}
+
+function slotState(quota, start, now) {
+  if (quota.reset < start + slotLength) return 'reset';
+  if (start <= now && quota.left) return 'can';
+  if (quota.bad && (quota.left === 0 || quota.end < start + slotLength)) return 'wait';
+  return quota.early && start > now ? 'maybe' : 'can';
+}
+
+function recentWeek(recent) {
+  if (!recent?.covers_from || !recent.agents.length) return null;
+  const start = time(recent.start);
+  const now = time(recent.now);
+  const recentStart = start + 7 * dayLength;
+  if (time(recent.covers_from) > recentStart) return null;
+  const cutoff = (now - dayStart(now)) / hour;
+  const tools = recent.agents.map((agent) => ({
+    ...agent,
+    before: sum(agent.hours.slice(0, 6).map(sum))
+      + sum(agent.hours[6].map((value, index) => value * Math.min(1, Math.max(0, cutoff - index)))),
+    after: sum(agent.hours.slice(7).map(sum)),
+  }));
+  const grid = tools[0].hours.slice(7).map((row, index) =>
+    row.map((_, h) => sum(tools.map((tool) => tool.hours[index + 7][h]))));
+  const before = sum(tools.map((tool) => tool.before));
+  const after = sum(tools.map((tool) => tool.after));
+  const difference = before && recent.covers_from <= recent.start ? (after / before - 1) * 100 : null;
+  let peak = null;
+  grid.forEach((row, day) => {
+    for (let h = 0; h < 22; h += 1) {
+      if (day === 6 && h + 2 > Math.floor(cutoff)) break;
+      const value = sum(row.slice(h, h + 3));
+      if (value > (peak?.value || 0)) peak = {day, h, value};
+    }
+  });
+  return {tools, grid, before, after, difference, peak, recentStart, now, cutoff};
+}
+
+function drawRecent(recent) {
+  const {tools, grid, before, after, difference, peak, recentStart, now, cutoff} = recent;
+  const colors = {"claude-code": "var(--tool-claude)", "codex": "var(--tool-codex)", "antigravity": "var(--tool-antigravity)", "grok": "var(--tool-grok)", "muse": "var(--tool-muse)"};
+  const format = (value) => reportTokenCount(value, lang);
+  const key = difference === null ? 'recent_title'
+    : Math.abs(difference) < 5 ? 'recent_same' : difference > 0 ? 'recent_up' : 'recent_down';
+  const block = section('week-recent', text(key, {
+    value: difference === null ? format(after) : pct(Math.round(Math.abs(difference))),
+  }));
+  if (difference !== null) block.append(el('p', 'week-sub', text('compare_note', {time: hm(now)})));
+
+  const compared = difference !== null;
+  const scale = Math.max(compared ? before : 0, after) / 50;
+  let unit = 1;
+  while (unit * 10 <= scale) unit *= 10;
+  unit *= scale <= unit ? 1 : scale <= unit * 2 ? 2 : scale <= unit * 5 ? 5 : 10;
+
+  const ink = ({id}) => colors[id] || 'var(--color-other)';
+  const shown = tools.filter((tool) => tool.after || (compared && tool.before));
+  const bar = (period, name, total) => {
+    const values = whole(shown.map((tool) => tool[period]), Math.round(total / unit));
+    const squares = el('span', 'week-compare-bar', ...shown.flatMap((tool, i) =>
+      Array.from({length: values[i]}, () => swatch(ink(tool)))));
+    squares.setAttribute('aria-hidden', 'true');
+    return [el('span', '', text(name)), squares, el('b', '', format(total))];
+  };
+  block.append(
+    el('div', 'week-compare', ...bar('after', 'recent_now', after),
+      ...(compared ? bar('before', 'recent_before', before) : [])),
+    el('p', 'week-key', ...shown.map((tool) => el('span', '', swatch(ink(tool)), tool.name)),
+      el('span', '', text('hour_unit', {unit: format(unit)}))),
+  );
+
+  const when = (index) => recentStart + index * dayLength;
+  if (peak) block.append(el('h3', '', text('busiest', {
+    day: short(when(peak.day)), part: part(peak.h), from: hm(peak.h * hour),
+    to: peak.h + 3 === 24 ? '24:00' : hm((peak.h + 3) * hour),
+  })));
+  const active = grid.flat().filter(Boolean).sort((a, b) => a - b);
+  const level = (value) => value ? 1 + [.4, .7, .9].filter((p) => value > active[Math.floor(active.length * p)]).length : 0;
+  const read = el('span', 'week-heat-read', text('heat_hint'));
+  read.setAttribute('aria-live', 'polite');
+  const heat = el('div', 'week-heat');
+  const buttons = [];
+  grid.forEach((row, day) => {
+    heat.append(el('span', 'week-heat-day', short(when(day)), el('em', '', ' ' + md(when(day)))));
+    row.forEach((value, h) => {
+      if (day === 6 && h > Math.floor(cutoff)) {
+        heat.append(el('i', 'week-heat-future'));
+        return;
+      }
+      const hours = text('heat_time', {day: short(when(day)), from: hm(h * hour),
+        to: h === 23 ? '24:00' : hm((h + 1) * hour)});
+      const count = value ? format(value) : text('heat_none');
+      const show = () => read.replaceChildren(hours, ' ', el('b', '', count));
+      const cell = el('button', 'week-heat-cell' + (day === peak?.day && h === peak.h ? ' is-peak' : ''));
+      cell.type = 'button';
+      cell.setAttribute('aria-label', `${hours}, ${count}`);
+      cell.style.background = `var(--contrib-${level(value)})`;
+      cell.tabIndex = buttons.length ? -1 : 0;
+      cell.addEventListener('focus', show);
+      cell.addEventListener('pointerenter', show);
+      cell.addEventListener('click', show);
+      const index = buttons.length;
+      cell.addEventListener('keydown', (event) => {
+        const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -24, ArrowDown: 24}[event.key];
+        if (!step || !buttons[index + step]) return;
+        event.preventDefault();
+        cell.tabIndex = -1;
+        buttons[index + step].tabIndex = 0;
+        buttons[index + step].focus();
+      });
+      buttons.push(cell);
+      heat.append(cell);
     });
-    const largest = (item) => Math.max(...item.shares.values());
-    return {
-      quotas,
-      conversations: Array.from(conversations.values())
-        .sort((left, right) => largest(right) - largest(left) || left.index - right.index),
-    };
-  }
+  });
+  heat.append(el('span', ''), ...Array.from({length: 24}, (_, h) =>
+    el('span', 'week-heat-axis', h % 3 ? '' : String(h))));
+  block.append(heat, el('div', 'week-key week-heat-key', read,
+    el('span', '', text('less'), ...Array.from({length: 5}, (_, index) => swatch(`var(--contrib-${index})`)),
+      text('more_heat'))));
+  return block;
+}
 
-  // Whole numbers that add up to the total shown beside them.
-  function roundParts(quota) {
-    quota.parts.forEach((part) => { part.shown = Math.floor(part.pct); });
-    const total = quota.spent < MIN_SHOWN_PCT ? 0 : Math.round(quota.spent);
-    const left = total - quota.parts.reduce((sum, part) => sum + part.shown, 0);
-    [...quota.parts].sort((a, b) => (b.pct - b.shown) - (a.pct - a.shown)).slice(0, Math.max(left, 0))
-      .forEach((part) => { part.shown += 1; });
-  }
+const node = document.querySelector('#usage-week-data');
+const stamp = document.querySelector('[data-week-stamp]');
+const lang = document.documentElement.lang;
+const weekday = (value) => new Date(value).toLocaleDateString(lang, {weekday: 'short', timeZone: 'UTC'});
+const stampTime = (value) => `${new Date(value).getUTCFullYear()}/${md(value)} ${weekday(value)} ${hm(value)}`;
+if (stamp) stamp.textContent = stampTime(time(stamp.getAttribute('datetime')));
+if (!node) return;
+const data = JSON.parse(node.textContent);
+const now = time(data.now);
+if (stamp) {
+  stamp.setAttribute('datetime', data.now.replace(' ', 'T'));
+  stamp.textContent = stampTime(now);
+}
+const root = document.querySelector('[data-week-content]');
+const {quotas, best, work} = data.usage.quotas?.length
+  ? quotaWeek(data.usage, data.projects, now) : {quotas: []};
 
-  function spentText(quota) {
-    return `${quota.spent >= MIN_SHOWN_PCT ? '+' : ''}${percent(quota.spent)}`;
-  }
+function el(tag, className, ...children) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  element.append(...children);
+  return element;
+}
 
-  function describe(summary, data) {
-    const {bounds} = summary;
-    const {today} = window.usageReportFilter.cube;
-    const hasUse = data.conversations.length > 0;
-    // A range that reaches back past every reset holds all of this week's quota.
-    const wholeWeek = hasUse && bounds.to >= today
-      && usage.quotas.every((quota) => bounds.from <= quota.started.slice(0, 10));
-    const dates = bounds.from === bounds.to
-      ? dayText(bounds.from) : `${dayText(bounds.from)}–${dayText(bounds.to)}`;
-    return {
-      hasUse,
-      wholeWeek,
-      singleDay: bounds.from === bounds.to,
-      toToday: bounds.to >= today,
-      when: wholeWeek ? text.quota_when_week : summary.isToday ? text.quota_when_today
-        : String(text.quota_when_dates).replace('{dates}', dates),
-      column: summary.isToday ? text.quota_col_today : text.quota_col_range,
-      notes: !hasUse || wholeWeek ? [] : usage.quotas
-        .filter((quota) => bounds.from <= quota.started.slice(0, 10))
-        .map((quota) => String(text.quota_before_reset)
-          .replace('{quota}', quota.name)
-          .replace('{time}', `${dayText(quota.started.slice(0, 10))} ${quota.started.slice(11)}`)),
-    };
-  }
+function text(key, fields = {}) {
+  return data.labels[key].replace(/\{(\w+)\}/g, (_, name) => String(fields[name]));
+}
 
-  function quotaBar(quota) {
-    const bar = el('div', 'quota-bar');
-    bar.setAttribute('aria-hidden', 'true');
-    // Quota used on another computer has a total but no days or projects to split it by.
-    const pieces = !quota.recorded ? [[quota.used_pct, 'var(--quota-other)']]
-      : [[quota.before, 'var(--quota-past)'], ...quota.parts.map((part) => [part.pct, part.color]),
-        [quota.after, 'var(--quota-past)']];
-    pieces.forEach(([pct, color]) => {
-      if (pct <= 0.05) return;
-      const item = dot(color);
-      item.style.width = `${Math.min(pct, 100).toFixed(2)}%`;
-      bar.append(item);
+// Translate the entire sentence so highlighted fields can move between languages.
+function phrases(key, fields) {
+  return data.labels[key].split(/(\{\w+\})/).map((part) =>
+    part.startsWith('{') ? fields[part.slice(1, -1)] : part);
+}
+
+function projectName(id) {
+  if (!data.projects[id]) return text('other');
+  const name = el('span', '', data.projects[id]);
+  name.setAttribute('data-mask', 'project');
+  return name;
+}
+
+function projectInk(id) {
+  return data.slots[id] ? `var(--project-${data.slots[id]})` : 'var(--color-other)';
+}
+
+function control(className, action, ...children) {
+  const button = el('button', className, ...children);
+  button.type = 'button';
+  button.setAttribute('data-week-control', '');
+  button.addEventListener('click', action);
+  return button;
+}
+
+function hint(className, value) {
+  const item = el('p', className, value);
+  item.setAttribute('data-week-hint', '');
+  return item;
+}
+
+function section(className, title, note = null) {
+  const heading = el('h2', '', title);
+  return el('section', `week-section ${className}`, el('div', 'week-hd', heading, ...(note ? [note] : [])));
+}
+
+function short(value) {
+  if (dayStart(value) === dayStart(now)) return text('today');
+  if (dayStart(value) === dayStart(now) + dayLength) return text('tomorrow');
+  return weekday(value);
+}
+
+function part(h) {
+  return text(h < 5 ? 'dawn' : h < 11 ? 'morning' : h < 13 ? 'noon' : h < 18 ? 'afternoon' : 'evening');
+}
+
+function forecast(value) {
+  return text('day_time', {day: short(value), part: part(new Date(value).getUTCHours())});
+}
+
+function drawLead() {
+  const first = quotas[0];
+  const fields = {quota: first.name, value: pct(first.left)};
+  const heading = el('h1', '');
+  if (!first.bad) heading.textContent = text(quotas.some((q) => q.early) ? 'none_early' : 'all_ok');
+  else if (!first.left) heading.append(...phrases('exhausted', {
+    ...fields, value: el('b', 'week-warn', text('exhausted_accent')),
+  }));
+  else if (first.left <= 20) heading.append(...phrases('low', {
+    ...fields, value: el('b', 'week-warn', text('low_accent', fields)),
+  }));
+  else heading.append(...phrases('empty_at', {
+    ...fields, when: el('b', 'week-warn', forecast(first.end)),
+  }));
+  const lead = document.querySelector('[data-week-lead]');
+  lead.replaceChildren(heading);
+  if (first.bad) {
+    const tip = best ? phrases('switch', {best: el('b', 'week-ok', best.name), value: pct(best.left)})
+      : [text('reset', {date: md(first.reset), time: hm(first.reset)})];
+    lead.append(el('p', 'week-tip', ...tip));
+  }
+}
+
+function resetLabel(quota, key = 'reset') {
+  return text(key, {date: md(quota.reset), time: hm(quota.reset)});
+}
+
+function drawCalendar(select) {
+  const race = section('week-race', text('race'), quotas.length > 1 ? hint('', text('pick_quota')) : null);
+  const {slots, dates} = calendar(quotas, now);
+  race.style.setProperty('--slots', slots.length);
+  const dateStarts = new Set(dates.map(({index}) => index));
+  const axis = el('div', 'week-lane week-axis');
+  axis.setAttribute('aria-hidden', 'true');
+  dates.forEach(({when, index, count}) => {
+    const today = dayStart(when) === dayStart(now);
+    const label = today ? el('span', 'week-axis-today', count > 1 ? text('today') : '')
+      : el('span', '', el('span', 'week-axis-day', weekday(when) + ' '), md(when));
+    label.style.gridColumn = `${index + 1} / span ${count}`;
+    axis.append(label);
+  });
+  race.append(el('div', 'week-axis-row', axis));
+  const rows = quotas.map((quota) => {
+    const fields = {when: quota.bad && quota.left ? forecast(quota.end) : '',
+      wait: Math.max(0, Math.round((quota.reset - quota.end) / hour))};
+    const state = text(!quota.left ? 'waiting' : quota.bad ? 'empty_wait' : quota.early ? 'fresh' : 'enough', fields);
+    const status = el('span', 'week-state', state);
+    if (quota === best) status.append(...phrases('switch_short', {best: el('b', 'week-ok', text('switch_accent'))}));
+    const lane = el('span', 'week-lane week-track');
+    lane.setAttribute('aria-hidden', 'true');
+    const reset = slots.findIndex((start) => slotState(quota, start, now) === 'reset');
+    slots.forEach((start, index) => {
+      const cell = el('i', `week-slot ${slotState(quota, start, now)}${dateStarts.has(index) ? ' week-slot-start' : ''}`);
+      cell.style.gridColumn = String(index + 1);
+      lane.append(cell);
     });
-    return bar;
+    const inline = el('span', 'week-reset-inline',
+      el('b', '', resetLabel(quota)), el('em', '', text('full')));
+    inline.style.gridColumn = `${reset + 1} / -1`;
+    lane.append(inline);
+    const children = [
+      el('strong', 'week-quota-name', quota.name),
+      el('span', 'week-quota-left', ...phrases('remaining', {value: el('b', '', pct(quota.left))})),
+      lane, status, el('span', 'week-reset', resetLabel(quota)),
+    ];
+    const tone = quota.bad ? ' is-warn' : quota === best ? ' is-ok' : '';
+    const row = quotas.length > 1
+      ? control(`week-quota-row${tone}`, () => select(quota), ...children)
+      : el('div', `week-quota-row${tone}`, ...children);
+    if (quotas.length > 1) row.setAttribute('aria-label',
+      [quota.name, text('remaining', {value: pct(quota.left)}), state, resetLabel(quota)].join(' '));
+    row.classList.add('reset-below');
+    race.append(row);
+    return {row, quota, inline};
+  });
+  // Only keep the inline label when its own reset segment has room for it.
+  const fit = () => rows.forEach(({row, inline, quota}) => {
+    row.classList.remove('reset-below', 'reset-short', 'reset-no-note');
+    inline.firstChild.textContent = resetLabel(quota);
+    const width = inline.clientWidth;
+    if (inline.scrollWidth > width) row.classList.add('reset-no-note');
+    if (inline.scrollWidth > width) {
+      inline.firstChild.textContent = resetLabel(quota, 'reset_short');
+      row.classList.add('reset-short');
+    }
+    if (inline.scrollWidth > width || !width) row.classList.add('reset-below');
+  });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(race);
+  return {race, rows};
+}
+
+function drawQuotas() {
+  let chosen = quotas[0];
+  let pickedDay = null;
+  let pickedProject = null;
+  let played = false;
+  let columns = [];
+  let dayButtons = [];
+  let projectButtons = [];
+  const battery = section('week-battery', '');
+  const title = battery.querySelector('h2');
+  const gist = el('p', 'week-gist');
+  gist.setAttribute('aria-live', 'polite');
+  const casing = el('div', 'week-case');
+  casing.setAttribute('aria-hidden', 'true');
+  const tags = el('div', 'week-tags');
+  const key = el('div', 'week-key',
+    el('span', '', el('i', 'week-used-key'), text('used')),
+    el('span', '', el('i', 'week-left-key'), text('left')), el('span', '', text('column')));
+  const replay = control('week-link', () => {
+    pickedDay = pickedProject = null;
+    mark();
+    played = true;
+    play();
+  }, text('replay'));
+  replay.setAttribute('data-week-hint', '');
+  const foot = el('p', 'week-foot');
+  battery.append(gist, casing, tags, el('div', 'week-under', key, replay), foot);
+  const projects = section('week-projects', '');
+  const projectsTitle = projects.querySelector('h2');
+  const projectsHint = hint('week-sub', text('choose_project'));
+  const back = control('week-link', () => {
+    pickedDay = pickedProject = null;
+    mark();
+    (dayButtons[0]?.button || projectButtons[0]?.button)?.focus();
+  }, text('whole'));
+  back.setAttribute('data-week-hint', '');
+  projects.firstChild.append(back);
+  const list = el('div', 'week-project-list');
+  projects.append(projectsHint, list);
+
+  const {race, rows} = drawCalendar((quota) => {
+    chosen = quota;
+    pickedDay = pickedProject = null;
+    draw();
+  });
+
+  function play() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    casing.classList.remove('is-discharging');
+    void casing.offsetWidth;
+    casing.classList.add('is-discharging');
   }
 
-  function quotaLegend(quota) {
-    const counted = quota.parts.filter((part) => part.shown > 0);
-    const visible = counted.length ? counted : quota.parts.filter((part) => part.project !== null);
-    return el('div', 'quota-legend', ...visible.map((part) => el('span', '', dot(part.color),
-        part.project === null ? text.chart_other : projectLabel(part.project), ' ',
-        el('b', '', part.shown ? `${part.shown}%` : '<1%'))));
-  }
-
-  function drawQuotas(data, range) {
-    const split = range.hasUse && !range.wholeWeek;
-    const table = el('div', split ? 'quota-table' : 'quota-table is-week',
-      el('div', 'table-head', el('span'), el('span'),
-        ...(split ? [el('span', 'num', range.column)] : []), el('span', 'num', text.quota_col_week)));
-    data.quotas.forEach((quota) => {
-      table.append(el('div', 'quota-row',
-        el('div', 'quota-name', el('b', '', quota.name), el('small', '', resetText(quota.resets))),
-        el('div', 'quota-lane', quotaBar(quota), quotaLegend(quota)),
-        ...(split ? [el('span', 'num quota-spent', spentText(quota))] : []),
-        el('span', 'num quota-used', `${Math.round(quota.used_pct)}%`)));
+  function describe() {
+    if (!chosen.used) return [text('unused')];
+    if (!chosen.recorded) return [text('unrecorded')];
+    const used = chosen.days.filter((day) => day.value);
+    const peak = Math.max(...used.map((day) => day.value));
+    const peaks = used.filter((day) => day.value === peak);
+    if (pickedDay) {
+      return [
+        text('day_use', {day: short(pickedDay.when), value: pct(pickedDay.value)}),
+        ...pickedDay.parts.map((item) => el('span', 'week-gist-bit',
+          swatch(projectInk(item.id)), projectName(item.id), ' ', pct(item.value))),
+      ];
+    }
+    if (pickedProject !== null) {
+      const matches = used.flatMap((day) => day.parts.filter((p) => p.id === pickedProject)
+        .map((p) => ({day: short(day.when), share: p.value})));
+      const high = Math.max(...matches.map((item) => item.share));
+      const top = matches.filter((item) => item.share === high);
+      const fields = {project: projectName(pickedProject), day: top[0].day, count: matches.length,
+        value: pct(sum(matches.map((p) => p.share))), share: pct(high)};
+      return phrases(matches.length === 1 ? 'project_one' : top.length > 1 ? 'project_many' : 'project_peak', fields);
+    }
+    if (peaks.length > 1) return [text('peak_many', {
+      days: peaks.map((day) => short(day.when)).join(text('join')), value: pct(peak),
+    })];
+    const day = peaks[0];
+    const main = day.parts.slice().sort((a, b) => Number(a.id < 0) - Number(b.id < 0) || b.value - a.value)[0];
+    return phrases(main.value === peak ? 'peak_all' : 'peak_share', {
+      when: text(used.length > 1 ? 'peak_one' : 'peak_used', {day: short(day.when), value: pct(peak)}),
+      share: pct(main.value), project: projectName(main.id),
     });
-    const notes = [...range.notes, ...(range.hasUse ? [text.quota_projects_note] : [])];
-    return notes.length ? [table, el('p', 'table-note', notes.join(' '))] : [table];
   }
 
-  function drawConversation(item, position, singleDay) {
-    const [[main, spent], ...others] = sorted(item.shares);
-    const project = projectLabel(item.project_idx);
-    const title = item.title ? el('span', '', item.title)
-      : el('span', 'work-untitled', text.quota_conv_untitled);
+  casing.addEventListener('animationend', (event) => {
+    if (event.target === columns[chosen.used - 1]?.element) casing.classList.remove('is-discharging');
+  });
+
+  function mark() {
+    casing.classList.remove('is-discharging');
+    const active = Boolean(pickedDay) || pickedProject !== null;
+    columns.forEach(({element, day, id}) => {
+      const hot = day && (pickedDay ? day === pickedDay : id === pickedProject);
+      element.classList.toggle('hot', Boolean(hot));
+      element.classList.toggle('dim', active && !hot);
+    });
+    gist.replaceChildren(...describe());
+    dayButtons.forEach(({button, day}) => {
+      const amount = pickedProject === null ? day.value
+        : day.parts.find((item) => item.id === pickedProject)?.value || 0;
+      const label = amount ? `−${pct(amount)}` : pct(0);
+      button.setAttribute('aria-pressed', String(day === pickedDay));
+      button.setAttribute('aria-label', text('heat_time_day', {day: short(day.when), value: pct(amount)}));
+      button.querySelector('b').textContent = label;
+      button.classList.toggle('dim', pickedProject !== null && !amount);
+    });
+    projectsTitle.textContent = pickedDay
+      ? text('day_projects', {day: short(pickedDay.when), value: pct(pickedDay.value)})
+      : text('projects', {quota: chosen.name});
+    back.hidden = !active;
+    const focus = projectButtons.find(({button}) => button === document.activeElement)?.id;
+    const parts = pickedDay?.parts || chosen.parts;
+    projectButtons = parts.map(({id, value}) => {
+      const name = el('span', 'week-project-name', projectName(id));
+      const bar = el('span', 'week-project-bar', swatch(projectInk(id)));
+      bar.setAttribute('aria-hidden', 'true');
+      bar.firstChild.style.width = pct(value);
+      const button = control('week-project-row', () => {
+        pickedProject = pickedProject === id ? null : id;
+        pickedDay = null;
+        mark();
+      }, name, bar, el('b', '', pct(value)));
+      button.setAttribute('aria-pressed', String(id === pickedProject));
+      button.classList.toggle('dim', pickedProject !== null && id !== pickedProject);
+      return {id, button};
+    });
+    list.replaceChildren(...projectButtons.map(({button}) => button));
+    if (focus !== undefined) projectButtons.find(({id}) => id === focus)?.button.focus();
+  }
+
+  function draw() {
+    rows.forEach(({row, quota}) => {
+      row.classList.toggle('is-chosen', chosen === quota);
+      if (quotas.length > 1) row.setAttribute('aria-pressed', String(chosen === quota));
+    });
+    const tone = chosen.bad ? ' is-warn' : chosen === best ? ' is-ok' : '';
+    battery.className = 'week-section week-battery' + tone;
+    const headline = !chosen.left ? 'exhausted_plain' : chosen.bad ? 'battery_out'
+      : chosen.early ? 'battery_fresh' : 'battery_ok';
+    title.textContent = text(headline, {quota: chosen.name, when: chosen.bad && chosen.left ? forecast(chosen.end) : ''});
+    const used = chosen.days.filter((day) => day.value);
+    const model = used.flatMap((day) => day.parts.flatMap(({id, value}) =>
+      Array.from({length: value}, () => ({day, id}))));
+    columns = Array.from({length: 100}, (_, index) => {
+      const {day, id} = model[index] || {};
+      const spent = index < chosen.used;
+      const element = el('i', `week-column${spent ? ' is-used' : ''}${spent && !chosen.recorded ? ' is-block' : ''}`);
+      element.style.setProperty('--delay', `${index * 20}ms`);
+      if (day) element.style.setProperty('--project-ink', projectInk(id));
+      if (index && index === chosen.used) element.classList.add('week-column-break');
+      if (day && index && model[index - 1]?.day !== day) element.classList.add('week-column-break');
+      return {element, day, id};
+    });
+    casing.classList.remove('is-discharging');
+    casing.replaceChildren(...columns.map(({element}) => element));
+    dayButtons = used.map((day) => ({
+      day, button: control('week-day', () => {
+        pickedDay = pickedDay === day ? null : day;
+        pickedProject = null;
+        mark();
+      }, el('span', '', short(day.when)), el('b', '', `−${pct(day.value)}`)),
+    }));
+    const remaining = el('span', 'week-day week-remainder', el('span', '', text('left')), el('b', '', pct(chosen.left)));
+    const weight = (value) => `minmax(min-content,${Math.max(1, value)}fr)`;
+    tags.style.gridTemplateColumns = [...used.map((day) => weight(day.value)), weight(chosen.left)].join(' ');
+    tags.replaceChildren(...dayButtons.map(({button}) => button), remaining);
+    foot.replaceChildren(...(used.length ? [hint('', text('choose_day'))] : []),
+      el('span', '', text('caveat', {value: pct(chosen.left)})));
+    replay.hidden = !chosen.used;
+    projects.hidden = !chosen.parts.length;
+    mark();
+  }
+  draw();
+  if (typeof IntersectionObserver !== 'undefined') {
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (!played) play();
+      played = true;
+    }, {threshold: .55});
+    observer.observe(casing);
+  }
+  return [race, battery, projects];
+}
+
+function swatch(color) {
+  const item = el('i', '');
+  item.style.background = color;
+  return item;
+}
+
+function drawWork() {
+  const jobs = section('week-jobs', text('jobs'), el('p', '', text('jobs_note')));
+  const rows = work.map((item, index) => {
+    const [[quota, value], ...others] = item.shares;
+    const amount = Math.round(value);
+    const name = el('b', '', item.title || text('untitled'));
     if (item.title) {
-      title.setAttribute('data-mask-as', String(text.mask_work).replace('{n}', String(position + 1)));
-      title.title = item.title;
+      const mask = data.workMask.replace('{n}', String(index + 1));
+      name.setAttribute('data-mask-as', mask);
+      name.title = item.title;
     }
-    const also = others.filter(([, pct]) => pct >= MIN_SHOWN_PCT)
-      .map(([index, pct]) => `${usage.quotas[index].name} ${percent(pct)}`.replaceAll(' ', '\u00a0')).join(text.quota_join);
-    return el('div', 'work-row',
-      el('span', 'work-title', dot(projectColor(item.project_idx)), title),
-      el('span', 'work-project', project),
-      ...(singleDay ? [] : [el('span', 'num work-date', item.date)]),
-      el('span', 'num work-sent', item.sent.size ? String(text.quota_sent).replace('{count}', String(item.sent.size)) : ''),
-      el('span', 'num work-also', also),
-      el('span', 'num work-main', usage.quotas[main].name),
-      el('span', 'num work-spent', percent(spent)));
-  }
+    const date = item.date?.replace(/(^|\/)0(?=\d)/g, '$1') || '';
+    const details = el('div', 'week-job-name', name,
+      el('small', '', projectName(item.project_idx), el('span', '', date)));
+    const bar = el('span', 'week-job-bar', ...Array.from({length: amount}, () => swatch(projectInk(item.project_idx))));
+    bar.setAttribute('aria-hidden', 'true');
+    const expense = el('div', 'week-job-amount', el('b', '', amount ? pct(amount) : '<1%'), ' ', quota.name);
+    const also = others.filter(([, share]) => share >= .95).map(([other, share]) => `${other.name} ${pct(Math.round(share))}`);
+    if (also.length) expense.append(el('small', '', text('also', {quotas: also.join(text('join'))})));
+    return el('div', 'week-job', details, bar, expense);
+  });
+  jobs.append(...rows.slice(0, 5));
+  if (rows.length > 5) jobs.append(el('details', 'week-more',
+    el('summary', '', text('more', {count: rows.length - 5})), ...rows.slice(5)));
+  if (!rows.length) jobs.append(el('p', 'week-sub', text('no_work')));
+  return jobs;
+}
 
-  function drawConversations(data, range) {
-    const listed = data.conversations.slice(0, LISTED)
-      .map((item, index) => drawConversation(item, index, range.singleDay));
-    const table = el('div', range.singleDay ? 'work-table' : 'work-table has-dates',
-      el('div', 'table-head',
-        el('span', '', text.quota_col_work), el('span', '', text.quota_col_project),
-        ...(range.singleDay ? [] : [el('span', 'num', text.quota_col_date)]),
-        el('span', 'num head-sent', text.quota_col_sent), el('span', 'num head-also', text.quota_col_also),
-        el('span', 'num', text.quota_col_main), el('span', 'num', text.quota_col_spent)),
-      ...listed.slice(0, CONVERSATIONS));
-    const more = listed.slice(CONVERSATIONS);
-    if (more.length) {
-      table.append(el('details', 'show-more',
-        el('summary', '', String(text.quota_conv_more).replace('{count}', String(more.length))), ...more));
-    }
-    return [table];
-  }
+const sections = [];
+if (quotas.length) {
+  drawLead();
+  sections.push(...drawQuotas(), drawWork());
+}
+const recent = recentWeek(data.recent);
+if (recent) sections.push(drawRecent(recent));
+root.replaceChildren(...sections);
 
-  function rebuild(summary) {
-    const data = collect(summary.bounds);
-    const range = describe(summary, data);
-    const legend = [dot('var(--quota-past)'), range.toToday && summary.isToday
-      ? text.quota_before_today : text.quota_other_days, dot('', 'is-range'), range.column];
-    const heading = !range.hasUse ? text.quota_used_section : range.wholeWeek ? text.quota_week_section
-      : String(text.quota_range_section).replace('{when}', range.when).replace(/([，、]) /, '$1');
-    const aside = !range.hasUse ? [text.quota_past_note] : range.wholeWeek ? [text.quota_week_note] : legend;
-    [['projects', heading, aside, drawQuotas],
-      ['conversations', String(text.quota_conv_section).replace('{when}', range.when),
-        [range.wholeWeek ? text.quota_conv_week_note : text.quota_conv_note], drawConversations]].forEach(([name, title, note, draw]) => {
-      const section = document.querySelector(`[data-quota-section="${name}"]`);
-      if (!section) return;
-      section.hidden = !range.hasUse && name === 'conversations';
-      section.querySelector('.prompt').replaceChildren(
-        el('span', 'prompt-title', title), el('span', 'prompt-aside', ...note));
-      section.querySelector('[data-quota-body]').replaceChildren(
-        ...(section.hidden ? [] : draw(data, range)));
-    });
-  }
-
-  window.usageReportQuota = {rebuild, roundParts};
 })();
-
 (() => {
   const cubeNode = document.querySelector('#usage-cube-data');
   let cube = null;
@@ -2026,15 +2614,31 @@ document.addEventListener('click', async (e) => {
     }
     return Array.from({length: best.count + 1}, (_, i) => Number(`${i * best.factor}e${best.exponent}`));
   }
-  function formatAxisTokens(value) {
-    for (const [unit, suffix] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']]) {
-      if (value >= unit) return String(Number((value / unit).toFixed(10))) + suffix;
-    }
-    return String(value);
-  }
   function formatPercent(value, digits = 1) {
     const scale = 10 ** digits;
     return `${(Math.floor(value * scale + 0.5) / scale).toFixed(digits)}%`;
+  }
+
+
+  function reportTokenCount(value, lang) {
+    const number = Math.max(0, Math.round(Number(value) || 0));
+    const table = {"zh-TW": [[100000000, "億"], [10000, "萬"]], "zh-CN": [[100000000, "亿"], [10000, "万"]], "ja": [[100000000, "億"], [10000, "万"]], "ko": [[100000000, "억"], [10000, "만"]], "en": [[1000000000, "B"], [1000000, "M"], [1000, "K"]]};
+    const units = table[lang] || table.en;
+    const separator = lang === 'zh-TW' || lang === 'zh-CN' ? ' ' : '';
+    let larger = null;
+    for (const [scale, unit] of units) {
+      if (number >= scale) {
+        const scaled = number / scale;
+        const digits = scaled >= 100 ? 0 : 1;
+        const pretty = scaled.toLocaleString('en-US', {maximumFractionDigits: digits});
+        if (larger && Number(pretty.replaceAll(',', '')) * scale >= larger[0]) {
+          return `1${separator}${larger[1]}`;
+        }
+        return pretty + separator + unit;
+      }
+      larger = [scale, unit];
+    }
+    return number.toLocaleString('en-US');
   }
 
   const agentColors = {"claude-code": "var(--tool-claude)", "codex": "var(--tool-codex)", "antigravity": "var(--tool-antigravity)", "grok": "var(--tool-grok)", "muse": "var(--tool-muse)"};
@@ -2421,14 +3025,7 @@ document.addEventListener('click', async (e) => {
   });
 
   function formatTokens(value) {
-    if (value >= 999950000) return `${(value / 1000000000).toFixed(2)}B`;
-    if (value >= 999950) return `${(value / 1000000).toFixed(1)}M`;
-    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
-    return String(value);
-  }
-
-  function formatInteger(value) {
-    return Math.round(value).toLocaleString('en-US');
+    return reportTokenCount(value, shareConfig.reportLang);
   }
 
   function formatCost(value, known) {
@@ -2537,7 +3134,7 @@ document.addEventListener('click', async (e) => {
     if (item) {
       const detail = document.createElement('small');
       appendTextSpan(detail, 'tokens', formatTokens(item.tokens), shareConfig.tokens);
-      appendTextSpan(detail, '', ' · ');
+      appendTextSpan(detail, '', ' / ');
       appendTextSpan(detail, 'cost', formatCost(item.cost, costKnown), shareConfig.cost);
       tail.append(detail);
     }
@@ -2884,7 +3481,7 @@ document.addEventListener('click', async (e) => {
       `≈ ${formatTokens(summary.tokens)}`,
       tokenSub,
       shareConfig.kpiTokens || null,
-      formatInteger(summary.tokens),
+      formatTokens(summary.tokens),
     );
     const costCard = updateCard(
       'cost',
@@ -2990,11 +3587,6 @@ document.addEventListener('click', async (e) => {
       span.textContent = part;
       return span;
     }));
-  }
-
-  function updatePeriod(bounds) {
-    const period = document.querySelector('[data-report-period]');
-    if (period) period.textContent = `${bounds.from} -> ${bounds.to}`;
   }
 
   function replaceSectionBody(section, ...nodes) {
@@ -3116,7 +3708,7 @@ document.addEventListener('click', async (e) => {
       const line = document.createElement('div');
       line.className = `weekly-grid${i === 0 ? ' zero' : ''}`;
       line.style.bottom = formatPercent(i / (ticks.length - 1) * 100, 2);
-      appendTextSpan(line, '', formatAxisTokens(tick));
+      appendTextSpan(line, '', formatTokens(tick));
       grid.append(line);
     });
     const columns = document.createElement('div');
@@ -3137,7 +3729,7 @@ document.addEventListener('click', async (e) => {
       row.style.height = formatPercent(week.tokens / ceiling * 100, 2);
       row.tabIndex = 0;
       const days = Math.round((weekEnd - weekStart) / 86400000) + 1;
-      const partial = idx === 0 && days < 7 ? ` · ${shareConfig.trendPartialWeek.replace('{days}', String(days))}` : '';
+      const partial = idx === 0 && days < 7 ? ` / ${shareConfig.trendPartialWeek.replace('{days}', String(days))}` : '';
       appendTextSpan(row, 'week', `${formatDate(weekStart).slice(5).replace('-', '/')}–${formatDate(weekEnd).slice(5).replace('-', '/')}${partial}`);
       const tokensNode = document.createElement('em');
       tokensNode.textContent = formatTokens(week.tokens);
@@ -3154,7 +3746,7 @@ document.addEventListener('click', async (e) => {
         delta.className = 'delta flat';
       }
       row.append(delta);
-      row.setAttribute('title', `${formatDate(weekStart)} – ${formatDate(weekEnd)}${partial} · ${formatTokens(week.tokens)} · ${formatCost(week.cost, true)}${delta.textContent ? ` · ${delta.textContent}` : ''}`);
+      row.setAttribute('title', `${formatDate(weekStart)} – ${formatDate(weekEnd)}${partial} / ${formatTokens(week.tokens)} / ${formatCost(week.cost, true)}${delta.textContent ? ` / ${delta.textContent}` : ''}`);
       if (idx === peak || (idx === latest && latestLabelFits)) {
         const number = document.createElement('strong');
         number.textContent = formatTokens(week.tokens);
@@ -3338,7 +3930,7 @@ document.addEventListener('click', async (e) => {
       titleEl.className = 'session-title';
       const metaEl = document.createElement('span');
       metaEl.className = 'session-meta';
-      const metaTail = `${modelName} · ${String(session.start_time || '')} · ${formatDuration(session.duration_min)}`;
+      const metaTail = `${modelName} / ${String(session.start_time || '')} / ${formatDuration(session.duration_min)}`;
       if (title) {
         titleEl.setAttribute('data-mask', '');
         titleEl.setAttribute('title', title);
@@ -3346,7 +3938,7 @@ document.addEventListener('click', async (e) => {
         const projSpan = document.createElement('span');
         projSpan.className = 'name';
         projSpan.textContent = project;
-        metaEl.append(projSpan, ` · ${metaTail}`);
+        metaEl.append(projSpan, ` / ${metaTail}`);
       } else {
         const projSpan = document.createElement('span');
         projSpan.className = 'name';
@@ -3518,10 +4110,8 @@ document.addEventListener('click', async (e) => {
       window.usageReportDaily.rebuildPricing(summary);
     }
     rebuildMissingUsage(summary);
-    if (window.usageReportQuota) window.usageReportQuota.rebuild(summary);
     rebuildSessions(summary);
     updateSectionHeadings(summary);
-    updatePeriod(summary.bounds);
     return summary;
   }
 

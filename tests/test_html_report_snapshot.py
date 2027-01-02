@@ -62,7 +62,6 @@ def _pin_nondeterministic_report_values(
     if hasattr(time, "tzset"):
         time.tzset()
     monkeypatch.setattr(html_report, "datetime", _FixedDateTime)
-    monkeypatch.setattr(html_report, "_version", lambda: "0.15.8")
     yield
     if hasattr(time, "tzset"):
         if original_tz is None:
@@ -697,7 +696,7 @@ def test_generate_html_adds_date_filter_cards_and_year_chapter_note_for_cube() -
     assert '<div class="chapter"><h2>Your year</h2></div>' in html
     assert (
         "<summary><span>[usage]&gt;</span> How the numbers are calculated"
-        '<span class="appendix-desc">Token composition · '
+        '<span class="appendix-desc">Token composition, '
         "API price conversion</span>" in html
     )
 
@@ -736,8 +735,7 @@ def test_masked_share_covers_both_project_lists_and_private_data_nodes() -> None
     assert ".project-section .rank-line .name" in html
     assert ".project-section .lg-name" in html
     assert (
-        "['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-quota-data']"
-        in html
+        "['#usage-csv-data', '#usage-cube-data', '#usage-session-data', '#usage-week-data']" in html
     )
     assert "detached.slice().reverse().forEach" in html
 
@@ -904,7 +902,7 @@ def test_trend_ascii_adds_week_range_tokens_and_cost_tooltip() -> None:
 
     assert (
         'class="trend-row weekly-column partial" '
-        'title="2026-09-01 – 2026-09-06 · only 6 days · 1.2M · $3.45"'
+        'title="2026-09-01 – 2026-09-06 / only 6 days / 1.2M / $3.45"'
     ) in html
 
 
@@ -918,7 +916,7 @@ def test_trend_ascii_tooltip_clamps_an_unfinished_final_week_to_the_report_range
 
     html = html_report._trend_ascii(daily, "en", date(2026, 9, 9))
 
-    assert 'title="2026-09-07 – 2026-09-09 · 300.0K · $3.00 · in progress"' in html
+    assert 'title="2026-09-07 – 2026-09-09 / 300K / $3.00 / in progress"' in html
 
 
 def test_trend_ascii_shows_delta_when_final_week_ends_on_sunday() -> None:
@@ -1061,7 +1059,7 @@ def test_missing_usage_moves_from_token_card_to_appendix(lang: str, has_missing:
     cards = re.search(r'<section class="cards">(.*?)</section>', rendered, re.S)
     assert cards
     token_card = cards.group(1).split("</div>", 1)[0]
-    assert "2,345,678" in token_card
+    assert html_report._spoken_tokens(2_345_678, lang) in token_card
     assert "Claude Code" not in token_card
     titles = {
         "zh-TW": "數字怎麼算的",
@@ -1442,13 +1440,6 @@ def test_estimate_labels_distinguish_billing_and_explain_unpriced_usage() -> Non
     assert "<span>API estimate, not billed</span>" in report
     assert "From 2026-05-20, without usage that has no price" in report
     assert 'data-label="API equivalent"' in report
-
-
-def test_desktop_work_table_reallocates_width_to_project_column() -> None:
-    from ui.report_layout import REPORT_LAYOUT_CSS
-
-    assert "minmax(0,1fr) 150px 80px 160px 168px 54px" in REPORT_LAYOUT_CSS
-    assert "minmax(0,1fr) 140px 50px 80px 158px 168px 50px" in REPORT_LAYOUT_CSS
 
 
 @pytest.mark.parametrize(

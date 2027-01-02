@@ -15,6 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from ui.report_charts import half_up
+from ui.report_tokens import TOKEN_UNITS
 from usage_common.i18n import _t
 
 _CONFIG_KEYS = (
@@ -32,17 +33,10 @@ _TOOLS = {
     "grok": ("Grok", "#ce5d97"),
     "muse": ("Muse", "#d0a215"),
 }
-_TOKEN_UNITS = {
-    "zh-TW": ((10**8, "億"), (10**4, "萬")),
-    "zh-CN": ((10**8, "亿"), (10**4, "万")),
-    "ja": ((10**8, "億"), (10**4, "万")),
-    "ko": ((10**8, "억"), (10**4, "만")),
-    "en": ((10**9, "B"), (10**6, "M"), (10**3, "K")),
-}
 
 
 def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
-    units = _TOKEN_UNITS.get(lang, _TOKEN_UNITS["en"])
+    units = TOKEN_UNITS.get(lang, TOKEN_UNITS["en"])
     larger = None
     for scale, unit in units:
         if tokens >= scale:

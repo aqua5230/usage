@@ -21,7 +21,6 @@ from ui import html_report
 from ui.report_charts import (
     CHART_SCALE_JS,
     WEEKLY_CHART_MIN_DAYS,
-    format_axis_tokens,
     nice_ticks,
     weekly_scale,
 )
@@ -33,11 +32,11 @@ from ui.report_filter import REPORT_FILTER_JS
 @pytest.mark.parametrize(
     ("lang", "digest"),
     [
-        ("zh-TW", "c446fbc7fe56a1dfc4a1f4a455537335497ad254576683fb66053a57b3262a3a"),
-        ("en", "74144af0715d52c683bed66f1063567c1f62ecd41a5dbee70663d781fba6549a"),
-        ("zh-CN", "609fd1e629a13cb66fcc07fcd49f0758de936a8933c2cafd2855b75af185d4d5"),
-        ("ja", "8e3ac77910da7b7002d03ead4eeae81c214cc397833b7ecc06786722de29dcfb"),
-        ("ko", "ad228df0fe147139b037526a386506fa23804725819a4f447becf49865db60a7"),
+        ("zh-TW", "bde605d336d43f74db3e46325d2d17171ee9df8e604df76eb299b8ce1af826d5"),
+        ("en", "61a7208484b222ee9a1a91bb3f2b6f1532bda2b4f97ab9bfe3c40cd90c7284db"),
+        ("zh-CN", "6086f00670d9b6ea34b29ae7ee3f3b1a7a0d205eee0e127b4f199a4fd8732544"),
+        ("ja", "04661d6b422b5a9d2bb7fe92ed429beaccd5670f554980ff768f2b07e104cbed"),
+        ("ko", "0db2f177d40893dcdcb9cb8efdac89666026eaa19fd6bed61e6e06d969bc4e99"),
     ],
 )
 def test_known_rankings_keep_existing_markup(lang: str, digest: str) -> None:
@@ -299,16 +298,16 @@ def test_weekly_incomplete_weeks_do_not_win_highlight() -> None:
     assert "partial" in columns[0]["class"]
     assert "partial" in columns[-1]["class"]
     assert len(chart.nodes("peak")) == 1
-    assert chart.nodes("peak")[0]["attrs"]["title"] == "2026-08-03 – 2026-08-09 · 1.4K · $7.00"
+    assert chart.nodes("peak")[0]["attrs"]["title"] == "2026-08-03 – 2026-08-09 / 1,400 / $7.00"
     assert "不完整週" in html_report._trend_ascii(daily, "zh-TW", date(2026, 8, 19))
 
 
 def test_weekly_tooltips_keep_ranges_tokens_cost_and_status() -> None:
     chart = ChartTree(html_report._trend_ascii(chart_daily(), "en", date(2026, 8, 19)))
     titles = [node["attrs"]["title"] for node in chart.nodes("weekly-column")]
-    assert titles[0] == "2026-08-01 – 2026-08-02 · only 2 days · 200 · $2.00"
-    assert titles[2] == "2026-08-10 – 2026-08-16 · 700 · $7.00 · ↘ -50%"
-    assert titles[-1] == "2026-08-17 – 2026-08-19 · 300 · $3.00 · in progress"
+    assert titles[0] == "2026-08-01 – 2026-08-02 / only 2 days / 200 / $2.00"
+    assert titles[2] == "2026-08-10 – 2026-08-16 / 700 / $7.00 / ↘ -50%"
+    assert titles[-1] == "2026-08-17 – 2026-08-19 / 300 / $3.00 / in progress"
 
 
 @pytest.mark.parametrize(
@@ -343,15 +342,20 @@ def test_chart_ticks_match_javascript_at_boundaries_and_for_large_values() -> No
     expected = [
         nice_ticks(value, minimum, integer_step=integer) for value, minimum, integer in cases
     ]
-    billion_labels = [format_axis_tokens(value) for value in nice_ticks(2_040_000_000, 1)]
+    billion_labels = [
+        html_report._spoken_tokens(round(value), "en") for value in nice_ticks(2_040_000_000, 1)
+    ]
+    from ui.report_tokens import TOKEN_COUNT_JS
+
     js = (
         CHART_SCALE_JS
+        + TOKEN_COUNT_JS
         + f"""
 const assert = require('node:assert/strict');
 const cases = {json.dumps(cases)};
 const axes = cases.map(([max, min, integer]) => niceTicks(max, min, integer));
 assert.deepEqual(axes, {json.dumps(expected)});
-const axis = niceTicks(2040000000, 1, true).map(formatAxisTokens);
+const axis = niceTicks(2040000000, 1, true).map((value) => reportTokenCount(value, 'en'));
 assert.deepEqual(axis, {json.dumps(billion_labels)});
 assert.equal(axis.at(-1), '2.5B');
 assert.equal(new Set(axis).size, axis.length);
@@ -455,7 +459,7 @@ assert.equal(env.trendSection.querySelector('.peak').querySelector('strong').tex
 const columns = env.trendSection.querySelectorAll('.weekly-column');
 assert.equal(columns.filter((node) => node.classList.contains('partial')).length, 2);
 assert.equal(columns.at(-1).getAttribute('title'),
-  '2026-08-17 – 2026-08-19 · 300 · $3.00 · in progress');
+  '2026-08-17 – 2026-08-19 / 300 / $3.00 / in progress');
 const grid = env.trendSection.querySelectorAll('.weekly-grid');
 assert.deepEqual(grid.map((node) => node.textContent), ['0', '500', '1K', '1.5K']);
 cube.rows = [[2, 0, 0, 0, 3680000000, 0, 0, 0, 1, 1]];

@@ -13,7 +13,7 @@ from analyzer.reporter import DailyTrendPoint
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
 from ui import html_report
-from ui.report_charts import format_axis_tokens, script_json
+from ui.report_charts import script_json
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 from ui.report_scripts import REPORT_JS_TEMPLATE
@@ -224,7 +224,7 @@ def test_heatmap_weekday_labels_are_localized(lang: str, labels: str) -> None:
 @pytest.mark.parametrize("sessions", [[], [{"tokens": 4_000_000_000}]])
 def test_session_title_branches(sessions: list[dict[str, int]]) -> None:
     assert heading("sessions", top_sessions=sessions) == (
-        "最大的一段對話用了 4.00B tokens"
+        "最大的一段對話用了 40 億 tokens"
         if sessions
         else html_report._t("zh-TW", "session_section")
     )
@@ -249,7 +249,7 @@ def test_streak_title_threshold(days: int) -> None:
     [(4_000_000_000, "4B"), (500_000_000, "500M"), (750_000_000, "750M"), (1_500_000_000, "1.5B")],
 )
 def test_axis_format(value: int, expected: str) -> None:
-    assert format_axis_tokens(value) == expected
+    assert html_report._spoken_tokens(value, "en") == expected
 
 
 def test_axis_and_legend_emitted_text() -> None:

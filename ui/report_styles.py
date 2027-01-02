@@ -2,6 +2,7 @@
 
 from .report_colors import DARK_COLORS, LIGHT_COLORS
 from .report_layout import REPORT_LAYOUT_CSS
+from .report_week_styles import REPORT_WEEK_CSS
 
 
 def _light_rules(rules: str) -> str:
@@ -37,11 +38,9 @@ REPORT_CSS = (
  * pre-emit critique: P5 H4 E4 S5 R5 V4 */
 :root{
   --font-mono:ui-monospace,SFMono-Regular,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
-  --bg:#100f0f;
-  --bg-gradient-1:rgba(224,154,88,.055);
-  --bg-gradient-2:rgba(90,191,160,.12);
+  --bg:#111010;
   --panel:#1c1b1a;
-  --card-bg:#1c1b1a;
+  --card-bg:#1b1a19;
   --card-border:#343331;
   --card-shadow:rgba(0,0,0,.4);
   --control-hover:rgba(255,255,255,.12);
@@ -56,16 +55,12 @@ REPORT_CSS = (
   --cost:#879a39;
   --warn:#da702c;
   --accent-purple:#8f86c9;
-  --noise-img:url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjAwIDIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZmlsdGVyIGlkPSJub2lzZSI+CiAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iNCIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPgogIDwvZmlsdGVyPgogIDxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNub2lzZSkiIG9wYWNpdHk9IjAuMDQiLz4KPC9zdmc+");
-  --glass-blur:12px;
 }
 
 """
     + _light_rules("""
   :root{
-    --bg:#f4f4f5;
-    --bg-gradient-1:rgba(176,90,43,.035);
-    --bg-gradient-2:rgba(46,125,104,.08);
+    --bg:#f5f4f1;
     --panel:#ffffff;
     --card-bg:#ffffff;
     --card-border:rgba(0,0,0,.11);
@@ -82,8 +77,6 @@ REPORT_CSS = (
     --cost:#66800b;
     --warn:#bc5215;
     --accent-purple:#68609b;
-    --noise-img:url("data:image/svg+xml;base64,PHN2ZyB2aWV3Qm94PSIwIDAgMjAwIDIwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KICA8ZmlsdGVyIGlkPSJub2lzZSI+CiAgICA8ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iMC44NSIgbnVtT2N0YXZlcz0iNCIgc3RpdGNoVGlsZXM9InN0aXRjaCIvPgogIDwvZmlsdGVyPgogIDxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbHRlcj0idXJsKCNub2lzZSkiIG9wYWNpdHk9IjAuMDE4Ii8+Cjwvc3ZnPg==");
-    --glass-blur:16px;
   }
 """)
     + """
@@ -97,16 +90,13 @@ body{
   margin:0;
   background-color:var(--bg);
   color:var(--text);
-  font-family:"Styrene A","Styrene B","Helvetica Neue","PingFang TC","Noto Sans TC",system-ui,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang TC","Noto Sans TC",system-ui,sans-serif;
   line-height:1.55;
   -webkit-font-smoothing:antialiased;
   -moz-osx-font-smoothing:grayscale;
 }
-.wrap{max-width:1140px;margin:0 auto;padding:36px 24px}
-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:28px;align-items:start;margin-bottom:32px}
-/* 整份報告只用兩種字：內文無襯線，等寬字留給 [usage]> 前綴與最上面那行指令。
-   標題原本是襯線、數字是等寬，三種字混在一頁會像好幾份文件拼起來。 */
-.eyebrow,.prompt>span:first-child{font-family:var(--font-mono)}
+.wrap{max-width:1128px;margin:0 auto;padding:40px 24px}
+.prompt>span:first-child{font-family:var(--font-mono)}
 h1{
   margin:0 0 12px;
   font-size:clamp(2rem,4.4vw,2.9rem);
@@ -116,19 +106,19 @@ h1{
   white-space:nowrap;
   color:var(--text);
 }
-.meta,.empty,footer,.share-trigger,.share-close,.share-action,.tokens,.cost,.pct,.trend-row .week,.trend-row em,.delta,.sub-plan,.sub-since,.ai-update-version,.ai-update-period,th,td,.wrapped-total-label,.contribution-months,.contribution-days,.contribution-legend{
+.empty,footer,.share-trigger,.share-close,.share-action,.tokens,.cost,.pct,.trend-row .week,.trend-row em,.delta,.sub-plan,.sub-since,.ai-update-version,.ai-update-period,th,td,.wrapped-total-label,.contribution-months,.contribution-days,.contribution-legend{
   font-variant-numeric:tabular-nums;
 }
-.eyebrow,.meta,.empty,footer{color:var(--muted)}
+.empty,footer{color:var(--muted)}
 .prompt>span:first-child{color:var(--muted);font-weight:400}
-.cursor{display:none}
-.eyebrow span,.prompt span{color:var(--cost)}
-.cursor{color:var(--token)}
-.cursor{display:inline-block;animation:blink 1.2s steps(2,start) infinite}
+
+.prompt span{color:var(--cost)}
+
+
 .nowrap{white-space:nowrap}
-.quota-lead{margin:18px 0 0;color:var(--text);font-size:var(--fs-4);line-height:1.6}
+
 .filter-scope>.narrative{margin:0 0 16px}
-.quota-section[hidden]{display:none}
+
 .narrative{max-width:none;margin:18px 0 0;color:var(--text-soft);font-size:var(--fs-4);line-height:1.6}
 /* 吸在視窗頂端：報表很長，捲到一半想換區間不該再捲回最上面。 */
 .date-filter{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 16px;padding:12px 0;background:var(--bg)}
@@ -139,8 +129,8 @@ h1{
 .date-inputs label{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:var(--fs-2)}
 .date-filter input{padding:5px 8px;color-scheme:dark}
 .date-filter button:focus-visible,.date-filter input:focus-visible{outline:2px solid var(--cost);outline-offset:2px}
-.meta{font-size:var(--fs-2);text-align:right;white-space:nowrap;line-height:1.4}
-.header-actions{display:flex;flex-direction:column;align-items:flex-end;justify-self:end;gap:12px;min-width:max-content}
+
+
 .header-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
 .share-trigger{
   display:inline-flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--card-border);color:var(--text);padding:6px 14px;border-radius:8px;cursor:pointer;font-size:var(--fs-2);font-weight:500;line-height:1.3;text-decoration:none;transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .2s ease,box-shadow .2s ease,opacity .2s ease
@@ -429,10 +419,10 @@ td:first-child{color:var(--muted)}
 .contribution-cell.snake-head{background:#fff;border-color:#fff;box-shadow:0 0 14px 4px var(--cost);transform:scale(1.35);position:relative;z-index:1}
 .contribution-legend{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:12px;color:var(--muted);font-size:var(--fs-1)}
 .contribution-legend .contribution-cell{width:12px;min-width:12px;height:12px;aspect-ratio:auto}
-@keyframes blink{0%,45%{opacity:1}46%,100%{opacity:0}}
+
 @keyframes sponsorWobble{0%,100%{transform:translate(0,0) rotate(0)}25%{transform:translate(-1px,-2px) rotate(-.8deg)}50%{transform:translate(0,-2.5px) rotate(0)}75%{transform:translate(1px,-2px) rotate(.8deg)}}
 @media (prefers-reduced-motion:reduce){
-  .cursor,.tagline{animation:none}
+  .tagline{animation:none}
   .share-trigger,.share-close,.share-action,.card,.tool-row,.daily-bar{transition:none}
 }
 @media (min-width:781px){
@@ -446,15 +436,11 @@ td:first-child{color:var(--muted)}
   :not(.rank-head)+.rank-list>.rank-line:first-child{margin-top:28px}
   :not(.rank-head)+.rank-list>.rank-line:first-child>.pct::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.tokens::before,:not(.rank-head)+.rank-list>.rank-line:first-child>.cost::before{content:attr(data-label);position:absolute;bottom:100%;right:0;margin-bottom:12px;font-size:var(--fs-1);color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.08em;pointer-events:none;white-space:nowrap}
 }
-@media (min-width:641px){
-  header>div:first-child{grid-column:1/-1;grid-row:1}
-  header>.header-actions{grid-column:2;grid-row:1;align-self:start}
-}
 @media (max-width:780px){
   .wrap{padding:32px 16px}
-  header{display:block}
-  .meta{text-align:left;margin-top:16px}
-  .header-actions{align-items:flex-start;justify-self:start;min-width:0;margin-top:16px}
+
+
+
   .date-filter{align-items:flex-start}
   .date-inputs{width:100%}
   .rank-head,.tools-head{display:none}
@@ -661,7 +647,7 @@ REPORT_CSS += """
 REPORT_CSS += f"""
 :root{{{DARK_COLORS};
 --color-other:color-mix(in srgb,var(--muted) 62%,var(--card-bg));--color-rest:color-mix(in srgb,var(--muted) 45%,var(--card-bg));
---contrib-0:var(--faint);--contrib-1:color-mix(in srgb,var(--heat) 28%,var(--card-bg));--contrib-2:color-mix(in srgb,var(--heat) 52%,var(--card-bg));--contrib-3:var(--heat);--contrib-4:var(--heat-max)}}
+}}
 """
 REPORT_CSS += """
 .daily-segment{stroke:var(--card-bg);stroke-width:.6}
@@ -671,4 +657,4 @@ REPORT_CSS += f"@media print{{:root{{{LIGHT_COLORS}}}}}\n"
 REPORT_CSS += _light_rules("""
 :root{--chart-main:color-mix(in srgb,var(--project-1) 50%,var(--card-bg));--chart-accent:var(--project-1);--chart-neutral:rgba(0,0,0,.15);--chart-grid:rgba(0,0,0,.08);--chart-zero:rgba(0,0,0,.3)}
 """)
-REPORT_CSS += REPORT_LAYOUT_CSS
+REPORT_CSS += REPORT_LAYOUT_CSS + REPORT_WEEK_CSS

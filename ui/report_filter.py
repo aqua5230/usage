@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from .report_charts import CHART_SCALE_JS, WEEKLY_CHART_MIN_DAYS
 from .report_colors import TOOL_COLORS_JS
+from .report_tokens import TOKEN_COUNT_JS
 
 # Projects shown before the rest fold away; one leftover is not worth a fold.
 SHOWN_PROJECTS = 5
@@ -38,6 +39,7 @@ REPORT_FILTER_JS = (
   }
 
 /* CHART_SCALE */
+/* TOKEN_COUNT */
   const agentColors = /* TOOL_COLORS */;
   let activeBounds = null;
   let activeShortcut = null;
@@ -422,14 +424,7 @@ REPORT_FILTER_JS = (
   });
 
   function formatTokens(value) {
-    if (value >= 999950000) return `${(value / 1000000000).toFixed(2)}B`;
-    if (value >= 999950) return `${(value / 1000000).toFixed(1)}M`;
-    if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
-    return String(value);
-  }
-
-  function formatInteger(value) {
-    return Math.round(value).toLocaleString('en-US');
+    return reportTokenCount(value, shareConfig.reportLang);
   }
 
   function formatCost(value, known) {
@@ -538,7 +533,7 @@ REPORT_FILTER_JS = (
     if (item) {
       const detail = document.createElement('small');
       appendTextSpan(detail, 'tokens', formatTokens(item.tokens), shareConfig.tokens);
-      appendTextSpan(detail, '', ' · ');
+      appendTextSpan(detail, '', ' / ');
       appendTextSpan(detail, 'cost', formatCost(item.cost, costKnown), shareConfig.cost);
       tail.append(detail);
     }
@@ -885,7 +880,7 @@ REPORT_FILTER_JS = (
       `≈ ${formatTokens(summary.tokens)}`,
       tokenSub,
       shareConfig.kpiTokens || null,
-      formatInteger(summary.tokens),
+      formatTokens(summary.tokens),
     );
     const costCard = updateCard(
       'cost',
@@ -991,11 +986,6 @@ REPORT_FILTER_JS = (
       span.textContent = part;
       return span;
     }));
-  }
-
-  function updatePeriod(bounds) {
-    const period = document.querySelector('[data-report-period]');
-    if (period) period.textContent = `${bounds.from} -> ${bounds.to}`;
   }
 
   function replaceSectionBody(section, ...nodes) {
@@ -1117,7 +1107,7 @@ REPORT_FILTER_JS = (
       const line = document.createElement('div');
       line.className = `weekly-grid${i === 0 ? ' zero' : ''}`;
       line.style.bottom = formatPercent(i / (ticks.length - 1) * 100, 2);
-      appendTextSpan(line, '', formatAxisTokens(tick));
+      appendTextSpan(line, '', formatTokens(tick));
       grid.append(line);
     });
     const columns = document.createElement('div');
@@ -1138,7 +1128,7 @@ REPORT_FILTER_JS = (
       row.style.height = formatPercent(week.tokens / ceiling * 100, 2);
       row.tabIndex = 0;
       const days = Math.round((weekEnd - weekStart) / 86400000) + 1;
-      const partial = idx === 0 && days < 7 ? ` · ${shareConfig.trendPartialWeek.replace('{days}', String(days))}` : '';
+      const partial = idx === 0 && days < 7 ? ` / ${shareConfig.trendPartialWeek.replace('{days}', String(days))}` : '';
       appendTextSpan(row, 'week', `${formatDate(weekStart).slice(5).replace('-', '/')}–${formatDate(weekEnd).slice(5).replace('-', '/')}${partial}`);
       const tokensNode = document.createElement('em');
       tokensNode.textContent = formatTokens(week.tokens);
@@ -1155,7 +1145,7 @@ REPORT_FILTER_JS = (
         delta.className = 'delta flat';
       }
       row.append(delta);
-      row.setAttribute('title', `${formatDate(weekStart)} – ${formatDate(weekEnd)}${partial} · ${formatTokens(week.tokens)} · ${formatCost(week.cost, true)}${delta.textContent ? ` · ${delta.textContent}` : ''}`);
+      row.setAttribute('title', `${formatDate(weekStart)} – ${formatDate(weekEnd)}${partial} / ${formatTokens(week.tokens)} / ${formatCost(week.cost, true)}${delta.textContent ? ` / ${delta.textContent}` : ''}`);
       if (idx === peak || (idx === latest && latestLabelFits)) {
         const number = document.createElement('strong');
         number.textContent = formatTokens(week.tokens);
@@ -1339,7 +1329,7 @@ REPORT_FILTER_JS = (
       titleEl.className = 'session-title';
       const metaEl = document.createElement('span');
       metaEl.className = 'session-meta';
-      const metaTail = `${modelName} · ${String(session.start_time || '')} · ${formatDuration(session.duration_min)}`;
+      const metaTail = `${modelName} / ${String(session.start_time || '')} / ${formatDuration(session.duration_min)}`;
       if (title) {
         titleEl.setAttribute('data-mask', '');
         titleEl.setAttribute('title', title);
@@ -1347,7 +1337,7 @@ REPORT_FILTER_JS = (
         const projSpan = document.createElement('span');
         projSpan.className = 'name';
         projSpan.textContent = project;
-        metaEl.append(projSpan, ` · ${metaTail}`);
+        metaEl.append(projSpan, ` / ${metaTail}`);
       } else {
         const projSpan = document.createElement('span');
         projSpan.className = 'name';
@@ -1519,10 +1509,8 @@ REPORT_FILTER_JS = (
       window.usageReportDaily.rebuildPricing(summary);
     }
     rebuildMissingUsage(summary);
-    if (window.usageReportQuota) window.usageReportQuota.rebuild(summary);
     rebuildSessions(summary);
     updateSectionHeadings(summary);
-    updatePeriod(summary.bounds);
     return summary;
   }
 
@@ -1582,6 +1570,7 @@ REPORT_FILTER_JS = (
   }
 })();
 """.replace("/* CHART_SCALE */", CHART_SCALE_JS)
+    .replace("/* TOKEN_COUNT */", TOKEN_COUNT_JS)
     .replace("/* TOOL_COLORS */", TOOL_COLORS_JS)
     .replace("__WEEKLY_CHART_MIN_DAYS__", str(WEEKLY_CHART_MIN_DAYS))
     .replace("SHOWN_PROJECTS", str(SHOWN_PROJECTS))
