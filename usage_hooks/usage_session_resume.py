@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.22"
+__version__ = "1.23"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -747,6 +747,7 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
     last_reply = ""
 
     try:
+        rewound_uuids = _rewound_uuids(path)
         with path.open(encoding="utf-8") as file:
             for line_number, line in enumerate(file):
                 try:
@@ -756,6 +757,8 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                 if not isinstance(data, dict):
                     continue
                 entry_type = data.get("type")
+                row_id = data.get("leafUuid" if entry_type == "last-prompt" else "uuid")
+                rewound = isinstance(row_id, str) and row_id in rewound_uuids
                 if entry_type == "pr-link":
                     continue
                 parent_uuid = data.get("parentUuid")
@@ -784,6 +787,8 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                 if data.get("isMeta") is True or data.get("isSidechain") is True:
                     continue
 
+                if rewound and (entry_type == "last-prompt" or is_summary):
+                    continue
                 if entry_type == "last-prompt":
                     last_prompt = data.get("lastPrompt")
                     if isinstance(last_prompt, str) and not last_prompt.lstrip().startswith("!"):
@@ -806,6 +811,9 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                     continue
                 if entry_type == "assistant":
                     parts = _message_parts(data.get("message"))
+                    if rewound:
+                        # Rewinding does not undo a commit or a push, so commands still count.
+                        parts = [part for part in parts if part.get("name") == "Bash"]
                     if parts:
                         previous_request = ""
                     reply_parts: list[str] = []
@@ -861,6 +869,9 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                                 shell_results[parent_uuid] = shell_results.get(
                                     parent_uuid, True
                                 ) and not any(_BASH_FAILURE.search(output) for _, output in outputs)
+                    elif rewound:
+                        # Its untagged copies must not bring the request back either.
+                        seen_requests.add(_clean_request(raw_request, truncate=False))
                     elif _request_body(raw_request) or any(p.get("type") == "image" for p in parts):
                         work = True
                         last_reply = ""
@@ -912,6 +923,80 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
         summary,
         last_reply,
         unsure_commits,
+    )
+
+
+def _rewound_uuids(path: Path) -> set[str]:
+    """Rows the user rewound away, which stay in the log beside the prompt that replaced them.
+
+    Only a prompt replaced by a later prompt under the same parent counts. Parallel tool
+    calls also branch, so keeping just the newest row's ancestors would drop real work.
+    """
+    prompts: dict[str, list[str]] = {}
+    with path.open("rb") as file:
+        for line in file:
+            # Skips most rows before the slow JSON parse; transcripts can be hundreds of MB.
+            if b'"user"' not in line or b'"tool_use_id"' in line:
+                continue
+            data = _json_row(line)
+            parent, uuid = data.get("parentUuid"), data.get("uuid")
+            if isinstance(parent, str) and isinstance(uuid, str) and _is_typed_prompt(data):
+                prompts.setdefault(parent, []).append(uuid)
+    forks = [uuids for uuids in prompts.values() if len(uuids) > 1]
+    if not forks:
+        return set()
+
+    parents: dict[str, str | None] = {}
+    newest: str | None = None
+    with path.open("rb") as file:
+        for line in file:
+            data = _json_row(line)
+            uuid = data.get("uuid")
+            if not isinstance(uuid, str) or data.get("isSidechain") is True:
+                continue
+            parent = data.get("parentUuid") or data.get("logicalParentUuid")
+            parents.setdefault(uuid, parent if isinstance(parent, str) else None)
+            if data.get("type") in ("user", "assistant"):
+                newest = uuid
+    current: set[str] = set()
+    while newest is not None and newest not in current:
+        current.add(newest)
+        newest = parents.get(newest)
+
+    rewound: set[str] = set()
+    for uuids in forks:
+        replacement = next((index for index, uuid in enumerate(uuids) if uuid in current), 0)
+        rewound.update(uuids[:replacement])
+    if rewound:
+        # A parent is always logged before its children.
+        for uuid, parent in parents.items():
+            if parent in rewound:
+                rewound.add(uuid)
+    return rewound
+
+
+def _json_row(line: bytes) -> dict[str, Any]:
+    try:
+        data = json.loads(line)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _is_typed_prompt(data: dict[str, Any]) -> bool:
+    if data.get("type") != "user" or data.get("isCompactSummary", False) is not False:
+        return False
+    if data.get("isMeta") is True or data.get("isSidechain") is True:
+        return False
+    origin = data.get("origin")
+    if origin is not None and not _is_human_origin(origin):
+        return False
+    parts = _message_parts(data.get("message"))
+    text = _text_content(parts).strip()
+    return (
+        bool(_request_body(text))
+        or text.startswith(_SLASH_COMMAND_PREFIXES)
+        or any(part.get("type") == "image" for part in parts)
     )
 
 

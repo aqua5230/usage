@@ -658,3 +658,98 @@ def test_git_subjects_reads_every_branch_and_survives_a_missing_repository(tmp_p
     git("commit", "-q", "--no-gpg-sign", "--allow-empty", "-m", "second")
     git("switch", "-q", "main")
     assert set(mod._git_subjects(str(tmp_path))) == {"first", "second"}
+
+
+def _edit(name: str, tool_id: str) -> Row:
+    return {"type": "tool_use", "name": "Edit", "id": tool_id, "input": {"file_path": name}}
+
+
+def _text(text: str) -> list[Row]:
+    return [{"type": "text", "text": text}]
+
+
+def test_rewound_branch_is_not_handed_over(tmp_path: Path) -> None:
+    todo = {
+        "type": "tool_use",
+        "name": "TodoWrite",
+        "id": "todo",
+        "input": {"todos": [{"content": "Delete the login tests", "status": "pending"}]},
+    }
+    path = _write_session(
+        tmp_path,
+        _message("user", "Tidy the home page heading", uuid="a", parentUuid=None),
+        _message("assistant", _text("Heading tidied."), uuid="b", parentUuid="a"),
+        _message("user", "Rewrite the whole login page", uuid="c", parentUuid="b"),
+        {**_copy("Rewrite the whole login…"), "leafUuid": "c"},
+        _message("assistant", [_edit("login.py", "edit"), todo], uuid="d", parentUuid="c"),
+        _message("user", [_tool_result("edit")], uuid="e", parentUuid="d"),
+        _message("user", "Also rename the login route", uuid="f", parentUuid="e"),
+        _summary("Login page rewritten.", uuid="g", parentUuid="f"),
+        _message("user", "Only change the button colour", uuid="h", parentUuid="b"),
+        _message("assistant", _text("Button is green now."), uuid="i", parentUuid="h"),
+        _copy("Rewrite the whole login page"),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.recent_requests == "Only change the button colour · Tidy the home page heading"
+    assert parsed.todos == []
+    assert parsed.edited_files == []
+    assert parsed.summary == ""
+    assert parsed.last_reply == "Button is green now."
+
+
+def test_rewound_branch_keeps_commands_that_really_ran(tmp_path: Path) -> None:
+    path = _write_session(
+        tmp_path,
+        _message("user", "Ship the login fix", uuid="a", parentUuid="root"),
+        _message(
+            "assistant", [_bash('git commit -m "fix: login"', "run")], uuid="b", parentUuid="a"
+        ),
+        _message("user", [_tool_result("run")], uuid="c", parentUuid="b"),
+        _message("user", "Write the release notes", uuid="d", parentUuid="root"),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.commits == ["fix: login"]
+    assert parsed.recent_requests == "Write the release notes"
+
+
+def test_parallel_tool_calls_are_not_a_rewind(tmp_path: Path) -> None:
+    path = _write_session(
+        tmp_path,
+        _message("user", "Fix both pages", uuid="a", parentUuid="root"),
+        _message("assistant", [_edit("one.py", "one")], uuid="b", parentUuid="a"),
+        _message("assistant", [_edit("two.py", "two")], uuid="c", parentUuid="b"),
+        _message("user", [_tool_result("one")], uuid="d", parentUuid="b"),
+        _message("user", [_tool_result("two")], uuid="e", parentUuid="c"),
+        _message("assistant", _text("Both fixed."), uuid="f", parentUuid="e"),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.edited_files == ["one.py", "two.py"]
+    assert parsed.recent_requests == "Fix both pages"
+
+
+def test_prompt_beside_a_background_notice_is_not_a_rewind(tmp_path: Path) -> None:
+    path = _write_session(
+        tmp_path,
+        _message("user", "Fix the menu bar title", uuid="a", parentUuid="root"),
+        _message(
+            "user",
+            "Background job finished",
+            uuid="b",
+            parentUuid="root",
+            origin={"kind": "task-notification"},
+        ),
+    )
+
+    parsed = mod._parse_session(path)
+
+    assert parsed is not None
+    assert parsed.recent_requests == "Fix the menu bar title"
