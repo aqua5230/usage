@@ -27,6 +27,7 @@ from ui.report_charts import (
 from ui.report_colors import project_slots
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
+from ui.report_share import spoken_tokens
 
 
 @pytest.mark.parametrize(
@@ -342,9 +343,7 @@ def test_chart_ticks_match_javascript_at_boundaries_and_for_large_values() -> No
     expected = [
         nice_ticks(value, minimum, integer_step=integer) for value, minimum, integer in cases
     ]
-    billion_labels = [
-        html_report._spoken_tokens(round(value), "en") for value in nice_ticks(2_040_000_000, 1)
-    ]
+    billion_labels = [spoken_tokens(round(value), "en") for value in nice_ticks(2_040_000_000, 1)]
     from ui.report_tokens import TOKEN_COUNT_JS
 
     js = (

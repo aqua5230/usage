@@ -10,7 +10,7 @@ import pytest
 
 from analyzer import reporter
 from analyzer.reporter import DailyTrendPoint
-from ui import html_report
+from ui import html_report, report_year
 from ui.report_daily_chart import nice_ticks
 
 
@@ -77,7 +77,7 @@ def test_partial_week_does_not_drive_next_delta(
     ],
 )
 def test_wrapped_dominance(claude: int, codex: int, beast: str, dominant: bool) -> None:
-    result, _ = html_report._render_wrapped_section(
+    result = report_year.render_year_beast(
         {
             "wrapped": {
                 "beast": beast,
@@ -93,13 +93,9 @@ def test_wrapped_dominance(claude: int, codex: int, beast: str, dominant: bool) 
 
 def test_wrapped_without_claude_or_codex_names_no_winner() -> None:
     wrapped = {"beast": None, "claude_tokens": 0, "codex_tokens": 0, "total_tokens": 91_200}
-    result, _ = html_report._render_wrapped_section({"wrapped": wrapped}, "zh-TW")
-    assert "91,200" in result
-    assert 'class="year-hero"' in result
-    assert "Claude" not in result and "<img" not in result
-    assert html_report._render_wrapped_section(
-        {"wrapped": {**wrapped, "total_tokens": 0}}, "en"
-    ) == ("", "")
+    result = report_year.render_year_beast({"wrapped": wrapped}, "zh-TW")
+    assert result == ""
+    assert report_year.render_year_beast({"wrapped": {**wrapped, "total_tokens": 0}}, "en") == ""
 
 
 @pytest.mark.parametrize(
@@ -150,8 +146,8 @@ def test_year_cost_scope_and_grid() -> None:
     )
     assert output["wrapped"]["cost_recorded_from"] == "2026-08-02"
     assert output["wrapped"]["total_cost"] == 2.0
-    assert (
-        "1-week contribution heatmap" in html_report._render_contribution_section(output, "en")[0]
+    assert "You used AI on 2 of the 7 days since 8/1" in report_year.render_year_heatmap(
+        output, "en"
     )
 
 
@@ -176,7 +172,7 @@ def test_cold_read_labels_and_active_day_definition(lang: str) -> None:
         "share",
         "pricing_section",
         "pricing_priced",
-        "wrapped_books_hint",
+        "year_note",
     ):
         assert html_report._t(lang, key) in result
     idle = data["summary"]["total_days"] - data["summary"]["active_days"]

@@ -71,6 +71,11 @@ function short(value) {
   return weekday(value);
 }
 
+// "today" also appears mid-sentence, so only these uses start with a capital.
+function opening(value) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 function part(h) {
   return text(h < 5 ? 'dawn' : h < 11 ? 'morning' : h < 13 ? 'noon' : h < 18 ? 'afternoon' : 'evening');
 }
@@ -231,7 +236,7 @@ function drawQuotas() {
     const peaks = used.filter((day) => day.value === peak);
     if (pickedDay) {
       return [
-        text('day_use', {day: short(pickedDay.when), value: pct(pickedDay.value)}),
+        text('day_use', {day: opening(short(pickedDay.when)), value: pct(pickedDay.value)}),
         ...pickedDay.parts.map((item) => el('span', 'week-gist-bit',
           swatch(projectInk(item.id)), projectName(item.id), ' ', pct(item.value))),
       ];
@@ -246,12 +251,12 @@ function drawQuotas() {
       return phrases(matches.length === 1 ? 'project_one' : top.length > 1 ? 'project_many' : 'project_peak', fields);
     }
     if (peaks.length > 1) return [text('peak_many', {
-      days: peaks.map((day) => short(day.when)).join(text('join')), value: pct(peak),
+      days: opening(peaks.map((day) => short(day.when)).join(text('join'))), value: pct(peak),
     })];
     const day = peaks[0];
     const main = day.parts.slice().sort((a, b) => Number(a.id < 0) - Number(b.id < 0) || b.value - a.value)[0];
     return phrases(main.value === peak ? 'peak_all' : 'peak_share', {
-      when: text(used.length > 1 ? 'peak_one' : 'peak_used', {day: short(day.when), value: pct(peak)}),
+      when: text(used.length > 1 ? 'peak_one' : 'peak_used', {day: opening(short(day.when)), value: pct(peak)}),
       share: pct(main.value), project: projectName(main.id),
     });
   }
@@ -274,7 +279,7 @@ function drawQuotas() {
         : day.parts.find((item) => item.id === pickedProject)?.value || 0;
       const label = amount ? `−${pct(amount)}` : pct(0);
       button.setAttribute('aria-pressed', String(day === pickedDay));
-      button.setAttribute('aria-label', text('heat_time_day', {day: short(day.when), value: pct(amount)}));
+      button.setAttribute('aria-label', text('heat_time_day', {day: opening(short(day.when)), value: pct(amount)}));
       button.querySelector('b').textContent = label;
       button.classList.toggle('dim', pickedProject !== null && !amount);
     });
@@ -334,7 +339,7 @@ function drawQuotas() {
         mark();
       }, el('span', '', short(day.when)), el('b', '', `−${pct(day.value)}`)),
     }));
-    const remaining = el('span', 'week-day week-remainder', el('span', '', text('left')), el('b', '', pct(chosen.left)));
+    const remaining = el('span', `week-day week-remainder${chosen.left < 5 ? ' is-tight' : ''}`, el('span', '', text('left')), el('b', '', pct(chosen.left)));
     const weight = (value) => `minmax(min-content,${Math.max(1, value)}fr)`;
     tags.style.gridTemplateColumns = [...used.map((day) => weight(day.value)), weight(chosen.left)].join(' ');
     tags.replaceChildren(...dayButtons.map(({button}) => button), remaining);
@@ -365,7 +370,7 @@ function swatch(color) {
 
 function drawWork() {
   const jobs = section('week-jobs', text('jobs'), el('p', '', text('jobs_note')));
-  const rows = work.map((item, index) => {
+  const rows = work.slice(0, 10).map((item, index) => {
     const [[quota, value], ...others] = item.shares;
     const amount = Math.round(value);
     const name = el('b', '', item.title || text('untitled'));

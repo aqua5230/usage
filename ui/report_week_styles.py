@@ -8,7 +8,7 @@ REPORT_WEEK_CSS = """
 .week-header .share-trigger,.week-header .share-trigger:hover{border-radius:0;box-shadow:none;transform:none}
 .week-header [data-week-lead]{grid-area:2/1/3/-1;min-width:0}
 .week-header h1{font-size:clamp(2.6rem,7.35vw,5.45rem);font-weight:650;letter-spacing:-.035em;line-height:1.06;margin:52px 0 0;white-space:normal;overflow-wrap:anywhere}
-.week-header .week-warn{color:var(--warn);font-weight:inherit}
+.week-header .week-warn{color:var(--warn);font-weight:inherit;white-space:nowrap}
 .week-ok{color:var(--ok)}
 .week-tip{font-size:1.35rem;color:var(--text-soft);margin:22px 0 0;max-width:36em;text-wrap:balance}
 .week-section{margin-top:104px;min-width:0}
@@ -22,7 +22,7 @@ REPORT_WEEK_CSS = """
 .week-section button:disabled{cursor:default}
 .week-section button:focus-visible,.week-more summary:focus-visible,.week-details summary:focus-visible{outline:2px solid var(--brand);outline-offset:3px;z-index:2}
 .week-section .week-link,.week-more summary{color:var(--muted);text-decoration:underline;text-underline-offset:4px}
-.week-race{margin-top:96px;font-variant-numeric:tabular-nums;--week-label:29.5%;--week-number:118px}
+.week-race{margin-top:96px;font-variant-numeric:tabular-nums;--week-label:29%;--week-number:128px}
 .week-axis-row,.week-race .week-quota-row{display:grid;grid-template-columns:minmax(0,var(--week-label)) var(--week-number) minmax(0,1fr);column-gap:18px;padding-inline:20px;margin-inline:-20px}
 .week-axis-row{margin-top:34px;padding-bottom:7px;color:var(--muted);font-size:.86rem}
 .week-lane{grid-column:3;display:grid;grid-template-columns:repeat(var(--slots),minmax(0,1fr));align-items:stretch;min-width:0}
@@ -77,18 +77,21 @@ REPORT_WEEK_CSS = """
 @keyframes week-discharge{from{--week-side:86%;background:color-mix(in srgb,var(--ink) 88%,var(--card-bg))}}
 .week-tags{display:grid;gap:4px;align-items:start;margin-top:11px;text-align:center;padding-inline:12px 0}
 .week-day{display:grid;line-height:1.3;justify-items:center;min-width:0;align-content:start;overflow-wrap:anywhere}
-.week-day span{font-size:.9rem;color:var(--muted)}
-.week-day b{font-size:1.2rem;font-weight:600}
+.week-day span{font-size:.9rem;color:var(--muted);white-space:nowrap}
+.week-day b{font-size:1.2rem;font-weight:600;white-space:nowrap}
 .week-day[aria-pressed=true] b{text-decoration:underline;text-underline-offset:3px}
 .week-remainder :is(span,b){color:var(--ink)}
-.week-remainder b{font-size:2rem}
+.week-remainder b{font-size:2rem;white-space:nowrap}
+.week-remainder span{white-space:nowrap}
+.week-remainder.is-tight{justify-items:end}
 .week-under,.week-key{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 20px;font-size:.93rem;color:var(--muted)}
 .week-under{justify-content:space-between;margin-top:10px}
+.week-key{align-items:center}
 .week-key span{display:inline-flex;align-items:center;gap:7px}
 .week-key i{width:12px;height:12px;flex:none}
 .week-key .week-used-key{width:5px;height:5px;background:color-mix(in srgb,var(--text) 46%,var(--card-bg))}
 .week-left-key{background:var(--ink)}
-.week-foot{margin-top:16px;color:var(--muted);font-size:.93rem}
+.week-section .week-foot{margin-top:16px;color:var(--muted);font-size:.93rem}
 .week-foot p{display:inline}
 .week-foot p::after{content:" "}
 .week-projects{margin-top:72px}
@@ -106,15 +109,17 @@ REPORT_WEEK_CSS = """
 .week-job small{display:block;color:var(--muted);font-size:.91rem}
 .week-job-name small{display:flex;flex-wrap:wrap;gap:0 12px}
 .week-job-name small span{min-width:0}
-.week-job-bar,.week-compare-bar{display:flex;flex-wrap:wrap;gap:3px}
-.week-job-bar i,.week-compare-bar i{width:14px;height:14px}
+.week-job-bar{display:flex;flex-wrap:wrap;gap:3px}
+.week-job-bar i{width:14px;height:14px}
+.week-compare-bar{display:grid;grid-template-columns:repeat(var(--squares),minmax(0,14px));gap:3px}
 .week-job-amount{color:var(--text-soft);overflow-wrap:anywhere}
 .week-job-amount b{font-size:1.2rem;color:var(--text);margin-right:4px}
 .week-more{margin-top:12px}
-.week-more summary{cursor:pointer;width:fit-content}
+.week-more summary{cursor:pointer;width:fit-content;list-style:none}
+.week-more summary::-webkit-details-marker{display:none}
 .week-compare{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 20px;align-items:center;margin:20px 0 12px}
 .week-compare b{text-align:right}
-.week-compare-bar i{height:20px;flex:1 0 min(14px,1.4%);max-width:14px}
+.week-compare-bar i{height:20px}
 .week-recent h3{margin:56px 0 14px;font-size:1.2rem}
 .week-heat{display:grid;grid-template-columns:auto repeat(24,minmax(0,1fr));gap:3px;align-items:center;margin-top:18px}
 .week-heat .week-heat-cell,.week-heat .week-heat-future{width:100%;height:26px;position:relative;display:block}
@@ -145,6 +150,10 @@ REPORT_WEEK_CSS = """
   .week-details .hchart .htail:has(small)>small{position:absolute;top:calc(100% + 5px);left:auto;right:0;width:250px;text-align:right}
 }
 .week-details :is(.daily-legend-item i,.composition-stack,.composition-item i,.pricing-bar,.pricing-bar i,.weekly-column){border-radius:0}
+.week-details .session-section .share-bar{background:var(--trough)}
+.week-details .session-section .share-bar>span{mask:none}
+.week-details .pricing-bar i{background:var(--color-other)!important}
+.week-details .pricing-bar i:first-child{background:var(--text-soft)!important}
 .week-details .session-section .session-title{white-space:normal;overflow-wrap:anywhere;max-width:none}
 .week-details .date-filter{margin-top:16px}
 .week-details :is(.session-fold,.report-appendix){border-width:1px 0 0;background:none;padding-inline:0}
@@ -152,7 +161,7 @@ REPORT_WEEK_CSS = """
 @media(max-width:1100px){
   .week-axis-day,.week-axis-today{visibility:hidden}
   .week-axis-day{display:none}
-  .week-race{--week-label:28%;--week-number:100px}
+  .week-race{--week-label:27%;--week-number:112px}
   .week-projects .week-project-row{grid-template-columns:minmax(0,25%) minmax(0,1fr) 60px}
 }
 @media(max-width:760px){
@@ -179,7 +188,7 @@ REPORT_WEEK_CSS = """
   .week-slot-start::before{inset:-4px auto -4px -2px}
   .week-slot.wait::after{width:3px;height:3px}
   .week-state{grid-area:3/1;font-size:.94rem}
-  .week-reset{grid-area:3/2;display:block;align-self:center;text-align:right;font-size:.91rem;max-width:35vw}
+  .week-reset{grid-area:3/2;display:block;align-self:center;text-align:right;font-size:.91rem;white-space:nowrap}
   .week-reset-inline{padding:0}
   .week-reset-inline>*{display:none}
   .week-battery .week-gist{font-size:1.05rem;min-height:3.2em}
@@ -198,8 +207,8 @@ REPORT_WEEK_CSS = """
   .week-job-bar i{width:11px;height:11px}
   .week-job-amount small{display:inline;margin-left:6px}
   .week-compare{gap:8px 10px}
-  .week-compare-bar{gap:2px}
-  .week-compare-bar i{height:14px;flex:1 0 min(8px,1.3%)}
+  .week-compare-bar{gap:1px}
+  .week-compare-bar i{height:14px}
   .week-heat{gap:2px}
   .week-heat .week-heat-cell,.week-heat .week-heat-future{height:20px}
   .week-heat-day{font-size:.82rem;padding-right:3px}
@@ -208,7 +217,10 @@ REPORT_WEEK_CSS = """
 }
 @media(prefers-reduced-motion:reduce){.week-case.is-discharging .week-column{animation:none!important}}
 @media print{
-  .week-section{print-color-adjust:exact}
+  .week-section,.week-details,.year-card,.report-footer{print-color-adjust:exact}
+  .week-reset-inline{padding:0}
+  .week-reset-inline>*{display:none!important}
+  .week-reset{display:block}
   .week-case.is-discharging .week-column{animation:none!important}
   .week-details>summary,[data-week-hint]{display:none!important}
   .week-details::details-content{content-visibility:visible!important}

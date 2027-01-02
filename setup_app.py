@@ -67,6 +67,7 @@ if __name__ == "__main__":
             "assets/panels",
             "assets/fonts",
             "assets/share",
+            "assets/report-art",
             "i18n.json",
             "claude_pane",
             "pyproject.toml",

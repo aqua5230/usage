@@ -20,10 +20,13 @@ function drawRecent(recent) {
 
   const ink = ({id}) => colors[id] || 'var(--color-other)';
   const shown = tools.filter((tool) => tool.after || (compared && tool.before));
+  const longest = Math.max(1, Math.round(Math.max(compared ? before : 0, after) / unit));
   const bar = (period, name, total) => {
     const values = whole(shown.map((tool) => tool[period]), Math.round(total / unit));
     const squares = el('span', 'week-compare-bar', ...shown.flatMap((tool, i) =>
       Array.from({length: values[i]}, () => swatch(ink(tool)))));
+    // Both rows share one grid, so their lengths stay comparable on a phone.
+    squares.style.setProperty('--squares', String(longest));
     squares.setAttribute('aria-hidden', 'true');
     return [el('span', '', text(name)), squares, el('b', '', format(total))];
   };
@@ -46,7 +49,7 @@ function drawRecent(recent) {
   const heat = el('div', 'week-heat');
   const buttons = [];
   grid.forEach((row, day) => {
-    heat.append(el('span', 'week-heat-day', short(when(day)), el('em', '', ' ' + md(when(day)))));
+    heat.append(el('span', 'week-heat-day', opening(short(when(day))), el('em', '', ' ' + md(when(day)))));
     row.forEach((value, h) => {
       if (day === 6 && h > Math.floor(cutoff)) {
         heat.append(el('i', 'week-heat-future'));

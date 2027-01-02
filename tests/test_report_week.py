@@ -10,8 +10,9 @@ import pytest
 
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
-from ui.html_report import _spoken_tokens, generate_html
+from ui.html_report import generate_html
 from ui.report_scripts import REPORT_JS_TEMPLATE
+from ui.report_share import spoken_tokens
 from ui.report_week import REPORT_WEEK_JS, _week_labels, week_data_node
 from ui.report_week_model import WEEK_MODEL_JS
 
@@ -286,6 +287,19 @@ eval(__MASK__ + `
   assert.match(root.querySelector('.week-quota-row.is-chosen').textContent, /^Elsewhere/);
   change({used_pct: 1}, true);
   assert.equal(lead.children[0].textContent, labels.all_ok);
+
+  const many = structuredClone(originalPayload);
+  for (let index = 6; index < 20; index += 1) {
+    many.usage.conversations.push({title: 'Task ' + index, project_idx: 0, date: '04/05'});
+    many.usage.sessions.push([index, 0, 0]);
+    many.usage.rows.push(['2030-04-05', index, 0, 3]);
+  }
+  payload.textContent = JSON.stringify(many);
+  render();
+  assert.equal(root.querySelectorAll('.week-job').length, 10);
+  const scales = root.querySelectorAll('.week-compare-bar').map((bar) => bar.style['--squares']);
+  assert.equal(scales.length, 2);
+  assert.equal(scales[0], scales[1]);
 })();
 `);
 """
@@ -336,7 +350,7 @@ def test_details_stay_inside_the_fold_and_use_frozen_week_data() -> None:
     [("zh-TW", "49 億"), ("zh-CN", "49 亿"), ("ja", "49億"), ("ko", "49억"), ("en", "4.9B")],
 )
 def test_reader_token_units(lang: str, expected: str) -> None:
-    assert _spoken_tokens(4_900_000_000, lang) == expected
+    assert spoken_tokens(4_900_000_000, lang) == expected
     assert all(
         value and not value.startswith("report_week_") for value in _week_labels(lang).values()
     )

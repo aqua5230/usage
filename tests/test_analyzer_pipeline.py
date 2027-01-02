@@ -43,6 +43,7 @@ def _stub_persona_loader(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Non
 def _empty_year_payload() -> dict[str, Any]:
     return {
         "contribution": {
+            "first_active_date": None,
             "weeks": [],
             "start": "2026-01-01",
             "end": "2026-01-01",
@@ -54,6 +55,10 @@ def _empty_year_payload() -> dict[str, Any]:
             "busiest_day": None,
         },
         "wrapped": {
+            "top_projects": [],
+            "top_models": [],
+            "unknown_project_pct": 0.0,
+            "unknown_model_pct": 0.0,
             "year_label": "2026",
             "total_tokens": 0,
             "total_cost": 0.0,
@@ -1484,7 +1489,7 @@ def test_year_activity_is_fresh_and_kept_out_of_disk_cache(
     assert cached["data"]["contribution"]["active_days"] == 0
     assert cached["data"]["wrapped"]["active_days"] == 0
     assert set(cached["data"]) == {"contribution", "wrapped"}
-    assert cached["schema_version"] == 15
+    assert cached["schema_version"] == 16
     assert all(day["tokens"] == 0 for week in data["contribution"]["weeks"] for day in week)
     assert data["wrapped"]["total_tokens"] == data["wrapped"]["total_cost"] == 0
     activity_file.write_text(
@@ -1505,6 +1510,7 @@ def test_year_activity_is_fresh_and_kept_out_of_disk_cache(
     assert empty["contribution"]["active_days"] == empty["wrapped"]["active_days"] == 0
     unchanged = deepcopy(data)
     unchanged["contribution"]["active_days"] = 0
+    unchanged["contribution"]["first_active_date"] = None
     unchanged["wrapped"]["active_days"] = 0
     unchanged["contribution"]["current_streak"] = 0
     unchanged["contribution"]["longest_streak"] = 0

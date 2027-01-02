@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from datetime import date, timedelta
 from html.parser import HTMLParser
@@ -12,11 +13,12 @@ import pytest
 from analyzer.reporter import DailyTrendPoint
 from tests.test_html_report_snapshot import _full_report_data
 from tests.test_report_filter_js import NODE, NODE_HARNESS
-from ui import html_report
+from ui import html_report, report_year
 from ui.report_charts import script_json
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 from ui.report_scripts import REPORT_JS_TEMPLATE
+from ui.report_share import spoken_tokens
 from ui.report_styles import REPORT_CSS
 
 
@@ -181,15 +183,15 @@ def test_cache_read_dominance_uses_reread_heading() -> None:
 @pytest.mark.parametrize(
     "counts, title, peaks",
     [
-        ({0: 4, 9: 4, 13: 5}, "你最常在下午和深夜用 AI", ["00", "13"]),
-        ({13: 5}, "你最常在下午用 AI", ["13"]),
+        ({0: 4, 9: 4, 13: 5}, "這一年你最常在下午和深夜用 AI", ["00", "13"]),
+        ({13: 5}, "這一年你最常在下午用 AI", ["13"]),
         ({}, "", []),
     ],
 )
 def test_persona_heading_and_dark_bars_use_the_same_peak_hours(
     counts: dict[int, int], title: str, peaks: list[str]
 ) -> None:
-    html = html_report._render_persona_section(
+    html = report_year.render_year_hours(
         {"persona": {"hour_histogram": [counts.get(hour, 0) for hour in range(24)]}}, "zh-TW"
     )
     assert (f"<h3>{title}</h3>" in html) if title else html == ""
@@ -201,7 +203,7 @@ def test_persona_heading_and_dark_bars_use_the_same_peak_hours(
 
 
 def test_every_hour_has_a_time_of_day_in_every_language() -> None:
-    names = [html_report._time_of_day(hour) for hour in range(24)]
+    names = [report_year._time_of_day(hour) for hour in range(24)]
     assert [names.index(name) for name in dict.fromkeys(names)] == [0, 4, 8, 12, 18]
     assert names[22] == names[3] == "persona_late_night"
 
@@ -217,7 +219,7 @@ def test_every_hour_has_a_time_of_day_in_every_language() -> None:
     ],
 )
 def test_heatmap_weekday_labels_are_localized(lang: str, labels: str) -> None:
-    rendered, _ = html_report._render_contribution_section(_full_report_data(), lang)
+    rendered = report_year.render_year_heatmap(_full_report_data(), lang)
     assert Texts(rendered, "contribution-days").values == [labels]
 
 
@@ -230,18 +232,16 @@ def test_session_title_branches(sessions: list[dict[str, int]]) -> None:
     )
 
 
-@pytest.mark.parametrize("days", [6, 7])
-def test_streak_title_threshold(days: int) -> None:
+@pytest.mark.parametrize(
+    ("active", "expected"),
+    [(20, "每天都在用 AI"), (18, "只有 2 天沒用 AI"), (17, "有 17 天在用 AI")],
+)
+def test_year_heading_describes_days_since_first_activity(active: int, expected: str) -> None:
     data = _full_report_data()
-    data["contribution"]["current_streak"] = days
-    title = Texts(html_report._render_contribution_section(data, "zh-TW")[0], "prompt").values[0]
-    assert title == (
-        f"已經連續 {days} 天每天都有用"
-        if days >= 7
-        else html_report._t(
-            "zh-TW", "contribution_section", weeks=len(data["contribution"]["weeks"])
-        )
-    )
+    data["contribution"]["first_active_date"] = "2026-05-04"
+    data["contribution"]["active_days"] = active
+    title = Texts(report_year.render_year_heatmap(data, "zh-TW"), "year-activity-title").values[0]
+    assert title == f"從 5/4 到今天 20 天，{expected}"
 
 
 @pytest.mark.parametrize(
@@ -249,7 +249,7 @@ def test_streak_title_threshold(days: int) -> None:
     [(4_000_000_000, "4B"), (500_000_000, "500M"), (750_000_000, "750M"), (1_500_000_000, "1.5B")],
 )
 def test_axis_format(value: int, expected: str) -> None:
-    assert html_report._spoken_tokens(value, "en") == expected
+    assert spoken_tokens(value, "en") == expected
 
 
 def test_axis_and_legend_emitted_text() -> None:
@@ -524,3 +524,27 @@ def test_report_with_half_an_emoji_is_still_written(
     html_report.save_and_open({}, out_path=str(path))
 
     assert path.read_text(encoding="utf-8") == "fix ? done"
+
+
+def test_a_sliver_of_the_first_month_leaves_room_for_the_next_label() -> None:
+    start = date(2025, 12, 21)
+    weeks = [
+        [
+            {"date": (start + timedelta(days=week * 7 + day)).isoformat(), "tokens": 1, "level": 1}
+            for day in range(7)
+        ]
+        for week in range(20)
+    ]
+    data = {
+        "contribution": {
+            "weeks": weeks,
+            "start": weeks[0][0]["date"],
+            "end": weeks[-1][-1]["date"],
+            "first_active_date": weeks[0][0]["date"],
+            "active_days": 140,
+        }
+    }
+
+    months = report_year.render_year_heatmap(data, "en").split("contribution-months", 1)[1]
+    labels = re.findall(r">([A-Z][a-z]{2})</span>", months.split("</div>", 1)[0])
+    assert labels == ["Jan", "Feb", "Mar", "Apr", "May"]

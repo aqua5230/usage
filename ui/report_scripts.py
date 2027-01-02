@@ -176,7 +176,7 @@ function runSnake() {
   }, 90);
 }
 
-document.querySelector('.year-banner:has(.year-heatmap) p, .year-heatmap .prompt')?.addEventListener('click', () => {
+document.querySelector('.year-activity-title')?.addEventListener('click', () => {
   const now = Date.now();
   snakeClickTimes = snakeClickTimes.filter((time) => now - time <= 1500);
   snakeClickTimes.push(now);

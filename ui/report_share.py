@@ -50,6 +50,12 @@ def _picture_tokens(tokens: int, lang: str) -> tuple[str, str]:
     return f"{tokens:,}", ""
 
 
+def spoken_tokens(tokens: int, lang: str) -> str:
+    """Return the count in the reader's own units, such as ``542 億``."""
+    separator = " " if lang in {"zh-TW", "zh-CN"} else ""
+    return separator.join(_picture_tokens(tokens, lang)).rstrip()
+
+
 def _picture_grid(contribution: Mapping[str, Any], streak: int) -> list[int]:
     columns = min(53, max(26, (streak + 6) // 7))
     if not contribution.get("end"):
@@ -171,20 +177,6 @@ def render_share_dialog(lang: str, picker: str = "") -> str:
 
 # Runs after the quota and date scripts, inside the same <script> as REPORT_JS_TEMPLATE.
 REPORT_SHARE_JS = r"""(() => {
-  // On a phone the year scrolls sideways; hide a month name once its start is cut off.
-  const heatmap = document.querySelector('.contribution-heatmap');
-  function trimMonths() {
-    const edge = heatmap.getBoundingClientRect().left + 20;
-    heatmap.querySelectorAll('.contribution-months span').forEach((month) => {
-      month.style.visibility = month.getBoundingClientRect().left < edge ? 'hidden' : '';
-    });
-  }
-  if (heatmap) {
-    heatmap.addEventListener('scroll', trimMonths, {passive: true});
-    window.addEventListener('resize', trimMonths);
-    trimMonths();
-  }
-
   const preview = document.querySelector('[data-share-preview]');
   if (!preview) return;
   const text = shareConfig.sharePicture || {};

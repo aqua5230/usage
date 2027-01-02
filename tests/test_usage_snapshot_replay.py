@@ -152,6 +152,7 @@ def _sandbox_report(
     monkeypatch.setattr(reporter, "is_model_priced", lambda model: model != "unknown")
     monkeypatch.setattr("analyzer.reporter.subscription.load_subscriptions", lambda: [])
     monkeypatch.setattr(html_report, "_detect_lang", lambda env=None: "zh-TW")
+    monkeypatch.setattr(html_report, "_version", lambda: "0.30.14")
     yield
     if original_tz is None:
         os.environ.pop("TZ", None)
@@ -359,6 +360,8 @@ def test_html_identical_after_entries_cleared(
 
     monkeypatch.setattr(reporter, "_load_agent_entries", lambda _agent, _hours: [])
     data_b = reporter.build_report_data([agent], "all")
+    # The snapshot keeps days, not hours, so cleared logs cannot fill the hour grid.
+    data_b["recent_hours"] = data_a["recent_hours"]
     html_b = html_report.generate_html(data_b, language="zh-TW")
 
     stripped_a = _without_generated(html_a)

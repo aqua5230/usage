@@ -15,6 +15,7 @@ from analyzer.reporter import ReportData
 from ui.report_daily_chart import REPORT_DAILY_CHART_JS
 from ui.report_filter import REPORT_FILTER_JS
 from ui.report_scripts import REPORT_JS_TEMPLATE
+from ui.report_share import spoken_tokens
 
 NODE = shutil.which("node")
 
@@ -1823,7 +1824,7 @@ def test_tokens_and_costs_round_the_same_in_python_and_js() -> None:
 
     # Report data arrives with costs already rounded to four decimals.
     rounded = [round(cost, 4) for cost in costs]
-    python_tokens = [html_report._spoken_tokens(value, "en") for value in tokens]
+    python_tokens = [spoken_tokens(value, "en") for value in tokens]
     assert python_tokens[6] == "1.3M"
     assert json.loads(result.stdout) == [
         python_tokens,
@@ -2625,7 +2626,7 @@ def test_daily_chart_cost_mode_formatting_and_tokens_parity(tmp_path: Path, lang
     py_chart = render_daily_chart(
         cube,
         lambda key: html_report._t(lang, key),
-        lambda value: html_report._spoken_tokens(value, lang),
+        lambda value: spoken_tokens(value, lang),
         html_report._fmt_cost,
         date_from=dates[0],
         date_to=dates[-1],
@@ -2639,8 +2640,8 @@ def test_daily_chart_cost_mode_formatting_and_tokens_parity(tmp_path: Path, lang
         "__REPORT_FILTER_JS__", json.dumps(REPORT_FILTER_JS)
     )
     legend = [
-        ["Claude Code", html_report._spoken_tokens(33_500, lang)],
-        ["Grok", html_report._spoken_tokens(1_000, lang)],
+        ["Claude Code", spoken_tokens(33_500, lang)],
+        ["Grok", spoken_tokens(1_000, lang)],
     ]
     script += f"""
 const env = makeEnvironment({json.dumps(cube)}, {{}}, false, [], true);
