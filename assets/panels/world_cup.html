@@ -82,7 +82,6 @@
     .wrap {
       display: flex;
       flex-direction: column;
-      gap: 8px;
       width: 100%;
       height: 100%;
       min-height: 0;
@@ -312,7 +311,11 @@
       --match-body-height: 174px;
       --match-footer-height: 38px;
     }
-    .score-waiting { padding: 6px var(--inset); text-align: center; }
+    /* Waiting keeps the match card's shape, so the pitch below stays put. */
+    .score-waiting { display: flex; flex-direction: column; height: var(--match-body-height); }
+    .score-waiting .rm-row { background: var(--panel-band); }
+    .score-waiting .rm-score { grid-column: 2; }
+    .score-waiting p { margin: auto; padding-inline: var(--inset); text-align: center; }
     .rm-body {
       display: flex;
       flex-direction: column;
@@ -477,12 +480,12 @@
     }
     .rm-league:hover, .rm-count:hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
     .rm-league:active, .rm-count:active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
-    .rm-league[aria-expanded="true"], .rm-count[aria-expanded="true"] { background: rgba(255, 207, 92, .18); border-color: rgba(255, 207, 92, .65); color: #ffe3ac; }
+    .rm-league[aria-expanded="true"], .rm-count[aria-expanded="true"] { background: var(--panel-paper); border-color: var(--panel-paper); color: var(--panel-ink); }
     .rm-league:focus-visible, .rm-count:focus-visible, .footer > button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
 
-    /* Every match of the round. It opens over the pitch, so the panel keeps its height. */
-    .real-match:not(.score-waiting) { z-index: 2; overflow: visible; }
-    .rm-all {
+    /* Leagues and matches both drop from the board's lower edge, over the pitch. */
+    .real-match { z-index: 2; overflow: visible; }
+    .rm-leagues, .rm-all {
       position: absolute;
       top: 100%;
       left: 0;
@@ -490,34 +493,27 @@
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       max-height: 300px;
-      margin-top: 6px;
-      padding: 4px;
       overflow-y: auto;
-      border: 1px solid rgba(255, 255, 255, .2);
-      border-radius: 14px;
-      background: rgba(13, 22, 32, .93);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      backdrop-filter: blur(22px) saturate(180%);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 34px rgba(0, 0, 0, .45);
-      animation: matches-in .2s ease-out;
+      background: var(--panel-ink);
     }
+    html[lang^="zh"] .rm-leagues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
     html:not([lang^="zh"]) .rm-all { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    @keyframes matches-in { from { opacity: 0; transform: translateY(-6px); } }
+    .rm-leagues button { padding: 4px; font-size: 11px; overflow-wrap: anywhere; }
     .rm-all button {
       display: grid;
       grid-template-columns: 14px minmax(0, 1fr) auto;
       align-items: center;
       gap: 3px;
       min-height: 0;
-      padding: 7px 6px;
-      border-radius: 10px;
+      padding: 7px 8px;
       text-align: left;
     }
-    .rm-all button:hover { background: rgba(255, 255, 255, .07); }
-    .rm-all button:focus-visible { outline: 2px solid #ffcf5c; }
-    .rm-all [aria-current="true"], .rm-all [aria-current="true"]:hover { background: rgba(255, 207, 92, .16); box-shadow: inset 0 0 0 1px rgba(255, 207, 92, .7); }
+    .rm-leagues [aria-pressed="true"], .rm-leagues [aria-pressed="true"]:hover,
+    .rm-all [aria-current="true"], .rm-all [aria-current="true"]:hover { background: var(--panel-paper); color: var(--panel-ink); }
+    .rm-leagues [aria-pressed="true"] { font-weight: 800; }
     .rm-all small { grid-column: 1 / -1; color: var(--secondary); font-size: 10.5px; font-weight: 600; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .rm-all [data-live="true"] small { color: #ffcf5c; }
+    .rm-all [data-live="true"] small { color: #ff9b98; }
+    .rm-all [aria-current="true"] small { color: inherit; }
     .rm-all svg { display: block; width: 14px; height: 13px; }
     .rm-all span { overflow: hidden; font-size: 11px; font-weight: 700; letter-spacing: -.03em; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
     .rm-all b { font-size: 15px; font-weight: 750; line-height: 1; text-align: right; opacity: .6; }
@@ -535,40 +531,6 @@
       white-space: nowrap;
     }
 
-    .rm-leagues {
-      position: absolute;
-      z-index: 2;
-      inset: auto 0 var(--match-footer-height);
-      /* Cover everything below the rank row, so no line of stats is cut in half. */
-      height: calc(var(--match-body-height) - var(--match-strip-height) - var(--match-info-height));
-      align-content: center;
-      overflow-y: auto;
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 2px;
-      padding: 3px 4px;
-      background: #233243;
-    }
-
-    .rm-body[hidden] ~ .rm-leagues { position: static; height: auto; }
-    html[lang^="zh"] .rm-body[hidden] ~ .rm-leagues { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-
-    .rm-body:not([hidden]) ~ .rm-leagues button { min-height: 36px; }
-    .rm-leagues button {
-      min-height: 24px;
-      padding: 2px 4px;
-      font-size: 10.5px;
-      font-weight: 500;
-      color: var(--secondary);
-      overflow-wrap: anywhere;
-    }
-
-    .rm-leagues button[aria-pressed="true"] {
-      background: #32465c;
-      color: var(--text);
-      font-weight: 800;
-    }
-
     .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; padding: 8px 8px 0; }
     .footer > button { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: normal; }
     .footer > [data-action="install"] { order: -1; flex-basis: 100%; }
@@ -576,8 +538,8 @@
     .footer > [data-share] { overflow-wrap: anywhere; }
     .footer > [data-share]:disabled { opacity: .6; cursor: wait; }
     .footer { overflow: visible; z-index: 2; }
-    .share-menu { position: absolute; left: 8px; z-index: 3; display: grid; min-width: 136px; padding: 4px; transform: translateY(-100%); border: 1px solid rgba(255, 255, 255, .2); border-radius: 12px; background: rgba(13, 22, 32, .95); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 14px 34px rgba(0, 0, 0, .45); }
-    .share-menu button { padding: 8px; border-radius: 8px; text-align: left; }
+    .share-menu { position: absolute; left: 0; z-index: 3; display: grid; min-width: 136px; transform: translateY(-100%); background: var(--panel-ink); }
+    .share-menu button { padding: 8px var(--inset); text-align: left; }
     [data-footer="service-alerts"] { order: -2; }
     [data-footer="service-alerts"], .attribution { width: 100%; }
     [data-refresh-icon]:not([hidden]) { display: inline-block; }
@@ -624,7 +586,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .booking, .rm-goal .rm-score, .rm-all, [data-refresh-icon] { animation: none !important; }
+      .booking, .rm-goal .rm-score, [data-refresh-icon] { animation: none !important; }
       .duel-fill { transition: none; }
       .rm-body, .rm-swap .rm-body { transition: none; opacity: 1; transform: none; }
     }
@@ -749,6 +711,10 @@
             <div class="rm-venue"></div>
           </div>
         </div>
+        <div class="score-waiting" hidden>
+          <div class="rm-row"><div class="rm-score" aria-hidden="true">–</div></div>
+          <p data-i18n="score_waiting">Scores are queued and will update shortly</p>
+        </div>
         <div class="rm-foot">
           <button class="rm-league" type="button" aria-controls="football-leagues" aria-expanded="false"></button>
           <button class="rm-count" type="button" aria-controls="football-matches" aria-expanded="false" hidden></button>
@@ -757,8 +723,6 @@
         <div class="rm-leagues" id="football-leagues" hidden></div>
         <div class="rm-all" id="football-matches" hidden></div>
       </section>
-
-      <section class="real-match score-waiting" data-i18n="score_waiting" hidden>Scores are queued and will update shortly</section>
 
       <div class="pitch-space"></div>
 
@@ -2534,9 +2498,7 @@ return {UNIT,PITCH_TILT,ACTIONS,actionPhase,ease,mix,clamp,playerLook,coachLook,
     }
 
     function measurePitchBounds() {
-      const strip = document.querySelector(".real-match");
-      const waiting = document.querySelector(".score-waiting");
-      const standingsEl = waiting.hidden ? strip : waiting;
+      const standingsEl = document.querySelector(".real-match");
       const footerEl = document.querySelector(".footer");
       if (!standingsEl || !footerEl || height < 100) return;
       // CSS zoom can scale client rects independently of canvas drawing coordinates.
@@ -4127,10 +4089,12 @@ return {UNIT,PITCH_TILT,ACTIONS,actionPhase,ease,mix,clamp,playerLook,coachLook,
 
     function drawScoreCrowd() {
       const { m, kits } = stage;
+      // The score row right above already names a real match's two clubs.
+      if (m) return;
       const labels = ["home", "away"].map((side) => {
         const team = SIDE_TEAM[side];
-        if (!m && (document.documentElement.classList.contains(`hide-${team}`) || document.body.classList.contains(`hide-${team}`))) return null;
-        return [m ? clubName(m[side]) : t(`${lineup[team]}_name`), kits?.[team].mark || teamLook(team).main];
+        if (document.documentElement.classList.contains(`hide-${team}`) || document.body.classList.contains(`hide-${team}`)) return null;
+        return [t(`${lineup[team]}_name`), kits?.[team].mark || teamLook(team).main];
       });
       const key = JSON.stringify([width, pixelRatio, labels]);
       if (key !== nameplateKey) {
@@ -5774,13 +5738,10 @@ return {UNIT,PITCH_TILT,ACTIONS,actionPhase,ease,mix,clamp,playerLook,coachLook,
       mapCanvas.height = 50 * pixelRatio;
       const ctx = mapCanvas.getContext("2d");
       ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-      ctx.fillStyle = "rgba(10, 18, 29, .86)";
+      ctx.fillStyle = "#101923";
       ctx.strokeStyle = "rgba(255, 255, 255, .30)";
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      roundBox(ctx, .5, .5, 83, 49, 7);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fillRect(0, 0, 84, 50);
       ctx.fillStyle = "rgba(40, 110, 72, .8)";
       ctx.fillRect(6, 5, 72, 40);
       ctx.strokeRect(6.5, 5.5, 71, 39);
