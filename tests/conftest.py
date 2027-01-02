@@ -12,6 +12,27 @@ from tests.helpers import ResumeHookPaths, SetupHookPaths, TerseHookPaths
 from tests.helpers import patch_resume_hook_paths as _patch_resume_hook_paths
 from tests.helpers import patch_setup_hook_paths as _patch_setup_hook_paths
 from tests.helpers import patch_terse_hook_paths as _patch_terse_hook_paths
+from tests.home_guard import HomeGuard
+
+_HOME_GUARD = HomeGuard(Path.home())
+sys.addaudithook(_HOME_GUARD.audit)
+
+
+def pytest_collection_finish() -> None:
+    # Importing ui.tables picks the display language from the real preferences.
+    _HOME_GUARD.take()
+
+
+@pytest.fixture(autouse=True)
+def _keep_out_of_real_home() -> Iterator[None]:
+    yield
+    if seen := _HOME_GUARD.take():
+        pytest.fail(
+            "This test, or a thread an earlier test left running, touched the real home folder. "
+            "Point the path at tmp_path instead.\n" + "\n".join(seen),
+            pytrace=False,
+        )
+
 
 # These modules import PyObjC-backed code (menubar, login_item, panels.web_panel)
 # at module level, so they can only be collected on macOS.
@@ -100,13 +121,24 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         usage_snapshot,
     )
     from installer import claude_pane, session_hooks, setup_hook
-    from loaders import cache_quarantine, claude_scratchpads, codex_reset_credits, history_loader
+    from loaders import (
+        cache_quarantine,
+        claude_scratchpads,
+        codex_reset_credits,
+        grok_loader,
+        history_loader,
+    )
     from menubar import reset_notifications
     from quota import early_reset, model_registry, quota_snapshot
     from updates import self_update
     from usage_app import maintenance
     from usage_common import prefs, pricing, project_resolver, service_status
-    from usage_hooks import usage_quota_aware, usage_session_resume
+    from usage_hooks import (
+        usage_quota_aware,
+        usage_session_resume,
+        usage_statusline,
+        usage_statusline_codex,
+    )
 
     state_dir = tmp_path / "user-state"
     monkeypatch.setattr(self_update, "STATE_PATH", state_dir / "update_state.json")
@@ -164,6 +196,9 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
         session_hooks, "QUOTA_AWARE_HOOK_TARGET", state_dir / "usage-quota-aware.py"
     )
     monkeypatch.setattr(
+        session_hooks, "RESUME_HOOK_TARGET", state_dir / "claude" / "usage-session-resume.py"
+    )
+    monkeypatch.setattr(
         session_hooks, "TERSE_PROMPT_SIDECAR", state_dir / "claude" / "usage-terse-prompt.json"
     )
     monkeypatch.setattr(
@@ -174,6 +209,11 @@ def _isolate_user_state_paths(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     )
     monkeypatch.setattr(claude_pane, "INSTALL_DIR", state_dir / "claude-pane" / "usage-dash")
     monkeypatch.setattr(prefs, "PREFERENCES_FILE", state_dir / "usage-preferences.json")
+    for hook in (usage_statusline, usage_statusline_codex):
+        monkeypatch.setattr(hook, "PREFERENCES_FILE", str(state_dir / "usage-preferences.json"))
+    monkeypatch.setattr(grok_loader, "GROK_LOG_PATH", state_dir / "grok" / "grok_log_path")
+    monkeypatch.setattr(grok_loader, "GROK_CONFIG_PATH", state_dir / "grok" / "grok_config_path")
+    monkeypatch.setattr(grok_loader, "GROK_SESSIONS_DIR", state_dir / "grok" / "grok_sessions_dir")
     monkeypatch.setattr(pricing, "CACHE_PATH", state_dir / "pricing_cache.json")
     monkeypatch.setattr(pricing, "LEGACY_CACHE_PATH", state_dir / "legacy_pricing_cache.json")
     monkeypatch.setattr(
