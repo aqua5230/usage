@@ -652,13 +652,33 @@ def test_ordinary_startup_recovers_interrupted_swap(
     assert job.install.exists() and not job.backup.exists() and not job.stage.exists()
 
 
-@pytest.mark.parametrize("reason", ["locked", "other_install", "other_version"])
+def test_installing_another_version_by_hand_ends_a_failed_rollback(
+    staged_job: self_update.Update, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    job = staged_job
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "executable", str(self_update.executable(job.install, "win32")))
+    _bundle(job.backup)
+    self_update.STATE_PATH.parent.mkdir(parents=True)
+    self_update._write_state(
+        {"job": asdict(job), "status": "rollback_failed", "version": job.version}
+    )
+
+    assert self_update.recover_startup("9.0.0") is None
+
+    assert not self_update._live_reservation(self_update._read_state())
+    self_update.cleanup(job.install)
+    assert job.install.exists() and not job.backup.exists() and not job.stage.exists()
+
+
+@pytest.mark.parametrize("reason", ["locked", "other_install"])
 def test_startup_recovery_respects_live_helper_and_install_identity(
     staged_job: self_update.Update, monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
     job = staged_job
     target = job.install.with_name("other") if reason == "other_install" else job.install
-    version = "9.0.0" if reason == "other_version" else job.version
+    version = job.version
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "platform", "win32")
     monkeypatch.setattr(sys, "executable", str(self_update.executable(target, "win32")))

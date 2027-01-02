@@ -3925,6 +3925,8 @@ return {UNIT,PITCH_TILT,ACTIONS,actionPhase,ease,mix,clamp,playerLook,coachLook,
         pixelRatio = ratio;
         sizeCanvas(pitchCanvas, pitchCtx);
         sizeCanvas(ballCanvas, ballCtx);
+        // Sizing clears the canvas even when the ratio is unchanged, as on a 3x screen.
+        paintedCameraX = NaN;
         drawPitch();
         updateAndDrawPlayers(0.001);
       };
