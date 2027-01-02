@@ -63,6 +63,8 @@ def _pin_nondeterministic_report_values(
     if hasattr(time, "tzset"):
         time.tzset()
     monkeypatch.setattr(html_report, "datetime", _FixedDateTime)
+    # The footer prints the version, which would break the snapshots on every release.
+    monkeypatch.setattr(html_report, "_version", lambda: "0.0.0")
     yield
     if hasattr(time, "tzset"):
         if original_tz is None:

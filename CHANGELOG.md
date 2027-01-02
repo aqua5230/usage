@@ -7,30 +7,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.37.4] - 2027-01-03
+
 ### Added
-- **Share a Soccer Night match as a picture (macOS).** Click “Share” to send the match, the league and today's quota to Threads or X, copy the picture or save it.
-- **Soccer Night lists every match of the round.** Click the match count, such as “2/8”, to see all the scores. Click a match to keep it on the card.
+- **Share a Soccer Night match as a picture (macOS).** Click “Share” to send the match and today's quota to Threads or X, copy the picture or save it.
+- **Soccer Night lists every match of the round.** Click the match count, such as “2/8”, then click a match to keep it on the card.
 
 ### Changed
-- **Soccer Night has a new pitch and new players.** You watch from the stands, as on TV. The stands fill with both teams' colors, and the players have natural proportions and run, pass and shoot with real recorded movements.
-- **Soccer Night kicks off again when your quota refills.** The referee blows the whistle and the crowd calls out which quota came back. During a live match, the crowd announces it while play continues.
-- **Soccer Night counts down to kick-off in the final hour.** The match card shows how many minutes are left and updates on its own.
-- **Soccer Night shows how both teams are doing before kick-off.** You see the last five results, wins, draws and losses, and goals for and against. The newest result is on the right.
-- **Soccer Night's cards are now one scoreboard.** Quota, projects and the match sit together with no gaps, and the buttons and quota bars have square corners. While scores are loading, the card keeps its size and the pitch stays put.
-- **Soccer Night's league list opens under the scoreboard.** It no longer covers the match card.
-- **Soccer Night's quota bars have no lines across them.** The lighter part of a bar shows how much time has passed. If the color reaches past it, you are using quota faster than time is passing.
+- **The HTML report opens with the quota that runs out first.** It names a tool you can switch to and shows when each one is available over the next week. Daily charts and project details are now behind “Show detailed numbers”.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.4/docs/changelog/v0.37.4-report.en.webp" alt="The top of the HTML report: Claude is down to 9%, Gemini is suggested, and a calendar shows when each tool is available" width="560">
+- **Soccer Night has a new pitch, new players and one joined scoreboard.** You watch from the stands, as on TV, and the players run, pass and shoot with recorded human movements.<br><img src="https://raw.githubusercontent.com/aqua5230/usage/v0.37.4/docs/changelog/v0.37.4-soccer.en.webp" alt="Soccer Night during a match by day, and before kick-off at night" width="560">
+- **Soccer Night shows how both teams are doing before kick-off.** You see their last five results, record and goals, with a countdown in the final hour.
+- **A quota refill restarts the match in Soccer Night.** The crowd calls out which quota came back. During a live match, play continues.
 - **Antigravity quota now comes only from the Antigravity CLI.** Google does not allow other apps to use your Antigravity sign-in credentials, so usage no longer reads them. Your quota updates while you use the CLI, and when you start usage, open the panel or click “Refresh Now”. If you only have the Antigravity desktop app, install the CLI and run `agy login` to see your quota.
-- **Notes on the reset line are easier to read.** “Reset early” and reset credit notes sit on the left and the countdown stays on the right, with no dot between them.
+- **“Reset early” notes now sit to the left of the countdown.**
 
 ### Fixed
-- **usage notices when Google refills your Antigravity quota early.** Before, it missed refills that left the next reset time unchanged. Switching accounts is no longer mistaken for an early reset.
-- **Dark shirts are easier to see on Soccer Night's match cards.** Black and navy shirts stand out against the dark card.
-- **Soccer Night shows a red card when the weekly quota runs out.** Before, a team with no weekly quota left could still show a bright “0% used” for its 5-hour quota.
-- **The status line says when Claude's numbers were last updated in your own language.** It used to say “usage stale 399m”.
-- **The percentage in Cloud Observation stops being red after a quota refills.** Once it had passed 80%, older versions left it red.
-- **usage no longer interrupts what you are doing when it starts on Windows.** It used to take the keyboard focus from the app you were using.
-- **Closing the panel from the taskbar text takes you back to the app you were using on Windows.** Before, you had to click that app again.
-- **The what's-new window on Windows waits until you leave full screen.** It no longer pops up over a game or video.
+- **Fix usage taking the keyboard focus on Windows when it starts.** Closing the panel from the taskbar text also takes you back to the app you were using.
+- **Fix the what's-new window covering full-screen games and videos on Windows.** It now waits until you leave full screen.
+- **Fix Windows staying silent when an update check or update you started yourself fails.**
+- **Fix missed Antigravity refills when Google leaves the next reset time unchanged.** Switching accounts no longer counts as an early reset.
+- **Fix new Claude Code conversations picking up requests you had already rewound.** This only happened with “Resume Last Session” turned on.
+- **Fix Soccer Night showing a bright “0% used” after the weekly quota runs out.** That team now gets a red card.
+- **Fix the percentage in Cloud Observation staying red after a quota refills.**
+- **Fix the status line showing “usage stale 399m” in every language.** It now says in your language when Claude's numbers were last updated.
 
 ## [0.37.3] - 2027-01-01
 
