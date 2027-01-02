@@ -237,13 +237,12 @@
       position: relative;
       height: var(--duel-height);
       overflow: hidden;
-      border-radius: 999px;
       background: #293541;
     }
 
     .duel-half.right { grid-column: 2; }
     .duel-half-inner { position: absolute; inset: 0; z-index: 1; }
-    .duel-fill, .time-mark { position: absolute; inset-block: 0; border-radius: 999px; }
+    .duel-fill, .time-mark { position: absolute; inset-block: 0; }
     .duel-fill { width: 0; max-width: 100%; transition: width 200ms ease-out, background 200ms ease-out; }
     .duel-fill.left, .time-mark.left { right: 0; }
     .duel-fill.right, .time-mark.right { left: 0; }
@@ -458,30 +457,16 @@
       display: grid;
       grid-template-columns: auto auto minmax(0, 1fr);
       align-items: center;
-      gap: 6px;
       min-height: var(--match-footer-height);
-      padding-inline: 8px;
+      padding-right: 8px;
       color: var(--secondary);
     }
 
-    /* Glass pills, the same as Basketball Night's buttons. */
-    .rm-league, .rm-count, .footer > button {
-      min-height: 0;
-      padding: 5px 12px;
-      border: 1px solid rgba(255, 255, 255, .16);
-      border-radius: 999px;
-      background: rgba(255, 255, 255, .07);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -1px 0 rgba(0, 0, 0, .25), 0 2px 8px rgba(0, 0, 0, .22);
-      color: var(--text);
-      font-size: 11.5px;
-      font-weight: 700;
-      line-height: 1.2;
-      white-space: nowrap;
-    }
-    .rm-league:hover, .rm-count:hover, .footer > button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
-    .rm-league:active, .rm-count:active, .footer > button:active { background: rgba(255, 255, 255, .16); transform: scale(.97); }
-    .rm-league[aria-expanded="true"], .rm-count[aria-expanded="true"] { background: var(--panel-paper); border-color: var(--panel-paper); color: var(--panel-ink); }
-    .rm-league:focus-visible, .rm-count:focus-visible, .footer > button:focus-visible { outline: 2px solid #ffcf5c; outline-offset: 1px; }
+    /* Square tabs: an open one joins the menu below it. */
+    .rm-league, .rm-count { align-self: stretch; padding-inline: 12px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+    .footer > button { min-height: 32px; padding: 5px 6px; background: var(--panel-band); font-size: 11.5px; font-weight: 700; line-height: 1.2; }
+    .rm-league:hover, .rm-count:hover, .footer > button:hover { background: var(--panel-control); }
+    .rm-league[aria-expanded="true"], .rm-count[aria-expanded="true"] { background: var(--panel-paper); color: var(--panel-ink); }
 
     /* Leagues and matches both drop from the board's lower edge, over the pitch. */
     .real-match { z-index: 2; overflow: visible; }
@@ -531,14 +516,14 @@
       white-space: nowrap;
     }
 
-    .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 4px; padding: 8px 8px 0; }
-    .footer > button { flex: 1 1 0; min-width: 0; padding-inline: 6px; white-space: normal; }
+    .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; }
+    .footer > button { flex: 1 1 0; min-width: 0; white-space: normal; }
     .footer > [data-action="install"] { order: -1; flex-basis: 100%; }
     .footer > [data-state="warning"] { color: #ffcf5c; }
     .footer > [data-share] { overflow-wrap: anywhere; }
     .footer > [data-share]:disabled { opacity: .6; cursor: wait; }
     .footer { overflow: visible; z-index: 2; }
-    .share-menu { position: absolute; left: 0; z-index: 3; display: grid; min-width: 136px; transform: translateY(-100%); background: var(--panel-ink); }
+    .share-menu { position: absolute; bottom: 100%; left: 0; z-index: 3; display: grid; min-width: 136px; background: var(--panel-ink); }
     .share-menu button { padding: 8px var(--inset); text-align: left; }
     [data-footer="service-alerts"] { order: -2; }
     [data-footer="service-alerts"], .attribution { width: 100%; }
