@@ -23,7 +23,9 @@ def _bundle(root: Path, *, marked: bool) -> list[Path]:
         dll.parent.mkdir(parents=True, exist_ok=True)
         dll.write_bytes(b"MZ")
         if marked:
-            Path(f"{dll}{unblock.ZONE_STREAM}").write_text("[ZoneTransfer]\r\nZoneId=3\r\n")
+            Path(f"{dll}{unblock.ZONE_STREAM}").write_text(
+                "[ZoneTransfer]\r\nZoneId=3\r\n", encoding="utf-8"
+            )
     return dlls
 
 

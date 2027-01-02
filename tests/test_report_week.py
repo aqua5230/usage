@@ -72,7 +72,9 @@ def sample_week() -> dict[str, Any]:
 def run_node(tmp_path: Path, script: str) -> None:
     path = tmp_path / "week.cjs"
     path.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE or "node", str(path)], capture_output=True, text=True)
+    result = subprocess.run(
+        [NODE or "node", str(path)], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
 
 

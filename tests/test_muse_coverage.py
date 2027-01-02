@@ -85,7 +85,7 @@ def test_dashboard_muse_quota(muse_cache: dict[str, Any], monkeypatch: pytest.Mo
 
 
 def test_quota_hook_python39() -> None:
-    source = Path("usage_hooks/usage_quota_aware.py").read_text()
+    source = Path("usage_hooks/usage_quota_aware.py").read_text(encoding="utf-8")
     ast.parse(source, feature_version=(3, 9))
     assert "timezone.utc" in source
 

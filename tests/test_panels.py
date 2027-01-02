@@ -880,7 +880,9 @@ const assert = require("node:assert/strict");
 assert.deepEqual([0, 84.9, 85, 99.9].map(bookingFor), ["", "", "yellow", "yellow"]);
 assert.deepEqual([100, 120].map(bookingFor), ["red", "red"]);
 """
-    result = subprocess.run([node, "-e", booking + script], capture_output=True, text=True)
+    result = subprocess.run(
+        [node, "-e", booking + script], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
     # A resting panel pauses animations; a card shown then must still fade in.
     assert "html.usage-idle .booking" in html
@@ -915,7 +917,9 @@ for (let hour = 0; hour < 24; hour += 0.25) {
   }
 }
 """
-    result = subprocess.run([node, "-e", themes + script], capture_output=True, text=True)
+    result = subprocess.run(
+        [node, "-e", themes + script], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -973,7 +977,7 @@ assert.ok(hidden.has("hide-codex"));
 assert.deepEqual(teamRows(state, "claude"), { ...state.claude, push: 1 });
 """
     )
-    result = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr
 
 

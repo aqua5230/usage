@@ -402,7 +402,7 @@ def test_atomic_cache_replace_preserves_old_until_complete(monkeypatch: pytest.M
     def checked_replace(source: str, destination: Path) -> None:
         assert Path(source).parent == destination.parent
         assert probe.read_cache() == old
-        assert json.loads(Path(source).read_text()) == new
+        assert json.loads(Path(source).read_text(encoding="utf-8")) == new
         replace(source, destination)
 
     monkeypatch.setattr(os, "replace", checked_replace)

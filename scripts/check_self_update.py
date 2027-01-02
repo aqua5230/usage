@@ -56,7 +56,11 @@ def _stop_installed(target: Path) -> int:
         f"Where-Object Path -eq '{target / 'usage.exe'}'; $p | Stop-Process -Force; @($p).Count"
     )
     result = subprocess.run(
-        ["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, check=True
+        ["powershell", "-NoProfile", "-Command", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
     )
     return int(result.stdout.strip() or 0)
 

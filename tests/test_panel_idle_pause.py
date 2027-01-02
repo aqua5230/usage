@@ -139,7 +139,9 @@ def test_panel_motion_pauses_until_attended(tmp_path: Path) -> None:
         pytest.skip("Node is required to execute panel JavaScript")
     script = tmp_path / "idle_pause.cjs"
     script.write_text(HARNESS + _pause_block() + CHECKS, encoding="utf-8")
-    result = subprocess.run([node, str(script)], check=True, capture_output=True, text=True)
+    result = subprocess.run(
+        [node, str(script)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
     checks = json.loads(result.stdout)
     assert len(checks) == 14
     assert [name for name, passed in checks.items() if not passed] == []

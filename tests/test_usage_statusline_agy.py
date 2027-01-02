@@ -684,9 +684,9 @@ def test_fresh_cache_does_not_mix_cli_weekly(monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("USAGE_LANG", "en")
     _write_usage_cache(timedelta(minutes=1))
     path = Path(usage_statusline_agy.USAGE_AGY_CACHE)
-    cache = json.loads(path.read_text())
+    cache = json.loads(path.read_text(encoding="utf-8"))
     cache["groups"][0]["weekly"] = None
-    path.write_text(json.dumps(cache))
+    path.write_text(json.dumps(cache), encoding="utf-8")
     data = _fixture_data()
     data["model"] = {"id": "gemini-pro"}
     data["quota"] = {"gemini-weekly": {"remaining_fraction": 0.1}}
@@ -738,9 +738,9 @@ def test_carried_weekly_cache_age_gate_keeps_five_hour(age: int) -> None:
     now = datetime.now(UTC)
     _write_usage_cache(timedelta(minutes=1))
     path = Path(usage_statusline_agy.USAGE_AGY_CACHE)
-    cache = json.loads(path.read_text())
+    cache = json.loads(path.read_text(encoding="utf-8"))
     cache["groups"][0]["weekly_fetched_at"] = (now - timedelta(seconds=age)).isoformat()
-    path.write_text(json.dumps(cache))
+    path.write_text(json.dumps(cache), encoding="utf-8")
     quota = usage_statusline_agy._usage_cached_quota(now)
     assert "gemini-5h" in quota
     assert ("gemini-weekly" in quota) == (age == 60)
@@ -818,7 +818,7 @@ def test_all_unknown_cached_buckets_do_not_fall_back_to_cli_full() -> None:
     )
     assert result is not None
     Path(usage_statusline_agy.USAGE_AGY_CACHE).write_text(
-        json.dumps(agy_quota_probe._result_to_payload(result))
+        json.dumps(agy_quota_probe._result_to_payload(result)), encoding="utf-8"
     )
     data = _fixture_data()
     data["model"] = {"id": "gemini-pro"}

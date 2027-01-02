@@ -72,5 +72,7 @@ assert.equal(output.textContent, 'Peak 5/13, 300K');
     )
     file = tmp_path / "year-grid.cjs"
     file.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE or "node", str(file)], capture_output=True, text=True)
+    result = subprocess.run(
+        [NODE or "node", str(file)], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr

@@ -341,7 +341,9 @@ assert.match(styles[0], /prefers-reduced-motion: reduce[\s\S]*animation: none/);
 """,
         encoding="utf-8",
     )
-    subprocess.run([node, str(script)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [node, str(script)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
     templates = [
         path
         for path in panels.glob("*.html")

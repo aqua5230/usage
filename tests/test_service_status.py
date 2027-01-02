@@ -581,8 +581,8 @@ def test_snapshot_write_failure_preserves_previous_and_cleans_temp(
 
     def fail_replace(source: str, destination: Path) -> None:
         assert Path(source).parent == destination.parent
-        assert json.loads(Path(source).read_text())["services"] == []
-        assert destination.read_text() == "previous"
+        assert json.loads(Path(source).read_text(encoding="utf-8"))["services"] == []
+        assert destination.read_text(encoding="utf-8") == "previous"
         raise error("snapshot write failed")
 
     monkeypatch.setattr(os, "replace", fail_replace)

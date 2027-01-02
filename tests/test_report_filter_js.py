@@ -979,6 +979,7 @@ def test_report_filter_javascript_interactions_and_boundaries(tmp_path: Path) ->
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     assert result.stdout.splitlines() == [
@@ -1046,7 +1047,9 @@ assert.deepEqual(window.usageReportFilter.normalizeBounds('2026-10-01', '2099-01
 """
     path = tmp_path / "shortcuts.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1133,7 +1136,9 @@ assert.equal(JSON.stringify(cube.rows), originalRows);
 """
     path = tmp_path / "claude-activity.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1178,7 +1183,9 @@ assert.equal(shareConfig.unknown, '未知');
 """
     path = tmp_path / "unattributed-legend.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1251,7 +1258,9 @@ assert.equal(noMissing.appendix.querySelector('.missing-usage-section'), null);
 """
     path = tmp_path / "missing-ranges.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1283,7 +1292,9 @@ assert.equal(tokenHint().includes(shareConfig.vsPrevious), true);
 """
     path = tmp_path / "previous-token-period.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1389,7 +1400,9 @@ function downloadBlob(blob, filename) { download = {blob, filename}; }
 """.replace("__SHARE_JS__", json.dumps(share_js)).replace("__EXPECTED__", expected)
     path = tmp_path / "exported-report-range.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1424,7 +1437,9 @@ assert.equal(window.usageReportFilter.buildCsv(false).split('\r\n')[2], 'model,f
 """
     path = tmp_path / "csv-project-prices.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1685,7 +1700,9 @@ function downloadBlob(blob, filename) {{ download = {{blob, filename}}; }}
 """
     path = tmp_path / f"bounded-comparison-{language}.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1752,7 +1769,9 @@ assert.equal(summary, {json.dumps(py_summary)});
 """
     path = tmp_path / "trend-rounding.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -1914,7 +1933,9 @@ assert.equal(all.fromInput.value, '2026-12-18');
 """
     path = tmp_path / "first-day.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2046,7 +2067,9 @@ assert.equal(comp.querySelectorAll('.composition-item').length, 2);
 """
     path = tmp_path / f"session-parity-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2181,7 +2204,9 @@ assert.equal(env.trendSection.querySelectorAll('.daily-bar').length, 4);
 """
     path = tmp_path / "usual-day.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2263,7 +2288,9 @@ assert.equal(snapshotState(), initial);
 """
     path = tmp_path / "roundtrip-and-blank-tools.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 def test_python_tools_body_omits_unused_tools_without_subscription() -> None:
@@ -2447,7 +2474,9 @@ assert.deepEqual(readProjects(), [
 """
     path = tmp_path / f"project-cutoff-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2502,7 +2531,9 @@ assert.equal(env.cards.cost.querySelector('i').textContent, {json.dumps(expected
 """
     path = tmp_path / f"kpi-same-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2592,7 +2623,9 @@ assert.equal(
 """
     path = tmp_path / f"source-dates-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2685,7 +2718,9 @@ assert.deepEqual(
 """
     path = tmp_path / f"daily-cost-{lang}.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2747,7 +2782,9 @@ assert.deepEqual([days[0], days[days.length - 1]], ['05/11', '05/20']);
 """
     path = tmp_path / "recorded-days.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2821,7 +2858,9 @@ assert.ok(tokensHint({json.dumps(dates[27])}).includes(shareConfig.vsPrevious));
 """
     path = tmp_path / "usual-week.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
 
 
 @pytest.mark.skipif(NODE is None, reason="Node.js is unavailable")
@@ -2921,5 +2960,5 @@ if (rows.length) {{
 """
     path = tmp_path / "sunday.cjs"
     path.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE, str(path)], capture_output=True, text=True)
+    result = subprocess.run([NODE, str(path)], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 0, result.stderr

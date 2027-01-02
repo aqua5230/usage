@@ -187,7 +187,9 @@ chooseUsed().catch((error) => { console.error(error); process.exitCode = 1; });
         f"const actionFails = {json.dumps(action_fails)};\n{script}{shim}{click}",
         encoding="utf-8",
     )
-    result = subprocess.run([node, str(script_path)], check=True, capture_output=True, text=True)
+    result = subprocess.run(
+        [node, str(script_path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )
     message = result.stdout.strip()
     if action_fails:
         assert message == ""
