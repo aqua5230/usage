@@ -2,15 +2,27 @@
 
 REPORT_WEEK_CSS = """
 .week-header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;margin-bottom:0}
-.week-stamp{grid-area:1/1;margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;color:var(--muted);font-variant-numeric:tabular-nums}
-.week-stamp b{font-weight:600;color:var(--text-soft)}
-.week-header .header-buttons{grid-area:1/2}
+.week-brand{grid-area:1/1;display:flex;align-items:center;gap:14px;min-width:0}
+.week-logo{height:44px;width:auto;flex:none;color:var(--text)}
+.week-brand b{display:block;font-size:1.22rem;font-weight:680;letter-spacing:-.02em;line-height:1.15}
+.week-stamp{margin:3px 0 0;display:flex;flex-wrap:wrap;gap:0 10px;color:var(--muted);font-size:.88rem;line-height:1.35;font-variant-numeric:tabular-nums}
+[data-week-lead]>h1:first-child{margin-top:52px}
+.week-board{display:block;max-width:100%;height:auto;margin-top:44px}
+.week-board-slim{display:none}
+.week-board-off{fill:color-mix(in srgb,var(--text) 8%,var(--bg))}
+.week-board-warn{fill:var(--warn)}
+.week-board-ok{fill:var(--ok)}
+.week-board-plain{fill:var(--text-soft)}
+.week-board-quiet{fill:var(--muted)}
+.week-board-lit{animation:week-board-on .9s linear both}
+@keyframes week-board-on{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.week-header .header-buttons{grid-area:1/2;align-self:start}
 .week-header .share-trigger,.week-header .share-trigger:hover{border-radius:0;box-shadow:none;transform:none}
 .week-header [data-week-lead]{grid-area:2/1/3/-1;min-width:0}
-.week-header h1{font-size:clamp(2.6rem,7.35vw,5.45rem);font-weight:650;letter-spacing:-.035em;line-height:1.06;margin:52px 0 0;white-space:normal;overflow-wrap:anywhere}
+.week-header h1{font-size:clamp(2.2rem,4.7vw,3.75rem);font-weight:650;letter-spacing:-.035em;line-height:1.1;margin:26px 0 0;white-space:normal;overflow-wrap:anywhere}
 .week-header .week-warn{color:var(--warn);font-weight:inherit;white-space:nowrap}
 .week-ok{color:var(--ok)}
-.week-tip{font-size:1.35rem;color:var(--text-soft);margin:22px 0 0;max-width:36em;text-wrap:balance}
+.week-tip{font-size:1.15rem;color:var(--text-soft);margin:14px 0 0;max-width:36em;text-wrap:balance}
 .week-section{margin-top:104px;min-width:0}
 .week-section[hidden],.week-section [hidden]{display:none!important}
 .week-section :is(h2,h3,p){margin:0}
@@ -167,9 +179,11 @@ REPORT_WEEK_CSS = """
 @media(max-width:760px){
   .wrap{padding:44px 12px}
   .week-header{display:block}
-  .week-header h1{margin-top:30px;font-size:clamp(2.3rem,10.8vw,2.75rem)}
+  .week-board-wide{display:none}
+  .week-board-slim{display:block;margin-top:26px}
+  .week-header h1{margin-top:24px;font-size:clamp(2.3rem,10.8vw,2.75rem)}
   .week-header h1 b{display:block}
-  .week-tip{font-size:1.15rem;margin-top:14px;max-width:28ch}
+  .week-tip{max-width:none;text-wrap:pretty}
   .week-header .header-buttons{justify-content:flex-start;margin-top:18px}
   .week-section{margin-top:68px}
   .week-section h2,.week-details .chapter h2{font-size:1.55rem}
@@ -215,13 +229,13 @@ REPORT_WEEK_CSS = """
   .week-heat-day em{display:none}
   .week-heat .is-peak::after{width:calc(300% + 8px)}
 }
-@media(prefers-reduced-motion:reduce){.week-case.is-discharging .week-column{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.week-case.is-discharging .week-column,.week-board-lit{animation:none!important}}
 @media print{
   .week-section,.week-details,.year-card,.report-footer{print-color-adjust:exact}
   .week-reset-inline{padding:0}
   .week-reset-inline>*{display:none!important}
   .week-reset{display:block}
-  .week-case.is-discharging .week-column{animation:none!important}
+  .week-case.is-discharging .week-column,.week-board-lit{animation:none!important}
   .week-details>summary,[data-week-hint]{display:none!important}
   .week-details::details-content{content-visibility:visible!important}
   .week-case,.week-quota-row,.week-job,.week-heat{break-inside:avoid}

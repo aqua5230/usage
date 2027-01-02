@@ -140,7 +140,7 @@ assert.equal(recentWeek(null), null);
 @pytest.mark.parametrize("lang", ["zh-TW", "en", "zh-CN", "ja", "ko"])
 def test_week_render_selection_reopen_and_mask(tmp_path: Path, lang: str) -> None:
     data = {**sample_week(), "cube": {"projects": ["Secret A", "Secret B", "unknown"]}}
-    payload = week_data_node(data, lang, datetime(2030, 4, 5, 14, 22), empty=False)
+    payload = week_data_node(data, lang, datetime(2030, 4, 5, 14, 22))
     script = (
         NODE_HARNESS.split("\nglobal.document = {querySelector: () => null", 1)[0]
         .replace("__REPORT_DAILY_CHART_JS__", "''")
@@ -176,7 +176,7 @@ Element.prototype.focus = function () {document.activeElement = this;};
 const baseMatches = Element.prototype.matches;
 Element.prototype.matches = function (selector) {
   if (selector === '*') return true;
-  if (selector === 'h2') return this.tagName === selector;
+  if (selector === 'h1' || selector === 'h2') return this.tagName === selector;
   const attribute = /^\[(data-[\w-]+)(?:="([^"]+)")?\]$/.exec(selector);
   if (attribute) return this.getAttribute(attribute[1]) !== null
     && (!attribute[2] || this.getAttribute(attribute[1]) === attribute[2]);
@@ -197,6 +197,7 @@ const document = {
   querySelectorAll: (selector) => reportRoot.querySelectorAll(selector),
   documentElement: {lang: __LANG__},
   createElement: (tag) => new Element(tag),
+  createElementNS: (_, tag) => new Element(tag),
 };
 let replayed = false;
 const window = {matchMedia: () => ({matches: true})};
@@ -211,6 +212,10 @@ const render = () => eval(__SCRIPT__);
 const labels = JSON.parse(payload.textContent).labels;
 render();
 assert.match(lead.textContent, /Primary.*1%/);
+const boards = lead.querySelectorAll('svg');
+assert.equal(boards.length, 2);
+assert.ok(boards.every((board) => board.getAttribute('aria-label').startsWith('Primary ')));
+assert.ok(lead.querySelector('.week-tip').textContent.includes('Primary'));
 assert.equal(root.querySelectorAll('.week-column').length, 100);
 assert.equal(root.querySelectorAll('.week-column.is-used').length, 99);
 assert.equal(root.querySelectorAll('.week-quota-row').length, 4);
@@ -283,10 +288,19 @@ eval(__MASK__ + `
   assert.ok(lead.querySelector('.week-warn'));
   assert.ok(!lead.textContent.includes('27%'));
   change({used_pct: 1});
-  assert.equal(lead.children[0].textContent, labels.none_early);
+  assert.equal(lead.querySelector('h1').textContent, labels.none_early);
   assert.match(root.querySelector('.week-quota-row.is-chosen').textContent, /^Elsewhere/);
   change({used_pct: 1}, true);
-  assert.equal(lead.children[0].textContent, labels.all_ok);
+  assert.equal(lead.querySelector('h1').textContent, labels.all_ok);
+  const quotaState = () => root.querySelector('.week-state').textContent;
+  // Nearly gone within hours of a reset is a warning, not "too soon to tell".
+  change({used_pct: 95, started: '2030-04-05 09:11', resets: '2030-04-12 09:11'}, true);
+  assert.ok(lead.querySelector('.week-warn'));
+  assert.notEqual(quotaState(), labels.fresh);
+  change({used_pct: 30, started: '2030-04-05 09:11', resets: '2030-04-12 09:11'}, true);
+  assert.equal(quotaState(), labels.fresh);
+  change({used_pct: 100, started: '2030-03-29 14:40', resets: '2030-04-05 14:40'}, true);
+  assert.equal(quotaState(), labels.waiting.replace('{wait}', '1'));
 
   const many = structuredClone(originalPayload);
   for (let index = 6; index < 20; index += 1) {

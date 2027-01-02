@@ -1513,7 +1513,7 @@ def generate_html(
 </main>
 <script type="application/json" id="usage-csv-data">{csv_data_json}</script>
 <script type="application/json" id="usage-masked-csv-data">{masked_csv_data_json}</script>
-{cube_data_node}{session_data_node}{week_data_node(report_data, lang, generated_at, empty=is_empty)}<script>
+{cube_data_node}{session_data_node}{week_data_node(report_data, lang, generated_at)}<script>
 {_render_scripts(share_config_json)}
 </script>
 </body>

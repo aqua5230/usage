@@ -44,7 +44,7 @@ def _usage(entries: list[UsageEntry] | None = None) -> Any:
         NOW,
         OWNERS,
         {"main": "Build <it>", "other": "Fix the site"},
-        {name: index for index, name in enumerate(PROJECTS)},
+        PROJECTS,
     )
 
 
@@ -82,7 +82,7 @@ def test_rows_split_each_quota_by_day_and_add_up_to_the_used_share() -> None:
 def test_a_quota_past_its_reset_is_left_out() -> None:
     windows = {"codex": QuotaWindow(40.0, NOW - timedelta(minutes=1), WEEK)}
 
-    usage = build_quota_usage(ENTRIES, windows, NOW, OWNERS, {}, {"app": 0, "site": 1})
+    usage = build_quota_usage(ENTRIES, windows, NOW, OWNERS, {}, ["app", "site"])
 
     assert usage["quotas"] == [] and usage["rows"] == []
 
@@ -91,7 +91,7 @@ def test_only_conversations_the_report_can_list_carry_a_title() -> None:
     entries = [_entry("claude-code", f"s{i:02}", "app", 100 - i) for i in range(14)]
 
     usage = build_quota_usage(
-        entries, WINDOWS, NOW, {}, {f"s{i:02}": f"Title {i}" for i in range(14)}, {"app": 0}
+        entries, WINDOWS, NOW, {}, {f"s{i:02}": f"Title {i}" for i in range(14)}, ["app"]
     )
 
     assert [item["title"] for item in usage["conversations"]] == [
@@ -107,8 +107,8 @@ def test_quotas_used_elsewhere_or_unused_keep_their_readings() -> None:
         "antigravity:GEMINI MODELS": QuotaWindow(0.0, NOW + timedelta(days=3), WEEK),
     }
 
-    usage = build_quota_usage(ENTRIES, windows, NOW, OWNERS, {}, {"app": 0, "site": 1})
-    alone = build_quota_usage([], windows, NOW, OWNERS, {}, {})
+    usage = build_quota_usage(ENTRIES, windows, NOW, OWNERS, {}, ["app", "site"])
+    alone = build_quota_usage([], windows, NOW, OWNERS, {}, [])
 
     assert [quota["name"] for quota in usage["quotas"]] == [
         "Muse",
@@ -119,3 +119,13 @@ def test_quotas_used_elsewhere_or_unused_keep_their_readings() -> None:
     assert {row[2] for row in usage["rows"]} == {1, 2}
     assert alone["rows"] == []
     assert alone["quotas"][-1]["used_pct"] == 0
+
+
+def test_a_project_missing_from_the_report_period_keeps_its_name() -> None:
+    usage = build_quota_usage(ENTRIES, WINDOWS, NOW, OWNERS, {}, ["today-only"])
+
+    assert usage["projects"][0] == "today-only"
+    assert {usage["projects"][item["project_idx"]] for item in usage["conversations"]} >= {
+        "app",
+        "site",
+    }

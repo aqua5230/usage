@@ -2505,7 +2505,7 @@ def test_year_ranks_use_the_full_year_as_denominator(monkeypatch: pytest.MonkeyP
     assert year["wrapped"]["unknown_model_pct"] == 15
 
 
-def test_recent_hours_reuses_the_short_reports_weekly_preload(
+def test_a_short_report_loads_all_fourteen_recent_days(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from functools import partial
@@ -2522,19 +2522,23 @@ def test_recent_hours_reuses_the_short_reports_weekly_preload(
         agent_id=agent.id,
         input_tokens=100,
     )
+    # Early on the first day: a load of exactly 13 days would start later and miss it.
+    first_day = when - timedelta(days=13, hours=11)
+    oldest = replace(old, timestamp=first_day, session_id="oldest", input_tokens=50)
     recent = replace(old, timestamp=when, session_id="recent", input_tokens=200)
     calls = []
 
     def load(_agent: AgentInfo, hours_back: int) -> list[UsageEntry]:
         calls.append(hours_back)
-        return [old, recent] if hours_back == 8 * 24 else [recent]
+        return [oldest, old, recent] if hours_back == 16 * 24 else [recent]
 
     monkeypatch.setattr(reporter, "_load_agent_entries", load)
     data = reporter.build_report_data([agent], "today")
     matrix = data["recent_hours"]["agents"][0]["hours"]
-    assert calls == [8 * 24, 2 * 24]
+    assert calls == [16 * 24, 2 * 24]
     assert data["summary"]["total_tokens"] == 200
-    assert data["recent_hours"]["covers_from"] == "2026-11-12"
+    assert data["recent_hours"]["covers_from"] == "2026-11-05"
+    assert matrix[0][1] == 50
     assert matrix[7][12] == 100
     assert matrix[-1][12] == 200
-    assert sum(map(sum, matrix)) == 300
+    assert sum(map(sum, matrix)) == 350

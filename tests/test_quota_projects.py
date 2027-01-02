@@ -69,7 +69,7 @@ def test_the_small_antigravity_quota_is_listed_last_even_when_fullest() -> None:
     expected = ["Antigravity Gemini", "Codex", "Antigravity Claude/GPT"]
 
     assert [item["quota"] for item in build_weekly_quotas(windows, now)] == expected
-    usage = build_quota_usage([], windows, now, {}, {}, {})
+    usage = build_quota_usage([], windows, now, {}, {}, [])
     assert [item["name"] for item in usage["quotas"]] == expected
 
 

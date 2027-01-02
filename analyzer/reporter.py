@@ -1254,8 +1254,17 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         prev_date_from = date_from - timedelta(days=_comparison_days(period, date_from, date_to))
         hours_back = ((date_to - prev_date_from).days + 2) * 24
 
+    # The report always compares the last 14 days, however short its own period is.
+    # Loading goes back a few more, so the first of those days is never cut short.
+    preload_hours = 16 * 24 if 0 < hours_back < 16 * 24 else 8 * 24 if not hours_back else 0
+    preloaded = (
+        [entry for agent in agents for entry in _load_agent_entries(agent, preload_hours)]
+        if preload_hours
+        else []
+    )
+    week_start = now - timedelta(days=8)
     weekly_preloaded = (
-        [entry for agent in agents for entry in _load_agent_entries(agent, 8 * 24)]
+        [entry for entry in preloaded if entry.timestamp.astimezone(timezone.utc) >= week_start]
         if hours_back < 8 * 24
         else None
     )
@@ -1265,7 +1274,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     entry_dates = {id(entry): _entry_date(entry) for entry in raw_entries}
 
     recent_hours = build_recent_hours(
-        chain(raw_entries, weekly_preloaded or ()),
+        chain(raw_entries, preloaded),
         AGENT_NAMES | {agent.id: agent.name for agent in agents},
         local_now,
     )
@@ -1310,7 +1319,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     weekly_entries = [
         entry for entry in weekly_entries if not ledger_backfill.is_ledger_entry(entry)
     ]
-    windows = dispatch_ledger.load_windows() if weekly_entries else {}
+    windows = dispatch_ledger.load_windows()
     group_estimates, reset_sessions = dispatch_ledger.estimate_sessions(
         weekly_entries, windows, now
     )
@@ -1781,7 +1790,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
             now,
             ledger_owners,
             {**ledger_titles, **titles_by_session},
-            project_indices,
+            cube_projects,
         ),
         "weekly_quotas": quota_projects.build_weekly_quotas(windows, now),
         "quota_projects": quota_projects.build_quota_projects(

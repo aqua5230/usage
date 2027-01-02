@@ -81,7 +81,9 @@ function quotaWeek(usage, projects, now) {
     const early = now - start < 12 * hour;
     const end = used === 100 ? now
       : item.used_pct > 0 ? now + (now - start) * (100 - item.used_pct) / item.used_pct : Infinity;
-    const bad = used === 100 || (!early && end < reset);
+    // Twelve hours are too few for a forecast, unless little is left already. Running out
+    // less than an hour before the reset is not worth a warning.
+    const bad = used === 100 || (end < reset - hour && (!early || used >= 80));
     return {...item, index, start, reset, used, left: 100 - used, early, end, bad, dayMap: new Map()};
   });
   const jobs = new Map();

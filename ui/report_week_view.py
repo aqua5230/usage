@@ -99,9 +99,13 @@ function drawLead() {
     ...fields, when: el('b', 'week-warn', forecast(first.end)),
   }));
   const lead = document.querySelector('[data-week-lead]');
-  lead.replaceChildren(heading);
+  const wait = Math.max(1, Math.round((first.reset - now) / hour));
+  lead.replaceChildren(...drawBoards(quotas, best, wait), heading);
   if (first.bad) {
-    const tip = best ? phrases('switch', {best: el('b', 'week-ok', best.name), value: pct(best.left)})
+    const tip = best ? phrases('switch', {
+      best: el('b', 'week-ok', best.name), quota: first.name,
+      reset: `${short(first.reset)} ${hm(first.reset)}`,
+    })
       : [text('reset', {date: md(first.reset), time: hm(first.reset)})];
     lead.append(el('p', 'week-tip', ...tip));
   }
@@ -128,7 +132,7 @@ function drawCalendar(select) {
   race.append(el('div', 'week-axis-row', axis));
   const rows = quotas.map((quota) => {
     const fields = {when: quota.bad && quota.left ? forecast(quota.end) : '',
-      wait: Math.max(0, Math.round((quota.reset - quota.end) / hour))};
+      wait: Math.max(1, Math.round((quota.reset - quota.end) / hour))};
     const state = text(!quota.left ? 'waiting' : quota.bad ? 'empty_wait' : quota.early ? 'fresh' : 'enough', fields);
     const status = el('span', 'week-state', state);
     if (quota === best) status.append(...phrases('switch_short', {best: el('b', 'week-ok', text('switch_accent'))}));
