@@ -26,6 +26,7 @@ from ui import html_report  # noqa: E402
 
 def main() -> int:
     html_report.datetime = _FixedDateTime  # type: ignore[attr-defined]
+    html_report._version = lambda: "0.0.0"
     for name, data, language in (
         ("full_zh_tw", _full_report_data(), "zh-TW"),
         ("full_en", _full_report_data(), "en"),

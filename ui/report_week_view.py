@@ -81,7 +81,9 @@ function part(h) {
 }
 
 function forecast(value) {
-  return text('day_time', {day: short(value), part: part(new Date(value).getUTCHours())});
+  return text('day_time', {day: short(value), part: part(new Date(value).getUTCHours())})
+    // English says "this evening", not "today evening".
+    .replace(/^today (?=morning|afternoon|evening)/, 'this ');
 }
 
 function drawLead() {
