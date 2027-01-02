@@ -47,7 +47,9 @@ def test_weekly_notifications_cover_inactive_agy_pools_and_deduplicate(
         snapshot = UsageSnapshot(None, None, 4, resets_at, "", NOW)
         window = AgyQuotaWindow(97, "", None, datetime.fromtimestamp(resets_at, UTC).isoformat())
         quota = AgyQuotaResult(
-            [AgyQuotaGroup(name, [], window, None) for name in ("Gemini", "Argon")], ""
+            [AgyQuotaGroup(name, [], window, None) for name in ("Gemini", "Argon")],
+            "",
+            account="a",
         )
         reset_notes.apply_other_notes(
             panel, snapshot, agy.AgyRefreshResult(None, False, quota), notices

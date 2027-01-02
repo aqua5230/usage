@@ -85,11 +85,14 @@ def collect_early_reset(
     now: float,
     *,
     account: str | None,
+    resets_at: float | None = None,
+    live: bool = False,
 ) -> None:
     if (
         notices.windows_saved
         and current is not None
-        and (event := current.active_event(now, account=account)) is not None
+        and (event := current.active_event(now, account=account, resets_at=resets_at, live=live))
+        is not None
         and event.kind == "early_reset"
     ):
         windows, _ = _load_sent()
