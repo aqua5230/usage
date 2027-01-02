@@ -12,6 +12,7 @@ from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
+from itertools import chain
 import json
 import logging
 import math
@@ -32,6 +33,7 @@ from usage_common.file_lock import LockTimeout, exclusive_file_lock
 from usage_common.pricing import calculate_cost, is_model_priced
 
 from .aggregator import aggregate_sessions
+from .report_recent_hours import RecentHours, build_recent_hours
 from . import (
     diagnoser,
     dispatch_ledger,
@@ -56,7 +58,7 @@ _YEAR_WEEKS = 53
 YEAR_CACHE_PATH = Path(os.path.expanduser("~/.usage/year_cache.json"))
 YEAR_LEDGER_PATH = YEAR_CACHE_PATH.with_name("year_ledger.json")
 YEAR_CACHE_TTL_SECONDS = 6 * 3600
-_YEAR_CACHE_SCHEMA = 15
+_YEAR_CACHE_SCHEMA = 16
 _YEAR_LEDGER_SCHEMA = 1
 _LEDGER_AGENT_VERSIONS: dict[str, int] = usage_snapshot.AGENT_VERSIONS
 _year_ledger_lock = threading.RLock()
@@ -223,6 +225,7 @@ class BusiestDay(TypedDict):
 
 
 class ContributionReportData(TypedDict):
+    first_active_date: str | None
     weeks: list[list[ContributionDay]]
     start: str
     end: str
@@ -234,7 +237,16 @@ class ContributionReportData(TypedDict):
     busiest_day: BusiestDay | None
 
 
+class YearRank(TypedDict):
+    name: str
+    pct: float
+
+
 class WrappedReportData(TypedDict):
+    top_projects: list[YearRank]
+    top_models: list[YearRank]
+    unknown_project_pct: float
+    unknown_model_pct: float
     cost_recorded_from: NotRequired[str | None]
     year_label: str
     weeks: int
@@ -285,6 +297,7 @@ class ReportData(_ReportDataRequired, total=False):
     quota_usage: quota_usage.QuotaUsage
     quota_projects: list[quota_projects.QuotaProjects]
     weekly_quotas: list[quota_projects.WeeklyQuota]
+    recent_hours: RecentHours
 
 
 @dataclass(frozen=True)
@@ -507,12 +520,6 @@ def _top_project(project_tokens: dict[str, int]) -> str | None:
     if not named:
         return None
     return max(named.items(), key=lambda item: item[1])[0]
-
-
-def _top_name(bucket: dict[str, int]) -> str | None:
-    if not bucket:
-        return None
-    return sorted(bucket.items(), key=lambda item: (-item[1], item[0]))[0][0]
 
 
 def _streaks(
@@ -856,6 +863,23 @@ def _merge_year_ledger(
         return ledger
 
 
+def _year_rank(bucket: Mapping[str, int], total: int) -> tuple[list[YearRank], float]:
+    named = sorted(
+        (
+            (name, count)
+            for name, count in bucket.items()
+            if name not in {"", "unknown"} and count > 0
+        ),
+        key=lambda item: (-item[1], item[0]),
+    )
+    if total <= 0:
+        return [], 0.0
+    return (
+        [{"name": name, "pct": count / total * 100} for name, count in named[:3]],
+        max(0, total - sum(count for _, count in named)) / total * 100,
+    )
+
+
 def _build_year_output_from_ledger(
     ledger: _YearLedger,
     *,
@@ -925,7 +949,9 @@ def _build_year_output_from_ledger(
     if claude_tokens or codex_tokens:
         beast = "phoenix" if claude_tokens >= codex_tokens else "dragon"
 
+    first_active = min(active_dates, default=None)
     contribution: ContributionReportData = {
+        "first_active_date": first_active.isoformat() if first_active else None,
         "weeks": weeks,
         "start": grid_start.isoformat(),
         "end": today.isoformat(),
@@ -936,7 +962,13 @@ def _build_year_output_from_ledger(
         "longest_streak": longest_streak,
         "busiest_day": busiest_day,
     }
+    top_projects, unknown_project_pct = _year_rank(project_tokens, total_tokens)
+    top_models, unknown_model_pct = _year_rank(model_tokens, total_tokens)
     wrapped: WrappedReportData = {
+        "top_projects": top_projects,
+        "top_models": top_models,
+        "unknown_project_pct": unknown_project_pct,
+        "unknown_model_pct": unknown_model_pct,
         "cost_recorded_from": min(
             (
                 key
@@ -952,10 +984,8 @@ def _build_year_output_from_ledger(
         "total_cost": _round_cost(total_cost),
         "active_days": active_days,
         "total_sessions": total_sessions,
-        "top_model": _top_name(model_tokens),
-        "top_project": _top_name(
-            {name: tokens for name, tokens in project_tokens.items() if name != "unknown"}
-        ),
+        "top_model": top_models[0]["name"] if top_models else None,
+        "top_project": top_projects[0]["name"] if top_projects else None,
         "busiest_day": busiest_day,
         "longest_streak": longest_streak,
         "claude_tokens": claude_tokens,
@@ -1074,6 +1104,7 @@ def _year_with_activity(data: YearReportData, dates: frozenset[date]) -> YearRep
     current_streak, longest_streak = _streaks(
         active, date.fromisoformat(start), date.fromisoformat(end)
     )
+    first_active = min(active, default=None)
     weeks: list[list[ContributionDay]] = [
         [
             {
@@ -1089,6 +1120,7 @@ def _year_with_activity(data: YearReportData, dates: frozenset[date]) -> YearRep
     return {
         "contribution": {
             **contribution,
+            "first_active_date": first_active.isoformat() if first_active else None,
             "weeks": weeks,
             "active_days": len(active),
             "current_streak": current_streak,
@@ -1212,7 +1244,9 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
       daily_trend: list[dict]
       top_sessions: list[dict]
     """
-    today = datetime.now().astimezone().date()
+    local_now = datetime.now().astimezone()
+    today = local_now.date()
+    now = local_now.astimezone(timezone.utc)
     date_from, date_to = _period_bounds(period, today)
     fixed_period = date_from is not None
     hours_back = 0 if date_from is None else ((date_to - date_from).days + 2) * 24
@@ -1229,6 +1263,12 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
     for agent in agents:
         raw_entries.extend(_load_agent_entries(agent, hours_back))
     entry_dates = {id(entry): _entry_date(entry) for entry in raw_entries}
+
+    recent_hours = build_recent_hours(
+        chain(raw_entries, weekly_preloaded or ()),
+        AGENT_NAMES | {agent.id: agent.name for agent in agents},
+        local_now,
+    )
 
     ledger_days = _read_year_ledger()["days"]
     activity_dates = claude_activity.activity_dates()
@@ -1266,7 +1306,6 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         raw_entries, entry_dates, ledger_days, span_from, span_to
     )
 
-    now = datetime.now().astimezone(timezone.utc)
     weekly_entries = raw_entries if weekly_preloaded is None else weekly_preloaded
     weekly_entries = [
         entry for entry in weekly_entries if not ledger_backfill.is_ledger_entry(entry)
@@ -1735,6 +1774,7 @@ def build_report_data(agents: list[AgentInfo], period: str = "month") -> ReportD
         "daily_trend": daily_trend,
         "top_sessions": top_sessions,
         "dispatch_ledger": ledger_data,
+        "recent_hours": recent_hours,
         "quota_usage": quota_usage.build_quota_usage(
             quota_entries,
             windows,
