@@ -47,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple, TypedDict, cast
 
-__version__ = "1.22"
+__version__ = "1.23"
 
 
 class _HiddenConsoleKwargs(TypedDict, total=False):
@@ -113,6 +113,8 @@ _SYSTEM_TURN_PREFIXES = (
     "<bash-stderr>",
     "<local-command-stdout>",
 )
+# Byte marks of the rows that can start a new branch: a user row or a local command's note.
+_ENTRY_MARKS = (b'"user"', b'"local_command"', b'"informational"')
 _SLASH_COMMAND_PREFIXES = ("<command-name>", "<command-message>")
 _SLASH_COMMAND_NAME = re.compile(r"<command-name>(.*?)</command-name>")
 _SLASH_COMMAND_ARGS = re.compile(r"<command-args>(.*?)</command-args>")
@@ -747,6 +749,7 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
     last_reply = ""
 
     try:
+        rewound_uuids = _rewound_uuids(path)
         with path.open(encoding="utf-8") as file:
             for line_number, line in enumerate(file):
                 try:
@@ -756,6 +759,8 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                 if not isinstance(data, dict):
                     continue
                 entry_type = data.get("type")
+                row_id = data.get("leafUuid" if entry_type == "last-prompt" else "uuid")
+                rewound = isinstance(row_id, str) and row_id in rewound_uuids
                 if entry_type == "pr-link":
                     continue
                 parent_uuid = data.get("parentUuid")
@@ -784,6 +789,8 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                 if data.get("isMeta") is True or data.get("isSidechain") is True:
                     continue
 
+                if rewound and (entry_type == "last-prompt" or is_summary):
+                    continue
                 if entry_type == "last-prompt":
                     last_prompt = data.get("lastPrompt")
                     if isinstance(last_prompt, str) and not last_prompt.lstrip().startswith("!"):
@@ -806,7 +813,10 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                     continue
                 if entry_type == "assistant":
                     parts = _message_parts(data.get("message"))
-                    if parts:
+                    if rewound:
+                        # Rewinding does not undo a commit or a push, so commands still count.
+                        parts = [part for part in parts if part.get("name") == "Bash"]
+                    if parts and not rewound:
                         previous_request = ""
                     reply_parts: list[str] = []
                     for part in parts:
@@ -822,7 +832,7 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                             if isinstance(reply_text, str) and reply_text.strip():
                                 reply_parts.append(reply_text)
                                 work = True
-                    if work:
+                    if work and not rewound:
                         last_reply = "\n".join(reply_parts)
                 elif entry_type in ("user", "attachment"):
                     if entry_type == "user":
@@ -845,7 +855,8 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                     raw_request = _text_content(parts).strip()
                     if entry_type == "user" and raw_request.startswith("<bash-input>"):
                         work = True
-                        previous_request = ""
+                        if not rewound:
+                            previous_request = ""
                         uuid = data.get("uuid")
                         command = _BASH_INPUT.fullmatch(raw_request)
                         if isinstance(uuid, str) and uuid and command is not None:
@@ -861,6 +872,9 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                                 shell_results[parent_uuid] = shell_results.get(
                                     parent_uuid, True
                                 ) and not any(_BASH_FAILURE.search(output) for _, output in outputs)
+                    elif rewound:
+                        # Its untagged copies must not bring the request back either.
+                        seen_requests.add(_clean_request(raw_request, truncate=False))
                     elif _request_body(raw_request) or any(p.get("type") == "image" for p in parts):
                         work = True
                         last_reply = ""
@@ -872,7 +886,7 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
                             seen_requests.add(text)
                         previous_request = text
 
-                if work:
+                if work and not rewound:
                     # The line order and timestamps must both put the summary after work.
                     summary = ""
                     if timestamp is None:
@@ -913,6 +927,114 @@ def _parse_session(path: Path) -> _SessionEvidence | None:
         last_reply,
         unsure_commits,
     )
+
+
+def _rewound_uuids(path: Path) -> set[str]:
+    """Rows the user rewound away, which stay in the log beside what replaced them.
+
+    Only a prompt replaced by a later entry under the same parent counts. Parallel tool
+    calls also branch, so keeping just the newest row's ancestors would drop real work.
+    """
+    siblings: dict[str | None, list[tuple[str, bool]]] = {}
+    with path.open("rb") as file:
+        for line in file:
+            # Skips most rows before the slow JSON parse; transcripts can be hundreds of MB.
+            if b'"tool_use_id"' in line or not any(mark in line for mark in _ENTRY_MARKS):
+                continue
+            data = _json_row(line)
+            parent, uuid = data.get("parentUuid"), data.get("uuid")
+            if isinstance(uuid, str) and (parent is None or isinstance(parent, str)):
+                typed = _is_typed_prompt(data)
+                # Without a parent, only two typed prompts show that the first was redone.
+                if typed or (parent is not None and _is_user_entry(data)):
+                    siblings.setdefault(parent, []).append((uuid, typed))
+    forks = [rows for rows in siblings.values() if any(typed for _, typed in rows[:-1])]
+    if not forks:
+        return set()
+
+    parents: dict[str, str | None] = {}
+    spoken: set[str] = set()
+    newest: str | None = None
+    with path.open("rb") as file:
+        for line in file:
+            data = _json_row(line)
+            uuid = data.get("uuid")
+            if not isinstance(uuid, str) or data.get("isSidechain") is True:
+                continue
+            parent = data.get("parentUuid") or data.get("logicalParentUuid")
+            if uuid in parents:
+                continue
+            parents[uuid] = parent if isinstance(parent, str) else None
+            # A background notice can land on an old branch after the last real row.
+            if (
+                data.get("type") in ("user", "assistant")
+                and data.get("isMeta") is not True
+                and _is_human_or_unknown(data.get("origin"))
+            ):
+                spoken.add(uuid)
+                newest = uuid
+    current: set[str] = set()
+    while newest is not None and newest not in current:
+        current.add(newest)
+        newest = parents.get(newest)
+
+    replaced_at: dict[str, int] = {}
+    positions = {uuid: position for position, uuid in enumerate(parents)}
+    for rows in forks:
+        for index, (uuid, typed) in enumerate(rows):
+            if not typed or uuid in current:
+                continue
+            replacement = next((later for later, _ in rows[index + 1 :] if later in current), None)
+            if replacement is not None:
+                replaced_at[uuid] = positions[replacement]
+    # A parent is always logged before its children.
+    branch_of: dict[str, str] = {}
+    still_used: set[str] = set()
+    for uuid, parent in parents.items():
+        branch = uuid if uuid in replaced_at else branch_of.get(parent or "")
+        if branch is not None:
+            branch_of[uuid] = branch
+            # A branch that goes on after its replacement is a second window, not a rewind.
+            if uuid in spoken and positions[uuid] > replaced_at[branch]:
+                still_used.add(branch)
+    return {uuid for uuid, branch in branch_of.items() if branch not in still_used}
+
+
+def _is_user_entry(data: dict[str, Any]) -> bool:
+    """Something the user entered, including a slash command's notes and a shell command."""
+    if data.get("isSidechain") is True or data.get("isCompactSummary", False) is not False:
+        return False
+    if data.get("type") == "system":
+        return data.get("subtype") in ("local_command", "informational")
+    return data.get("type") == "user" and _is_human_or_unknown(data.get("origin"))
+
+
+def _json_row(line: bytes) -> dict[str, Any]:
+    try:
+        data = json.loads(line)
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _is_typed_prompt(data: dict[str, Any]) -> bool:
+    if data.get("type") != "user" or data.get("isCompactSummary", False) is not False:
+        return False
+    if data.get("isMeta") is True or data.get("isSidechain") is True:
+        return False
+    if not _is_human_or_unknown(data.get("origin")):
+        return False
+    parts = _message_parts(data.get("message"))
+    text = _text_content(parts).strip()
+    return (
+        bool(_request_body(text))
+        or text.startswith(_SLASH_COMMAND_PREFIXES)
+        or any(part.get("type") == "image" for part in parts)
+    )
+
+
+def _is_human_or_unknown(origin: object) -> bool:
+    return origin is None or _is_human_origin(origin)
 
 
 def _is_human_origin(origin: object) -> bool:
