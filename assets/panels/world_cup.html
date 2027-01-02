@@ -260,6 +260,19 @@
     }
 
     .reset-line > [id^="codex-"] { grid-column: 2; text-align: right; }
+    .reset-line > div:has(.reset-note) {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      column-gap: 6px;
+    }
+    .reset-line > [id^="codex-"]:has(.reset-note) {
+      justify-content: flex-end;
+    }
+    .reset-line > [id^="codex-"]:has(.reset-note) .reset-note {
+      margin-right: auto;
+    }
     .reset-line [data-warning="true"] { color: var(--warn); }
     .hide-claude .team.claude, .hide-claude .duel-half.left, .hide-claude [id^="claude-"],
     .hide-codex .team.codex, .hide-codex .duel-half.right, .hide-codex [id^="codex-"],
@@ -906,7 +919,7 @@
         note.className = "reset-note";
         note.textContent = resetNote || titleNote;
         note.style.color = !resetNote && data.titleNoteWarning === true ? cssVar("--warn") : accentColor;
-        node.replaceChildren(note, ` · ${resetText}`);
+        node.replaceChildren(note, ` ${resetText}`);
       } else {
         node.textContent = resetText;
       }

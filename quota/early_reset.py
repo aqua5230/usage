@@ -17,6 +17,10 @@ STATE_PATH = Path.home() / ".usage" / "early_reset_state.json"
 _SCHEMA_VERSION = 1
 JUMP_SECONDS = 30 * 60
 EVENT_SECONDS = 24 * 3600
+# The same weekly window can be reported a few seconds apart.
+SAME_WINDOW_SECONDS = 2 * 60
+# Use within one window only grows, but Antigravity sometimes gives back a few points.
+DROP_POINTS = 10.0
 type EventKind = Literal["early_reset", "credit_used"]
 
 
@@ -35,16 +39,30 @@ class WeeklyWindow:
     inactive: bool = False
     pending_at: float | None = None
     consumed_credits: tuple[tuple[str, str], ...] = ()
+    used_pct: float | None = None
+    # When the reading was fetched that first showed much less use in the same window.
+    drop_read_at: str | None = None
 
     def matches_account(self, account: str | None) -> bool:
         return self.account is None or self.account == account
 
-    def active_event(self, now: float, *, account: str | None = None) -> ResetEvent | None:
-        if (
-            self.event is not None
-            and self.matches_account(account)
-            and 0 <= now - self.event.detected_at < EVENT_SECONDS
-        ):
+    def matches_live_account(self, account: str | None, resets_at: float | None) -> bool:
+        if self.account is not None and account is not None:
+            return self.account == account
+        return same_window(self, resets_at)
+
+    def active_event(
+        self,
+        now: float,
+        *,
+        account: str | None = None,
+        resets_at: float | None = None,
+        live: bool = False,
+    ) -> ResetEvent | None:
+        matched = (
+            self.matches_live_account(account, resets_at) if live else self.matches_account(account)
+        )
+        if self.event is not None and matched and 0 <= now - self.event.detected_at < EVENT_SECONDS:
             return self.event
         return None
 
@@ -108,6 +126,54 @@ def observe(
     return WeeklyWindow(resets_at, event, recorded_account)
 
 
+def same_window(previous: WeeklyWindow | None, resets_at: float | None) -> bool:
+    return (
+        previous is not None
+        and resets_at is not None
+        and abs(resets_at - previous.resets_at) <= SAME_WINDOW_SECONDS
+    )
+
+
+def observe_live(
+    previous: WeeklyWindow | None,
+    resets_at: float,
+    used_pct: float,
+    read_at: str,
+    now: float,
+    *,
+    account: str | None = None,
+) -> WeeklyWindow | None:
+    """Observe a source that always reports the current window together with its use.
+
+    Google can hand the quota back without moving the reset time, so a large drop in use
+    within one window is an early reset too, once a second reading agrees.
+    """
+    if not _is_future(resets_at, now):
+        return previous
+    if previous is None:
+        return WeeklyWindow(resets_at, account=account, used_pct=used_pct)
+    # Live sources never use deferred credit-check baselines; ignore legacy pending_at.
+    previous = replace(previous, baseline_pending=False, pending_at=None)
+    if not previous.matches_live_account(account, resets_at):
+        return WeeklyWindow(resets_at, account=account, used_pct=used_pct)
+    if same_window(previous, resets_at):
+        current = replace(
+            previous,
+            resets_at=resets_at,
+            account=account if account is not None else previous.account,
+        )
+        if previous.used_pct is None or previous.used_pct - used_pct < DROP_POINTS:
+            return replace(current, used_pct=used_pct, drop_read_at=None)
+        if previous.drop_read_at is None or previous.drop_read_at == read_at:
+            return replace(current, drop_read_at=read_at)
+        event = ResetEvent("early_reset", now)
+        return replace(current, event=event, used_pct=used_pct, drop_read_at=None)
+    current_window = observe(previous, resets_at, now, account=account)
+    if current_window is None or not same_window(current_window, resets_at):
+        return current_window
+    return replace(current_window, used_pct=used_pct, drop_read_at=None)
+
+
 class _UnreadableWindows(dict[str, WeeklyWindow]):
     """Keep observations usable in memory after a failed state read."""
 
@@ -144,6 +210,7 @@ def load_windows() -> dict[str, WeeklyWindow]:
                 event = ResetEvent(kind, detected_at)
         account = raw.get("account")
         consumed = raw.get("consumed_credits", [])
+        drop_read_at = raw.get("drop_read_at")
         windows[key] = WeeklyWindow(
             resets_at,
             event,
@@ -161,6 +228,8 @@ def load_windows() -> dict[str, WeeklyWindow]:
             )
             if isinstance(consumed, list)
             else (),
+            _percent(raw.get("used_pct")),
+            drop_read_at if isinstance(drop_read_at, str) else None,
         )
     return windows
 
@@ -169,6 +238,12 @@ def _epoch(value: object) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value) if 0 < value <= 253402214399 else None
+
+
+def _percent(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if 0 <= value <= 100 else None
 
 
 def save_windows(windows: dict[str, WeeklyWindow]) -> bool:

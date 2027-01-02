@@ -19,8 +19,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/).
 - **Soccer Night's cards are now one scoreboard.** Quota, projects and the match sit together with no gaps, and the buttons and quota bars have square corners. While scores are loading, the card keeps its size and the pitch stays put.
 - **Soccer Night's league list opens under the scoreboard.** It no longer covers the match card.
 - **Soccer Night's quota bars have no lines across them.** The lighter part of a bar shows how much time has passed. If the color reaches past it, you are using quota faster than time is passing.
+- **Notes on the reset line are easier to read.** “Reset early” and reset credit notes sit on the left and the countdown stays on the right, with no dot between them.
 
 ### Fixed
+- **usage notices when Google refills your Antigravity quota early.** Before, it missed refills that left the next reset time unchanged. Switching accounts is no longer mistaken for an early reset.
 - **Dark shirts are easier to see on Soccer Night's match cards.** Black and navy shirts stand out against the dark card.
 - **Soccer Night shows a red card when the weekly quota runs out.** Before, a team with no weekly quota left could still show a bright “0% used” for its 5-hour quota.
 - **The status line says when Claude's numbers were last updated in your own language.** It used to say “usage stale 399m”.

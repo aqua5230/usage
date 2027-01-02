@@ -699,8 +699,8 @@ def test_early_reset_wording_does_not_name_the_day() -> None:
     now = detected + 20 * 60
     row = state._empty_state("zh-TW").claude_weekly
     window = early_reset.WeeklyWindow(now + DAY, early_reset.ResetEvent("early_reset", detected))
-    assert reset_notes.note_row(row, window, "zh-TW", detected).reset_note == "已提早重置"
-    assert reset_notes.note_row(row, window, "zh-TW", now).reset_note == "已提早重置"
+    assert reset_notes.note_row(row, window, "zh-TW", detected).reset_note == "提早重置"
+    assert reset_notes.note_row(row, window, "zh-TW", now).reset_note == "提早重置"
 
 
 def test_agy_pools_independent_and_carried_samples_ignored(
@@ -723,7 +723,9 @@ def test_agy_pools_independent_and_carried_samples_ignored(
     base.agy_group_name = gems
     start = PREVIOUS.resets_at
     initial = AgyQuotaResult(
-        [group(gems, start), group(argon, start + HOUR), group(claude_gpt, start)], iso(NOW)
+        [group(gems, start), group(argon, start + HOUR), group(claude_gpt, start)],
+        iso(NOW),
+        account="a",
     )
     claude_initial = UsageSnapshot(None, None, 10, start, "", NOW)
     reset_notes.apply_other_notes(base, claude_initial, agy.AgyRefreshResult(None, False, initial))
@@ -739,6 +741,7 @@ def test_agy_pools_independent_and_carried_samples_ignored(
         ],
         iso(NOW),
         carried_groups=frozenset({argon}),
+        account="a",
     )
     claude_stale = replace(claude_initial, weekly_reset_at=start + DAY, is_stale=True)
     reset_notes.apply_other_notes(base, claude_stale, agy.AgyRefreshResult(None, False, updated))
@@ -746,8 +749,10 @@ def test_agy_pools_independent_and_carried_samples_ignored(
     assert base.agy_weekly.reset_note == "Reset early"
     assert base.agy_session.reset_note == ""
     windows = early_reset.load_windows()
-    assert windows[f"agy:{claude_gpt}"] == PREVIOUS
-    assert windows[f"agy:{argon}"] == early_reset.WeeklyWindow(start + HOUR)
+    assert windows[f"agy:{claude_gpt}"] == replace(PREVIOUS, account="a", used_pct=40.0)
+    assert windows[f"agy:{argon}"] == early_reset.WeeklyWindow(
+        start + HOUR, account="a", used_pct=40.0
+    )
     assert windows["claude"] == PREVIOUS
 
     monkeypatch.setattr(agy, "_last_quota", updated)
@@ -1099,7 +1104,7 @@ def test_agy_rebases_unknown_account_or_suppresses_duplicate_restored(
         assert not notices.ready()
         assert base.agy_weekly.reset_note == ""
         assert early_reset.load_windows()[key] == early_reset.WeeklyWindow(
-            resets_at, account="account-a"
+            resets_at, account="account-a", used_pct=5.0
         )
     else:
         assert len(notices.ready()) == 1
@@ -1123,3 +1128,379 @@ def test_unreadable_weekly_state_survives_even_if_read_recovers(
     windows["codex"] = PREVIOUS
     assert not early_reset.save_windows(windows)
     assert early_reset.STATE_PATH.read_bytes() == original
+
+
+def _agy_iso(timestamp: float) -> str:
+    return datetime.fromtimestamp(timestamp, UTC).isoformat()
+
+
+@pytest.mark.parametrize(
+    ("saved_account", "read_account", "offset", "expect_same_account", "expect_event"),
+    [
+        ("a", "a", 60, True, True),
+        ("a", "a", -60, True, True),
+        ("a", "a", DAY, True, True),
+        ("a", "a", -DAY, True, True),
+        ("a", "b", 60, False, False),
+        ("a", "b", DAY, False, False),
+        ("a", "b", -DAY, False, False),
+        ("a", None, 60, True, True),
+        ("a", None, DAY, False, False),
+        ("a", None, -DAY, False, False),
+        (None, "a", 60, True, True),
+        (None, "a", DAY, False, False),
+        (None, "a", -DAY, False, False),
+        (None, None, 60, True, True),
+        (None, None, DAY, False, False),
+        (None, None, -DAY, False, False),
+    ],
+)
+def test_observe_live_account_window_matrix(
+    saved_account: str | None,
+    read_account: str | None,
+    offset: int,
+    expect_same_account: bool,
+    expect_event: bool,
+) -> None:
+    existing_event = early_reset.ResetEvent("early_reset", NOW - 60)
+    saved = early_reset.WeeklyWindow(
+        PREVIOUS.resets_at,
+        event=existing_event,
+        account=saved_account,
+        used_pct=69.0,
+    )
+    assert early_reset.save_windows({"agy:GEMINI MODELS": saved})
+    loaded = early_reset.load_windows()["agy:GEMINI MODELS"]
+    new_reset = PREVIOUS.resets_at + offset
+
+    # Same-window cells preserve the existing event and compare usage; A->A forward jumps trigger.
+    first = early_reset.observe_live(
+        loaded, new_reset, 69.0, _agy_iso(NOW + 1), NOW + 1, account=read_account
+    )
+    assert first is not None
+    expected_account = (
+        read_account
+        if read_account is not None
+        else (saved_account if expect_same_account else None)
+    )
+    assert first.account == expected_account
+    if expect_event:
+        assert first.event is not None
+    else:
+        assert first.event is None
+    if saved_account == "a" and read_account == "a" and offset < -120:
+        assert first.resets_at == PREVIOUS.resets_at
+        assert first.event == existing_event
+    else:
+        assert first.resets_at == new_reset
+
+
+def test_observe_live_near_expiry_rollover_exception_for_same_account() -> None:
+    saved = early_reset.WeeklyWindow(PREVIOUS.resets_at, account="a", used_pct=80.0)
+    near_expiry = PREVIOUS.resets_at - 100
+    rolled = early_reset.observe_live(
+        saved,
+        PREVIOUS.resets_at + 7 * DAY,
+        1.0,
+        _agy_iso(near_expiry),
+        near_expiry,
+        account="a",
+    )
+    assert rolled is not None
+    assert rolled.event is None
+    assert rolled.resets_at == PREVIOUS.resets_at + 7 * DAY
+    assert rolled.used_pct == 1.0
+
+
+def test_observe_live_usage_drop_rules_and_reload() -> None:
+    t0 = NOW
+    w = early_reset.observe_live(None, PREVIOUS.resets_at, 69.0, _agy_iso(t0), t0)
+    assert w is not None and w.used_pct == 69.0 and w.event is None
+
+    # Drop < 10 points only updates used_pct.
+    w = early_reset.observe_live(w, PREVIOUS.resets_at, 60.0, _agy_iso(t0 + 60), t0 + 60)
+    assert w is not None and w.used_pct == 60.0 and w.drop_read_at is None and w.event is None
+
+    # First reading >= 10 points lower records drop_read_at without triggering.
+    drop_t = _agy_iso(t0 + 120)
+    w = early_reset.observe_live(w, PREVIOUS.resets_at, 1.0, drop_t, t0 + 120)
+    assert w is not None and w.used_pct == 60.0 and w.drop_read_at == drop_t and w.event is None
+
+    # Reapplying the exact same fetched_at does not confirm.
+    w = early_reset.observe_live(w, PREVIOUS.resets_at, 1.0, drop_t, t0 + 130)
+    assert w is not None and w.used_pct == 60.0 and w.drop_read_at == drop_t and w.event is None
+
+    # Returning to a high number cancels the pending drop.
+    w = early_reset.observe_live(w, PREVIOUS.resets_at, 55.0, _agy_iso(t0 + 180), t0 + 180)
+    assert w is not None and w.used_pct == 55.0 and w.drop_read_at is None and w.event is None
+
+    # A fresh two-reading drop across save/load confirms once and ignores repeat cache.
+    first_low = _agy_iso(t0 + 240)
+    w = early_reset.observe_live(w, PREVIOUS.resets_at, 1.0, first_low, t0 + 240)
+    assert w is not None
+    assert early_reset.save_windows({"agy:Gemini": w})
+    reloaded = early_reset.load_windows()["agy:Gemini"]
+    assert reloaded.drop_read_at == first_low
+
+    second_low = _agy_iso(t0 + 300)
+    confirmed = early_reset.observe_live(reloaded, PREVIOUS.resets_at, 1.0, second_low, t0 + 300)
+    assert confirmed is not None
+    assert confirmed.event == early_reset.ResetEvent("early_reset", t0 + 300)
+    assert confirmed.used_pct == 1.0 and confirmed.drop_read_at is None
+
+    # Reapplying the confirming cache does not retrigger.
+    reapplied = early_reset.observe_live(confirmed, PREVIOUS.resets_at, 1.0, second_low, t0 + 360)
+    assert reapplied == confirmed
+
+
+@pytest.mark.parametrize("saved_account", ["a", None])
+def test_observe_live_ignores_legacy_save_without_new_fields_or_with_pending_at(
+    saved_account: str | None,
+) -> None:
+    early_reset.STATE_PATH.parent.mkdir(exist_ok=True)
+    early_reset.STATE_PATH.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "windows": {
+                    "agy:Gemini": {
+                        "resets_at": PREVIOUS.resets_at,
+                        "event": None,
+                        "account": saved_account,
+                        "baseline_pending": True,
+                        "inactive": False,
+                        "pending_at": NOW - 60,
+                        "consumed_credits": [],
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    loaded = early_reset.load_windows()["agy:Gemini"]
+    assert loaded.used_pct is None and loaded.drop_read_at is None
+    assert loaded.pending_at == NOW - 60
+
+    observed = early_reset.observe_live(
+        loaded, PREVIOUS.resets_at, 50.0, _agy_iso(NOW), NOW, account=saved_account
+    )
+    assert observed is not None
+    assert observed.event is None
+    assert observed.pending_at is None
+    assert not observed.baseline_pending
+    assert observed.used_pct == 50.0
+
+    # A subsequent drop is not blocked by legacy pending_at.
+    w1 = early_reset.observe_live(
+        observed, PREVIOUS.resets_at, 1.0, _agy_iso(NOW + 60), NOW + 60, account=saved_account
+    )
+    w2 = early_reset.observe_live(
+        w1, PREVIOUS.resets_at, 1.0, _agy_iso(NOW + 120), NOW + 120, account=saved_account
+    )
+    assert w2 is not None and w2.event == early_reset.ResetEvent("early_reset", NOW + 120)
+
+
+@pytest.mark.parametrize(
+    ("saved_account", "read_account", "offset", "expect_active"),
+    [
+        ("a", "a", 30, True),
+        ("a", "a", DAY, True),
+        ("a", "b", 30, False),
+        ("a", "b", DAY, False),
+        ("a", None, 30, True),
+        ("a", None, DAY, False),
+        (None, "a", 30, True),
+        (None, "a", DAY, False),
+        (None, None, 30, True),
+        (None, None, DAY, False),
+    ],
+)
+def test_agy_notes_notices_and_suppress_restored_match_same_account_rule(
+    monkeypatch: pytest.MonkeyPatch,
+    saved_account: str | None,
+    read_account: str | None,
+    offset: int,
+    expect_active: bool,
+) -> None:
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: NOW))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    key = "agy:GEMINI MODELS"
+    event = early_reset.ResetEvent("early_reset", NOW - 30)
+    saved = early_reset.WeeklyWindow(
+        PREVIOUS.resets_at, event=event, account=saved_account, used_pct=69.0
+    )
+    assert early_reset.save_windows({key: saved})
+
+    resets_at = PREVIOUS.resets_at + offset
+    window = AgyQuotaWindow(99, "72h", 4320, _agy_iso(resets_at))
+    quota = AgyQuotaResult(
+        [AgyQuotaGroup("GEMINI MODELS", [], window, None)],
+        _agy_iso(NOW),
+        account=read_account,
+    )
+    panel = state._empty_state("en")
+    panel.agy_group_name = "GEMINI MODELS"
+    panel.agy_weekly = replace(panel.agy_weekly, available=True, percent=1.0, resets_at=resets_at)
+    notices = reset_notifications.ResetNoticeBatch()
+    reset_notes.apply_other_notes(panel, None, agy.AgyRefreshResult(None, False, quota), notices)
+
+    assert panel.agy_weekly.reset_note == ("Reset early" if expect_active else "")
+    assert panel.agy_weekly.suppress_restored is expect_active
+    assert len(notices.ready()) == (1 if expect_active else 0)
+
+    # Also test agy_note directly against the pre-transition saved window (e.g. group toggle).
+    monkeypatch.setattr(reset_notes, "_agy_windows", {key: saved})
+    row = replace(
+        state._empty_state("en").agy_weekly, available=True, percent=1.0, resets_at=resets_at
+    )
+    noted = reset_notes.agy_note(row, "GEMINI MODELS", "en", NOW, account=read_account)
+    assert noted.reset_note == ("Reset early" if expect_active else "")
+    expect_suppress = expect_active and abs(offset) <= early_reset.SAME_WINDOW_SECONDS
+    assert noted.suppress_restored is expect_suppress
+
+
+def test_agy_scenario_a_account_switching_with_unknown_accounts_never_notes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": NOW}
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: clock["now"]))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    panel = state._empty_state("en")
+    panel.agy_group_name = "GEMINI MODELS"
+    win_a = PREVIOUS.resets_at
+    win_b = PREVIOUS.resets_at + 2 * DAY
+
+    for resets_at, remaining in [
+        (win_a, 31.0),
+        (win_b, 85.0),
+        (win_a, 31.0),
+        (win_b, 99.0),
+        (win_a, 31.0),
+    ]:
+        clock["now"] += 60
+        window = AgyQuotaWindow(remaining, "72h", 4320, _agy_iso(resets_at))
+        quota = AgyQuotaResult(
+            [AgyQuotaGroup("GEMINI MODELS", [], window, None)],
+            _agy_iso(clock["now"]),
+            account=None,
+        )
+        panel.agy_weekly = replace(
+            panel.agy_weekly, available=True, percent=100.0 - remaining, resets_at=resets_at
+        )
+        notices = reset_notifications.ResetNoticeBatch()
+        reset_notes.apply_other_notes(
+            panel, None, agy.AgyRefreshResult(None, False, quota), notices
+        )
+        assert panel.agy_weekly.reset_note == ""
+        assert not panel.agy_weekly.suppress_restored
+        assert notices.ready() == []
+
+
+def test_agy_scenario_b_same_window_drop_with_unknown_account_notes_and_notifies_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": NOW}
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: clock["now"]))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    panel = state._empty_state("en")
+    panel.agy_group_name = "GEMINI MODELS"
+    resets_at = PREVIOUS.resets_at
+
+    def refresh(remaining: float, fetched_at: str) -> list[reset_notifications.ResetNotice]:
+        window = AgyQuotaWindow(remaining, "72h", 4320, _agy_iso(resets_at))
+        quota = AgyQuotaResult(
+            [AgyQuotaGroup("GEMINI MODELS", [], window, None)], fetched_at, account=None
+        )
+        panel.agy_weekly = replace(
+            panel.agy_weekly, available=True, percent=100.0 - remaining, resets_at=resets_at
+        )
+        notices = reset_notifications.ResetNoticeBatch()
+        reset_notes.apply_other_notes(
+            panel, None, agy.AgyRefreshResult(None, False, quota), notices
+        )
+        return notices.ready()
+
+    assert refresh(31.0, _agy_iso(NOW)) == []
+    assert panel.agy_weekly.reset_note == ""
+
+    clock["now"] += 300
+    t_drop = _agy_iso(clock["now"])
+    assert refresh(99.0, t_drop) == []
+    assert panel.agy_weekly.reset_note == ""
+
+    # Reapplying the same cached reading must not confirm.
+    clock["now"] += 30
+    assert refresh(99.0, t_drop) == []
+    assert panel.agy_weekly.reset_note == ""
+
+    # Second reading with a new fetched_at confirms once and notifies once.
+    clock["now"] += 300
+    notices = refresh(99.0, _agy_iso(clock["now"]))
+    assert panel.agy_weekly.reset_note == "Reset early"
+    assert panel.agy_weekly.suppress_restored
+    assert notices == [reset_notifications.EarlyResetNotice("agy:GEMINI MODELS", clock["now"], 1.0)]
+    reset_notifications.deliver(notices, "en", lambda *_: True)
+
+    # Following reading keeps the note without sending a second notification.
+    clock["now"] += 300
+    assert refresh(99.0, _agy_iso(clock["now"])) == []
+    assert panel.agy_weekly.reset_note == "Reset early"
+
+
+def test_agy_scenario_c_gemini_reset_leaves_claude_gpt_group_untouched(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": NOW}
+    monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda: clock["now"]))
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    panel = state._empty_state("en")
+    panel.agy_group_name = "GEMINI MODELS"
+    resets_at = PREVIOUS.resets_at
+
+    def refresh(gemini_remaining: float, claude_remaining: float, fetched_at: str) -> list[Any]:
+        quota = AgyQuotaResult(
+            [
+                AgyQuotaGroup(
+                    "GEMINI MODELS",
+                    [],
+                    AgyQuotaWindow(gemini_remaining, "72h", 4320, _agy_iso(resets_at)),
+                    None,
+                ),
+                AgyQuotaGroup(
+                    "CLAUDE AND GPT MODELS",
+                    [],
+                    AgyQuotaWindow(claude_remaining, "72h", 4320, _agy_iso(resets_at)),
+                    None,
+                ),
+            ],
+            fetched_at,
+            account=None,
+        )
+        panel.agy_weekly = replace(
+            panel.agy_weekly,
+            available=True,
+            percent=100.0 - gemini_remaining,
+            resets_at=resets_at,
+        )
+        notices = reset_notifications.ResetNoticeBatch()
+        reset_notes.apply_other_notes(
+            panel, None, agy.AgyRefreshResult(None, False, quota), notices
+        )
+        return notices.ready()
+
+    assert refresh(31.0, 50.0, _agy_iso(NOW)) == []
+    clock["now"] += 300
+    assert refresh(99.0, 50.0, _agy_iso(clock["now"])) == []
+    clock["now"] += 300
+    notices = refresh(99.0, 50.0, _agy_iso(clock["now"]))
+    assert notices == [reset_notifications.EarlyResetNotice("agy:GEMINI MODELS", clock["now"], 1.0)]
+    assert panel.agy_weekly.reset_note == "Reset early"
+
+    claude_row = replace(
+        state._empty_state("en").agy_weekly, available=True, percent=50.0, resets_at=resets_at
+    )
+    switched = reset_notes.agy_note(
+        claude_row, "CLAUDE AND GPT MODELS", "en", clock["now"], account=None
+    )
+    assert switched.reset_note == ""
+    assert not switched.suppress_restored

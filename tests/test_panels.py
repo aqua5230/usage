@@ -1015,21 +1015,21 @@ context.renderResetLine(line, {
   resetText: "Resets in 6d 20h", resetNote: "Reset early", resetNoteCompact: "Early",
   titleNote: "Usage reset ×1", warning: false,
 }, "#4fc3f7");
-assert.equal(line.textContent, "Early · Resets in 6d 20h");
+assert.equal(line.textContent, "Early Resets in 6d 20h");
 assert.equal(line.children[0].style.color, "#4fc3f7");
 
 context.renderResetLine(line, {
   resetText: "Resets in 4d", resetTextCompact: "4d", resetNote: "Reset early",
   warning: true,
 }, "#4fc3f7");
-assert.equal(line.textContent, "Reset early · 4d");
+assert.equal(line.textContent, "Reset early 4d");
 assert.equal(line.dataset.warning, "true");
 
 context.renderResetLine(line, {
   resetText: "Resets in 4d", resetTextCompact: "4d", titleNote: "Usage reset expires 12/26",
   titleNoteCompact: "Expires 12/26", titleNoteWarning: true, warning: false,
 }, "#4fc3f7");
-assert.equal(line.textContent, "Expires 12/26 · 4d");
+assert.equal(line.textContent, "Expires 12/26 4d");
 assert.equal(line.children[0].style.color, "#ff5d5d");
 
 context.renderResetLine(line, { resetText: "Resets in 2h" }, "#4fc3f7");

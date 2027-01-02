@@ -262,6 +262,26 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      html .card .row .reset:has(.reset-note) {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        align-items: baseline;
+        width: 100%;
+        justify-self: stretch;
+        white-space: normal;
+        overflow: visible;
+        text-align: right;
+      }
+      html .card .row .reset:has(.reset-note) .reset-note {
+        margin-right: auto;
+        padding-right: 0.6em;
+        white-space: nowrap;
+        text-align: left;
+      }
+      html .card .row .reset:has(.reset-note) .reset-clock {
+        white-space: nowrap;
+      }
       html.compact-cards .card[data-compact-single="true"]:is([data-card="claude"], [data-card="codex"], [data-card="agy"], [data-card="grok"], [data-card="muse"]) > .row {
         grid-column: 1 / -1;
       }
@@ -1072,7 +1092,15 @@
         const box = text.getBoundingClientRect();
         // Compact rows end in "…" as soon as the text is any wider than its line.
         const line = clock.parentElement.getBoundingClientRect();
-        return box.left >= row.left - 1 && box.right <= row.right + 1
+        const note = clock.parentElement.querySelector(".reset-note");
+        const sameLine = !(
+          note
+          && typeof note.getBoundingClientRect === "function"
+          && typeof clock.getBoundingClientRect === "function"
+          && clock.getBoundingClientRect().top >= note.getBoundingClientRect().bottom - 2
+        );
+        return sameLine
+          && box.left >= row.left - 1 && box.right <= row.right + 1
           && height(clock) <= before[index] + 1
           && (!root.classList.contains("compact-cards") || box.width <= line.width + 0.01);
       });
@@ -1205,7 +1233,7 @@
         note.className = "reset-note";
         note.textContent = compact ? data.resetNoteCompact || data.resetNote : data.resetNote;
         note.style.color = window.PanelHooks.percentColor(accent);
-        reset.replaceChildren(note, ` · ${resetText}`);
+        reset.replaceChildren(note, resetText);
       } else {
         reset.textContent = resetText;
       }
