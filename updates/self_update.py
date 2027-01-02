@@ -791,7 +791,7 @@ def recover_startup(version: str) -> Update | None:
                 or not _running_from(job.install, sys.platform)
                 or not _version_ok(job.version)
                 or not _version_ok(job.old_version)
-                or version not in (job.old_version, job.version)
+                or not _version_ok(version)
             ):
                 return None
             names = _trash_names(state, job.install)
@@ -806,6 +806,7 @@ def recover_startup(version: str) -> Update | None:
                 _write_state(state)
                 return job
             else:
+                # The old version, or any other the user installed by hand since.
                 _mark_failed(state, job.version)
     except LockTimeout:
         return None

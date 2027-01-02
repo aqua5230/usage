@@ -1504,3 +1504,35 @@ def test_agy_scenario_c_gemini_reset_leaves_claude_gpt_group_untouched(
     )
     assert switched.reset_note == ""
     assert not switched.suppress_restored
+
+
+def test_agy_first_reading_of_an_early_refill_does_not_announce_a_restore(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(reset_notes, "_agy_windows", {})
+    suppressed = []
+    notified = []
+    for step, remaining in enumerate([0.0, 100.0, 100.0]):
+        now = NOW + step * 300
+        monkeypatch.setattr(reset_notes, "time", SimpleNamespace(time=lambda now=now: now))
+        panel = state._empty_state("en")
+        panel.agy_group_name = "GEMINI MODELS"
+        window = AgyQuotaWindow(remaining, "72h", 4320, _agy_iso(PREVIOUS.resets_at))
+        quota = AgyQuotaResult(
+            [AgyQuotaGroup("GEMINI MODELS", [], window, None)], _agy_iso(now), account="a"
+        )
+        panel.agy_weekly = replace(
+            panel.agy_weekly,
+            available=True,
+            percent=100.0 - remaining,
+            resets_at=PREVIOUS.resets_at,
+        )
+        notices = reset_notifications.ResetNoticeBatch()
+        reset_notes.apply_other_notes(
+            panel, None, agy.AgyRefreshResult(None, False, quota), notices
+        )
+        suppressed.append(panel.agy_weekly.suppress_restored)
+        notified.append(len(notices.ready()))
+
+    assert suppressed == [False, True, True]
+    assert notified == [0, 0, 1]

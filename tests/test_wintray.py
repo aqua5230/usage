@@ -4933,6 +4933,34 @@ def test_windows_failed_update_toast_offers_download(monkeypatch: pytest.MonkeyP
     assert opened == ["https://example.test/release"]
 
 
+@pytest.mark.parametrize("manual", [True, False])
+def test_update_failure_uses_a_dialog_when_notifications_are_off(
+    monkeypatch: pytest.MonkeyPatch, manual: bool
+) -> None:
+    from wintray import update
+
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    controller.language = "en"
+    asked = threading.Event()
+    opened: list[str] = []
+
+    def toast(*_: Any, on_failed: Any, **__: Any) -> bool:
+        on_failed()
+        return False
+
+    def message_box(text: str, style: int = 0) -> int:
+        assert _t("en", "update_failed") in text and not asked.is_set()
+        asked.set()
+        return 7
+
+    monkeypatch.setattr(controller, "_show_interactive_toast", toast)
+    monkeypatch.setattr(controller, "_message_box", message_box)
+    monkeypatch.setattr("wintray.update.webbrowser.open", opened.append)
+    update._show_failure(controller, "https://example.test/release", manual=manual)
+    assert asked.wait(2 if manual else 0.1) is manual
+    assert not opened
+
+
 @pytest.mark.parametrize(
     ("result", "state", "expected"),
     [(0, 2, True), (0, 3, True), (0, 4, True), (0, 1, False), (0, 5, False), (-1, 0, True)],
@@ -5064,7 +5092,13 @@ def test_packaged_windows_opt_in_routes_release_or_logs_failure(
             None if failed else release, failed, "offline" if failed else None
         ),
     )
-    monkeypatch.setattr(controller, "_message_box", lambda *_: pytest.fail("unexpected dialog"))
+    dialogs: list[str] = []
+
+    def message_box(text: str, style: int = 0) -> int:
+        dialogs.append(text)
+        return 0
+
+    monkeypatch.setattr(controller, "_message_box", message_box)
     monkeypatch.setattr(
         update, "show_update_notification", lambda *_: pytest.fail("unexpected reminder")
     )
@@ -5077,6 +5111,8 @@ def test_packaged_windows_opt_in_routes_release_or_logs_failure(
     monkeypatch.setattr(update, "prepare", prepare)
     assert controller._check_update_in_background(manual=manual) is failed
     assert prepared == ([] if failed else [(tmp_path, "1.0.0", release, manual)])
+    # Someone who asked gets an answer; the automatic check stays quiet.
+    assert len(dialogs) == (1 if failed and manual else 0)
 
 
 def test_session_hook_toggles_run_in_background_helpers(

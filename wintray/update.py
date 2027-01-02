@@ -94,7 +94,7 @@ def prepare(
         schedule=schedule,
         busy=lambda: _busy(controller),
         quit_app=lambda: threading.Thread(target=controller.quit, daemon=True).start(),
-        show_failure=lambda: _show_failure(controller, release.html_url),
+        show_failure=lambda: _show_failure(controller, release.html_url, manual=True),
     )
 
 
@@ -123,7 +123,7 @@ def show_update_notification(
                     desktop.enable_auto_update()
                 except OSError:
                     logger.warning("Could not enable automatic updates", exc_info=True)
-                    _show_failure(controller, release.html_url)
+                    _show_failure(controller, release.html_url, manual=True)
                     return
             threading.Thread(
                 target=prepare,
@@ -132,21 +132,10 @@ def show_update_notification(
                 daemon=True,
             ).start()
 
-    fallback_lock = threading.Lock()
-    fallback_started = False
-
     def show_fallback() -> None:
         question = "update_ask_install" if target is not None else "update_ask_download"
         if controller._message_box(f"{title}\n{_t(language, question)}", style=_MB_YESNO) == _IDYES:
             activate("once" if target is not None else "download")
-
-    def fallback() -> None:
-        nonlocal fallback_started
-        with fallback_lock:
-            if fallback_started:
-                return
-            fallback_started = True
-        threading.Thread(target=show_fallback, daemon=True).start()
 
     _show_toast(
         controller,
@@ -154,13 +143,21 @@ def show_update_notification(
         _t(language, "update_toast_body"),
         buttons,
         lambda event: activate(getattr(event, "arguments", None)),
-        on_failed=fallback if manual else None,
+        on_failed=_once(show_fallback) if manual else None,
     )
 
 
-def _show_failure(controller: Any, url: str) -> None:
+def _show_failure(controller: Any, url: str, *, manual: bool = False) -> None:
     def activated(_: Any) -> None:
         webbrowser.open(url)
+
+    def show_fallback() -> None:
+        text = f"{_t(controller.language, 'update_failed')}\n"
+        text += _t(controller.language, "update_ask_download")
+        if controller._message_box(text, style=_MB_YESNO) == _IDYES:
+            webbrowser.open(url)
+
+    fallback = _once(show_fallback) if manual else None
 
     _show_toast(
         controller,
@@ -168,7 +165,24 @@ def _show_failure(controller: Any, url: str) -> None:
         "",
         ((_t(controller.language, "update_btn_download"), "download"),),
         activated,
+        on_failed=fallback,
     )
+
+
+def _once(action: Callable[[], None]) -> Callable[[], None]:
+    """A toast can report its failure twice, so open the replacement dialog only once."""
+    lock = threading.Lock()
+    started = False
+
+    def run() -> None:
+        nonlocal started
+        with lock:
+            if started:
+                return
+            started = True
+        threading.Thread(target=action, daemon=True).start()
+
+    return run
 
 
 def _show_toast(

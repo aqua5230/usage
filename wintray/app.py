@@ -3021,13 +3021,13 @@ class _WindowsTrayController:
             result = update_checker.check_latest_release_result(current_version)
         except Exception:
             logger.warning("Windows update check failed", exc_info=True)
-            if manual and target is None:
+            if manual:
                 self._show_update_check_failed(None)
             return True
 
         if result.failed:
             logger.warning("Windows update check failed: %s", result.failure_reason)
-            if manual and target is None:
+            if manual:
                 self._show_update_check_failed(result.failure_reason)
             return True
 

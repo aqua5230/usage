@@ -260,6 +260,9 @@ def _suppress_restored(
     if live:
         if not early_reset.same_window(current, resets_at):
             return False
+        # An unconfirmed drop is announced as an early reset once the next reading agrees.
+        if current.drop_read_at is not None and current.matches_live_account(account, resets_at):
+            return True
         if current.active_event(now, account=account, resets_at=resets_at, live=True) is None:
             return False
         return (
