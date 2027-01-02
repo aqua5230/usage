@@ -203,6 +203,7 @@ assert.equal(title.dataset.noteWarning, undefined);
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -280,6 +281,7 @@ vm.runInContext('renderMuse(null)', context);
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -326,6 +328,7 @@ assert.equal(button.className, 'switch');
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

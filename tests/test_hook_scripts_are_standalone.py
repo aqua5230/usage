@@ -86,6 +86,7 @@ def _system_python_is_39() -> bool:
         [str(SYSTEM_PYTHON), "-c", "import sys; print(sys.version_info[:2] == (3, 9))"],
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     return result.stdout.strip() == "True"
 
@@ -105,6 +106,7 @@ def test_hook_scripts_load_alone_under_system_python39(script_name: str, tmp_pat
         env={"HOME": str(tmp_path), "PATH": os.environ.get("PATH", "")},
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
 
     assert result.returncode == 0, result.stderr

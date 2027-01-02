@@ -455,7 +455,9 @@ def test_maybe_ping_skips_when_window_still_running(
     )
 
     assert calls == []
-    assert json.loads(isolated_state.read_text()) == {"last_seen_reset_at": now + 3600}
+    assert json.loads(isolated_state.read_text(encoding="utf-8")) == {
+        "last_seen_reset_at": now + 3600
+    }
     assert _SyncThread.instances == []
 
 
@@ -467,7 +469,7 @@ def test_maybe_ping_recalls_window_dropped_after_expiry(
     calls = _arm_successful_ping(monkeypatch)
     now = time.time()
     reset_at = now + EXPIRED
-    isolated_state.write_text(json.dumps({"last_seen_reset_at": reset_at}))
+    isolated_state.write_text(json.dumps({"last_seen_reset_at": reset_at}), encoding="utf-8")
     # The reader stamps a missing reset with parse time.
     window_keeper.maybe_ping(
         current_reset_at=time.time(), current_percent=None, data_source="hook", mock=False

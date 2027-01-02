@@ -111,7 +111,7 @@ ACCOUNT_LINE = (
 
 
 def account_config(path: Path, uuid: str) -> None:
-    path.write_text(json.dumps({"oauthAccount": {"accountUuid": uuid}}))
+    path.write_text(json.dumps({"oauthAccount": {"accountUuid": uuid}}), encoding="utf-8")
 
 
 def test_first_account_is_recorded_silently(accounts: Path) -> None:
@@ -193,7 +193,7 @@ def test_account_switch_waits_for_new_status(accounts: Path, received: Any) -> N
 )
 def test_unknown_account_is_silent(accounts: Path, payload: str | None) -> None:
     if payload is not None:
-        accounts.write_text(payload)
+        accounts.write_text(payload, encoding="utf-8")
     assert hook.reminder("one", NOW) == ""
     assert not hook.STATE_PATH.exists()
     hook.STATE_PATH.write_text(json.dumps({"accounts": {"one": {"uuid": "A", "at": NOW}}}))

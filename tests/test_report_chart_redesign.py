@@ -220,7 +220,9 @@ assert.equal(env.projectList.children[0].querySelector('.hbar').style.background
 """
     path = tmp_path / "unattributed-rankings.cjs"
     path.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE or "node", str(path)], capture_output=True, text=True)
+    result = subprocess.run(
+        [NODE or "node", str(path)], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -360,7 +362,9 @@ assert.equal(axis.at(-1), '2.5B');
 assert.equal(new Set(axis).size, axis.length);
 """
     )
-    result = subprocess.run([NODE or "node", "-e", js], capture_output=True, text=True)
+    result = subprocess.run(
+        [NODE or "node", "-e", js], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -469,7 +473,9 @@ assert.deepEqual(billionEnv.trendSection.querySelectorAll('.weekly-grid')
 """
     path = tmp_path / "chart-parity.cjs"
     path.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE or "node", str(path)], capture_output=True, text=True)
+    result = subprocess.run(
+        [NODE or "node", str(path)], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -557,7 +563,9 @@ def test_all_usage_without_a_project_shares_one_unranked_row(tmp_path: Path, lan
     )
     path = tmp_path / "live-unknown.cjs"
     path.write_text(script, encoding="utf-8")
-    result = subprocess.run([NODE or "node", str(path)], capture_output=True, text=True)
+    result = subprocess.run(
+        [NODE or "node", str(path)], capture_output=True, text=True, encoding="utf-8"
+    )
     assert result.returncode == 0, result.stderr
 
 
@@ -672,4 +680,6 @@ def test_other_projects_cost_and_known_match_python_and_js(
     )
     path = tmp_path / "other-projects.cjs"
     path.write_text(script, encoding="utf-8")
-    subprocess.run([NODE or "node", str(path)], check=True, capture_output=True, text=True)
+    subprocess.run(
+        [NODE or "node", str(path)], check=True, capture_output=True, text=True, encoding="utf-8"
+    )

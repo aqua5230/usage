@@ -30,6 +30,7 @@ def test_importing_panels_package_does_not_import_web_panel() -> None:
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=60,
         check=False,
     )

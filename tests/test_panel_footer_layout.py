@@ -41,12 +41,14 @@ def test_footer_layout(tmp_path: Path, script: str) -> None:
         check=True,
         capture_output=True,
         text=True,
+        encoding="utf-8",
     )
     result = subprocess.run(
         [node, str(ROOT / "tests" / script), str(tmp_path)],
         cwd=ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=600,
     )
     assert result.returncode == 0, result.stdout + result.stderr
@@ -115,6 +117,7 @@ for (const next of ['argon', 'claude_gpt', 'argon', 'claude_gpt']) {
         ],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr

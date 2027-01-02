@@ -112,7 +112,7 @@ jobs:
           test -x "$HOME/.claude/usage-statusline.py"
           "$RUNNER_TEMP/smoke/.venv/bin/python" - <<'PY'
           import json, pathlib, os
-          settings = json.loads((pathlib.Path(os.environ["HOME"]) / ".claude/settings.json").read_text())
+          settings = json.loads((pathlib.Path(os.environ["HOME"]) / ".claude/settings.json").read_text(encoding="utf-8"))
           command = settings["statusLine"]["command"]
           assert "usage-statusline.py" in command, command
           PY

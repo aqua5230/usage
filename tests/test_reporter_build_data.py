@@ -2149,6 +2149,7 @@ with (
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
     )
     assert reader.stdin is not None and reader.stdout is not None
     writer: subprocess.Popen[str] | None = None
@@ -2159,6 +2160,7 @@ with (
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
         )
         # While reader holds the file lock, writer must block instead of racing.
         wait_done = threading.Event()

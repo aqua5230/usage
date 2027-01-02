@@ -81,7 +81,9 @@ line-length = 100
 extend-exclude = ["release-win"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+preview = true
+explicit-preview-rules = true
+select = ["E", "F", "I", "UP", "B", "SIM", "PLW1514"]
 
 [tool.ruff.lint.per-file-ignores]
 # usage_hooks/usage_statusline.py 設計成可以用系統 python3 跑（macOS 內建是 3.9），
