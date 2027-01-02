@@ -365,3 +365,14 @@ def test_windows_message_box_call(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert windows_notice._message_box("Notes", 0x44) == 6
     assert calls == [(0, "Notes", "usage", 0x44)]
+
+
+def test_windows_notice_waits_while_an_app_is_fullscreen(monkeypatch: pytest.MonkeyPatch) -> None:
+    from wintray import whats_new as windows_notice
+
+    states = iter([True, True, False])
+    events: list[str] = []
+    monkeypatch.setattr(windows_notice, "_is_fullscreen", lambda: next(states))
+    monkeypatch.setattr("wintray.whats_new.time.sleep", lambda _seconds: events.append("wait"))
+    windows_notice._dispatch(lambda: events.append("show"))
+    assert events == ["wait", "wait", "show"]

@@ -161,10 +161,24 @@ if os.name == "nt":
     ]
     _user32.SetWindowPos.restype = wintypes.BOOL
     configure_user32(_user32)
+    _user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    _user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    _user32.IsIconic.argtypes = [wintypes.HWND]
+    _user32.SetForegroundWindow.argtypes = [wintypes.HWND]
     _kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
     _kernel32.CreateMutexW.restype = wintypes.HANDLE
     _kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
     _kernel32.CloseHandle.restype = wintypes.BOOL
+
+
+def _foreground_window() -> tuple[int, bool]:
+    """Return the window in front and whether it belongs to usage."""
+    if _user32 is None:
+        return 0, False
+    hwnd = _user32.GetForegroundWindow() or 0
+    pid = wintypes.DWORD()
+    _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return hwnd, pid.value == os.getpid()
 
 
 def _webview2_controller(native: Any) -> Any:
@@ -1047,6 +1061,7 @@ class _WindowsTrayController:
         self.icon: Any = None
         self.window: Any = None
         self.visible = False
+        self._previous_foreground = 0
         self._positioned_this_show = False
         # Physical pixels: pywebview truncates logical positions at fractional scales.
         self._pre_clamp_anchor: tuple[int, int] | None = None
@@ -2442,6 +2457,7 @@ class _WindowsTrayController:
             self._positioned_this_show = False
             if self.panel_picker.is_open:
                 self._dispatch_window_mutation(self.panel_picker.close)
+            self._dispatch_window_mutation(self._return_foreground)
             self.window.hide()
             self._dispatch_window_mutation(self._sync_webview2_visibility)
             return
@@ -2468,10 +2484,23 @@ class _WindowsTrayController:
     def _show_panel_on_ui_thread(self) -> None:
         if self.visible and not self.stopping.is_set() and self.window is not None:
             self._sync_webview2_visibility()
+            hwnd, own = _foreground_window()
+            self._previous_foreground = 0 if own else hwnd
             self.window.show()
             wintray_update.panel_opened(self)
             if not self.mock:
                 self._panel_activity.start()
+
+    def _return_foreground(self) -> None:
+        """Hiding the active panel would leave the focus on the taskbar label."""
+        hwnd, self._previous_foreground = self._previous_foreground, 0
+        if (
+            hwnd
+            and _foreground_window()[1]
+            and _user32.IsWindowVisible(hwnd)
+            and not _user32.IsIconic(hwnd)
+        ):
+            _user32.SetForegroundWindow(hwnd)
 
     def _activate_panel(self) -> None:
         """Show or foreground the existing tray panel without toggling it closed."""
@@ -3679,6 +3708,29 @@ def _show_already_running_notice() -> None:
     windll.user32.MessageBoxW(0, _t(detect_lang(), "wintray_already_running"), "usage", 0x40)
 
 
+def _keep_foreground_while_creating(window: Any) -> None:
+    """Stop the hidden panel from taking focus from the app in front at startup.
+
+    pywebview sets MinimumSize and TopMost on the new form, and WinForms activates
+    it both times. Without foreground rights the lock fails, but then Windows does
+    not let the form take focus either. A click or Alt also releases the lock.
+    """
+    if not hasattr(_user32, "LockSetForegroundWindow"):
+        return
+    if not _user32.LockSetForegroundWindow(1):  # LSFW_LOCK
+        return
+
+    def unlock_after_creation() -> None:
+        # before_show fires ahead of pywebview's own Show() and Hide(); queue the
+        # unlock so that it runs after both.
+        system = importlib.import_module("System")
+        window.native.BeginInvoke(
+            system.Action(lambda: _user32.LockSetForegroundWindow(2))  # LSFW_UNLOCK
+        )
+
+    window.events.before_show += unlock_after_creation
+
+
 def run_app(
     mock: bool = False,
     interval: int = 60,
@@ -3726,6 +3778,7 @@ def run_app(
         icon.run_detached()
     else:
         icon.run_detached(setup=setup)
+    _keep_foreground_while_creating(window)
     try:
         webview.start(
             gui="edgechromium",

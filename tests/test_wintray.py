@@ -6959,3 +6959,84 @@ def test_hidden_poll_refreshes_after_sleep_and_clock_rollback(
     controller._poll_loop()
 
     assert refreshes == [22600.0, 100.0, 400.0]
+
+
+@pytest.mark.parametrize("locked", [True, False])
+def test_foreground_is_unlocked_only_after_the_hidden_panel_was_shown(
+    monkeypatch: pytest.MonkeyPatch, locked: bool
+) -> None:
+    calls: list[int] = []
+    queued: list[Callable[[], object]] = []
+    handlers: list[Callable[[], None]] = []
+
+    def lock(code: int) -> bool:
+        calls.append(code)
+        return locked
+
+    class Event:
+        def __iadd__(self, handler: Callable[[], None]) -> Event:
+            handlers.append(handler)
+            return self
+
+    monkeypatch.setattr(wintray, "_user32", SimpleNamespace(LockSetForegroundWindow=lock))
+    monkeypatch.setitem(sys.modules, "System", SimpleNamespace(Action=lambda action: action))
+    window = SimpleNamespace(
+        events=SimpleNamespace(before_show=Event()),
+        native=SimpleNamespace(BeginInvoke=queued.append),
+    )
+
+    wintray._keep_foreground_while_creating(window)
+    assert calls == [1]
+    if not locked:
+        assert handlers == []
+        return
+    handlers[0]()
+    assert calls == [1]
+    queued[0]()
+    assert calls == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("at_open", "at_close", "usable", "expected"),
+    [
+        (7, 1, True, [7]),
+        (7, 8, True, []),  # The user moved on to another app.
+        (7, 1, False, []),  # The previous window is closed, hidden or minimized.
+        (1, 1, True, []),  # Opened from usage's own menu.
+    ],
+)
+def test_closing_the_panel_returns_focus_to_the_previous_app(
+    monkeypatch: pytest.MonkeyPatch,
+    at_open: int,
+    at_close: int,
+    usable: bool,
+    expected: list[int],
+) -> None:
+    usage_window = 1
+    front = [at_open]
+    focused: list[int] = []
+    controller = wintray._WindowsTrayController(mock=True, interval=60)
+    monkeypatch.setattr(wintray, "_foreground_window", lambda: (front[0], front[0] == usage_window))
+    monkeypatch.setattr(
+        wintray,
+        "_user32",
+        SimpleNamespace(
+            IsWindowVisible=lambda _hwnd: usable,
+            IsIconic=lambda _hwnd: False,
+            SetForegroundWindow=focused.append,
+        ),
+    )
+    monkeypatch.setattr(controller, "_place_window", lambda: None)
+    monkeypatch.setattr(controller, "_save_window_position", lambda: None)
+    monkeypatch.setattr(controller, "_update_taskbar_progress", lambda _percent: None)
+    monkeypatch.setattr(controller, "inject_state", lambda *, force=False: None)
+    monkeypatch.setattr(controller, "refresh", lambda: None)
+    hidden_after: list[list[int]] = []
+    controller.window = _window(show=lambda: None, hide=lambda: hidden_after.append(focused[:]))
+
+    controller.show_panel()
+    front[0] = at_close
+    controller.show_panel()
+
+    assert focused == expected
+    assert hidden_after == [expected]
